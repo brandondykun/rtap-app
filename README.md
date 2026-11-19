@@ -263,8 +263,13 @@ first if `main` has moved), so `main` always works and can be published to previ
 
 **Shipping a version.** Until a version first ships, everything on `main` is meant for it, so bring the release branch
 up to date right before the build: `git switch release/1.x && git merge main`. Make the production build there, then tag
-the commit it was built from, e.g. `git tag v1.0.0`. A tag marks every commit that became a store build. From then on,
-`main` moves on to the next version and the release branch only gets fixes.
+the commit it was built from once the store accepts it. A tag marks every commit that became a store build. From then
+on, `main` moves on to the next version and the release branch only gets fixes.
+
+**Tag names.** iOS and Android builds of the same version can come from different commits, so tags name the platform:
+`v<version>-ios` and `v<version>-android`, e.g. `git tag v1.0.1-ios <commit>`. When one build ships to both stores,
+tag the commit with both names. The only exception is `v1.0.0`, the first iOS release, tagged before this rule
+(its Android build is `v1.0.0-android`). Find a build's commit with `npx eas-cli build:list`.
 
 **Fixing a bug in the store app.**
 
@@ -276,7 +281,7 @@ the commit it was built from, e.g. `git tag v1.0.0`. A tag marks every commit th
    by accident.
 
 A fix that needs native code is a new build: raise `version` in `app.json` (1.0.0 → 1.0.1) on the release branch,
-build, tag `v1.0.1`.
+build, tag `v1.0.1-ios` / `v1.0.1-android` (see Tag names).
 
 **Testing a fix on preview.** A fix reaches only builds with its fingerprint. While `main` has the same native code as
 the release, RTAP (P) gets release fixes. Once `main` adds native code, make a preview build from `release/1.x` before
