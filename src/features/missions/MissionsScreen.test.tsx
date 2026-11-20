@@ -183,6 +183,19 @@ describe('MissionsScreen', () => {
     expect(StyleSheet.flatten(column.getByTestId('mission-thumb-placeholder').props.style)).toMatchObject({ aspectRatio: 3.5 });
   });
 
+  it('missions that were never opened: the account row still shows, in portrait and landscape', async () => {
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Iron' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
+    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
+    await screen.unmount();
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
+    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
+  });
+
   it('no missions yet: the account row shows above the empty state', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();

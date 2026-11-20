@@ -122,10 +122,12 @@ export function MissionsScreen() {
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <>
-          {!landscape && pinned ? (
+          {/* Who is signed in tops the missions (but not search results); in landscape it sits over the recent
+              mission in the left column, so it is here only when there is no recent mission. */}
+          {query === null && (!landscape || !pinned) ? (
             <View className="mb-3 gap-3">
               <MissionsAccountRow />
-              <PinnedMissionCard {...cardProps(pinned)} />
+              {!landscape && pinned ? <PinnedMissionCard {...cardProps(pinned)} /> : null}
             </View>
           ) : null}
           {heading ? <Text className="mt-2 text-sm font-bold tracking-widest text-text-muted">{heading}</Text> : null}
