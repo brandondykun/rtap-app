@@ -54,7 +54,7 @@ function ThemedStack() {
       <Stack.Screen name="account/confirm" options={{ gestureEnabled: false }} />
       <Stack.Screen name="account/forgot" options={{ gestureEnabled: false }} />
       <Stack.Screen name="account/index" />
-      <Stack.Screen name="account/change-password" />
+      <Stack.Screen name="account/change-password" options={{ gestureEnabled: false }} />
       <Stack.Screen name="account/delete" />
       {/* Edge swipes belong to the map, never to navigation. */}
       <Stack.Screen name="missions/[missionId]" options={{ gestureEnabled: false }} />

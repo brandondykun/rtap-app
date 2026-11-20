@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Text, View, type TextInput } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { BackHandler, Text, View } from 'react-native';
 
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
@@ -17,13 +17,17 @@ import { StrengthMeter } from './ui/StrengthMeter';
 type FieldErrors = { current?: string; next?: string };
 
 /**
- * Change password: the current password (with Forgot?), a new one with the strength meter, UPDATE PASSWORD. This phone
+ * Change password, in two steps so only one secure field is ever on screen (two make iOS reload the keyboard). Step 1:
+ * the current password (with Forgot?) and CONTINUE, which sends nothing. Step 2: a new password with the strength meter
+ * and UPDATE PASSWORD. Back from step 2 returns to step 1. This phone
  * stays signed in (the server signs out the others), and the screen says it worked before Done returns to Account.
  */
 export function ChangePasswordScreen() {
   const router = useRouter();
   const email = useAccount((s) => s.user?.email ?? '');
-  const nextRef = useRef<TextInput>(null);
+  const [step, setStep] = useState<1 | 2>(1);
+  /** True once the user has moved between steps: the field they land on takes focus (the first never does). */
+  const [moved, setMoved] = useState(false);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -38,14 +42,50 @@ export function ChangePasswordScreen() {
   // password brings it back.
   const refused = next === refusedNext;
   const rated = next.length > 0 && !refused;
-  const ready = current.length > 0 && strength.allowed && !refused;
+  const ready = strength.allowed && !refused;
+
+  const goTo = (to: 1 | 2) => {
+    setStep(to);
+    setMoved(true);
+  };
+  const proceed = () => {
+    if (current.length === 0) return;
+    setFormError(null);
+    goTo(2);
+  };
+  const back = () => {
+    if (step === 2) {
+      setFormError(null);
+      goTo(1);
+      return;
+    }
+    router.back();
+  };
+  // Android's back button does what the arrow does (the edge swipe is off for this screen).
+  const backRef = useRef(back);
+  useEffect(() => {
+    backRef.current = back;
+  });
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        backRef.current();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
 
   const submit = async () => {
     if (busy || !ready) return;
     setFieldErrors({});
     setFormError(null);
     setBusy(true);
-    const result = await request(() => api.POST('/api/v1/me/change-password/', { body: { current_password: current, new_password: next } }));
+    const result = await request(() =>
+      api.POST('/api/v1/me/change-password/', {
+        body: { current_password: current, new_password: next },
+      }),
+    );
     setBusy(false);
     if ('data' in result) {
       setCurrent('');
@@ -56,14 +96,23 @@ export function ChangePasswordScreen() {
     const f = result.failure;
     if (f.kind === 'api' && f.fields.new_password) setRefusedNext(next);
     if (f.kind === 'api' && (f.fields.current_password || f.fields.new_password)) {
-      setFieldErrors({ current: f.fields.current_password?.[0], next: f.fields.new_password?.[0] });
+      setFieldErrors({
+        current: f.fields.current_password?.[0],
+        next: f.fields.new_password?.[0],
+      });
+      // The wrong current password is fixed on step 1; the new one stays typed for when the user returns.
+      if (f.fields.current_password) goTo(1);
     } else {
       setFormError(failureMessage(f));
     }
   };
 
   // Account and this screen are open under it: a reset there signs in again and returns to Account.
-  const forgot = () => router.push({ pathname: '/account/forgot', params: { email, from: 'menu', screens: '2' } });
+  const forgot = () =>
+    router.push({
+      pathname: '/account/forgot',
+      params: { email, from: 'menu', screens: '2' },
+    });
 
   const subtitle = (
     <View className="flex-row flex-wrap">
@@ -73,7 +122,7 @@ export function ChangePasswordScreen() {
   );
 
   return (
-    <AuthScreen eyebrow="Account" title="Change password" subtitle={subtitle} onBack={() => router.back()}>
+    <AuthScreen eyebrow="Account" title="Change password" subtitle={subtitle} onBack={back}>
       {done ? (
         <>
           <Text accessibilityLiveRegion="polite" className="font-mono text-base leading-6 text-success">
@@ -81,7 +130,7 @@ export function ChangePasswordScreen() {
           </Text>
           <AuthButton title="Done" variant="primary" icon="check" onPress={() => router.back()} />
         </>
-      ) : (
+      ) : step === 1 ? (
         <>
           <AuthField
             label="Current password"
@@ -97,13 +146,16 @@ export function ChangePasswordScreen() {
             autoComplete="current-password"
             autoCapitalize="none"
             autoCorrect={false}
+            autoFocus={moved}
             returnKeyType="next"
-            submitBehavior="submit"
-            onSubmitEditing={() => nextRef.current?.focus()}
+            onSubmitEditing={proceed}
           />
+          <AuthButton title="Continue" variant="primary" icon="arrow-right" onPress={proceed} disabled={current.length === 0} />
+        </>
+      ) : (
+        <>
           <View className="gap-2">
             <AuthField
-              ref={nextRef}
               label="New password"
               value={next}
               onChangeText={(text) => {
@@ -116,6 +168,7 @@ export function ChangePasswordScreen() {
               autoComplete="new-password"
               autoCapitalize="none"
               autoCorrect={false}
+              autoFocus={moved}
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
             />
