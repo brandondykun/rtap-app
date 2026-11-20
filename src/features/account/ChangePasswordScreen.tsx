@@ -9,7 +9,7 @@ import { useAccount } from '@/stores/account';
 import { passwordStrength } from './password/strength';
 import { request } from './request';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField, NO_IOS_PASSWORD_AUTOFILL } from './ui/AuthField';
+import { AuthField } from './ui/AuthField';
 import { AuthScreen } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
@@ -137,7 +137,7 @@ export function ChangePasswordScreen() {
             error={fieldErrors.current}
             secure
             labelAction={{ title: 'Forgot?', onPress: forgot }}
-            {...NO_IOS_PASSWORD_AUTOFILL}
+            textContentType="password"
             autoComplete="current-password"
             autoCapitalize="none"
             autoCorrect={false}
@@ -163,7 +163,8 @@ export function ChangePasswordScreen() {
               }}
               error={fieldErrors.next}
               secure
-              {...NO_IOS_PASSWORD_AUTOFILL}
+              // Sign in's content type, one field at a time: iOS's one-time-code and new-password handling reload the keyboard.
+              textContentType="password"
               autoComplete="new-password"
               autoCapitalize="none"
               autoCorrect={false}

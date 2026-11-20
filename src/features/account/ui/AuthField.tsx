@@ -7,8 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Keeps iOS's password AutoFill off a password field. With the app not yet linked to its website for passwords, iOS's
- * sign-up and change-password handling reloads the keyboard (Change password's two fields; Create account's new
- * password). Calling them one-time-code fields stops that, at the cost of iOS not offering to save these passwords.
+ * sign-up handling reloaded the keyboard on Create account's new password. Calling it a one-time-code field stopped that, at the cost of iOS not offering to save these passwords.
  * Android ignores this and still sees `autoComplete`. Drop it once the app has associated domains.
  */
 export const NO_IOS_PASSWORD_AUTOFILL = { textContentType: 'oneTimeCode' } as const;

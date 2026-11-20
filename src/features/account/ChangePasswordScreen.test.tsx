@@ -93,7 +93,7 @@ describe('ChangePasswordScreen', () => {
     expect(screen.getByRole('header', { name: 'Change password' })).toBeTruthy();
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
-    expect(current().props.textContentType).toBe('oneTimeCode');
+    expect(current().props.textContentType).toBe('password');
     expect(current().props.autoComplete).toBe('current-password');
     expect(screen.queryByLabelText('New password')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Update password' })).toBeNull();
@@ -131,7 +131,7 @@ describe('ChangePasswordScreen', () => {
   it('step 2: the new password with its meter under it; Update wakes only for an allowed one', async () => {
     await renderWithProviders(<ChangePasswordScreen />);
     await toStep2();
-    expect(next().props.textContentType).toBe('oneTimeCode');
+    expect(next().props.textContentType).toBe('password');
     expect(next().props.autoComplete).toBe('new-password');
     expect(screen.queryByRole('button', { name: 'Forgot?' })).toBeNull();
     expect(disabled(update())).toBe(true);
