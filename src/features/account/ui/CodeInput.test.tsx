@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { useState } from 'react';
+import { TextInput } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -35,6 +36,18 @@ describe('CodeInput', () => {
     expect(boxText(3)).toHaveTextContent('');
     expect(boxText(3).props.className).toContain('border-accent');
     for (const i of [0, 1, 2, 4, 5]) expect(boxText(i).props.className).not.toContain('border-accent');
+  });
+
+  it('focuses the field from a tap anywhere on the boxes (they grow taller than the field with large text)', async () => {
+    const focus = jest.spyOn(TextInput.prototype, 'focus');
+    try {
+      await renderWithProviders(<Harness />);
+      focus.mockClear();
+      await fireEvent.press(screen.getByTestId('code-row'));
+      expect(focus.mock.contexts.map((c) => (c as { props: { accessibilityLabel?: string } }).props.accessibilityLabel)).toEqual(['Code']);
+    } finally {
+      focus.mockRestore();
+    }
   });
 
   it('shows no box focused while the field is not', async () => {

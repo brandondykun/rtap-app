@@ -54,6 +54,8 @@ describe('AuthScreen', () => {
     expect(screen.queryByText('Footer link')).toBeNull();
     expect(screen.getByText('◆ TACTICAL MAPPING')).toBeTruthy();
     expect(screen.getByText('RTAP')).toBeTruthy();
+    // The wordmark never breaks or overflows the column, at any text size.
+    expect(screen.getByTestId('auth-mark-wordmark').props).toMatchObject({ numberOfLines: 1, adjustsFontSizeToFit: true, maxFontSizeMultiplier: 1.2 });
     expect(screen.getByTestId('auth-mark-platform')).toHaveTextContent('REALTIME TEAM AWARENESS PLATFORM');
     expect(screen.getByText('Dominate.').props.className).toContain('text-accent');
     expect(screen.getByTestId('auth-mark-promise')).toHaveTextContent('Locate. Coordinate. Dominate.');

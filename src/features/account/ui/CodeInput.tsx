@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, Text, View, type TextInput } from 'react-native';
 
 import { TextField } from '@/components/ui/TextField';
 
@@ -21,12 +21,15 @@ const DIGIT_MAX_SCALE = 1.4;
  */
 export function CodeInput({ value, onChange, length = 6, error }: Props) {
   const [focused, setFocused] = useState(false);
+  const input = useRef<TextInput>(null);
   const digits = value.slice(0, length);
   const active = focused ? Math.min(digits.length, length - 1) : -1;
 
   return (
     <View className="gap-2">
-      <View className="flex-row gap-3">
+      {/* A tap anywhere on the boxes brings the keyboard back: the field over them is only as tall as a standard field,
+          and the boxes grow taller with the text size. */}
+      <Pressable testID="code-row" accessible={false} onPress={() => input.current?.focus()} className="active:opacity-60 flex-row gap-3">
         {Array.from({ length }, (_, i) => {
           const isActive = i === active && !error;
           const border = error ? 'border-danger' : isActive ? 'border-accent' : 'border-border';
@@ -47,6 +50,7 @@ export function CodeInput({ value, onChange, length = 6, error }: Props) {
         {/* Nearly invisible, but still there to tap, long-press to paste, and for autofill to find. */}
         <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, justifyContent: 'center', opacity: 0.02 }}>
           <TextField
+            ref={input}
             accessibilityLabel="Code"
             value={digits}
             onChangeText={(text) => onChange(text.replace(/\D/g, '').slice(0, length))}
@@ -62,7 +66,7 @@ export function CodeInput({ value, onChange, length = 6, error }: Props) {
             onBlur={() => setFocused(false)}
           />
         </View>
-      </View>
+      </Pressable>
       {error ? <Text className="font-mono text-sm text-danger">{error}</Text> : null}
     </View>
   );

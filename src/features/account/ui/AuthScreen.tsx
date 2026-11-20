@@ -159,13 +159,23 @@ function BackButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** The mark's big RTAP is already large: past this text size it would overflow the left half. */
+const MARK_MAX_SCALE = 1.2;
+
 /** The welcome screen's RTAP block, as the design's landscape shows it: no logo, the initials of its name lit. */
 function Mark() {
   const words = ['Realtime', 'Team', 'Awareness', 'Platform'];
   return (
     <View testID="auth-mark">
       <Text className="font-mono-bold text-sm tracking-[5px] text-accent">◆ TACTICAL MAPPING</Text>
-      <Text style={{ fontSize: 56, lineHeight: 66 }} className="mt-1 font-mono-bold tracking-[6px] text-text">
+      {/* One word that must not break: its text size is capped, and it shrinks to fit a narrow column. */}
+      <Text
+        testID="auth-mark-wordmark"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        maxFontSizeMultiplier={MARK_MAX_SCALE}
+        style={{ fontSize: 56, lineHeight: 66 }}
+        className="mt-1 font-mono-bold tracking-[6px] text-text">
         RTAP
       </Text>
       <Text testID="auth-mark-platform" className="font-mono-bold text-xs tracking-[3px] text-text-muted">
