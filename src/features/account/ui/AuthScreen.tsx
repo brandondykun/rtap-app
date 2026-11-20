@@ -34,7 +34,7 @@ type Props = {
 };
 
 /** The design's sides: the page in portrait; in landscape, the left half's and the form's. */
-const PORTRAIT_SIDE = 20;
+const PORTRAIT_SIDE = 16;
 const LANDSCAPE_SIDE = 56;
 const FORM_SIDE = 40;
 /** The primary button's height at standard text size: the keyboard keeps this much more clear below a focused field. */
