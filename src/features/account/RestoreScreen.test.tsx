@@ -147,7 +147,7 @@ describe('RestoreScreen', () => {
     const field = screen.getByLabelText('Password');
     expect(field.props).toMatchObject({ textContentType: 'password', autoComplete: 'current-password' });
     await fireEvent.press(screen.getByRole('button', { name: 'Forgot?' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team' } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team', from: 'welcome', screens: '3' } });
     await restore();
     expect(screen.getByText('Enter your password.')).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();

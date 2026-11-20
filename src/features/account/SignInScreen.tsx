@@ -80,7 +80,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
     showFailure(failure);
   };
 
-  const forgot = () => router.push({ pathname: '/account/forgot', params: { email: email.trim() } });
+  const forgot = () => router.push({ pathname: '/account/forgot', params: { email: email.trim(), from, screens: '2' } });
   const register = () => router.push({ pathname: '/account/register', params: { from } });
 
   const createAccount = (

@@ -118,7 +118,7 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
           autoCorrect={false}
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
-          labelAction={{ title: 'Forgot?', onPress: () => router.push({ pathname: '/account/forgot', params: { email } }) }}
+          labelAction={{ title: 'Forgot?', onPress: () => router.push({ pathname: '/account/forgot', params: { email, from, screens: String(screens + 1) } }) }}
         />
       )}
       {landscape ? (

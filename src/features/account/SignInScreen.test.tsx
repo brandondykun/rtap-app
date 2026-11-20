@@ -226,7 +226,7 @@ describe('SignInScreen', () => {
     await renderWithProviders(<SignInScreen from="welcome" />);
     await fireEvent.changeText(email(), 'viper1@ridgeline.team');
     await fireEvent.press(screen.getByRole('button', { name: 'Forgot?' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team' } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team', from: 'welcome', screens: '2' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/register', params: { from: 'welcome' } });
   });

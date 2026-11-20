@@ -1,15 +1,13 @@
-import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 
-/** A placeholder until the Forgot password screen is built. */
+import { signInFrom } from '@/features/account/after-sign-in';
+import { ForgotPasswordScreen } from '@/features/account/ForgotPasswordScreen';
+
+/**
+ * `/account/forgot?email=…&from=…&screens=…`: opened from Sign in or Restore, which stay under it. `screens` is how many
+ * account screens are open, this one included (default 2: Sign in under it).
+ */
 export default function ForgotRoute() {
-  const router = useRouter();
-  return (
-    <View className="flex-1 items-center justify-center gap-4 bg-surface-sunken p-8">
-      <Text className="font-mono-bold text-2xl text-text">Forgot password</Text>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} className="active:opacity-60 rounded-2xl border border-border px-5 py-3">
-        <Text className="font-mono-bold text-sm tracking-[2px] text-text">BACK</Text>
-      </Pressable>
-    </View>
-  );
+  const { email, from, screens } = useLocalSearchParams<{ email?: string; from?: string; screens?: string }>();
+  return <ForgotPasswordScreen email={email ?? ''} from={signInFrom(from)} screens={Number(screens) >= 2 ? Number(screens) : undefined} />;
 }
