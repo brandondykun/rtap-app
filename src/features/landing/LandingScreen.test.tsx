@@ -55,11 +55,11 @@ describe('LandingScreen', () => {
     }
   });
 
-  it('Get started remembers the landing was seen and goes to the missions, with no way back', async () => {
+  it('Get started remembers the landing was seen and goes to Sign in, in place of the welcome', async () => {
     await renderWithProviders(<LandingScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Get started' }));
     expect(useProfile.getState().landingSeen).toBe(true);
-    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'welcome' } });
   });
 
   it('draws ALPHA-1 then BRAVO-2 measuring to HOS-1 in its dashed ring, once it has room', async () => {

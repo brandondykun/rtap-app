@@ -74,6 +74,23 @@ describe('AuthScreen', () => {
     expect(screen.getByTestId('auth-form')).toHaveTextContent(/The form.*Footer link/);
   });
 
+  it('a warning: no back without onBack, the eyebrow in red, in landscape too, where the mark gives way', async () => {
+    const warning = (
+      <AuthScreen eyebrow="Pending deletion" title="Restore account?" subtitle="Scheduled" tone="warning">
+        <Text>The form</Text>
+      </AuthScreen>
+    );
+    await renderWithProviders(warning);
+    expect(screen.getByText('◆ PENDING DELETION').props.className).toContain('text-danger');
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await screen.unmount();
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(warning);
+    expect(screen.getByText('◆ PENDING DELETION').props.className).toContain('text-danger');
+    expect(screen.queryByTestId('auth-mark')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+  });
+
   it('draws the contours and grid behind', async () => {
     await renderWithProviders(<SignIn />);
     expect(screen.getByTestId('auth-contours')).toBeTruthy();

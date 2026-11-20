@@ -1,0 +1,233 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import type { components } from '@/lib/api/schema';
+import { NO_CONNECTION } from '@/lib/api/errors';
+import { loadTokens } from '@/lib/api/tokens';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useMenu } from '@/stores/menu';
+import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { reconcileCallsign } from './callsign-sync';
+import { NOT_SAVED } from './request';
+import { deviceLabel } from './device-label';
+import { restorePassword } from './restore-handoff';
+import { SignInScreen } from './SignInScreen';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, get router() { return mockRouter; } }));
+jest.mock('./callsign-sync', () => ({ reconcileCallsign: jest.fn(async () => {}), saveCallsign: jest.fn() }));
+
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
+
+const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
+
+const USER: components['schemas']['User'] = {
+  id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+  email: 'viper1@ridgeline.team',
+  email_confirmed: true,
+  public_id: 'VPR123',
+  preferred_callsign: 'VIPER 1',
+  date_joined: '2026-11-01T00:00:00Z',
+};
+const AUTH: components['schemas']['AuthResponse'] = {
+  user: USER,
+  tokens: {
+    access: 'access-1',
+    refresh: 'refresh-1',
+    access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+    refresh_expires_at: new Date(Date.now() + 30 * 24 * 3600_000).toISOString(),
+  },
+};
+
+const fetchMock = jest.fn();
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+beforeEach(() => {
+  secureStore.__store.clear();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  useAccount.setState(DEFAULT_ACCOUNT);
+  useProfile.setState(DEFAULT_PROFILE);
+  useMenu.getState().closeMenu();
+  for (const fn of Object.values(mockRouter)) fn.mockClear();
+  jest.mocked(reconcileCallsign).mockClear();
+  Object.assign(mockDims, { width: 390, height: 844 });
+});
+
+const email = () => screen.getByLabelText('Email');
+const password = () => screen.getByLabelText('Password');
+
+async function fillIn(e = 'viper1@ridgeline.team', p = 'correct horse') {
+  await fireEvent.changeText(email(), e);
+  await fireEvent.changeText(password(), p);
+}
+
+async function signIn() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+}
+
+describe('SignInScreen', () => {
+  it('in portrait: WELCOME BACK, the fields with Forgot?, SIGN IN, OR, Continue without an account and Create account', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    expect(screen.getByTestId('auth-portrait')).toBeTruthy();
+    expect(screen.getByText('◆ WELCOME BACK')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByText('Pick up where your team left off.')).toBeTruthy();
+    expect(screen.getByText('EMAIL')).toBeTruthy();
+    expect(screen.getByText('PASSWORD')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show password' })).toBeTruthy();
+    expect(screen.getByText('OR')).toBeTruthy();
+    expect(screen.getByText('CONTINUE WITHOUT AN ACCOUNT')).toBeTruthy();
+    expect(screen.getByText('New to RTAP?', { exact: false })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
+  });
+
+  it('lets the phone fill in the saved email and password', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    expect(email().props).toMatchObject({ textContentType: 'emailAddress', autoComplete: 'email', keyboardType: 'email-address', autoCapitalize: 'none' });
+    expect(password().props).toMatchObject({ textContentType: 'password', autoComplete: 'current-password', secureTextEntry: true });
+  });
+
+  it('in landscape: Create account and Continue without an account on the left, the form on the right', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    expect(screen.getByTestId('auth-landscape')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue without an account' })).toBeTruthy();
+    expect(screen.queryByText('OR')).toBeNull();
+    const form = within(screen.getByTestId('auth-form'));
+    expect(form.getByLabelText('Email')).toBeTruthy();
+    expect(form.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    expect(form.queryByRole('button', { name: 'Create account' })).toBeNull();
+  });
+
+  it('signs in with the email, password and this phone, then goes to the missions', async () => {
+    fetchMock.mockResolvedValue(json(200, AUTH));
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn(' viper1@ridgeline.team ');
+    await signIn();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    const req = fetchMock.mock.calls[0][0] as Request;
+    expect(req.method).toBe('POST');
+    expect(req.url).toBe('http://api.test/api/v1/auth/login/');
+    expect(await req.json()).toEqual({ email: 'viper1@ridgeline.team', password: 'correct horse', device_label: deviceLabel() });
+    expect(useAccount.getState().user).toEqual(USER);
+    expect((await loadTokens())?.access).toBe('access-1');
+    expect(reconcileCallsign).toHaveBeenCalledWith(USER);
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('opened from the menu, a sign-in closes the menu and returns to the map', async () => {
+    fetchMock.mockResolvedValue(json(200, AUTH));
+    useMenu.getState().openMenu('app.root', {});
+    await renderWithProviders(<SignInScreen from="menu" />);
+    await fillIn();
+    await signIn();
+    await waitFor(() => expect(mockRouter.dismiss).toHaveBeenCalledWith(1));
+    expect(useMenu.getState().stack).toEqual([]);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('if the phone can\'t keep the session, says so (not "no connection") and stays', async () => {
+    fetchMock.mockResolvedValue(json(200, AUTH));
+    jest.mocked(jest.requireMock('expo-secure-store').setItemAsync).mockRejectedValueOnce(new Error('keychain'));
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn();
+    await signIn();
+    expect(await screen.findByText(NOT_SAVED)).toBeTruthy();
+    expect(screen.queryByText(NO_CONNECTION)).toBeNull();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('a wrong password says so under the button and keeps what was typed', async () => {
+    fetchMock.mockResolvedValue(json(401, { code: 'invalid_credentials', detail: 'Incorrect email or password.' }));
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn();
+    await signIn();
+    expect(await screen.findByText('Wrong email or password.')).toBeTruthy();
+    expect(email().props.value).toBe('viper1@ridgeline.team');
+    expect(password().props.value).toBe('correct horse');
+    expect(useAccount.getState().user).toBeNull();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+  });
+
+  it('with no connection, says so and keeps what was typed', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn();
+    await signIn();
+    expect(await screen.findByText(NO_CONNECTION)).toBeTruthy();
+    expect(screen.getByText(NO_CONNECTION).props.className).toContain('text-danger');
+    expect(password().props.value).toBe('correct horse');
+  });
+
+  it('shows the server\'s own message for other refusals, and field errors under their field', async () => {
+    fetchMock.mockResolvedValue(json(400, { code: 'invalid', detail: 'Check the fields.', fields: { email: ['Enter a valid email address.'] } }));
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn('viper1@');
+    await signIn();
+    expect(await screen.findByText('Enter a valid email address.')).toBeTruthy();
+  });
+
+  it('asks for an email and password before sending anything', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await signIn();
+    expect(screen.getByText('Enter your email.')).toBeTruthy();
+    expect(screen.getByText('Enter your password.')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('an account scheduled for deletion opens Restore with its date, the password handed over in memory only', async () => {
+    fetchMock.mockResolvedValue(
+      json(403, { code: 'account_pending_deletion', detail: 'This account is scheduled for deletion.', data: { deletion_due_at: '2026-12-11T12:00:00Z' } }),
+    );
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fillIn();
+    await signIn();
+    await waitFor(() =>
+      expect(mockRouter.push).toHaveBeenCalledWith({
+        pathname: '/account/restore',
+        params: { email: 'viper1@ridgeline.team', from: 'welcome', password: '1', due: '2026-12-11T12:00:00Z' },
+      }),
+    );
+    expect(JSON.stringify(mockRouter.push.mock.calls)).not.toContain('correct horse');
+    expect(restorePassword()).toBe('correct horse');
+    expect(useAccount.getState().user).toBeNull();
+  });
+
+  it('Continue without an account from the welcome goes to the missions with no account', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue without an account' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(useAccount.getState()).toMatchObject({ user: null, pendingCallsign: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('opened from the menu, Continue without an account and back just close it', async () => {
+    useMenu.getState().openMenu('app.root', {});
+    await renderWithProviders(<SignInScreen from="menu" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue without an account' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(2);
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(useMenu.getState().stack).toHaveLength(1);
+  });
+
+  it('back from the first-launch sign-in returns to the welcome', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/welcome');
+  });
+
+  it('Forgot? takes the typed email along; Create account opens registration', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.changeText(email(), 'viper1@ridgeline.team');
+    await fireEvent.press(screen.getByRole('button', { name: 'Forgot?' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team' } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/register', params: { from: 'welcome' } });
+  });
+});

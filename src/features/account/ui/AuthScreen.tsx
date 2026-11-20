@@ -20,7 +20,13 @@ type Props = {
    * "Continue without an account"). With an aside, landscape shows neither the subtitle nor the footer.
    */
   aside?: ReactNode;
-  onBack: () => void;
+  /** The back chevron's action; without it there is no back chevron (Restore: its own buttons are the ways out). */
+  onBack?: () => void;
+  /**
+   * `warning` (Restore, pending deletion): the eyebrow in red, shown in landscape too (over the title), and no RTAP mark
+   * there, so the warning stands alone.
+   */
+  tone?: 'default' | 'warning';
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -47,8 +53,12 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, children, footer }: Props) {
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'default', children, footer }: Props) {
   const { width, height, fontScale } = useWindowDimensions();
+  const warning = tone === 'warning';
+  const eyebrowText = (
+    <Text className={`font-mono-bold text-sm tracking-[5px] ${warning ? 'text-danger' : 'text-accent'}`}>{`◆ ${eyebrow.toUpperCase()}`}</Text>
+  );
   const insets = useSafeAreaInsets();
   const landscape = isLandscape(width, height);
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
@@ -69,13 +79,14 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, children, 
             }}
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}>
-            <BackButton onPress={onBack} />
-            <Text accessibilityRole="header" className="mt-6 font-mono-bold text-[32px] leading-[40px] text-text">
+            {onBack ? <BackButton onPress={onBack} /> : null}
+            {warning ? <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View> : null}
+            <Text accessibilityRole="header" className={`${warning ? 'mt-2' : 'mt-6'} font-mono-bold text-[32px] leading-[40px] text-text`}>
               {title}
             </Text>
             <View className="mt-3 gap-3">{aside ?? <Subtitle>{subtitle}</Subtitle>}</View>
             <View className="min-h-6 flex-1" />
-            <Mark />
+            {warning ? null : <Mark />}
           </ScrollView>
         </View>
         <KeyboardAwareScrollView
@@ -118,11 +129,13 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, children, 
         {/* RTAP centred across the page, the back chevron over it at the left. */}
         <View className="min-h-11 justify-center">
           <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
-          <View className="absolute left-0">
-            <BackButton onPress={onBack} />
-          </View>
+          {onBack ? (
+            <View className="absolute left-0">
+              <BackButton onPress={onBack} />
+            </View>
+          ) : null}
         </View>
-        <Text className="mt-12 font-mono-bold text-sm tracking-[5px] text-accent">{`◆ ${eyebrow.toUpperCase()}`}</Text>
+        <View className="mt-12">{eyebrowText}</View>
         <Text accessibilityRole="header" className="mt-2 font-mono-bold text-4xl leading-[44px] text-text">
           {title}
         </Text>

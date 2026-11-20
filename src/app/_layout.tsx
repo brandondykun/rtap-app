@@ -46,6 +46,11 @@ function ThemedStack() {
       <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
       {/* Room to explain: a full sheet, the same in portrait and landscape. */}
       <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
+      {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
+      <Stack.Screen name="account/sign-in" />
+      <Stack.Screen name="account/restore" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="account/register" />
+      <Stack.Screen name="account/forgot" />
       {/* Edge swipes belong to the map, never to navigation. */}
       <Stack.Screen name="missions/[missionId]" options={{ gestureEnabled: false }} />
     </Stack>
