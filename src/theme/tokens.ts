@@ -66,6 +66,9 @@ const dark = {
   'danger-subtle': 'red-950',
   /** Text on danger-subtle (an error toast): very light red. */
   'on-danger-subtle': 'red-50',
+  /** A card that warns (Delete account's timeline): a faint red wash and a dim red edge over the dark screen. */
+  'danger-card': { color: 'red-950', alpha: 0.35 },
+  'danger-card-border': { color: 'red-500', alpha: 0.35 },
   /**
    * Value colors: each kind of value has one color everywhere it shows (readouts, cards, forms, the map), so it can be
    * told apart at a glance. Grids are `friendly` for you and friendly units, `text` otherwise. See AGENTS.md, Value colors.

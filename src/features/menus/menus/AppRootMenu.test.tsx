@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { renderWithProviders } from '@/test-utils/render';
@@ -16,8 +17,18 @@ beforeEach(() => {
   jest.clearAllMocks();
   useMenu.setState(INITIAL_MENU);
   useInteraction.setState(INITIAL_INTERACTION);
+  useAccount.setState(DEFAULT_ACCOUNT);
   useMenu.getState().openMenu('app.root', {});
 });
+
+const SIGNED_IN = {
+  id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+  email: 'viper1@ridgeline.team',
+  email_confirmed: true,
+  public_id: 'VPR123',
+  date_joined: '2026-11-19T00:00:00Z',
+};
+const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
 
 describe('AppRootMenu', () => {
   it('switches mission by going back to the list, leaving the menu open for the picture', async () => {
@@ -53,7 +64,7 @@ describe('AppRootMenu', () => {
   it('opens Settings in place of the menu (its Close closes it)', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-    expect(rows.filter((l) => ['Switch mission', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Settings', 'About']);
+    expect(rows.filter((l) => ['Switch mission', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Account', 'Settings', 'About']);
     await fireEvent.press(screen.getByText('Settings'));
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['settings']);
   });
@@ -78,5 +89,69 @@ describe('AppRootMenu', () => {
     expect(screen.getByText('RTAP')).toBeTruthy();
     expect(screen.getByText('Grid format, units, display')).toBeTruthy();
     expect(screen.getByText(/^Toolbar guide/)).toBeTruthy();
+  });
+
+  describe('Account', () => {
+    it('signed out, says so and opens Sign in over the menu', async () => {
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      expect(screen.getByText('Sign in or create an account')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/account/sign-in?from=menu');
+      // Sign in's back returns to the menu; signing in closes it.
+      expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
+    });
+
+    it('signed in, shows the email and opens Account', async () => {
+      useAccount.setState({ user: SIGNED_IN });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/account');
+    });
+
+    it('opening it answers the accounts note', async () => {
+      useAccount.setState({ accountsNote: 'show' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+      expect(useAccount.getState().accountsNote).toBe('done');
+    });
+  });
+
+  describe('the accounts note', () => {
+    it('shows above the links while it is to be shown', async () => {
+      useAccount.setState({ accountsNote: 'show' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      expect(screen.getByText(NOTE)).toBeTruthy();
+      const order = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
+      expect(order.indexOf('Sign in')).toBeLessThan(order.indexOf('Account'));
+    });
+
+    it('tapping it opens Sign in and answers it', async () => {
+      useAccount.setState({ accountsNote: 'show' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/account/sign-in?from=menu');
+      expect(useAccount.getState().accountsNote).toBe('done');
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
+
+    it('its close answers it without opening anything', async () => {
+      useAccount.setState({ accountsNote: 'show' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Dismiss the accounts note' }));
+      expect(useAccount.getState().accountsNote).toBe('done');
+      expect(screen.queryByText(NOTE)).toBeNull();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+    });
+
+    it('answered (or never shown), it is not there', async () => {
+      useAccount.setState({ accountsNote: 'done' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      expect(screen.queryByText(NOTE)).toBeNull();
+      await screen.unmount();
+      useAccount.setState({ accountsNote: 'unset' });
+      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+      expect(screen.queryByText(NOTE)).toBeNull();
+    });
   });
 });

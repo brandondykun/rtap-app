@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KeyboardBar } from '@/components/menu/KeyboardBar';
 import type { PanelFrame } from '@/components/menu/panel-geometry';
 import { Toast } from '@/components/ui/Toast';
+import { useSessionEndedNotice } from '@/features/account/session-ended';
 import { notifyPlaced, notifySelected } from '@/features/feedback/feedback';
 import { ManualLocationEntry } from '@/features/location/ManualLocationEntry';
 import { toggleAveraging } from '@/features/location/average-actions';
@@ -29,6 +30,7 @@ import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import type { LatLon } from '@/lib/geo/types';
 import { reportSuspect } from '@/lib/monitoring/sentry';
+import { useAccount } from '@/stores/account';
 import { useDraft } from '@/stores/draft';
 import { useGpsAverage } from '@/stores/gps-average';
 import { useInteraction } from '@/stores/interaction';
@@ -103,6 +105,10 @@ export function MissionMap({ missionId, savedCamera }: { missionId: string; save
   const landscape = isLandscape(width, height);
   const toolbar = useToolbarHeight();
   const labelsOn = useSettings((s) => s.showMapLabels);
+  // The one-time accounts note dots the Menu button until it is answered.
+  const menuDot = useAccount((s) => s.accountsNote === 'show');
+  // The map is where toasts show: a session the server ended is told here, once.
+  useSessionEndedNotice();
   const threeDOn = useSettings((s) => s.terrain3d);
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<Camera>(null);
@@ -616,6 +622,7 @@ export function MissionMap({ missionId, savedCamera }: { missionId: string; save
         onAverage={toggleAveraging}
         onLayers={toggleLayers}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
+        menuDot={menuDot}
         labelsOn={labelsOn}
         onLabels={() => useSettings.getState().toggleMapLabels()}
         threeDOn={threeDOn}

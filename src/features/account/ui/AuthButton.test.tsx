@@ -16,6 +16,17 @@ describe('AuthButton', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('a danger button is red, its title in capitals, and presses', async () => {
+    const onPress = jest.fn();
+    await renderWithProviders(<AuthButton title="Delete account" onPress={onPress} variant="danger" icon="trash-can-outline" />);
+    const button = screen.getByRole('button', { name: 'Delete account' });
+    expect(button.props.className).toContain('bg-danger');
+    expect(button.props.className).toContain('active:opacity-60');
+    expect(screen.getByText('DELETE ACCOUNT')).toBeTruthy();
+    await fireEvent.press(button);
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   it('a disabled button is dimmed and does not press', async () => {
     const onPress = jest.fn();
     await renderWithProviders(<AuthButton title="Verify" onPress={onPress} variant="primary" disabled />);

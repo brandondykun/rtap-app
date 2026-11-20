@@ -5,7 +5,9 @@ import { Pressable, Text, View } from 'react-native';
 
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { AccountsNoteCard } from '@/features/account/AccountsNoteCard';
 import { CurrentMissionCard } from '@/features/missions/list/CurrentMissionCard';
+import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -51,13 +53,23 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
     else router.replace('/');
   };
   const version = Constants.expoConfig?.version;
+  const email = useAccount((s) => s.user?.email ?? null);
+  // Sign in and Account open over the menu, so back returns to it; signing in closes it.
+  const signIn = () => router.push('/account/sign-in?from=menu');
+  const openAccount = () => {
+    useAccount.getState().answerAccountsNote();
+    if (email === null) signIn();
+    else router.push('/account');
+  };
   return (
     // A little room between the pinned header and the first row.
     <View className="gap-4 px-4 pt-3">
       <MenuHeader title="Menu" leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: close }} badge="RTAP" />
+      <AccountsNoteCard onSignIn={signIn} />
       <CurrentMissionCard missionId={missionId} onSwitch={switchMission} />
       <LinkGroup
         links={[
+          { icon: 'account-circle-outline', title: 'Account', subtitle: email ?? 'Sign in or create an account', onPress: openAccount },
           { icon: 'cog-outline', title: 'Settings', subtitle: 'Grid format, units, display', onPress: () => openMenu('settings', {}) },
           {
             icon: 'information-outline',

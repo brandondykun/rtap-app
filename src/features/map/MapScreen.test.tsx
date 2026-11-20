@@ -9,6 +9,7 @@ import { hiddenFilter } from '@/features/map-items/selectors';
 import { createMission } from '@/features/missions/commands';
 import { getMissionCamera } from '@/features/missions/repository';
 import { elevationAt } from '@/features/map/terrain/elevation';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_GPS_AVERAGE, useGpsAverage } from '@/stores/gps-average';
 import { useToast } from '@/stores/toast';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
@@ -58,9 +59,34 @@ beforeEach(() => {
   useMyLocation.setState(DEFAULT_MY_LOCATION);
   useGpsAverage.setState(INITIAL_GPS_AVERAGE);
   useToast.setState({ toast: null });
+  useAccount.setState(DEFAULT_ACCOUNT);
 });
 
 describe('MapScreen', () => {
+  it('dots the Menu button while the accounts note is to be shown, and not once it is answered', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    useAccount.setState({ accountsNote: 'show' });
+    await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    expect(await screen.findByTestId('menu-dot')).toBeTruthy();
+    await act(async () => useAccount.getState().answerAccountsNote());
+    expect(screen.queryByTestId('menu-dot')).toBeNull();
+  });
+
+  it('tells, once, that the sign-in ended, then clears the notice', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    useAccount.setState({ sessionEndedNotice: true });
+    await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Your sign-in ended. Sign in again to use your account.' }));
+    expect(useAccount.getState().sessionEndedNotice).toBe(false);
+    const first = useToast.getState().toast?.id;
+    await act(async () => useAccount.setState({ user: null }));
+    expect(useToast.getState().toast?.id).toBe(first);
+  });
+
   it('answers ground elevation lookups from the map view', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'Op Iron' });

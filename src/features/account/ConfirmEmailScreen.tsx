@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
@@ -65,8 +65,8 @@ export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
     }
     useMenu.getState().closeMenu();
     router.dismiss(screens);
-    // Opened from Create account, Account is not under it yet. (Its route lands with the Account screen.)
-    if (screens > 1) router.push('/account' as Href);
+    // Opened from Create account, Account is not under it yet.
+    if (screens > 1) router.push('/account');
   };
 
   // Android's back button leaves the same way the arrow does (the edge swipe is off for this screen).
