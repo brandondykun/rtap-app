@@ -46,8 +46,8 @@ function useLegalDates(): { terms: string | null; privacy: string | null } {
 }
 
 /**
- * Create account: email, password with the strength meter, confirm password (with a match tick), the Terms and Privacy
- * Policy checkbox, CREATE ACCOUNT. The account signs in unconfirmed and goes on to Confirm email. An account scheduled
+ * Create account: email, password with the strength meter (its eye shows what was typed; there is no confirm field: a
+ * second password field makes iOS reload the keyboard), the Terms and Privacy Policy checkbox, CREATE ACCOUNT. The account signs in unconfirmed and goes on to Confirm email. An account scheduled
  * for deletion opens Restore, which asks for that account's password. The phone's callsign, if any, goes with it.
  * Opened from Sign in, which stays under it: its "Sign in" link goes back to it.
  */
@@ -57,10 +57,8 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const landscape = useAuthLandscape();
   const legal = useLegalDates();
   const passwordRef = useRef<TextInput>(null);
-  const confirmRef = useRef<TextInput>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirm, setConfirm] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   /** The last password the server refused: it stays unrated and can't be sent again until it is changed. */
@@ -70,13 +68,11 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
 
   const address = email.trim();
   const strength = passwordStrength(password, address);
-  const matches = confirm.length > 0 && confirm === password;
-  const mismatch = confirm.length > 0 && confirm.length >= password.length && !matches;
   // A password the server refused shows no rating ("Good" beside its refusal), even while a retry is out; a different
   // password brings it back.
   const refused = password === refusedPassword;
   const rated = password.length > 0 && !refused;
-  const ready = looksLikeEmail(address) && strength.allowed && !refused && matches && agreed;
+  const ready = looksLikeEmail(address) && strength.allowed && !refused && agreed;
 
   const showFailure = (f: ApiFailure) => {
     if (f.kind === 'api' && (f.code === 'email_taken' || f.fields.email || f.fields.password)) {
@@ -172,9 +168,8 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           autoComplete="new-password"
           autoCapitalize="none"
           autoCorrect={false}
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => confirmRef.current?.focus()}
+          returnKeyType="go"
+          onSubmitEditing={() => void submit()}
         />
         {rated ? (
           landscape ? (
@@ -184,32 +179,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           )
         ) : null}
       </View>
-      <View className="gap-2">
-        <AuthField
-          ref={confirmRef}
-          label="Confirm password"
-          value={confirm}
-          onChangeText={setConfirm}
-          error={mismatch ? "Passwords don't match." : null}
-          secure
-          trailing={
-            matches ? (
-              <View className="flex-row items-center gap-2">
-                <Icon name="check" size={22} color={colors.success} />
-                {landscape ? <Text className="font-mono text-base text-success">Match</Text> : null}
-              </View>
-            ) : undefined
-          }
-          {...NO_IOS_PASSWORD_AUTOFILL}
-          autoComplete="new-password"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="go"
-          onSubmitEditing={() => void submit()}
-        />
-        {matches && !landscape ? <Text className="font-mono text-base text-success">Passwords match</Text> : null}
-      </View>
-      {/* Room above and below so the agreement stands apart from the passwords and the button; the box centres on
+      {/* Room above and below so the agreement stands apart from the password and the button; the box centres on
           the text (a single line in portrait). */}
       <View className="flex-row items-center gap-3 py-3">
         <Pressable

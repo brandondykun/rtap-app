@@ -71,14 +71,12 @@ afterEach(() => jest.restoreAllMocks());
 
 const email = () => screen.getByLabelText('Email');
 const password = () => screen.getByLabelText('Password');
-const confirm = () => screen.getByLabelText('Confirm password');
 const agree = () => screen.getByRole('checkbox');
 const create = () => screen.getByRole('button', { name: 'Create account' });
 
-async function fillIn({ e = 'viper1@ridgeline.team', p = PASSWORD, c = PASSWORD, terms = true } = {}) {
+async function fillIn({ e = 'viper1@ridgeline.team', p = PASSWORD, terms = true } = {}) {
   await fireEvent.changeText(email(), e);
   await fireEvent.changeText(password(), p);
-  await fireEvent.changeText(confirm(), c);
   if (terms) await fireEvent.press(agree());
 }
 
@@ -91,19 +89,20 @@ describe('RegisterScreen', () => {
     expect(screen.getByRole('header', { name: 'Create account' })).toBeTruthy();
     expect(screen.getByText('Set up your account and get on the map.')).toBeTruthy();
     expect(screen.getByText('EMAIL')).toBeTruthy();
-    expect(screen.getByText('CONFIRM PASSWORD')).toBeTruthy();
+    expect(screen.getByText('PASSWORD')).toBeTruthy();
+    expect(screen.queryByText('CONFIRM PASSWORD')).toBeNull();
     expect(screen.getByRole('link', { name: 'Terms' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeTruthy();
     expect(screen.getByText('Already have an account?', { exact: false })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('lets the phone fill emails; keeps iOS password AutoFill off its two password fields (Android still sees new passwords)', async () => {
+  it('lets the phone fill emails; one password field, kept off iOS password AutoFill (Android still sees a new password)', async () => {
     serve(() => json(201, AUTH));
     await renderWithProviders(<RegisterScreen from="welcome" />);
     expect(email().props).toMatchObject({ textContentType: 'emailAddress', autoComplete: 'email', keyboardType: 'email-address', autoCapitalize: 'none' });
     expect(password().props).toMatchObject({ textContentType: 'oneTimeCode', autoComplete: 'new-password', secureTextEntry: true });
-    expect(confirm().props).toMatchObject({ textContentType: 'oneTimeCode', autoComplete: 'new-password', secureTextEntry: true });
+    expect(screen.queryByLabelText('Confirm password')).toBeNull();
   });
 
   it('in landscape: Sign in link on the left, the meter inside the password field with its reason under it', async () => {
@@ -115,10 +114,6 @@ describe('RegisterScreen', () => {
     await fireEvent.changeText(password(), 'short');
     expect(screen.getByTestId('strength-meter')).toBeTruthy();
     expect(screen.getByText('At least 8 characters.')).toBeTruthy();
-    await fireEvent.changeText(email(), 'viper1@ridgeline.team');
-    await fireEvent.changeText(password(), PASSWORD);
-    await fireEvent.changeText(confirm(), PASSWORD);
-    expect(screen.getByText('Match')).toBeTruthy();
   });
 
   it('shows the meter under the password in portrait', async () => {
@@ -129,40 +124,25 @@ describe('RegisterScreen', () => {
     expect(screen.getByText(passwordStrength(PASSWORD, '').label)).toBeTruthy();
   });
 
-  it('CREATE ACCOUNT stays off until the email, a password the server accepts, a matching confirmation and the terms are all there', async () => {
+  it('CREATE ACCOUNT stays off until the email, a password the server accepts and the terms are all there', async () => {
     serve(() => json(201, AUTH));
     await renderWithProviders(<RegisterScreen from="welcome" />);
     const on = () => create().props.accessibilityState.disabled === false;
     expect(on()).toBe(false);
     await fireEvent.changeText(email(), 'not an email');
     await fireEvent.changeText(password(), PASSWORD);
-    await fireEvent.changeText(confirm(), PASSWORD);
     await fireEvent.press(agree());
     expect(on()).toBe(false); // the email is not one
     await fireEvent.changeText(email(), 'viper1@ridgeline.team');
     expect(on()).toBe(true);
     await fireEvent.changeText(password(), 'short');
-    await fireEvent.changeText(confirm(), 'short');
     expect(on()).toBe(false); // not allowed
     await fireEvent.changeText(password(), PASSWORD);
-    await fireEvent.changeText(confirm(), PASSWORD + 'x');
-    expect(on()).toBe(false); // does not match
-    await fireEvent.changeText(confirm(), PASSWORD);
     expect(on()).toBe(true);
     await fireEvent.press(agree());
     expect(on()).toBe(false); // terms unticked
     await fireEvent.press(create());
     expect(registerCalls()).toHaveLength(0);
-  });
-
-  it('says "Passwords match" in green once the confirmation matches', async () => {
-    serve(() => json(201, AUTH));
-    await renderWithProviders(<RegisterScreen from="welcome" />);
-    await fireEvent.changeText(password(), PASSWORD);
-    await fireEvent.changeText(confirm(), 'plum');
-    expect(screen.queryByText('Passwords match')).toBeNull();
-    await fireEvent.changeText(confirm(), PASSWORD);
-    expect(screen.getByText('Passwords match').props.className).toContain('text-success');
   });
 
   it('registers with the terms accepted and the phone\'s callsign, signs in unconfirmed and opens Confirm email', async () => {
@@ -281,7 +261,6 @@ describe('RegisterScreen', () => {
     expect(screen.queryByTestId('strength-meter')).toBeNull();
     expect(create().props.accessibilityState?.disabled).toBe(true);
     await fireEvent.changeText(password(), PASSWORD + '1');
-    await fireEvent.changeText(confirm(), PASSWORD + '1');
     expect(screen.getByTestId('strength-meter')).toBeTruthy();
     expect(create().props.accessibilityState?.disabled).toBe(false);
   });
