@@ -1,6 +1,6 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
 import { useMemo, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,11 @@ type Props = {
    * there, so the warning stands alone.
    */
   tone?: 'default' | 'warning';
+  /**
+   * Landscape: false leaves out the RTAP mark, so the aside has the left half (Account's callsign card), and shows the
+   * eyebrow over the title instead, as a warning does.
+   */
+  mark?: boolean;
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -55,7 +60,7 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'default', children, footer }: Props) {
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'default', mark = true, children, footer }: Props) {
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
   const eyebrowText = (
@@ -66,12 +71,17 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
 
   if (landscape) {
+    // Without the mark (whose own eyebrow heads it), the screen's eyebrow heads the title.
+    const showMark = mark && !warning;
     const leftWidth = Math.round(width * 0.49);
     return (
       <View testID="auth-landscape" className="flex-1 flex-row bg-surface-sunken">
         <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
           <Backdrop width={leftWidth} height={height} />
-          <ScrollView
+          {/* Keyboard-aware too: an aside can hold a field (Account's callsign card). */}
+          <KeyboardAwareScrollView
+            bottomOffset={bottomOffset}
+            keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               flexGrow: 1,
               paddingTop: insets.top + 20,
@@ -82,14 +92,16 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}>
             {onBack ? <BackButton onPress={onBack} /> : null}
-            {warning ? <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View> : null}
-            <Text accessibilityRole="header" className={`${warning ? 'mt-2' : 'mt-6'} font-mono-bold text-[32px] leading-[40px] text-text`}>
+            {showMark ? null : <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
+            <Text accessibilityRole="header" className={`${showMark ? 'mt-6' : 'mt-2'} font-mono-bold text-[32px] leading-[40px] text-text`}>
               {title}
             </Text>
-            <View className="mt-3 gap-3">{aside ?? <Subtitle>{subtitle}</Subtitle>}</View>
+            <View testID="auth-aside" className="mt-3 gap-3">
+              {aside ?? <Subtitle>{subtitle}</Subtitle>}
+            </View>
             <View className="min-h-6 flex-1" />
-            {warning ? null : <Mark />}
-          </ScrollView>
+            {showMark ? <Mark /> : null}
+          </KeyboardAwareScrollView>
         </View>
         <KeyboardAwareScrollView
           testID="auth-scroll"

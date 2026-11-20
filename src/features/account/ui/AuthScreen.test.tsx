@@ -91,6 +91,18 @@ describe('AuthScreen', () => {
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
   });
 
+  it('in landscape with mark={false}: the eyebrow over the title and the aside alone on the left, no mark', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(
+      <AuthScreen eyebrow="Signed in" title="Account" aside={<Text>The card</Text>} mark={false} onBack={() => {}}>
+        <Text>The form</Text>
+      </AuthScreen>,
+    );
+    expect(screen.getByText('◆ SIGNED IN').props.className).toContain('text-accent');
+    expect(screen.getByTestId('auth-aside')).toHaveTextContent('The card');
+    expect(screen.queryByTestId('auth-mark')).toBeNull();
+  });
+
   it('draws the contours and grid behind', async () => {
     await renderWithProviders(<SignIn />);
     expect(screen.getByTestId('auth-contours')).toBeTruthy();

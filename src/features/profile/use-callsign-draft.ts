@@ -5,8 +5,9 @@ import { useProfile } from '@/stores/profile';
 /**
  * A callsign field's editing rules, shared by Settings and Account: the text shows the stored callsign, follows a save
  * made elsewhere unless an edit is under way, and `commit` (end of editing) saves through `save`, which normalizes it
- * and returns false (changing nothing) when it breaks the rule. Text typed but never committed is still saved when the
- * field goes away (a menu closed or a screen left with the keyboard up).
+ * and returns false (changing nothing) when it breaks the rule; `commit` returns whether the text now stored is the one
+ * shown. `cancel` drops the edit and shows the stored callsign again. Text typed but never committed is still saved when
+ * the field goes away (a menu closed or a screen left with the keyboard up).
  */
 export function useCallsignDraft(save: (raw: string) => boolean) {
   const stored = useProfile((s) => s.callsign);
@@ -37,13 +38,20 @@ export function useCallsignDraft(save: (raw: string) => boolean) {
     pending.current = next;
   };
 
-  const commit = () => {
-    if (pending.current === null) return;
+  const commit = (): boolean => {
+    if (pending.current === null) return !invalid;
     pending.current = null;
     const saved = saveRef.current(text);
     setInvalid(!saved);
     if (saved) setText(useProfile.getState().callsign ?? '');
+    return saved;
   };
 
-  return { text, invalid, change, commit };
+  const cancel = () => {
+    pending.current = null;
+    setInvalid(false);
+    setText(useProfile.getState().callsign ?? '');
+  };
+
+  return { text, invalid, change, commit, cancel };
 }

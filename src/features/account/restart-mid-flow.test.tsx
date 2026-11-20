@@ -80,7 +80,7 @@ describe('restarting part way through creating an account', () => {
 
     await renderWithProviders(<AccountScreen />);
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Confirm your email' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm email' })).toBeTruthy();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
   });
 });
