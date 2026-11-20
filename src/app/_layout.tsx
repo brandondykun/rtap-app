@@ -1,10 +1,10 @@
 import '../global.css';
 
 import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, useFonts } from '@expo-google-fonts/jetbrains-mono';
-import { Stack } from 'expo-router';
+import { DarkTheme, ThemeProvider as NavigationThemeProvider, Stack, type Theme as NavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
@@ -36,17 +36,25 @@ function ThemedStack() {
         }
       : null),
   } as const;
+  // The navigation library's own theme. Without it the native stack's container (the view behind the screens) is its
+  // light default, near-white, and shows at the rounded corners iOS gives a screen while it slides in or out.
+  const navigationTheme = useMemo<NavigationTheme>(
+    () => ({ ...DarkTheme, colors: { ...DarkTheme.colors, background: colors.surface, card: colors.surface } }),
+    [colors.surface],
+  );
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
-      {/* First launch: it fades in and out, with nothing to swipe back to. */}
-      <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
-      <Stack.Screen name="missions/new" options={missionSheet} />
-      <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
-      {/* Room to explain: a full sheet, the same in portrait and landscape. */}
-      <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
-      {/* Edge swipes belong to the map, never to navigation. */}
-      <Stack.Screen name="missions/[missionId]" options={{ gestureEnabled: false }} />
-    </Stack>
+    <NavigationThemeProvider value={navigationTheme}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.surface } }}>
+        {/* First launch: it fades in and out, with nothing to swipe back to. */}
+        <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
+        <Stack.Screen name="missions/new" options={missionSheet} />
+        <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
+        {/* Room to explain: a full sheet, the same in portrait and landscape. */}
+        <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
+        {/* Edge swipes belong to the map, never to navigation. */}
+        <Stack.Screen name="missions/[missionId]" options={{ gestureEnabled: false }} />
+      </Stack>
+    </NavigationThemeProvider>
   );
 }
 
