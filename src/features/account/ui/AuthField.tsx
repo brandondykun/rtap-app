@@ -5,13 +5,6 @@ import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/**
- * The props for a field that takes a new password. iOS gets the `password` content type, not `newPassword`: with no
- * associated domain iOS can't offer a strong password anyway, and its new-password handling redraws the password fields
- * and reloads the keyboard as focus moves and on the first keystroke. Android's autofill still sees a new password.
- */
-export const NEW_PASSWORD_FIELD = { textContentType: 'password', autoComplete: 'new-password' } as const;
-
 type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'secureTextEntry'> & {
   /** Named above the field in tracked capitals; also the field's accessibility label. */
   label: string;

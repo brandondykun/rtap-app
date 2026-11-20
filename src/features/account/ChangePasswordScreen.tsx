@@ -9,7 +9,7 @@ import { useAccount } from '@/stores/account';
 import { passwordStrength } from './password/strength';
 import { request } from './request';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField, NEW_PASSWORD_FIELD } from './ui/AuthField';
+import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
@@ -114,7 +114,8 @@ export function ChangePasswordScreen() {
               error={fieldErrors.next}
               secure
               trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
-              {...NEW_PASSWORD_FIELD}
+              textContentType="newPassword"
+              autoComplete="new-password"
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="go"

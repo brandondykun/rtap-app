@@ -66,7 +66,7 @@ describe('ChangePasswordScreen', () => {
     expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
     expect(current().props.textContentType).toBe('password');
     expect(current().props.autoComplete).toBe('current-password');
-    expect(next().props).toMatchObject({ textContentType: 'password', autoComplete: 'new-password' });
+    expect(next().props.textContentType).toBe('newPassword');
     expect(next().props.autoComplete).toBe('new-password');
     expect(disabled(update())).toBe(true);
     await fireEvent.changeText(next(), GOOD);
