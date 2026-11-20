@@ -36,7 +36,9 @@ type Props = {
 /** The design's sides: the page in portrait; in landscape, the left half's and the form's. */
 const PORTRAIT_SIDE = 16;
 const LANDSCAPE_SIDE = 56;
-const FORM_SIDE = 40;
+/** Landscape form: room beside the divider, and beyond the safe area at the outer edge (at least FORM_SIDE in all). */
+const FORM_SIDE = 24;
+const FORM_EDGE_BEYOND_SAFE_AREA = 16;
 /** The primary button's height at standard text size: the keyboard keeps this much more clear below a focused field. */
 const BUTTON_HEIGHT = 56;
 const BUTTON_GAP = 32;
@@ -99,7 +101,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
             paddingLeft: FORM_SIDE,
-            paddingRight: Math.max(48, insets.right + 24),
+            paddingRight: Math.max(FORM_SIDE, insets.right + FORM_EDGE_BEYOND_SAFE_AREA),
           }}
           showsVerticalScrollIndicator={false}>
           <View testID="auth-form" className="gap-5">
