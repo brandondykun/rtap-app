@@ -12,7 +12,13 @@ import { reconcileCallsign } from './callsign-sync';
 import { ConfirmEmailScreen } from './ConfirmEmailScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter, get router() { return mockRouter; } }));
+const mockFocus = { focused: true };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  get router() { return mockRouter; },
+  // Runs the effect while the screen is "focused", like the real one.
+  useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(() => (mockFocus.focused ? effect() : undefined), [effect]),
+}));
 jest.mock('./callsign-sync', () => ({ reconcileCallsign: jest.fn(async () => {}), saveCallsign: jest.fn() }));
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -50,6 +56,7 @@ beforeEach(async () => {
   for (const fn of Object.values(mockRouter)) fn.mockClear();
   jest.mocked(reconcileCallsign).mockClear();
   Object.assign(mockDims, { width: 390, height: 844 });
+  mockFocus.focused = true;
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -254,5 +261,12 @@ describe('ConfirmEmailScreen', () => {
     expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
     expect(mockRouter.push).toHaveBeenCalledWith('/account');
     expect(useMenu.getState().stack).toEqual([]);
+  });
+
+  it('when Confirm is not focused, Android\'s back is not handled by it', async () => {
+    mockFocus.focused = false;
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+    await renderWithProviders(<ConfirmEmailScreen from="menu" screens={2} />);
+    expect(add.mock.calls.filter(([name]) => name === 'hardwareBackPress')).toHaveLength(0);
   });
 });

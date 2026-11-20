@@ -1,5 +1,5 @@
-import { useRouter, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { api } from '@/lib/api/client';
@@ -74,13 +74,16 @@ export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
   useEffect(() => {
     leaveRef.current = leave;
   });
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      leaveRef.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
+  // Only while this screen is focused: a screen opened above it keeps Android's back for itself.
+  useFocusEffect(
+    useCallback(() => {
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        leaveRef.current();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
 
   const clearErrors = () => {
     setCodeError(null);
