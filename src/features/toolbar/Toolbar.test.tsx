@@ -20,6 +20,16 @@ function style() {
 beforeEach(() => useSettings.setState(DEFAULT_SETTINGS));
 
 describe('Toolbar', () => {
+  it('marks the Menu button with a dot only when asked (the one-time accounts note)', async () => {
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onMenu={() => {}} menuDot />);
+    expect(screen.getByTestId('menu-dot')).toBeTruthy();
+    expect(screen.getByLabelText('Menu, new')).toBeTruthy();
+    await screen.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onMenu={() => {}} />);
+    expect(screen.queryByTestId('menu-dot')).toBeNull();
+    expect(screen.getByLabelText('Menu')).toBeTruthy();
+  });
+
   it('shows the tool labels, or only icons when toolbar text is off (labels stay for accessibility)', async () => {
     const onUnit = jest.fn();
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onUnit={onUnit} />);

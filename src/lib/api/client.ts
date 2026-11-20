@@ -1,0 +1,149 @@
+import createClient from 'openapi-fetch';
+
+import { getApiUrl } from './config';
+import { OfflineError, UnavailableError } from './errors';
+import type { paths } from './schema';
+import { clearTokens, loadTokens, saveTokens, type TokenPair } from './tokens';
+
+/** How the shared refresh ended: a new pair saved, the session over (401), or the server not reached. */
+export type RefreshResult = 'ok' | 'ended' | 'offline';
+
+/** Refresh this long before the access token expires, so it doesn't expire on the way to the server. */
+const EXPIRY_MARGIN_MS = 30_000;
+const REFRESH_PATH = '/api/v1/auth/refresh/';
+// openapi-fetch needs an absolute base to build each Request. Without an API URL no request is sent (see authFetch).
+const BASE_URL = getApiUrl() ?? 'http://accounts-unavailable.invalid';
+
+let sessionEndedHandler: (() => void) | null = null;
+
+/**
+ * Registers what happens when the server ends the session (a 401 from refresh). The account store registers its
+ * `sessionEnded`; src/lib can't import stores. The client has already cleared the tokens by then.
+ */
+export function onSessionEnded(handler: (() => void) | null): void {
+  sessionEndedHandler = handler;
+}
+
+let requestSucceededHandler: (() => void) | null = null;
+
+/**
+ * Registers what happens after a signed-in request got a successful answer (proof the server is reachable). The
+ * account feature registers its callsign flush; src/lib can't import it. The handler must not loop through the client.
+ */
+export function onRequestSucceeded(handler: (() => void) | null): void {
+  requestSucceededHandler = handler;
+}
+
+const isExpiring = (tokens: TokenPair) => Date.parse(tokens.access_expires_at) - EXPIRY_MARGIN_MS <= Date.now();
+
+/** Refresh goes around the auth middleware: no bearer header, no refresh of its own. */
+const plain = createClient<paths>({ baseUrl: BASE_URL, fetch: (request) => globalThis.fetch(request) });
+
+let inflight: Promise<RefreshResult> | null = null;
+/** Bumped whenever the tokens are forgotten, so a refresh that was already out never saves its pair afterwards. */
+let epoch = 0;
+
+/**
+ * Forgets the session on this phone: clears the tokens, and makes any refresh still out discard its answer. Use this,
+ * not `clearTokens`, everywhere outside the client.
+ */
+export async function forgetTokens(): Promise<void> {
+  epoch += 1;
+  await clearTokens();
+}
+
+/**
+ * Tells the server to end the session, best-effort and without waiting on anything: the given access token is sent
+ * as is, never refreshed, and every failure (offline, hanging, expired token) is ignored. An unended session still
+ * ends on the server when its refresh token expires.
+ */
+export function logout(access: string): void {
+  if (!getApiUrl()) return;
+  void plain.POST('/api/v1/auth/logout/', { headers: { Authorization: `Bearer ${access}` } }).catch(() => {});
+}
+
+async function runRefresh(): Promise<RefreshResult> {
+  if (!getApiUrl()) return 'offline';
+  const startEpoch = epoch;
+  const sent = await loadTokens();
+  if (!sent) return 'ended';
+  // A network failure means the answer was lost on the way or never sent. The old refresh token is kept: the server
+  // accepts a retry of it for a grace period even if it did rotate.
+  const result = await plain.POST(REFRESH_PATH, { body: { refresh: sent.refresh } }).catch(() => null);
+  if (!result) return 'offline';
+  // Signed out (or in as someone else) while the refresh was out: never overwrite or end that newer state.
+  const current = await loadTokens();
+  // Checked last, right before acting: nothing may be saved or ended once the tokens were forgotten.
+  if (epoch !== startEpoch) return 'ended';
+  if (current?.refresh !== sent.refresh) return current ? 'ok' : 'ended';
+  if (result.response.status === 401) {
+    await forgetTokens().catch(() => {});
+    sessionEndedHandler?.();
+    return 'ended';
+  }
+  // Any other failure (5xx, 429, a proxy page) is the server not answering properly: keep the session.
+  if (!result.data) return 'offline';
+  try {
+    await saveTokens(result.data);
+  } catch {
+    // Not saved: the old refresh token is still stored, and a retry of it within the grace gets a working pair.
+    return 'offline';
+  }
+  return 'ok';
+}
+
+/**
+ * Refreshes the access token, sharing one in-flight refresh between every caller. Only a 401 from the server ends the
+ * session (`'ended'`, after clearing the tokens and calling the session-ended handler); anything else keeps it.
+ */
+export function refreshOnce(): Promise<RefreshResult> {
+  inflight ??= runRefresh().finally(() => {
+    inflight = null;
+  });
+  return inflight;
+}
+
+/** Refreshes unless someone else already replaced the pair this caller saw. */
+async function refreshIfStale(seen: TokenPair): Promise<RefreshResult> {
+  if (inflight) return inflight;
+  const current = await loadTokens();
+  if (!current) return 'ended';
+  if (current.access !== seen.access) return 'ok';
+  return refreshOnce();
+}
+
+function send(request: Request, tokens: TokenPair | null): Promise<Response> {
+  if (tokens) request.headers.set('Authorization', `Bearer ${tokens.access}`);
+  else request.headers.delete('Authorization');
+  return globalThis.fetch(request);
+}
+
+/**
+ * Every API request: adds the bearer token, refreshes first when it has expired (or is about to), and on a 401
+ * refreshes and retries once. Network failures throw (a TypeError from fetch, or OfflineError when the needed
+ * refresh couldn't reach the server); no API URL throws UnavailableError before anything is sent.
+ */
+async function authFetch(request: Request): Promise<Response> {
+  if (!getApiUrl()) throw new UnavailableError();
+  // Kept unsent for the retry: a request's body can only be read once.
+  const retry = request.clone();
+  let tokens = await loadTokens();
+  if (tokens && isExpiring(tokens)) {
+    const refreshed = await refreshIfStale(tokens);
+    if (refreshed === 'offline') throw new OfflineError();
+    tokens = await loadTokens();
+  }
+  const response = await send(request, tokens);
+  if (response.ok && tokens) requestSucceededHandler?.();
+  if (response.status !== 401 || !tokens) return response;
+
+  const refreshed = await refreshIfStale(tokens);
+  if (refreshed === 'offline') throw new OfflineError();
+  if (refreshed === 'ended') return response;
+  const second = await send(retry, await loadTokens());
+  if (second.ok) requestSucceededHandler?.();
+  return second;
+}
+
+/** The typed API client. Every request carries the session's bearer token when there is one. */
+export const api = createClient<paths>({ baseUrl: BASE_URL, fetch: authFetch });

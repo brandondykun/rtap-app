@@ -1,0 +1,138 @@
+import Storage from 'expo-sqlite/kv-store';
+import { create } from 'zustand';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
+
+import { forgetTokens, logout, onSessionEnded } from '@/lib/api/client';
+import type { components } from '@/lib/api/schema';
+import { loadTokens, saveTokens } from '@/lib/api/tokens';
+
+type User = components['schemas']['User'];
+type AuthResponse = components['schemas']['AuthResponse'];
+
+/** A callsign edit not yet on the account, and the account it was made on: it is only ever sent to that one. */
+export type PendingCallsign = { userId: string; value: string };
+
+/**
+ * The account on this phone. The tokens are never here: they live in secure storage only (`@/lib/api/tokens`). No
+ * account change (sign out, session ended, deleted, offline) touches local missions, items or settings.
+ */
+type AccountValues = {
+  /** The signed-in user, null when signed out. */
+  user: User | null;
+  /**
+   * A callsign edit made while signed in that the account hasn't taken yet (offline, or the PATCH still out), sent on
+   * the next success or foreground. It survives a sign-out for the same account's return; another account's sign-in
+   * drops it.
+   */
+  pendingCallsign: PendingCallsign | null;
+  /** The one-time "accounts are here" note: `show` for an install that predates accounts, `done` once answered. */
+  accountsNote: 'unset' | 'show' | 'done';
+  /** The server ended the session; the note shows until dismissed or the next sign-in. */
+  sessionEndedNotice: boolean;
+};
+
+type AccountActions = {
+  /** Saves the tokens (secure storage) and the user after a sign-in, registration or restore. */
+  signedIn: (res: AuthResponse) => Promise<void>;
+  setUser: (user: User) => void;
+  /** Clears the tokens and user at once, then tells the server best-effort without waiting for it. */
+  signOut: () => Promise<void>;
+  /** The server ended the session: clear the tokens and user, and tell the user if they were signed in. */
+  sessionEnded: () => void;
+  dismissSessionEnded: () => void;
+  setPendingCallsign: (pending: PendingCallsign | null) => void;
+  /** Decides the accounts note once: shown to an existing install (landing seen), not to a new one. */
+  initAccountsNote: (landingSeen: boolean) => void;
+  answerAccountsNote: () => void;
+  /** Clears tokens left without a signed-in user (the iOS keychain outlives a reinstall). Call once at start. */
+  forgetOrphanTokens: () => Promise<void>;
+};
+
+export type AccountState = AccountValues & AccountActions;
+
+export const DEFAULT_ACCOUNT: AccountValues = { user: null, pendingCallsign: null, accountsNote: 'unset', sessionEndedNotice: false };
+
+export const isSignedIn = (state: Pick<AccountValues, 'user'>) => state.user !== null;
+
+const syncStorage: StateStorage = {
+  getItem: (key) => Storage.getItemSync(key),
+  setItem: (key, value) => Storage.setItemSync(key, value),
+  removeItem: (key) => void Storage.removeItemSync(key),
+};
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+const isPending = (v: unknown): v is PendingCallsign => isRecord(v) && typeof v.userId === 'string' && typeof v.value === 'string';
+
+function isUser(v: unknown): v is User {
+  return (
+    isRecord(v) &&
+    typeof v.id === 'string' &&
+    typeof v.email === 'string' &&
+    typeof v.email_confirmed === 'boolean' &&
+    typeof v.public_id === 'string' &&
+    typeof v.date_joined === 'string' &&
+    (v.preferred_callsign === undefined || typeof v.preferred_callsign === 'string')
+  );
+}
+
+/** Validates persisted values field by field; anything invalid keeps the current value. */
+function mergePersisted(persisted: unknown, current: AccountState): AccountState {
+  const p = isRecord(persisted) ? persisted : {};
+  const note = p.accountsNote;
+  return {
+    ...current,
+    user: p.user === null || isUser(p.user) ? (p.user as User | null) : current.user,
+    pendingCallsign: p.pendingCallsign === null || isPending(p.pendingCallsign) ? p.pendingCallsign : current.pendingCallsign,
+    accountsNote: note === 'unset' || note === 'show' || note === 'done' ? note : current.accountsNote,
+    sessionEndedNotice: typeof p.sessionEndedNotice === 'boolean' ? p.sessionEndedNotice : current.sessionEndedNotice,
+  };
+}
+
+/** Never throws: a sign-out or ended session must leave the phone signed out even if secure storage misbehaves. */
+const clearTokensQuietly = () => forgetTokens().catch(() => {});
+
+export const useAccount = create<AccountState>()(
+  persist(
+    (set, get) => ({
+      ...DEFAULT_ACCOUNT,
+      signedIn: async (res) => {
+        await saveTokens(res.tokens);
+        // An edit made on another account is never sent to this one.
+        const pending = get().pendingCallsign;
+        set({ user: res.user, sessionEndedNotice: false, ...(pending && pending.userId !== res.user.id ? { pendingCallsign: null } : null) });
+      },
+      setUser: (user) => set({ user }),
+      signOut: async () => {
+        // Forget the session on the phone first, so a hanging network or a killed app can't undo the sign-out.
+        const tokens = await loadTokens();
+        await clearTokensQuietly();
+        set({ user: null, sessionEndedNotice: false });
+        // Then tell the server, without waiting. If it never hears, the session ends when its refresh token expires.
+        if (tokens) logout(tokens.access);
+      },
+      sessionEnded: () => {
+        void clearTokensQuietly();
+        set({ user: null, sessionEndedNotice: get().user !== null || get().sessionEndedNotice });
+      },
+      dismissSessionEnded: () => set({ sessionEndedNotice: false }),
+      setPendingCallsign: (pendingCallsign) => set({ pendingCallsign }),
+      initAccountsNote: (landingSeen) => {
+        if (get().accountsNote === 'unset') set({ accountsNote: landingSeen ? 'show' : 'done' });
+      },
+      answerAccountsNote: () => set({ accountsNote: 'done' }),
+      forgetOrphanTokens: async () => {
+        if (get().user === null) await clearTokensQuietly();
+      },
+    }),
+    {
+      name: 'account',
+      version: 1,
+      storage: createJSONStorage(() => syncStorage),
+      merge: mergePersisted,
+      partialize: ({ user, pendingCallsign, accountsNote, sessionEndedNotice }) => ({ user, pendingCallsign, accountsNote, sessionEndedNotice }),
+    },
+  ),
+);
+
+onSessionEnded(() => useAccount.getState().sessionEnded());

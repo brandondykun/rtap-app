@@ -60,7 +60,7 @@ type Frame = { x: number; y: number; width: number; height: number };
 /**
  * The first-launch landing screen: RTAP over contours and a numbered grid, a small scene of the map at
  * work (two friendly units, a hostile pinging inside its ring, the measure line between), what the app does, and Get
- * started into the missions. Later it can offer log in and sign up. Portrait stacks it; landscape puts the words and the
+ * started into Sign in (and on to the missions, with or without an account). Portrait stacks it; landscape puts the words and the
  * button left and the scene right. Short screens tighten it (see landingFit), and anything still too tall scrolls.
  */
 export function LandingScreen() {
@@ -76,7 +76,8 @@ export function LandingScreen() {
   const [scrollY, setScrollY] = useState(0);
   const getStarted = () => {
     useProfile.getState().markLandingSeen();
-    router.replace('/');
+    // Sign in takes the welcome's place; its back arrow brings the welcome back.
+    router.replace({ pathname: '/account/sign-in', params: { from: 'welcome' } });
   };
 
   // A little shorter than the wordmark's capitals, and on iOS raised a touch (a twelfth of its height): centered on the

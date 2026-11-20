@@ -18,6 +18,8 @@ type Props = {
   landscape: boolean;
   activeTool: ToolId | null;
   onMenu?: () => void;
+  /** An amber dot on the Menu button: something new in the menu (the one-time accounts note). */
+  menuDot?: boolean;
   onUnit?: () => void;
   onPoint?: () => void;
   onLine?: () => void;
@@ -59,7 +61,7 @@ export function landscapeToolbarWidth({ natural, windowWidth, insetRight, panelI
  * covers it. Tools scroll horizontally in portrait if they overflow. In landscape, while the menu drawer is open, the
  * bar narrows to the space right of it (with the drawer's slide) and its tools scroll there if they no longer fit.
  */
-export function Toolbar({ landscape, activeTool, onMenu, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
+export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const height = useToolbarHeight();
@@ -149,7 +151,7 @@ export function Toolbar({ landscape, activeTool, onMenu, onUnit, onPoint, onLine
       // carries that end's padding), so the shade must follow the curve too.
       className="absolute flex-row items-center overflow-hidden rounded-2xl bg-surface-glass">
       <View testID="toolbar-lead" className="flex-row items-center" onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)}>
-        <BarIcon icon="menu" label="Menu" onPress={onMenu} />
+        <BarIcon icon="menu" label="Menu" onPress={onMenu} dot={menuDot} />
         <Divider flush lit={overflow.hiddenStart} />
       </View>
       <ToolScroller overflow={overflow} onContentWidth={setContentWidth}>
@@ -251,7 +253,8 @@ function ToolScroller({ overflow, onContentWidth, children }: { overflow: Overfl
   );
 }
 
-function BarIcon({ icon, label, onPress }: { icon: IconName; label: string; onPress?: () => void }): ReactNode {
+/** `dot`: an amber dot at the icon's top right, read as "<label>, new". */
+function BarIcon({ icon, label, onPress, dot = false }: { icon: IconName; label: string; onPress?: () => void; dot?: boolean }): ReactNode {
   const { colors } = useTheme();
   // Square, TOOL_INSET from the bar's top and bottom like the tools.
   const size = useToolbarHeight() - 2 * TOOL_INSET;
@@ -259,14 +262,17 @@ function BarIcon({ icon, label, onPress }: { icon: IconName; label: string; onPr
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={dot ? `${label}, new` : label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={6}
       style={{ width: size, height: size }}
       className={`active:opacity-60 items-center justify-center ${disabled ? 'opacity-40' : ''}`}>
-      <Icon name={icon} size={22} color={colors.text} style={glassHalo(colors)} />
+      <View>
+        <Icon name={icon} size={22} color={colors.text} style={glassHalo(colors)} />
+        {dot ? <View testID="menu-dot" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-surface bg-accent" /> : null}
+      </View>
     </Pressable>
   );
 }

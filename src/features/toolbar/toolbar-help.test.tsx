@@ -27,7 +27,7 @@ describe('TOOLBAR_HELP', () => {
       expect(h.help.length).toBeGreaterThan(10);
     }
     expect(TOOLBAR_HELP.find((h) => h.label === 'UNIT')?.help).toBe('Place a unit, then pick its affiliation, type and echelon.');
-    expect(TOOLBAR_HELP.find((h) => h.label === 'Menu')?.help).toBe('Switch missions, change settings or open this page.');
+    expect(TOOLBAR_HELP.find((h) => h.label === 'Menu')?.help).toBe('Switch missions, sign in to your account, change settings or open this page.');
     expect(TOOLBAR_HELP.some((h) => 'accent' in h)).toBe(false);
   });
 });

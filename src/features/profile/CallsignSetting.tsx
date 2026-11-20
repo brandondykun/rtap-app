@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { saveCallsign } from '@/features/account/callsign-sync';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { CALLSIGN_MAX, CALLSIGN_RULE } from '@/lib/identity/callsign';
-import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
+
+import { useCallsignDraft } from './use-callsign-draft';
 
 /**
  * The Settings menu's callsign field: saved when the edit finishes (or the menu closes), shown back as stored. About
@@ -14,37 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
  */
 export function CallsignSetting() {
   const { colors } = useTheme();
-  const stored = useProfile((s) => s.callsign);
-  const [text, setText] = useState(stored ?? '');
-  const [error, setError] = useState(false);
-  // Text typed since the last save; closing the menu with the keyboard up still saves it.
-  const pending = useRef<string | null>(null);
-  // A callsign saved elsewhere (the callsign sheet) shows here, unless an edit is under way.
-  const [shown, setShown] = useState(stored);
-  if (stored !== shown) {
-    setShown(stored);
-    if (pending.current === null) setText(stored ?? '');
-  }
-
-  useEffect(
-    () => () => {
-      if (pending.current !== null) useProfile.getState().setCallsign(pending.current);
-    },
-    [],
-  );
-
-  const change = (next: string) => {
-    setText(next);
-    pending.current = next;
-  };
-
-  const commit = () => {
-    if (pending.current === null) return;
-    pending.current = null;
-    const saved = useProfile.getState().setCallsign(text);
-    setError(!saved);
-    if (saved) setText(useProfile.getState().callsign ?? '');
-  };
+  const { text, invalid: error, change, commit } = useCallsignDraft(saveCallsign);
 
   return (
     <View className="gap-1">

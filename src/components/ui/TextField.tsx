@@ -1,5 +1,5 @@
-import { useRef, useState, type Ref } from 'react';
-import { Platform, Pressable, TextInput, View, type TextInputProps } from 'react-native';
+import { useRef, useState, type ReactNode, type Ref } from 'react';
+import { Platform, Pressable, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { useSettings } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,17 +36,30 @@ type Props = Omit<TextInputProps, 'style'> & {
   clearable?: boolean;
   /** A muted icon inside the field on the left (a search field's magnifier). Single-line only. */
   icon?: IconName;
+  /** Shown inside the field at its right (an eye, a match tick); the text stops short of it. Single-line only. */
+  trailing?: ReactNode;
+  /** The account screens' field: 52 pt tall (taller with larger text), 16 pt text and sides. Single-line only. */
+  large?: boolean;
   ref?: Ref<TextInput>;
 };
+
+/** A large field's least height, and the room around its text as the text grows. */
+const LARGE_HEIGHT = 52;
+const LARGE_FONT = 16;
 
 /**
  * The app's one text input (menus, forms, screens): dark field, amber border while focused, red
  * when invalid, and single-line text vertically centred. Lint rejects a raw <TextInput> elsewhere.
  */
-export function TextField({ invalid = false, mono = false, dense = false, nested = false, clearable = false, icon, ref, onFocus, onBlur, multiline, ...rest }: Props) {
+export function TextField({ invalid = false, mono = false, dense = false, nested = false, clearable = false, icon, trailing, large = false, ref, onFocus, onBlur, multiline, ...rest }: Props) {
   const { colors } = useTheme();
   const suggestions = useSettings((s) => s.keyboardSuggestions);
+  const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
+  // How wide `trailing` is, so the text stops short of it.
+  const [trailingWidth, setTrailingWidth] = useState(0);
+  const showTrailing = trailing != null && !multiline;
+  const isLarge = large && !multiline;
   const inner = useRef<TextInput>(null);
   const border = invalid ? 'border-danger' : focused ? 'border-accent' : 'border-border';
   const showIcon = icon !== undefined && !multiline;
@@ -82,12 +95,17 @@ export function TextField({ invalid = false, mono = false, dense = false, nested
       // A fixed height and no line-height keep single-line text vertically centred on iOS
       // (Tailwind's text-lg adds a 28 pt line-height that pushes TextInput text down). Multiline text and its
       // placeholder start at the top: Android would otherwise centre them vertically.
-      style={{ textAlignVertical: multiline ? 'top' : 'center' }}
-      className={`${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} text-[18px] text-text ${multiline ? 'min-h-24 py-3' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`}
+      // A large field grows with the text size, so large text is never clipped.
+      style={{
+        textAlignVertical: multiline ? 'top' : 'center',
+        ...(isLarge ? { height: Math.max(LARGE_HEIGHT, Math.round(LARGE_FONT * fontScale * 1.4) + 20) } : null),
+        ...(showTrailing ? { paddingRight: trailingWidth + 8 } : null),
+      }}
+      className={`${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${isLarge ? 'px-4' : dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} ${isLarge ? 'text-base' : 'text-[18px]'} text-text ${multiline ? 'min-h-24 py-3' : isLarge ? 'py-0' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`}
       {...withoutNumberPadReturnKey(rest)}
     />
   );
-  if (!clearable && !showIcon) return input;
+  if (!clearable && !showIcon && !showTrailing) return input;
   return (
     <View className="justify-center">
       {input}
@@ -105,6 +123,15 @@ export function TextField({ invalid = false, mono = false, dense = false, nested
           className="active:opacity-60 absolute right-1 h-12 w-10 items-center justify-center">
           <Icon name="close-circle" size={20} color={colors['text-muted']} />
         </Pressable>
+      ) : null}
+      {showTrailing ? (
+        <View
+          testID="text-field-trailing"
+          pointerEvents="box-none"
+          onLayout={(e) => setTrailingWidth(e.nativeEvent.layout.width)}
+          className={`absolute right-0 flex-row items-center gap-3 ${isLarge ? 'pr-4' : 'pr-3'}`}>
+          {trailing}
+        </View>
       ) : null}
     </View>
   );

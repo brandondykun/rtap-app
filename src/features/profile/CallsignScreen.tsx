@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
+import { saveCallsign } from '@/features/account/callsign-sync';
 import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -37,7 +38,7 @@ export function CallsignScreen() {
 
   const save = () => {
     if (!valid) return;
-    useProfile.getState().setCallsign(text);
+    saveCallsign(text);
     router.back();
   };
 

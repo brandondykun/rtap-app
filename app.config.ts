@@ -19,13 +19,37 @@ function variant(): Variant {
 }
 
 export default ({ config }: ConfigContext): ExpoConfig => {
-  const { id, name, scheme } = VARIANTS[variant()];
+  const v = variant();
+  const { id, name, scheme } = VARIANTS[v];
+  // Only the development build talks to a local API over plain http (the Mac's LAN address); preview and
+  // production stay https-only.
+  const dev = v === 'development';
   return {
     ...config,
     name,
     slug: config.slug ?? 'map',
     scheme,
-    ios: { ...config.ios, bundleIdentifier: id },
+    ios: {
+      ...config.ios,
+      bundleIdentifier: id,
+      // Passwords belong to the website (its /.well-known/apple-app-site-association lists every variant's bundle id):
+      // iOS AutoFill, saving and strong-password suggestions work for the account screens.
+      associatedDomains: ['webcredentials:www.rtap.app'],
+      infoPlist: {
+        ...config.ios?.infoPlist,
+        ...(dev && { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }),
+      },
+    },
     android: { ...config.android, package: id },
+    plugins: dev ? withCleartext(config.plugins) : config.plugins,
   };
 };
+
+/** Turns on Android `usesCleartextTraffic` through the expo-build-properties plugin app.json already lists. */
+function withCleartext(plugins: ExpoConfig['plugins']): ExpoConfig['plugins'] {
+  return (plugins ?? []).map((plugin) => {
+    if (!Array.isArray(plugin) || plugin[0] !== 'expo-build-properties') return plugin;
+    const options = (plugin[1] ?? {}) as { android?: Record<string, unknown> };
+    return [plugin[0], { ...options, android: { ...options.android, usesCleartextTraffic: true } }];
+  });
+}

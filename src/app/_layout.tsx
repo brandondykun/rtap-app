@@ -9,10 +9,13 @@ import { Platform, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
+import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { isLandscape } from '@/features/map/layout';
 import { getAppCommandContext } from '@/lib/db/app-command-context';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring/sentry';
+import { useAccount } from '@/stores/account';
+import { useProfile } from '@/stores/profile';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 initMonitoring();
@@ -44,6 +47,15 @@ function ThemedStack() {
       <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
       {/* Room to explain: a full sheet, the same in portrait and landscape. */}
       <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
+      {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
+      <Stack.Screen name="account/sign-in" />
+      <Stack.Screen name="account/restore" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="account/register" />
+      <Stack.Screen name="account/confirm" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="account/forgot" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="account/index" />
+      <Stack.Screen name="account/change-password" options={{ gestureEnabled: false }} />
+      <Stack.Screen name="account/delete" />
       {/* Edge swipes belong to the map, never to navigation. */}
       <Stack.Screen name="missions/[missionId]" options={{ gestureEnabled: false }} />
     </Stack>
@@ -60,9 +72,19 @@ function RootLayout() {
   // iOS hides the status bar in landscape itself; Android keeps it unless asked, taking room from the map.
   const hideStatusBar = Platform.OS === 'android' && isLandscape(width, height);
 
+  useCallsignFlush();
+
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+
+  // Both stores hydrate synchronously from kv-store, so they're ready here. A landing screen already seen means an
+  // install from before accounts, which gets the accounts note once.
+  useEffect(() => {
+    const account = useAccount.getState();
+    account.initAccountsNote(useProfile.getState().landingSeen);
+    void account.forgetOrphanTokens();
+  }, []);
 
   if (!ready) return null;
   return (

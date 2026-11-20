@@ -1,0 +1,62 @@
+import { waitFor } from '@testing-library/react-native';
+
+import type { components } from '@/lib/api/schema';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+
+import { afterSignIn } from './after-sign-in';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
+jest.mock('expo-router', () => ({
+  get router() {
+    return mockRouter;
+  },
+}));
+
+const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
+
+const RES: components['schemas']['AuthResponse'] = {
+  user: {
+    id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+    email: 'viper1@ridgeline.team',
+    email_confirmed: true,
+    public_id: 'VPR123',
+    preferred_callsign: '',
+    date_joined: '2026-11-19T00:00:00Z',
+  },
+  tokens: {
+    access: 'access-1',
+    refresh: 'refresh-1',
+    access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+    refresh_expires_at: new Date(Date.now() + 30 * 24 * 3600_000).toISOString(),
+  },
+};
+
+const fetchMock = jest.fn();
+
+beforeEach(() => {
+  secureStore.__store.clear();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  useAccount.setState(DEFAULT_ACCOUNT);
+  useProfile.setState({ ...DEFAULT_PROFILE, callsign: 'VIPER 1', callsignPrompted: true });
+  for (const fn of Object.values(mockRouter)) fn.mockClear();
+});
+
+describe('afterSignIn', () => {
+  it('leaves the account screens without waiting for the callsign to reach the account', async () => {
+    // The account has no callsign, so the phone's is sent; the server never answers.
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    await afterSignIn(RES, 'menu', 2);
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+    expect(useAccount.getState().user?.id).toBe(RES.user.id);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect((fetchMock.mock.calls[0][0] as Request).method).toBe('PATCH');
+  });
+
+  it('still brings the account callsign to the phone before leaving', async () => {
+    await afterSignIn({ ...RES, user: { ...RES.user, preferred_callsign: 'GHOST 3' } }, 'welcome');
+    expect(useProfile.getState().callsign).toBe('GHOST 3');
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+});
