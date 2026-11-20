@@ -1,0 +1,80 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+
+import { renderWithProviders } from '@/test-utils/render';
+
+import { AuthScreen } from './AuthScreen';
+
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
+
+beforeEach(() => Object.assign(mockDims, { width: 390, height: 844 }));
+
+function SignIn({ onBack = () => {} }: { onBack?: () => void }) {
+  return (
+    <AuthScreen
+      eyebrow="Welcome back"
+      title="Sign in"
+      subtitle="Pick up where your team left off."
+      aside={<Text>New to RTAP?</Text>}
+      onBack={onBack}
+      footer={<Text>Footer link</Text>}>
+      <Text>The form</Text>
+    </AuthScreen>
+  );
+}
+
+describe('AuthScreen', () => {
+  it('in portrait: back, the RTAP header, eyebrow, title, subtitle, form and footer', async () => {
+    const onBack = jest.fn();
+    await renderWithProviders(<SignIn onBack={onBack} />);
+    expect(screen.getByTestId('auth-portrait')).toBeTruthy();
+    expect(screen.queryByTestId('auth-landscape')).toBeNull();
+    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.getByText('◆ WELCOME BACK').props.className).toContain('text-accent');
+    expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByText('Pick up where your team left off.')).toBeTruthy();
+    expect(screen.getByText('The form')).toBeTruthy();
+    expect(screen.getByText('Footer link')).toBeTruthy();
+    // The aside is landscape's stand-in for the footer.
+    expect(screen.queryByText('New to RTAP?')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it('in landscape: title, aside and the RTAP mark on the left, the form on the right', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<SignIn />);
+    expect(screen.getByTestId('auth-landscape')).toBeTruthy();
+    expect(screen.queryByTestId('auth-portrait')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
+    expect(screen.getByText('New to RTAP?')).toBeTruthy();
+    // The aside takes the subtitle's place, and the footer's.
+    expect(screen.queryByText('Pick up where your team left off.')).toBeNull();
+    expect(screen.queryByText('Footer link')).toBeNull();
+    expect(screen.getByText('◆ TACTICAL MAPPING')).toBeTruthy();
+    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.getByTestId('auth-mark-platform')).toHaveTextContent('REALTIME TEAM AWARENESS PLATFORM');
+    expect(screen.getByText('Dominate.').props.className).toContain('text-accent');
+    expect(screen.getByTestId('auth-mark-promise')).toHaveTextContent('Locate. Coordinate. Dominate.');
+    expect(screen.getByTestId('auth-form')).toHaveTextContent('The form');
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+  });
+
+  it('in landscape without an aside, shows the subtitle and keeps the footer under the form', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(
+      <AuthScreen eyebrow="Verify email" title="Confirm email" subtitle="Enter the code" onBack={() => {}} footer={<Text>Footer link</Text>}>
+        <Text>The form</Text>
+      </AuthScreen>,
+    );
+    expect(screen.getByText('Enter the code')).toBeTruthy();
+    expect(screen.getByTestId('auth-form')).toHaveTextContent(/The form.*Footer link/);
+  });
+
+  it('draws the contours and grid behind', async () => {
+    await renderWithProviders(<SignIn />);
+    expect(screen.getByTestId('auth-contours')).toBeTruthy();
+    expect(screen.getByTestId('auth-grid')).toBeTruthy();
+  });
+});

@@ -1,0 +1,210 @@
+import { Canvas, Path } from '@shopify/react-native-skia';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/ui/Icon';
+import { contourPaths, gridLines } from '@/features/landing/landing-art';
+import { isLandscape } from '@/features/map/layout';
+import { useTheme } from '@/theme/ThemeProvider';
+
+type Props = {
+  /** The amber line over the title in portrait ("Welcome back"), written in capitals after a ◆. */
+  eyebrow: string;
+  title: string;
+  /** Under the title (text, or text with a link: the address and Change). In landscape the aside takes its place. */
+  subtitle?: ReactNode;
+  /**
+   * Landscape only, under the title on the left: the links portrait keeps elsewhere ("New to RTAP? Create account",
+   * "Continue without an account"). With an aside, landscape shows neither the subtitle nor the footer.
+   */
+  aside?: ReactNode;
+  onBack: () => void;
+  /** The form: fields, buttons, errors. */
+  children: ReactNode;
+  /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
+  footer?: ReactNode;
+};
+
+/** The design's sides: the page in portrait; in landscape, the left half's and the form's. */
+const PORTRAIT_SIDE = 28;
+const LANDSCAPE_SIDE = 56;
+const FORM_SIDE = 40;
+/** The primary button's height at standard text size: the keyboard keeps this much more clear below a focused field. */
+const BUTTON_HEIGHT = 56;
+const BUTTON_GAP = 32;
+
+/** The account screens lay out side by side in landscape. Screens use this to place what differs (the strength meter). */
+export function useAuthLandscape(): boolean {
+  const { width, height } = useWindowDimensions();
+  return isLandscape(width, height);
+}
+
+/**
+ * The frame every account screen shares, in the welcome screen's look: contours and a grid behind, faint. Portrait: a
+ * back chevron and RTAP across the top, the amber eyebrow, title and subtitle, the form, and the footer pinned low.
+ * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
+ * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
+ */
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, children, footer }: Props) {
+  const { width, height, fontScale } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const landscape = isLandscape(width, height);
+  const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
+
+  if (landscape) {
+    const leftWidth = Math.round(width * 0.49);
+    return (
+      <View testID="auth-landscape" className="flex-1 flex-row bg-surface-sunken">
+        <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
+          <Backdrop width={leftWidth} height={height} />
+          <ScrollView
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingTop: insets.top + 20,
+              paddingBottom: insets.bottom + 24,
+              paddingLeft: Math.max(LANDSCAPE_SIDE, insets.left + 24),
+              paddingRight: 24,
+            }}
+            alwaysBounceVertical={false}
+            showsVerticalScrollIndicator={false}>
+            <BackButton onPress={onBack} />
+            <Text accessibilityRole="header" className="mt-6 font-mono-bold text-[32px] leading-[40px] text-text">
+              {title}
+            </Text>
+            <View className="mt-3 gap-3">{aside ?? <Subtitle>{subtitle}</Subtitle>}</View>
+            <View className="min-h-6 flex-1" />
+            <Mark />
+          </ScrollView>
+        </View>
+        <KeyboardAwareScrollView
+          testID="auth-scroll"
+          bottomOffset={bottomOffset}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: 'center',
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+            paddingLeft: FORM_SIDE,
+            paddingRight: Math.max(48, insets.right + 24),
+          }}
+          showsVerticalScrollIndicator={false}>
+          <View testID="auth-form" className="gap-5">
+            {children}
+            {aside ? null : footer}
+          </View>
+        </KeyboardAwareScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
+      <Backdrop width={width} height={height} />
+      <KeyboardAwareScrollView
+        testID="auth-scroll"
+        bottomOffset={bottomOffset}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: insets.top + 12,
+          paddingBottom: insets.bottom + 24,
+          paddingLeft: insets.left + PORTRAIT_SIDE,
+          paddingRight: insets.right + PORTRAIT_SIDE,
+        }}
+        showsVerticalScrollIndicator={false}>
+        {/* RTAP centred across the page, the back chevron over it at the left. */}
+        <View className="min-h-11 justify-center">
+          <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
+          <View className="absolute left-0">
+            <BackButton onPress={onBack} />
+          </View>
+        </View>
+        <Text className="mt-12 font-mono-bold text-sm tracking-[5px] text-accent">{`◆ ${eyebrow.toUpperCase()}`}</Text>
+        <Text accessibilityRole="header" className="mt-2 font-mono-bold text-4xl leading-[44px] text-text">
+          {title}
+        </Text>
+        {subtitle != null ? (
+          <View className="mt-3">
+            <Subtitle>{subtitle}</Subtitle>
+          </View>
+        ) : null}
+        <View testID="auth-form" className="mt-9 gap-5">
+          {children}
+        </View>
+        {footer ? (
+          <>
+            <View className="min-h-8 flex-1" />
+            <View className="items-center">{footer}</View>
+          </>
+        ) : null}
+      </KeyboardAwareScrollView>
+    </View>
+  );
+}
+
+function Subtitle({ children }: { children: ReactNode }) {
+  if (children == null) return null;
+  return typeof children === 'string' ? <Text className="font-mono text-base leading-6 text-text-muted">{children}</Text> : <>{children}</>;
+}
+
+function BackButton({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onPress} hitSlop={12} className="active:opacity-60 h-11 w-11 justify-center">
+      <Icon name="chevron-left" size={32} color={colors.text} />
+    </Pressable>
+  );
+}
+
+/** The welcome screen's RTAP block, as the design's landscape shows it: no logo, the initials of its name lit. */
+function Mark() {
+  const words = ['Realtime', 'Team', 'Awareness', 'Platform'];
+  return (
+    <View testID="auth-mark">
+      <Text className="font-mono-bold text-sm tracking-[5px] text-accent">◆ TACTICAL MAPPING</Text>
+      <Text style={{ fontSize: 56, lineHeight: 66 }} className="mt-1 font-mono-bold tracking-[6px] text-text">
+        RTAP
+      </Text>
+      <Text testID="auth-mark-platform" className="font-mono-bold text-xs tracking-[3px] text-text-muted">
+        {words.map((word, i) => (
+          <Text key={word}>
+            <Text className="text-text">{word[0].toUpperCase()}</Text>
+            {word.slice(1).toUpperCase()}
+            {i < words.length - 1 ? ' ' : ''}
+          </Text>
+        ))}
+      </Text>
+      <Text testID="auth-mark-promise" className="mt-4 font-mono-bold text-base text-text">
+        {'Locate. Coordinate. '}
+        <Text className="text-accent">Dominate.</Text>
+      </Text>
+    </View>
+  );
+}
+
+/** The welcome screen's background, still: faint amber contours over a faint grid. */
+function Backdrop({ width, height }: { width: number; height: number }) {
+  const { colors } = useTheme();
+  const contours = useMemo(() => contourPaths(width, height), [width, height]);
+  const grid = useMemo(() => gridLines(width, height), [width, height]);
+  const fill = { position: 'absolute' as const, top: 0, left: 0, width, height };
+  return (
+    <>
+      <View testID="auth-grid" pointerEvents="none" style={fill}>
+        <Canvas style={{ width, height }}>
+          <Path path={grid.path} style="stroke" strokeWidth={1} color={colors.text} opacity={0.08} />
+        </Canvas>
+      </View>
+      <View testID="auth-contours" pointerEvents="none" style={fill}>
+        <Canvas style={{ width, height }}>
+          {contours.map((d) => (
+            <Path key={d} path={d} style="stroke" strokeWidth={1} color={colors.accent} opacity={0.14} />
+          ))}
+        </Canvas>
+      </View>
+    </>
+  );
+}
