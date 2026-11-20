@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
@@ -156,6 +156,39 @@ describe('MissionsScreen', () => {
     expect(screen.getByText('Last opened')).toBeTruthy();
   });
 
+  it('portrait: the account row sits above a shorter recent mission', async () => {
+    const ctx = makeTestContext();
+    const cobra = await createMission(ctx, { name: 'Op Cobra' });
+    await createMission(ctx, { name: 'Op Iron' });
+    if (!cobra.ok) throw new Error('setup');
+    await markMissionOpened(ctx, cobra.value.id);
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByText('Last opened');
+    // In tree order: the row first, then the recent mission's (shorter) thumbnail.
+    const [first, pinnedThumb] = screen.getAllByTestId(/^(missions-account-row|mission-thumb-placeholder)$/);
+    expect(first.props.testID).toBe('missions-account-row');
+    expect(StyleSheet.flatten(pinnedThumb.props.style)).toMatchObject({ aspectRatio: 3.5 });
+  });
+
+  it('landscape: the account row tops the left column and the recent mission no longer fills it', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    const ctx = makeTestContext();
+    const cobra = await createMission(ctx, { name: 'Op Cobra' });
+    await createMission(ctx, { name: 'Op Iron' });
+    if (!cobra.ok) throw new Error('setup');
+    await markMissionOpened(ctx, cobra.value.id);
+    await renderWithProviders(<MissionsScreen />, ctx);
+    const column = within(await screen.findByTestId('pinned-column'));
+    expect(column.getByTestId('missions-account-row')).toBeTruthy();
+    expect(StyleSheet.flatten(column.getByTestId('mission-thumb-placeholder').props.style)).toMatchObject({ aspectRatio: 3.5 });
+  });
+
+  it('no missions yet: the account row shows above the empty state', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    expect(await screen.findByText('No missions yet')).toBeTruthy();
+    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
+  });
+
   it('puts the pinned card in its own column in landscape', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     const ctx = makeTestContext();
@@ -180,7 +213,7 @@ describe('MissionsScreen', () => {
     const pinnedColumn = await screen.findByTestId('pinned-column');
     // The row holding both columns reaches the bottom of the screen.
     expect(StyleSheet.flatten(screen.getByTestId('landscape-columns').props.style)?.paddingBottom ?? 0).toBe(0);
-    expect(StyleSheet.flatten(pinnedColumn.props.style).paddingBottom).toBeGreaterThan(0);
+    expect(StyleSheet.flatten(pinnedColumn.props.contentContainerStyle).paddingBottom).toBeGreaterThan(0);
   });
 
   it('says where other missions go when the only mission is pinned', async () => {

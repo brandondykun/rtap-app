@@ -27,7 +27,7 @@ export function PinnedMissionCard({ mission, counts, now, onOpen, onRename, onDe
         missionId={mission.id}
         snapshot={mission.snapshot}
         className={fill ? 'flex-1' : 'w-full'}
-        style={fill ? undefined : { aspectRatio: 2.5 }}
+        style={fill ? undefined : { aspectRatio: 3.5 }}
         iconSize={32}>
         <View className="absolute left-3 top-3 flex-row items-center gap-1.5 rounded-full bg-surface-chrome px-3 py-1">
           <View className="h-2 w-2 rounded-full bg-accent" />

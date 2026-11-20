@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,6 +19,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { MissionCard } from './list/MissionCard';
+import { MissionsAccountRow } from './list/MissionsAccountRow';
 import { MissionsHeader } from './list/MissionsHeader';
 import { PinnedMissionCard } from './list/PinnedMissionCard';
 import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortHeading, sortMissions } from './mission-list';
@@ -122,7 +123,8 @@ export function MissionsScreen() {
       ListHeaderComponent={
         <>
           {!landscape && pinned ? (
-            <View className="mb-3">
+            <View className="mb-3 gap-3">
+              <MissionsAccountRow />
               <PinnedMissionCard {...cardProps(pinned)} />
             </View>
           ) : null}
@@ -175,15 +177,22 @@ export function MissionsScreen() {
         }
       />
       {missions === null ? null : missions.length === 0 ? (
-        <EmptyState onCreate={openCreate} />
+        <>
+          <View className="px-4">
+            <MissionsAccountRow />
+          </View>
+          <EmptyState onCreate={openCreate} />
+        </>
       ) : landscape ? (
         // The list scrolls to the bottom edge (its content carries the bottom inset); only the pinned
         // card keeps a margin there.
         <View testID="landscape-columns" className="flex-1 flex-row gap-4 px-4">
           {pinned ? (
-            <View testID="pinned-column" className="flex-1" style={{ paddingBottom: insets.bottom + 16 }}>
-              <PinnedMissionCard {...cardProps(pinned)} fill />
-            </View>
+            // Who is signed in, then the recent mission at its own height; scrolls if large text needs more room.
+            <ScrollView testID="pinned-column" className="flex-1" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 16 }}>
+              <MissionsAccountRow />
+              <PinnedMissionCard {...cardProps(pinned)} />
+            </ScrollView>
           ) : null}
           <View className="flex-1">{list}</View>
         </View>
