@@ -313,7 +313,19 @@ environment. Your local `.env` is only for the dev server and is git-ignored.
 | `APP_VARIANT` | each env = its own name | Picks the app's name and bundle id in `app.config.ts`. Never change it. |
 | `EXPO_PUBLIC_MAPBOX_TOKEN` | all, and `.env` | The map. Missing → "missing token" screen. |
 | `EXPO_PUBLIC_SENTRY_DSN` | all, and `.env` | Where crash reports go. Public, safe in the app. |
+| `EXPO_PUBLIC_API_URL` | all, and `.env` | The account API's base URL, no trailing slash. Unset → accounts show "Accounts aren't available in this build." |
 | `SENTRY_AUTH_TOKEN` | all (sensitive) | Lets builds and `env:exec` upload source maps. Never in `.env` or code. |
+
+### Accounts / API
+
+Accounts talk to the Django API in `../api` (run it with its docker compose, port 8080).
+
+- **Local URL.** Set `EXPO_PUBLIC_API_URL` in `.env` to your Mac's LAN address, `http://<lan-ip>:8080`. The Android
+  emulator reaches the Mac at `http://10.0.2.2:8080`. Restart Metro with `--clear` after changing it. Plain http only
+  works in the development build (`app.config.ts` allows cleartext there); preview and production need https.
+- **API types.** `src/lib/api/schema.d.ts` is generated from the API's OpenAPI schema, never hand-written. After the API's
+  serializers or views change, run `npm run gen:api` (needs `uv` and the `api/` checkout) and commit the result. It also
+  regenerates `src/features/account/password/common-passwords.json`, Django's common-password list.
 
 ### Crash reporting (Sentry)
 
