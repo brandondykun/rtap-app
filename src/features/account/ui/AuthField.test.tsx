@@ -54,13 +54,13 @@ describe('AuthField', () => {
     expect(onChangeText).toHaveBeenCalledWith('a@b.c');
   });
 
-  it('rings the field in amber while focused', async () => {
+  it('borders the field in amber while focused, like every other field, with no extra halo', async () => {
     await renderWithProviders(<AuthField label="Email" value="" onChangeText={() => {}} />);
     const input = screen.getByLabelText('Email');
     await fireEvent(input, 'focus');
     expect(screen.getByLabelText('Email').props.className).toContain('border-accent');
-    expect(screen.getByTestId('auth-field-ring').props.className).toContain('border-accent-subtle');
+    expect(screen.queryByTestId('auth-field-ring')).toBeNull();
     await fireEvent(input, 'blur');
-    expect(screen.getByTestId('auth-field-ring').props.className).not.toContain('border-accent-subtle');
+    expect(screen.getByLabelText('Email').props.className).toContain('border-border');
   });
 });

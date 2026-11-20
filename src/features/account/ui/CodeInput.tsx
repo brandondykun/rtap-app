@@ -34,7 +34,7 @@ export function CodeInput({ value, onChange, length = 6, error }: Props) {
           const isActive = i === active && !error;
           const border = error ? 'border-danger' : isActive ? 'border-accent' : 'border-border';
           return (
-            <View key={i} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className={`-m-[3px] flex-1 rounded-[15px] border-[3px] ${isActive ? 'border-accent-subtle' : 'border-transparent'}`}>
+            <View key={i} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-1">
               <View testID={`code-box-${i}`} className={`min-h-14 items-center justify-center rounded-xl border bg-surface-input py-2 ${border}`}>
                 {digits[i] ? (
                   <Text maxFontSizeMultiplier={DIGIT_MAX_SCALE} className="font-mono-bold text-3xl text-text">

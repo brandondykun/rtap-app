@@ -22,12 +22,12 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'secureTe
 };
 
 /**
- * A field on the account screens: an uppercase tracked label (a link such as Forgot? at its right), a large rounded
- * field that rings in amber while focused, an eye that shows a password, and its error in red underneath.
+ * A field on the account screens: an uppercase tracked label (a link such as Forgot? at its right), the app's TextField
+ * in its large size (amber border while focused, like every other field), an eye that shows a password, and its error
+ * in red underneath.
  */
-export function AuthField({ label, value, onChangeText, error, secure = false, trailing, labelAction, onFocus, onBlur, ...rest }: Props) {
+export function AuthField({ label, value, onChangeText, error, secure = false, trailing, labelAction, ...rest }: Props) {
   const { colors } = useTheme();
-  const [focused, setFocused] = useState(false);
   const [shown, setShown] = useState(false);
   const eye = secure ? (
     <Pressable
@@ -57,28 +57,17 @@ export function AuthField({ label, value, onChangeText, error, secure = false, t
           </Pressable>
         ) : null}
       </View>
-      {/* The focus ring: a soft amber halo just outside the field's own amber border. */}
-      <View testID="auth-field-ring" className={`-m-[3px] rounded-[15px] border-[3px] ${focused && !error ? 'border-accent-subtle' : 'border-transparent'}`}>
-        <TextField
-          large
-          mono
-          accessibilityLabel={label}
-          value={value}
-          onChangeText={onChangeText}
-          invalid={!!error}
-          secureTextEntry={secure && !shown}
-          trailing={inside}
-          onFocus={(e) => {
-            setFocused(true);
-            onFocus?.(e);
-          }}
-          onBlur={(e) => {
-            setFocused(false);
-            onBlur?.(e);
-          }}
-          {...rest}
-        />
-      </View>
+      <TextField
+        large
+        mono
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={onChangeText}
+        invalid={!!error}
+        secureTextEntry={secure && !shown}
+        trailing={inside}
+        {...rest}
+      />
       {error ? <Text className="font-mono text-sm text-danger">{error}</Text> : null}
     </View>
   );
