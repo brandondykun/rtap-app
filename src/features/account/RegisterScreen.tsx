@@ -70,6 +70,8 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const strength = passwordStrength(password, address);
   const matches = confirm.length > 0 && confirm === password;
   const mismatch = confirm.length > 0 && confirm.length >= password.length && !matches;
+  // A password the server refused shows no rating ("Good" beside its refusal); typing clears the refusal and brings it back.
+  const rated = password.length > 0 && !fieldErrors.password;
   const ready = looksLikeEmail(address) && strength.allowed && matches && agreed;
 
   const showFailure = (f: ApiFailure) => {
@@ -160,7 +162,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           }}
           error={fieldErrors.password}
           secure
-          trailing={landscape && password ? <StrengthMeter strength={strength} /> : undefined}
+          trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
           textContentType="newPassword"
           autoComplete="new-password"
           autoCapitalize="none"
@@ -169,7 +171,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           submitBehavior="submit"
           onSubmitEditing={() => confirmRef.current?.focus()}
         />
-        {password ? (
+        {rated ? (
           landscape ? (
             strength.reason ? <Text className="font-mono text-sm text-danger">{strength.reason}</Text> : null
           ) : (

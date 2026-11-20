@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
 import { NO_CONNECTION } from '@/lib/api/errors';
@@ -242,5 +243,16 @@ describe('ConfirmEmailScreen', () => {
     expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
     expect(mockRouter.push).toHaveBeenCalledWith('/account');
     expect(useAccount.getState().user).toEqual(USER);
+  });
+
+  it('Android\'s back button leaves the same way the arrow does', async () => {
+    useMenu.getState().openMenu('app.root', {});
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+    await renderWithProviders(<ConfirmEmailScreen from="menu" screens={2} />);
+    const press = add.mock.calls.find(([name]) => name === 'hardwareBackPress')![1];
+    expect((press as () => boolean)()).toBe(true);
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+    expect(mockRouter.push).toHaveBeenCalledWith('/account');
+    expect(useMenu.getState().stack).toEqual([]);
   });
 });

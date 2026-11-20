@@ -1,6 +1,6 @@
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, Pressable, Text, View } from 'react-native';
 
 import { api } from '@/lib/api/client';
 import { failureMessage, type ApiFailure } from '@/lib/api/errors';
@@ -68,6 +68,19 @@ export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
     // Opened from Create account, Account is not under it yet. (Its route lands with the Account screen.)
     if (screens > 1) router.push('/account' as Href);
   };
+
+  // Android's back button leaves the same way the arrow does (the edge swipe is off for this screen).
+  const leaveRef = useRef(leave);
+  useEffect(() => {
+    leaveRef.current = leave;
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      leaveRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   const clearErrors = () => {
     setCodeError(null);

@@ -249,6 +249,19 @@ describe('RegisterScreen', () => {
     expect(useAccount.getState().user).toBeNull();
   });
 
+  it('a password the server refused shows no rating until it is changed', async () => {
+    serve(() => json(400, { code: 'invalid', detail: 'Check the fields.', fields: { password: ['This password is too common.'] } }));
+    await renderWithProviders(<RegisterScreen from="welcome" />);
+    await fillIn();
+    expect(screen.getByTestId('strength-meter')).toBeTruthy();
+    await fireEvent.press(create());
+    expect(await screen.findByText('This password is too common.')).toBeTruthy();
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    await fireEvent.changeText(password(), PASSWORD + '1');
+    expect(screen.getByTestId('strength-meter')).toBeTruthy();
+    expect(screen.queryByText('This password is too common.')).toBeNull();
+  });
+
   it('Terms and Privacy Policy open the website\'s pages', async () => {
     serve(() => json(201, AUTH));
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
