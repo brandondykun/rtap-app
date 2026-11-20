@@ -208,7 +208,11 @@ function Mark() {
   );
 }
 
-/** The welcome screen's background, still: faint amber contours over a faint grid. */
+/** The backdrop's lines: fainter than the welcome screen's (0.08 grid, 0.14 contours) so they sit behind a form. */
+const GRID_OPACITY = 0.05;
+const CONTOUR_OPACITY = 0.08;
+
+/** The welcome screen's background, still: amber contours over a grid. */
 function Backdrop({ width, height }: { width: number; height: number }) {
   const { colors } = useTheme();
   const contours = useMemo(() => contourPaths(width, height), [width, height]);
@@ -218,13 +222,13 @@ function Backdrop({ width, height }: { width: number; height: number }) {
     <>
       <View testID="auth-grid" pointerEvents="none" style={fill}>
         <Canvas style={{ width, height }}>
-          <Path path={grid.path} style="stroke" strokeWidth={1} color={colors.text} opacity={0.08} />
+          <Path path={grid.path} style="stroke" strokeWidth={1} color={colors.text} opacity={GRID_OPACITY} />
         </Canvas>
       </View>
       <View testID="auth-contours" pointerEvents="none" style={fill}>
         <Canvas style={{ width, height }}>
           {contours.map((d) => (
-            <Path key={d} path={d} style="stroke" strokeWidth={1} color={colors.accent} opacity={0.14} />
+            <Path key={d} path={d} style="stroke" strokeWidth={1} color={colors.accent} opacity={CONTOUR_OPACITY} />
           ))}
         </Canvas>
       </View>
