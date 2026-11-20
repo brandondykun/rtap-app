@@ -64,9 +64,9 @@ describe('ChangePasswordScreen', () => {
     expect(screen.getByRole('header', { name: 'Change password' })).toBeTruthy();
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
-    expect(current().props.textContentType).toBe('password');
+    expect(current().props.textContentType).toBe('oneTimeCode');
     expect(current().props.autoComplete).toBe('current-password');
-    expect(next().props.textContentType).toBe('newPassword');
+    expect(next().props.textContentType).toBe('oneTimeCode');
     expect(next().props.autoComplete).toBe('new-password');
     expect(disabled(update())).toBe(true);
     await fireEvent.changeText(next(), GOOD);

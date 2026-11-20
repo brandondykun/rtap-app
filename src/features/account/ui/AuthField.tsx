@@ -5,6 +5,14 @@ import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { useTheme } from '@/theme/ThemeProvider';
 
+/**
+ * For a screen with two password fields (Create account, Change password). iOS treats such a form as a sign-up or
+ * password change and, with the app not yet linked to its website for passwords, reloads the keyboard while one is
+ * typed in. Calling the fields one-time-code fields keeps iOS's password AutoFill off them, so iOS won't offer to save
+ * these passwords. Android ignores this and still sees `autoComplete`. Drop it once the app has associated domains.
+ */
+export const NO_IOS_PASSWORD_AUTOFILL = { textContentType: 'oneTimeCode' } as const;
+
 type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'secureTextEntry'> & {
   /** Named above the field in tracked capitals; also the field's accessibility label. */
   label: string;
