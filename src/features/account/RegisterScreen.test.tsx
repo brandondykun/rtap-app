@@ -262,6 +262,30 @@ describe('RegisterScreen', () => {
     expect(screen.queryByText('This password is too common.')).toBeNull();
   });
 
+  it('a refused password stays refused: pressing again sends nothing and shows no rating; an edit brings both back', async () => {
+    let answer: () => Response | Promise<Response> = () => json(400, { code: 'invalid', detail: 'Check the fields.', fields: { password: ['This password is too common.'] } });
+    serve(() => answer());
+    await renderWithProviders(<RegisterScreen from="welcome" />);
+    await fillIn();
+    await fireEvent.press(create());
+    expect(await screen.findByText('This password is too common.')).toBeTruthy();
+    // A retry would hang, so a rating shown while it is out would still be on screen.
+    answer = () => new Promise<Response>(() => {});
+    expect(create().props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(create());
+    expect(registerCalls()).toHaveLength(1);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    // Typing it again exactly is still the refused password.
+    await fireEvent.changeText(password(), PASSWORD + '1');
+    await fireEvent.changeText(password(), PASSWORD);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    expect(create().props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.changeText(password(), PASSWORD + '1');
+    await fireEvent.changeText(confirm(), PASSWORD + '1');
+    expect(screen.getByTestId('strength-meter')).toBeTruthy();
+    expect(create().props.accessibilityState?.disabled).toBe(false);
+  });
+
   it('Terms and Privacy Policy open the website\'s pages', async () => {
     serve(() => json(201, AUTH));
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);

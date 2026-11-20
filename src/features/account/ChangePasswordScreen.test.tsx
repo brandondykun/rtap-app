@@ -132,6 +132,28 @@ describe('ChangePasswordScreen', () => {
     expect(screen.getByTestId('strength-meter')).toBeTruthy();
   });
 
+  it('a refused new password stays refused: pressing again sends nothing and shows no rating; an edit brings both back', async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { code: 'invalid', detail: 'Invalid input.', fields: { new_password: ['This password is too common.'] } }));
+    // A retry would hang, so a rating shown while it is out would still be on screen.
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    await renderWithProviders(<ChangePasswordScreen />);
+    await fireEvent.changeText(current(), 'old-password-1');
+    await fireEvent.changeText(next(), GOOD);
+    await fireEvent.press(update());
+    expect(await screen.findByText('This password is too common.')).toBeTruthy();
+    expect(disabled(update())).toBe(true);
+    await fireEvent.press(update());
+    expect(calls()).toHaveLength(1);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    await fireEvent.changeText(next(), `${GOOD}x`);
+    await fireEvent.changeText(next(), GOOD);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    expect(disabled(update())).toBe(true);
+    await fireEvent.changeText(next(), `${GOOD}x`);
+    expect(screen.getByTestId('strength-meter')).toBeTruthy();
+    expect(disabled(update())).toBe(false);
+  });
+
   it('with no connection, says so and keeps what was typed', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
     await renderWithProviders(<ChangePasswordScreen />);

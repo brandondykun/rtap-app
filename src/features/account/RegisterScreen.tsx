@@ -63,6 +63,8 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const [confirm, setConfirm] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  /** The last password the server refused: it stays unrated and can't be sent again until it is changed. */
+  const [refusedPassword, setRefusedPassword] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -70,13 +72,16 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const strength = passwordStrength(password, address);
   const matches = confirm.length > 0 && confirm === password;
   const mismatch = confirm.length > 0 && confirm.length >= password.length && !matches;
-  // A password the server refused shows no rating ("Good" beside its refusal); typing clears the refusal and brings it back.
-  const rated = password.length > 0 && !fieldErrors.password;
-  const ready = looksLikeEmail(address) && strength.allowed && matches && agreed;
+  // A password the server refused shows no rating ("Good" beside its refusal), even while a retry is out; a different
+  // password brings it back.
+  const refused = password === refusedPassword;
+  const rated = password.length > 0 && !refused;
+  const ready = looksLikeEmail(address) && strength.allowed && !refused && matches && agreed;
 
   const showFailure = (f: ApiFailure) => {
     if (f.kind === 'api' && (f.code === 'email_taken' || f.fields.email || f.fields.password)) {
       const emailError = f.fields.email?.[0] ?? (f.code === 'email_taken' ? EMAIL_TAKEN : undefined);
+      if (f.fields.password) setRefusedPassword(password);
       if (emailError || f.fields.password) return setFieldErrors({ email: emailError, password: f.fields.password?.[0] });
     }
     setFormError(failureMessage(f));

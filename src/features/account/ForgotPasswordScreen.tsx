@@ -46,6 +46,8 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
   const [emailError, setEmailError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  /** The last password the server refused: it stays unrated and can't be sent again until it is changed. */
+  const [refusedPassword, setRefusedPassword] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
@@ -53,9 +55,11 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
 
   const address = email.trim();
   const strength = passwordStrength(password, address);
-  // A password the server refused shows no rating ("Good" beside its refusal); typing brings it back.
-  const rated = password.length > 0 && !passwordError;
-  const ready = code.length === CODE_LENGTH && strength.allowed;
+  // A password the server refused shows no rating ("Good" beside its refusal), even while a retry is out; a different
+  // password brings it back.
+  const refused = password === refusedPassword;
+  const rated = password.length > 0 && !refused;
+  const ready = code.length === CODE_LENGTH && strength.allowed && !refused;
 
   const waiting = wait > 0;
   useEffect(() => {
@@ -141,6 +145,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
         setCodeError(WRONG_CODE);
       } else if (f.kind === 'api' && f.fields.new_password) {
         setPasswordError(f.fields.new_password[0]);
+        setRefusedPassword(password);
       } else {
         setFormError(failureMessage(f));
         if (f.kind === 'rate_limited') startWait(f);

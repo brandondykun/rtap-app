@@ -28,14 +28,18 @@ export function ChangePasswordScreen() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  /** The last new password the server refused: it stays unrated and can't be sent again until it is changed. */
+  const [refusedNext, setRefusedNext] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
 
   const strength = passwordStrength(next, email);
-  // A password the server refused shows no rating ("Good" beside its refusal); typing clears the refusal and brings it back.
-  const rated = next.length > 0 && !fieldErrors.next;
-  const ready = current.length > 0 && strength.allowed;
+  // A password the server refused shows no rating ("Good" beside its refusal), even while a retry is out; a different
+  // password brings it back.
+  const refused = next === refusedNext;
+  const rated = next.length > 0 && !refused;
+  const ready = current.length > 0 && strength.allowed && !refused;
 
   const submit = async () => {
     if (busy || !ready) return;
@@ -51,6 +55,7 @@ export function ChangePasswordScreen() {
       return;
     }
     const f = result.failure;
+    if (f.kind === 'api' && f.fields.new_password) setRefusedNext(next);
     if (f.kind === 'api' && (f.fields.current_password || f.fields.new_password)) {
       setFieldErrors({ current: f.fields.current_password?.[0], next: f.fields.new_password?.[0] });
     } else {

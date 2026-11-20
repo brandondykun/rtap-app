@@ -187,6 +187,28 @@ describe('ForgotPasswordScreen step 2', () => {
     expect(screen.getByTestId('strength-meter')).toBeTruthy();
   });
 
+  it('a refused password stays refused: pressing again sends nothing and shows no rating; an edit brings both back', async () => {
+    await toStep2();
+    fetchMock.mockImplementationOnce(async () => json(400, { code: 'validation_error', detail: 'Invalid.', fields: { new_password: ['This password is too common.'] } }));
+    await enterCode();
+    await fireEvent.changeText(newPassword(), PASSWORD);
+    await fireEvent.press(resetButton());
+    await waitFor(() => expect(screen.getByText('This password is too common.')).toBeTruthy());
+    // A retry would hang, so a rating shown while it is out would still be on screen.
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    expect(resetButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(resetButton());
+    expect(calls('/auth/password/reset/')).toHaveLength(1);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    await fireEvent.changeText(newPassword(), PASSWORD + 'x');
+    await fireEvent.changeText(newPassword(), PASSWORD);
+    expect(screen.queryByTestId('strength-meter')).toBeNull();
+    expect(resetButton().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.changeText(newPassword(), PASSWORD + 'x');
+    expect(screen.getByTestId('strength-meter')).toBeTruthy();
+    expect(resetButton().props.accessibilityState.disabled).toBe(false);
+  });
+
   it('offline: shows the no-connection line and keeps everything typed', async () => {
     await toStep2();
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
