@@ -13,6 +13,8 @@ import { isLandscape } from '@/features/map/layout';
 import { getAppCommandContext } from '@/lib/db/app-command-context';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring/sentry';
+import { useAccount } from '@/stores/account';
+import { useProfile } from '@/stores/profile';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 initMonitoring();
@@ -63,6 +65,14 @@ function RootLayout() {
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
   }, [ready]);
+
+  // Both stores hydrate synchronously from kv-store, so they're ready here. A landing screen already seen means an
+  // install from before accounts, which gets the accounts note once.
+  useEffect(() => {
+    const account = useAccount.getState();
+    account.initAccountsNote(useProfile.getState().landingSeen);
+    void account.forgetOrphanTokens();
+  }, []);
 
   if (!ready) return null;
   return (

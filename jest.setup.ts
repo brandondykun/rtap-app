@@ -1,5 +1,8 @@
 // Global Jest setup. Native module mocks live here so every test sees the same fakes.
 
+// The API client reads its URL when it loads. Tests stub fetch, so nothing is ever sent here.
+process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
+
 jest.mock('expo-crypto', () => ({
   randomUUID: () => require('node:crypto').randomUUID(),
 }));
@@ -108,3 +111,14 @@ jest.mock('@sentry/react-native', () => ({
   captureException: jest.fn(),
   wrap: <T>(component: T) => component,
 }));
+
+// The keychain/keystore as an in-memory map. `__store` lets tests inspect or seed it.
+jest.mock('expo-secure-store', () => {
+  const store = new Map<string, string>();
+  return {
+    __store: store,
+    getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
+    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
+    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+  };
+});
