@@ -1,6 +1,6 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
-import { useMemo, type ReactNode } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { useMemo, type ComponentProps, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -79,7 +79,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
         <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
           <Backdrop width={leftWidth} height={height} />
           {/* Keyboard-aware too: an aside can hold a field (Account's callsign card). */}
-          <KeyboardAwareScrollView
+          <FormScroll
             bottomOffset={bottomOffset}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
@@ -101,9 +101,9 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             </View>
             <View className="min-h-6 flex-1" />
             {showMark ? <Mark /> : null}
-          </KeyboardAwareScrollView>
+          </FormScroll>
         </View>
-        <KeyboardAwareScrollView
+        <FormScroll
           testID="auth-scroll"
           bottomOffset={bottomOffset}
           keyboardShouldPersistTaps="handled"
@@ -120,7 +120,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             {children}
             {aside ? null : footer}
           </View>
-        </KeyboardAwareScrollView>
+        </FormScroll>
       </View>
     );
   }
@@ -128,7 +128,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   return (
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
-      <KeyboardAwareScrollView
+      <FormScroll
         testID="auth-scroll"
         bottomOffset={bottomOffset}
         keyboardShouldPersistTaps="handled"
@@ -167,7 +167,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             <View className="items-center">{footer}</View>
           </>
         ) : null}
-      </KeyboardAwareScrollView>
+      </FormScroll>
     </View>
   );
 }
@@ -220,6 +220,17 @@ function Mark() {
       </Text>
     </View>
   );
+}
+
+/**
+ * The account screens' scroll view, keeping a focused field above the keyboard. iOS uses React Native's own ScrollView,
+ * which adjusts inside UIKit's keyboard animation: iOS's Passwords bar over the keyboard sends extra keyboard-frame
+ * changes a moment after a field is focused, and with keyboard-controller's view the keyboard blinked then on every
+ * password field (other apps, on UIKit's handling, don't). Android keeps keyboard-controller's view, which keeps the button under the field in view too.
+ */
+function FormScroll({ bottomOffset, ...props }: ComponentProps<typeof KeyboardAwareScrollView>) {
+  if (Platform.OS === 'ios') return <ScrollView automaticallyAdjustKeyboardInsets {...props} />;
+  return <KeyboardAwareScrollView bottomOffset={bottomOffset} {...props} />;
 }
 
 /** The backdrop's lines: fainter than the welcome screen's (0.08 grid, 0.14 contours) so they sit behind a form. */

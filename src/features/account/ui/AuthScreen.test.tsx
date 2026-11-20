@@ -25,6 +25,11 @@ function SignIn({ onBack = () => {} }: { onBack?: () => void }) {
 }
 
 describe('AuthScreen', () => {
+  it('on iOS, scrolls with React Native\'s own keyboard handling (no blink when iOS\'s Passwords bar appears)', async () => {
+    await renderWithProviders(<SignIn onBack={jest.fn()} />);
+    expect(screen.getByTestId('auth-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);
+  });
+
   it('in portrait: back, the RTAP header, eyebrow, title, subtitle, form and footer', async () => {
     const onBack = jest.fn();
     await renderWithProviders(<SignIn onBack={onBack} />);
