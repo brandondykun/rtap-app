@@ -19,8 +19,8 @@ type FieldErrors = { current?: string; next?: string };
 /**
  * Change password, in two steps so only one secure field is ever on screen (two make iOS reload the keyboard). Step 1:
  * the current password (with Forgot?) and CONTINUE, which sends nothing. Step 2: a new password with the strength meter
- * and UPDATE PASSWORD. Back from step 2 returns to step 1. This phone
- * stays signed in (the server signs out the others), and the screen says it worked before Done returns to Account.
+ * and UPDATE PASSWORD. Back from step 2 returns to step 1. This phone stays signed in (the server signs out the others),
+ * and the screen says it worked before Done returns to Account.
  */
 export function ChangePasswordScreen() {
   const router = useRouter();
@@ -54,7 +54,12 @@ export function ChangePasswordScreen() {
     goTo(2);
   };
   const back = () => {
+    if (done) {
+      router.back();
+      return;
+    }
     if (step === 2) {
+      if (busy) return;
       setFormError(null);
       goTo(1);
       return;
@@ -81,11 +86,7 @@ export function ChangePasswordScreen() {
     setFieldErrors({});
     setFormError(null);
     setBusy(true);
-    const result = await request(() =>
-      api.POST('/api/v1/me/change-password/', {
-        body: { current_password: current, new_password: next },
-      }),
-    );
+    const result = await request(() => api.POST('/api/v1/me/change-password/', { body: { current_password: current, new_password: next } }));
     setBusy(false);
     if ('data' in result) {
       setCurrent('');
@@ -96,10 +97,7 @@ export function ChangePasswordScreen() {
     const f = result.failure;
     if (f.kind === 'api' && f.fields.new_password) setRefusedNext(next);
     if (f.kind === 'api' && (f.fields.current_password || f.fields.new_password)) {
-      setFieldErrors({
-        current: f.fields.current_password?.[0],
-        next: f.fields.new_password?.[0],
-      });
+      setFieldErrors({ current: f.fields.current_password?.[0], next: f.fields.new_password?.[0] });
       // The wrong current password is fixed on step 1; the new one stays typed for when the user returns.
       if (f.fields.current_password) goTo(1);
     } else {
@@ -108,11 +106,7 @@ export function ChangePasswordScreen() {
   };
 
   // Account and this screen are open under it: a reset there signs in again and returns to Account.
-  const forgot = () =>
-    router.push({
-      pathname: '/account/forgot',
-      params: { email, from: 'menu', screens: '2' },
-    });
+  const forgot = () => router.push({ pathname: '/account/forgot', params: { email, from: 'menu', screens: '2' } });
 
   const subtitle = (
     <View className="flex-row flex-wrap">
@@ -147,7 +141,8 @@ export function ChangePasswordScreen() {
             autoCapitalize="none"
             autoCorrect={false}
             autoFocus={moved}
-            returnKeyType="next"
+            returnKeyType="go"
+            submitBehavior="submit"
             onSubmitEditing={proceed}
           />
           <AuthButton title="Continue" variant="primary" icon="arrow-right" onPress={proceed} disabled={current.length === 0} />
@@ -170,6 +165,7 @@ export function ChangePasswordScreen() {
               autoCorrect={false}
               autoFocus={moved}
               returnKeyType="go"
+              submitBehavior="submit"
               onSubmitEditing={() => void submit()}
             />
             {rated ? <StrengthMeter strength={strength} /> : null}

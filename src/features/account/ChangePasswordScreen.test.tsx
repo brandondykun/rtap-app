@@ -201,6 +201,36 @@ describe('ChangePasswordScreen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
+  it('after success, back leaves in one press', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await renderWithProviders(<ChangePasswordScreen />);
+    await toStep2();
+    await fireEvent.changeText(next(), GOOD);
+    await fireEvent.press(update());
+    await screen.findByText(/Password changed/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('back is ignored while the update is out', async () => {
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    await renderWithProviders(<ChangePasswordScreen />);
+    await toStep2();
+    await fireEvent.changeText(next(), GOOD);
+    await fireEvent.press(update());
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('New password')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('both fields keep the keyboard up on Go (submitBehavior submit); step 1 shows Go', async () => {
+    await renderWithProviders(<ChangePasswordScreen />);
+    expect(current().props.submitBehavior).toBe('submit');
+    expect(current().props.returnKeyType).toBe('go');
+    await toStep2();
+    expect(next().props.submitBehavior).toBe('submit');
+  });
+
   it('a wrong current password returns to step 1 with the error there and the new password kept', async () => {
     fetchMock.mockResolvedValue(
       json(400, {
