@@ -16,7 +16,7 @@ import { passwordStrength } from './password/strength';
 import { finish, request } from './request';
 import { deletionDue } from './SignInScreen';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField } from './ui/AuthField';
+import { AuthField, NEW_PASSWORD_FIELD } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
@@ -168,8 +168,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           error={fieldErrors.password}
           secure
           trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
-          textContentType="newPassword"
-          autoComplete="new-password"
+          {...NEW_PASSWORD_FIELD}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="next"
@@ -200,8 +199,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
               </View>
             ) : undefined
           }
-          textContentType="newPassword"
-          autoComplete="new-password"
+          {...NEW_PASSWORD_FIELD}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="go"

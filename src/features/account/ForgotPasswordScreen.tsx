@@ -10,7 +10,7 @@ import { deviceLabel } from './device-label';
 import { passwordStrength } from './password/strength';
 import { finish, request } from './request';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField } from './ui/AuthField';
+import { AuthField, NEW_PASSWORD_FIELD } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
 import { CodeInput } from './ui/CodeInput';
 import { FormError } from './ui/FormError';
@@ -260,8 +260,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
           error={passwordError}
           secure
           trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
-          textContentType="newPassword"
-          autoComplete="new-password"
+          {...NEW_PASSWORD_FIELD}
           autoCapitalize="none"
           autoCorrect={false}
           returnKeyType="go"

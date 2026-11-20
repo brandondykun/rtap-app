@@ -116,7 +116,7 @@ describe('ForgotPasswordScreen step 1', () => {
 describe('ForgotPasswordScreen step 2', () => {
   it('shows the code boxes, the new password with its meter, RESET PASSWORD off until both are good', async () => {
     await toStep2();
-    expect(newPassword().props).toMatchObject({ textContentType: 'newPassword', autoComplete: 'new-password', secureTextEntry: true });
+    expect(newPassword().props).toMatchObject({ textContentType: 'password', autoComplete: 'new-password', secureTextEntry: true });
     expect(resetButton().props.accessibilityState.disabled).toBe(true);
     await enterCode();
     expect(resetButton().props.accessibilityState.disabled).toBe(true);

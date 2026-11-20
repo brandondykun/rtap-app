@@ -98,12 +98,12 @@ describe('RegisterScreen', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('lets the phone fill and suggest: emails, new passwords', async () => {
+  it('lets the phone fill: emails, and new passwords without iOS\'s new-password handling', async () => {
     serve(() => json(201, AUTH));
     await renderWithProviders(<RegisterScreen from="welcome" />);
     expect(email().props).toMatchObject({ textContentType: 'emailAddress', autoComplete: 'email', keyboardType: 'email-address', autoCapitalize: 'none' });
-    expect(password().props).toMatchObject({ textContentType: 'newPassword', autoComplete: 'new-password', secureTextEntry: true });
-    expect(confirm().props).toMatchObject({ textContentType: 'newPassword', autoComplete: 'new-password', secureTextEntry: true });
+    expect(password().props).toMatchObject({ textContentType: 'password', autoComplete: 'new-password', secureTextEntry: true });
+    expect(confirm().props).toMatchObject({ textContentType: 'password', autoComplete: 'new-password', secureTextEntry: true });
   });
 
   it('in landscape: Sign in link on the left, the meter inside the password field with its reason under it', async () => {
