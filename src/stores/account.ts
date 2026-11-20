@@ -2,9 +2,9 @@ import Storage from 'expo-sqlite/kv-store';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
-import { api, onSessionEnded, refreshSettled } from '@/lib/api/client';
+import { forgetTokens, logout, onSessionEnded } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
-import { clearTokens, loadTokens, saveTokens } from '@/lib/api/tokens';
+import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
 type User = components['schemas']['User'];
 type AuthResponse = components['schemas']['AuthResponse'];
@@ -28,7 +28,7 @@ type AccountActions = {
   /** Saves the tokens (secure storage) and the user after a sign-in, registration or restore. */
   signedIn: (res: AuthResponse) => Promise<void>;
   setUser: (user: User) => void;
-  /** Tells the server when it can be reached, then clears the tokens and user whatever happened. */
+  /** Clears the tokens and user at once, then tells the server best-effort without waiting for it. */
   signOut: () => Promise<void>;
   /** The server ended the session: clear the tokens and user, and tell the user if they were signed in. */
   sessionEnded: () => void;
@@ -81,7 +81,7 @@ function mergePersisted(persisted: unknown, current: AccountState): AccountState
 }
 
 /** Never throws: a sign-out or ended session must leave the phone signed out even if secure storage misbehaves. */
-const clearTokensQuietly = () => clearTokens().catch(() => {});
+const clearTokensQuietly = () => forgetTokens().catch(() => {});
 
 export const useAccount = create<AccountState>()(
   persist(
@@ -93,15 +93,12 @@ export const useAccount = create<AccountState>()(
       },
       setUser: (user) => set({ user }),
       signOut: async () => {
-        try {
-          if (await loadTokens()) await api.POST('/api/v1/auth/logout/');
-        } catch {
-          // Offline or unavailable: the server ends the session on its own when the refresh token expires.
-        }
-        await refreshSettled();
+        // Forget the session on the phone first, so a hanging network or a killed app can't undo the sign-out.
+        const tokens = await loadTokens();
         await clearTokensQuietly();
-        // Signing out on purpose isn't a session that ended, even if the logout found it already ended.
         set({ user: null, sessionEndedNotice: false });
+        // Then tell the server, without waiting. If it never hears, the session ends when its refresh token expires.
+        if (tokens) logout(tokens.access);
       },
       sessionEnded: () => {
         void clearTokensQuietly();

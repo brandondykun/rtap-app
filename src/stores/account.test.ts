@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { components } from '@/lib/api/schema';
-import { refreshOnce } from '@/lib/api/client';
+import { api, refreshOnce } from '@/lib/api/client';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
 import { DEFAULT_ACCOUNT, isSignedIn, useAccount } from './account';
@@ -78,6 +78,49 @@ describe('account store', () => {
     expect(await loadTokens()).toBeNull();
     expect(secureStore.__store.size).toBe(0);
     expect(useAccount.getState().sessionEndedNotice).toBe(false);
+  });
+
+  it('signs out at once when the logout call hangs, and a refresh still out never brings the tokens back', async () => {
+    await useAccount.getState().signedIn({ user: USER, tokens: { ...TOKENS, access_expires_at: new Date(Date.now() - 60_000).toISOString() } });
+    let releaseRefresh!: (r: Response) => void;
+    let refreshStarted!: () => void;
+    const started = new Promise<void>((resolve) => (refreshStarted = resolve));
+    const logoutCalls: Request[] = [];
+    fetchMock.mockImplementation((req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === '/api/v1/auth/refresh/') {
+        refreshStarted();
+        return new Promise<Response>((resolve) => (releaseRefresh = resolve));
+      }
+      if (path === '/api/v1/auth/logout/') {
+        logoutCalls.push(req);
+        return new Promise<Response>(() => {}); // Never answers.
+      }
+      return Promise.resolve(new Response(JSON.stringify({ code: 'not_authenticated', detail: 'x' }), { status: 401 }));
+    });
+    // A request whose expired token is being refreshed when the user signs out.
+    const request = api.GET('/api/v1/me/').catch(() => null);
+    await started;
+
+    const outcome = await Promise.race([
+      useAccount.getState().signOut().then(() => 'signed out'),
+      new Promise((resolve) => setTimeout(() => resolve('hung'), 200)),
+    ]);
+    expect(outcome).toBe('signed out');
+    expect(useAccount.getState().user).toBeNull();
+    expect(await loadTokens()).toBeNull();
+    // The logout went out with the old token, straight: no refresh of its own.
+    expect(logoutCalls).toHaveLength(1);
+    expect(logoutCalls[0].headers.get('Authorization')).toBe(`Bearer ${TOKENS.access}`);
+
+    // The refresh answers after the sign-out: its pair is never saved.
+    const next = { ...TOKENS, access: 'access-secret-2', refresh: 'refresh-secret-2' };
+    releaseRefresh(new Response(JSON.stringify(next), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    await request;
+    expect(await loadTokens()).toBeNull();
+    expect(secureStore.__store.size).toBe(0);
+    expect(useAccount.getState()).toMatchObject({ user: null, sessionEndedNotice: false });
+    expect(fetchMock.mock.calls.filter(([r]) => new URL((r as Request).url).pathname === '/api/v1/auth/refresh/')).toHaveLength(1);
   });
 
   it('ends the session: clears tokens and user and shows the notice until dismissed', async () => {

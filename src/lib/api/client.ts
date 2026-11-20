@@ -30,9 +30,31 @@ const isExpiring = (tokens: TokenPair) => Date.parse(tokens.access_expires_at) -
 const plain = createClient<paths>({ baseUrl: BASE_URL, fetch: (request) => globalThis.fetch(request) });
 
 let inflight: Promise<RefreshResult> | null = null;
+/** Bumped whenever the tokens are forgotten, so a refresh that was already out never saves its pair afterwards. */
+let epoch = 0;
+
+/**
+ * Forgets the session on this phone: clears the tokens, and makes any refresh still out discard its answer. Use this,
+ * not `clearTokens`, everywhere outside the client.
+ */
+export async function forgetTokens(): Promise<void> {
+  epoch += 1;
+  await clearTokens();
+}
+
+/**
+ * Tells the server to end the session, best-effort and without waiting on anything: the given access token is sent
+ * as is, never refreshed, and every failure (offline, hanging, expired token) is ignored. An unended session still
+ * ends on the server when its refresh token expires.
+ */
+export function logout(access: string): void {
+  if (!getApiUrl()) return;
+  void plain.POST('/api/v1/auth/logout/', { headers: { Authorization: `Bearer ${access}` } }).catch(() => {});
+}
 
 async function runRefresh(): Promise<RefreshResult> {
   if (!getApiUrl()) return 'offline';
+  const startEpoch = epoch;
   const sent = await loadTokens();
   if (!sent) return 'ended';
   // A network failure means the answer was lost on the way or never sent. The old refresh token is kept: the server
@@ -41,9 +63,11 @@ async function runRefresh(): Promise<RefreshResult> {
   if (!result) return 'offline';
   // Signed out (or in as someone else) while the refresh was out: never overwrite or end that newer state.
   const current = await loadTokens();
+  // Checked last, right before acting: nothing may be saved or ended once the tokens were forgotten.
+  if (epoch !== startEpoch) return 'ended';
   if (current?.refresh !== sent.refresh) return current ? 'ok' : 'ended';
   if (result.response.status === 401) {
-    await clearTokens().catch(() => {});
+    await forgetTokens().catch(() => {});
     sessionEndedHandler?.();
     return 'ended';
   }
@@ -67,11 +91,6 @@ export function refreshOnce(): Promise<RefreshResult> {
     inflight = null;
   });
   return inflight;
-}
-
-/** Resolves once no refresh is in flight, so a sign-out can't be followed by a refresh saving a new pair. */
-export async function refreshSettled(): Promise<void> {
-  while (inflight) await inflight.catch(() => {});
 }
 
 /** Refreshes unless someone else already replaced the pair this caller saw. */

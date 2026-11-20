@@ -1,11 +1,11 @@
-import { api, onSessionEnded, refreshOnce } from './client';
+import { api, forgetTokens, onSessionEnded, refreshOnce } from './client';
 import { toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
 
 type TokenPair = components['schemas']['TokenPair'];
 
-const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
+const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string>; getItemAsync: jest.Mock };
 
 const USER: components['schemas']['User'] = {
   id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
@@ -243,6 +243,35 @@ describe('api client', () => {
     expect(sessionEndedHandler).toHaveBeenCalledTimes(1);
     expect(await loadTokens()).toBeNull();
     expect(secureStore.__store.size).toBe(0);
+  });
+
+  it('never saves a refreshed pair once the tokens were forgotten, even mid-read', async () => {
+    await saveTokens(pair(1, { expired: true }));
+    const base = rotatingServer(1);
+    let answered = false;
+    server = {
+      ...base,
+      refresh: (token) => {
+        answered = true;
+        return base.refresh(token);
+      },
+    };
+    // The refresh's own check reads the old pair just before a sign-out forgets it.
+    const real = secureStore.getItemAsync.getMockImplementation()!;
+    secureStore.getItemAsync.mockImplementation(async (key: string) => {
+      const value = await real(key);
+      if (answered && key === 'auth.refresh') void forgetTokens();
+      return value;
+    });
+    try {
+      await expect(refreshOnce()).resolves.toBe('ended');
+    } finally {
+      secureStore.getItemAsync.mockImplementation(real);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await loadTokens()).toBeNull();
+    expect(secureStore.__store.size).toBe(0);
+    expect(sessionEndedHandler).not.toHaveBeenCalled();
   });
 
   it('reports unavailable when the build has no API URL', async () => {
