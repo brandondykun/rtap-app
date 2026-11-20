@@ -35,7 +35,7 @@
 - Test: `src/features/missions/list/MissionsAccountRow.test.tsx`
 
 **Interfaces:**
-- Produces: `MissionsAccountRow(): JSX.Element | null` (no props; reads `useAccount`, `useProfile` callsign is NOT used — the account's `preferred_callsign` is shown).
+- Produces: `MissionsAccountRow(): JSX.Element | null` (no props; testID `missions-account-row`; shows the account's `preferred_callsign`, not the phone's).
 - Consumes: `useAccount` (`src/stores/account.ts`), `getApiUrl` (`src/lib/api/config.ts`), `useRouter` (expo-router), `Icon`.
 
 - [ ] **Step 1: Failing tests** (mock `expo-router`'s `useRouter` like `src/features/landing/LandingScreen.test.tsx` does):
@@ -45,7 +45,7 @@
   - `unconfirmed: second line "Confirm your email" in amber` (className contains `text-accent`).
   - `hidden when accounts aren't available` (set `process.env.EXPO_PUBLIC_API_URL` to `''` for the test, restore after) → renders nothing.
 - [ ] **Step 2:** `npx jest src/features/missions/list/MissionsAccountRow` → fails (module not found).
-- [ ] **Step 3: Implement** a full-width Pressable card row (`rounded-2xl border border-border bg-surface-raised px-4 py-3`, `active:opacity-60`, `min-h-14`): `account-circle-outline` icon (muted when signed out, accent when signed in), a `flex-1 shrink` text column (first line `text-base text-text`, `numberOfLines={1}`; second line `text-sm text-text-muted`), and on the right either amber bold "Sign in" + chevron (signed out) or a muted chevron (signed in).
+- [ ] **Step 3: Implement** a full-width Pressable card row with `testID="missions-account-row"` (`rounded-2xl border border-border bg-surface-raised px-4 py-3`, `active:opacity-60`, `min-h-14`): `account-circle-outline` icon (muted when signed out, accent when signed in), a `flex-1 shrink` text column (first line `text-base text-text`, `numberOfLines={1}`; second line `text-sm text-text-muted`), and on the right either amber bold "Sign in" + chevron (signed out) or a muted chevron (signed in).
 - [ ] **Step 4:** tests pass; lint + tsc.
 - [ ] **Step 5: Commit** `feat(missions): account row with who is signed in`.
 
@@ -63,6 +63,6 @@
   - `landscape: the account row tops the left column and the recent card no longer fills it` (row inside `pinned-column`; the pinned card is rendered without `fill`).
   - `no missions yet: the account row shows above the empty state`.
 - [ ] **Step 2:** they fail.
-- [ ] **Step 3: Implement:** portrait — `<MissionsAccountRow />` first in `ListHeaderComponent` with `mb-3`; landscape — at the top of `pinned-column` with a gap above the card, and render `PinnedMissionCard` without `fill` (natural height); empty state — the row above `EmptyState` with the same side padding. `PinnedMissionCard` thumbnail `aspectRatio: 2.5` → `3.5` (shorter). Add `testID="missions-account-row"` to the row's Pressable in Task 1's file if not already there.
+- [ ] **Step 3: Implement:** portrait — `<MissionsAccountRow />` first in `ListHeaderComponent` with `mb-3`; landscape — at the top of `pinned-column` with a gap above the card, and render `PinnedMissionCard` without `fill` (natural height); empty state — the row above `EmptyState` with the same side padding. `PinnedMissionCard` thumbnail `aspectRatio: 2.5` → `3.5` (shorter).
 - [ ] **Step 4:** missions + account tests, lint, tsc; then full `npx jest` once.
 - [ ] **Step 5: Commit** `feat(missions): account row above a smaller recent mission`.
