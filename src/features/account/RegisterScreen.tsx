@@ -209,7 +209,9 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
         />
         {matches && !landscape ? <Text className="font-mono text-base text-success">Passwords match</Text> : null}
       </View>
-      <View className="flex-row items-start gap-3">
+      {/* Room above and below so the agreement stands apart from the passwords and the button; the box centres on
+          the text (a single line in portrait). */}
+      <View className="flex-row items-center gap-3 py-3">
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel="I agree to the Terms and Privacy Policy"
@@ -217,10 +219,10 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           onPress={() => setAgreed((a) => !a)}
           // A 22 pt box with a 44 pt tap target.
           hitSlop={11}
-          className={`active:opacity-60 mt-[3px] h-[22px] w-[22px] items-center justify-center rounded-md border ${agreed ? 'border-accent bg-accent' : 'border-border bg-surface-input'}`}>
+          className={`active:opacity-60 h-[22px] w-[22px] items-center justify-center rounded-md border ${agreed ? 'border-accent bg-accent' : 'border-border bg-surface-input'}`}>
           {agreed ? <Icon name="check" size={16} color={colors['on-accent']} /> : null}
         </Pressable>
-        <Text className="shrink font-mono text-base leading-7 text-text-muted">
+        <Text className="shrink font-mono text-base text-text-muted">
           {'I agree to the '}
           <Text accessibilityRole="link" accessibilityLabel="Terms" onPress={() => open(TERMS_URL)} className="text-accent">
             Terms
