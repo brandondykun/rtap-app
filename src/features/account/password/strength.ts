@@ -71,16 +71,22 @@ const ratio = (a: string, b: string): number => {
   return total === 0 ? 1 : (2 * matchingChars(a, b)) / total;
 };
 
+// Python's \W on text: anything but a letter, a number or "_". JavaScript's \W is ASCII-only,
+// so it would split "françoise" at the "ç" and miss passwords the server refuses.
+const WORD_BREAK = /[^\p{L}\p{N}_]+/u;
+
 const closeToEmail = (password: string, email: string): boolean => {
   const pw = password.toLowerCase();
   const value = email.trim().toLowerCase();
   if (!value) return false;
-  const parts = [value, ...value.split(/\W+/)].filter((p) => p.length > 0);
-  // Containment only looks at the local part: domain labels like "com" or "mail"
-  // would otherwise refuse passwords the server accepts.
   const at = value.lastIndexOf("@");
   const local = at >= 0 ? value.slice(0, at) : value;
-  const localParts = [local, ...local.split(/\W+/)].filter(
+  const parts = [value, local, ...value.split(WORD_BREAK)].filter(
+    (p) => p.length > 0,
+  );
+  // Containment only looks at the local part: domain labels like "com" or "mail"
+  // would otherwise refuse passwords the server accepts.
+  const localParts = [local, ...local.split(WORD_BREAK)].filter(
     (p) => p.length >= MIN_PART_LENGTH,
   );
   if (localParts.some((part) => pw.includes(part) || part.includes(pw)))

@@ -113,4 +113,15 @@ describe("passwordStrength", () => {
       reason: "Too close to your email.",
     });
   });
+
+  it("splits the email the way the server does, letters with accents included", () => {
+    // Django splits on \W, which keeps letters like ç: "françoise" is one part, and this password is close to it.
+    const email = "françoise@example.com";
+    expect(passwordStrength("Esioçnarf!12", email)).toMatchObject({
+      allowed: false,
+      reason: "Too close to your email.",
+    });
+    expect(passwordStrength("Esioçnarf!12", email).level).toBeLessThan(3);
+    expect(passwordStrength("Tr4il-Ridge-Night", email).allowed).toBe(true);
+  });
 });
