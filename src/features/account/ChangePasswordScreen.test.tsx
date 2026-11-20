@@ -212,15 +212,18 @@ describe('ChangePasswordScreen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
-  it('back is ignored while the update is out', async () => {
-    fetchMock.mockImplementation(() => new Promise(() => {}));
+  it('back still works while the update is out, and a late failure shows on step 1', async () => {
+    let answer: (r: Response) => void = () => {};
+    fetchMock.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
     await renderWithProviders(<ChangePasswordScreen />);
     await toStep2();
     await fireEvent.changeText(next(), GOOD);
     await fireEvent.press(update());
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
-    expect(screen.getByLabelText('New password')).toBeTruthy();
+    expect(screen.getByLabelText('Current password')).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
+    await act(async () => answer(new Response(JSON.stringify({ code: 'server_error', detail: 'Something went wrong.' }), { status: 500, headers: { 'Content-Type': 'application/json' } })));
+    await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
   });
 
   it('both fields keep the keyboard up on Go (submitBehavior submit); step 1 shows Go', async () => {

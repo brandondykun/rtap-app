@@ -59,7 +59,8 @@ export function ChangePasswordScreen() {
       return;
     }
     if (step === 2) {
-      if (busy) return;
+      // Back works even while the update is out (a hung connection must not trap the screen); a late failure then
+      // shows under Continue.
       setFormError(null);
       goTo(1);
       return;
@@ -145,7 +146,10 @@ export function ChangePasswordScreen() {
             submitBehavior="submit"
             onSubmitEditing={proceed}
           />
-          <AuthButton title="Continue" variant="primary" icon="arrow-right" onPress={proceed} disabled={current.length === 0} />
+          <View className="gap-3">
+            <AuthButton title="Continue" variant="primary" icon="arrow-right" onPress={proceed} disabled={current.length === 0} />
+            <FormError message={formError} />
+          </View>
         </>
       ) : (
         <>
