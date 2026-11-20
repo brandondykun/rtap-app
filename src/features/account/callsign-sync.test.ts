@@ -12,8 +12,10 @@ import { flushPendingCallsign, reconcileCallsign, saveCallsign } from './callsig
 type User = components['schemas']['User'];
 const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
 
+const ID = '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c';
+const OTHER_ID = '0b7e2c11-58a4-4f0e-a3d2-9c1e7f6b5a40';
 const user = (preferred_callsign: string): User => ({
-  id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+  id: ID,
   email: 'viper1@ridgeline.team',
   email_confirmed: true,
   public_id: 'VPR123',
@@ -51,16 +53,23 @@ beforeEach(async () => {
 });
 
 const signIn = (u: User) => useAccount.setState({ user: u });
+const pending = (value: string, userId = ID) => ({ userId, value });
+const tokensFor = (n: number) => ({
+  access: `a${n}`,
+  refresh: `r${n}`,
+  access_expires_at: new Date(Date.now() + 900_000).toISOString(),
+  refresh_expires_at: new Date(Date.now() + 9e8).toISOString(),
+});
 
 describe('reconcileCallsign', () => {
   it('a pending edit is PATCHed and wins over the account, then cleared', async () => {
     echoServer(user('VIPER-1'));
     useProfile.setState({ callsign: 'EAGLE 2', callsignPrompted: true });
     signIn(user('VIPER-1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await reconcileCallsign(user('VIPER-1'));
+    await waitFor(() => expect(useAccount.getState().pendingCallsign).toBeNull());
     expect(await sentBodies()).toEqual([{ preferred_callsign: 'EAGLE 2' }]);
-    expect(useAccount.getState().pendingCallsign).toBeNull();
     expect(useProfile.getState().callsign).toBe('EAGLE 2');
     expect(useAccount.getState().user?.preferred_callsign).toBe('EAGLE 2');
     expect(toasts()).toBeUndefined();
@@ -99,6 +108,7 @@ describe('reconcileCallsign', () => {
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     signIn(user(''));
     await reconcileCallsign(user(''));
+    await waitFor(() => expect(useAccount.getState().pendingCallsign).toBeNull());
     expect(await sentBodies()).toEqual([{ preferred_callsign: 'VIPER 1' }]);
     expect(useProfile.getState().callsign).toBe('VIPER 1');
   });
@@ -109,13 +119,21 @@ describe('reconcileCallsign', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('an account callsign that only differs by spacing or case is the same: no change, no toast', async () => {
+    useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
+    await reconcileCallsign(user('viper  1'));
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
+    expect(toasts()).toBeUndefined();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('offline with a pending edit: it stays pending and the phone keeps it', async () => {
     fetchMock.mockImplementation(() => Promise.reject(new TypeError('Network request failed')));
     useProfile.setState({ callsign: 'EAGLE 2', callsignPrompted: true });
     signIn(user('VIPER-1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await reconcileCallsign(user('VIPER-1'));
-    expect(useAccount.getState().pendingCallsign).toBe('EAGLE 2');
+    expect(useAccount.getState().pendingCallsign).toEqual(pending('EAGLE 2'));
     expect(useProfile.getState().callsign).toBe('EAGLE 2');
   });
 });
@@ -153,13 +171,13 @@ describe('saveCallsign', () => {
     saveCallsign('eagle 2');
     await flushPendingCallsign();
     expect(useProfile.getState().callsign).toBe('EAGLE 2');
-    expect(useAccount.getState().pendingCallsign).toBe('EAGLE 2');
+    expect(useAccount.getState().pendingCallsign).toEqual(pending('EAGLE 2'));
   });
 });
 
 describe('flushPendingCallsign', () => {
   it('does nothing signed out or with nothing pending', async () => {
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await flushPendingCallsign();
     signIn(user('X'));
     useAccount.setState({ pendingCallsign: null });
@@ -170,7 +188,7 @@ describe('flushPendingCallsign', () => {
   it('concurrent flushes send once', async () => {
     echoServer(user('VIPER 1'));
     signIn(user('VIPER 1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await Promise.all([flushPendingCallsign(), flushPendingCallsign()]);
     expect(patches()).toHaveLength(1);
   });
@@ -178,7 +196,7 @@ describe('flushPendingCallsign', () => {
   it('its own PATCH does not trigger another flush through the success hook', async () => {
     echoServer(user('VIPER 1'));
     signIn(user('VIPER 1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     onRequestSucceeded(() => void flushPendingCallsign());
     await flushPendingCallsign();
     expect(patches()).toHaveLength(1);
@@ -187,7 +205,7 @@ describe('flushPendingCallsign', () => {
   it('a validation error (4xx) drops the pending value instead of retrying', async () => {
     fetchMock.mockImplementation(async () => json(400, { code: 'invalid', detail: 'No.' }));
     signIn(user('VIPER 1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await flushPendingCallsign();
     expect(useAccount.getState().pendingCallsign).toBeNull();
     expect(useProfile.getState().callsign).toBeNull();
@@ -196,9 +214,9 @@ describe('flushPendingCallsign', () => {
   it('a server error (5xx) keeps it pending', async () => {
     fetchMock.mockImplementation(async () => json(503, { detail: 'down' }));
     signIn(user('VIPER 1'));
-    useAccount.setState({ pendingCallsign: 'EAGLE 2' });
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
     await flushPendingCallsign();
-    expect(useAccount.getState().pendingCallsign).toBe('EAGLE 2');
+    expect(useAccount.getState().pendingCallsign).toEqual(pending('EAGLE 2'));
   });
 
   it('an edit made while a PATCH is out is sent next, not lost', async () => {
@@ -219,5 +237,57 @@ describe('the account screen refresh', () => {
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     await reconcileCallsign(user('VIPER-1'));
     expect(useProfile.getState().callsign).toBe('VIPER-1');
+  });
+});
+
+describe('a pending callsign belongs to the account it was made on', () => {
+  it('signed out with an edit pending, another account signs in: its callsign is untouched and the edit dropped', async () => {
+    const other: User = { ...user('GHOST 3'), id: OTHER_ID, email: 'ghost3@ridgeline.team' };
+    echoServer(other);
+    // A edits offline, then signs out before it is sent.
+    fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('Network request failed')));
+    signIn(user('VIPER 1'));
+    saveCallsign('eagle 2');
+    await flushPendingCallsign();
+    expect(useAccount.getState().pendingCallsign).toEqual(pending('EAGLE 2'));
+    await useAccount.getState().signOut();
+    const tried = patches().length;
+    // B signs in.
+    await useAccount.getState().signedIn({ user: other, tokens: tokensFor(2) });
+    expect(useAccount.getState().pendingCallsign).toBeNull();
+    await reconcileCallsign(other);
+    await flushPendingCallsign();
+    expect(patches()).toHaveLength(tried);
+    expect(useProfile.getState().callsign).toBe('GHOST 3');
+  });
+
+  it('a stale edit of another account is dropped, not sent, even if it is still stored', async () => {
+    const other: User = { ...user('GHOST 3'), id: OTHER_ID };
+    echoServer(other);
+    useProfile.setState({ callsign: 'GHOST 3', callsignPrompted: true });
+    signIn(other);
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
+    await flushPendingCallsign();
+    expect(patches()).toHaveLength(0);
+    expect(useAccount.getState().pendingCallsign).toBeNull();
+    useAccount.setState({ pendingCallsign: pending('EAGLE 2') });
+    await reconcileCallsign(other);
+    expect(patches()).toHaveLength(0);
+    expect(useAccount.getState().pendingCallsign).toBeNull();
+  });
+
+  it('the session ended with an edit pending, the same account signs back in: the edit is sent', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('Network request failed')));
+    signIn(user('VIPER 1'));
+    saveCallsign('eagle 2');
+    await flushPendingCallsign();
+    useAccount.getState().sessionEnded();
+    echoServer(user('VIPER 1'));
+    await useAccount.getState().signedIn({ user: user('VIPER 1'), tokens: tokensFor(3) });
+    expect(useAccount.getState().pendingCallsign).toEqual(pending('EAGLE 2'));
+    await reconcileCallsign(user('VIPER 1'));
+    await waitFor(() => expect(useAccount.getState().pendingCallsign).toBeNull());
+    expect(await sentBodies()).toEqual([{ preferred_callsign: 'EAGLE 2' }]);
+    expect(useProfile.getState().callsign).toBe('EAGLE 2');
   });
 });

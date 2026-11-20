@@ -9,6 +9,9 @@ import { loadTokens, saveTokens } from '@/lib/api/tokens';
 type User = components['schemas']['User'];
 type AuthResponse = components['schemas']['AuthResponse'];
 
+/** A callsign edit not yet on the account, and the account it was made on: it is only ever sent to that one. */
+export type PendingCallsign = { userId: string; value: string };
+
 /**
  * The account on this phone. The tokens are never here: they live in secure storage only (`@/lib/api/tokens`). No
  * account change (sign out, session ended, deleted, offline) touches local missions, items or settings.
@@ -16,8 +19,12 @@ type AuthResponse = components['schemas']['AuthResponse'];
 type AccountValues = {
   /** The signed-in user, null when signed out. */
   user: User | null;
-  /** A callsign chosen before the account was confirmed, to send once it is. */
-  pendingCallsign: string | null;
+  /**
+   * A callsign edit made while signed in that the account hasn't taken yet (offline, or the PATCH still out), sent on
+   * the next success or foreground. It survives a sign-out for the same account's return; another account's sign-in
+   * drops it.
+   */
+  pendingCallsign: PendingCallsign | null;
   /** The one-time "accounts are here" note: `show` for an install that predates accounts, `done` once answered. */
   accountsNote: 'unset' | 'show' | 'done';
   /** The server ended the session; the note shows until dismissed or the next sign-in. */
@@ -33,7 +40,7 @@ type AccountActions = {
   /** The server ended the session: clear the tokens and user, and tell the user if they were signed in. */
   sessionEnded: () => void;
   dismissSessionEnded: () => void;
-  setPendingCallsign: (callsign: string | null) => void;
+  setPendingCallsign: (pending: PendingCallsign | null) => void;
   /** Decides the accounts note once: shown to an existing install (landing seen), not to a new one. */
   initAccountsNote: (landingSeen: boolean) => void;
   answerAccountsNote: () => void;
@@ -55,6 +62,8 @@ const syncStorage: StateStorage = {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+const isPending = (v: unknown): v is PendingCallsign => isRecord(v) && typeof v.userId === 'string' && typeof v.value === 'string';
+
 function isUser(v: unknown): v is User {
   return (
     isRecord(v) &&
@@ -74,7 +83,7 @@ function mergePersisted(persisted: unknown, current: AccountState): AccountState
   return {
     ...current,
     user: p.user === null || isUser(p.user) ? (p.user as User | null) : current.user,
-    pendingCallsign: p.pendingCallsign === null || typeof p.pendingCallsign === 'string' ? p.pendingCallsign : current.pendingCallsign,
+    pendingCallsign: p.pendingCallsign === null || isPending(p.pendingCallsign) ? p.pendingCallsign : current.pendingCallsign,
     accountsNote: note === 'unset' || note === 'show' || note === 'done' ? note : current.accountsNote,
     sessionEndedNotice: typeof p.sessionEndedNotice === 'boolean' ? p.sessionEndedNotice : current.sessionEndedNotice,
   };
@@ -89,7 +98,9 @@ export const useAccount = create<AccountState>()(
       ...DEFAULT_ACCOUNT,
       signedIn: async (res) => {
         await saveTokens(res.tokens);
-        set({ user: res.user, sessionEndedNotice: false });
+        // An edit made on another account is never sent to this one.
+        const pending = get().pendingCallsign;
+        set({ user: res.user, sessionEndedNotice: false, ...(pending && pending.userId !== res.user.id ? { pendingCallsign: null } : null) });
       },
       setUser: (user) => set({ user }),
       signOut: async () => {

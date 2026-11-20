@@ -12,7 +12,7 @@ import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { reconcileCallsign, saveCallsign } from './callsign-sync';
+import { callsignFlushCount, reconcileCallsign, saveCallsign } from './callsign-sync';
 import { request } from './request';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
@@ -37,10 +37,13 @@ export function AccountScreen() {
     useAccount.getState().answerAccountsNote();
   }, []);
 
-  // The stored user is shown at once; the server's, when it answers, replaces it (unless someone else signed in since).
+  // The stored user is shown at once; the server's, when it answers, replaces it (unless someone else signed in since,
+  // or a callsign edit reached the account after it was asked for: then it is older than the user already stored).
   useEffect(() => {
+    const flushesBefore = callsignFlushCount();
     void request(() => api.GET('/api/v1/me/')).then((result) => {
       const current = useAccount.getState().user;
+      if (callsignFlushCount() !== flushesBefore) return;
       if ('data' in result && current && current.id === result.data.id) {
         useAccount.getState().setUser(result.data);
         void reconcileCallsign(result.data);

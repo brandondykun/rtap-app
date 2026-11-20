@@ -22,6 +22,7 @@ export const signInFrom = (raw: unknown): SignInFrom => (raw === 'welcome' ? 'we
  */
 export async function afterSignIn(res: AuthResponse, from: SignInFrom, screens = 1): Promise<void> {
   await useAccount.getState().signedIn(res);
+  // Only the phone side is waited for: sending the callsign to the account goes on in the background.
   await reconcileCallsign(res.user);
   if (from === 'welcome') {
     // Sign in replaced the welcome, so it is the bottom screen: drop the ones over it and put the missions in its place.

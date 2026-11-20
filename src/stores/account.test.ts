@@ -50,7 +50,7 @@ describe('account store', () => {
 
   it('never persists the tokens', async () => {
     await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
-    useAccount.getState().setPendingCallsign('VIPER 6');
+    useAccount.getState().setPendingCallsign({ userId: USER.id, value: 'VIPER 6' });
     const raw = storedRaw();
     expect(raw).not.toContain('access');
     expect(raw).not.toContain('refresh');
@@ -147,8 +147,8 @@ describe('account store', () => {
 
   it('updates the user and the pending callsign', () => {
     useAccount.getState().setUser(USER);
-    useAccount.getState().setPendingCallsign('VIPER 6');
-    expect(stored()).toMatchObject({ user: USER, pendingCallsign: 'VIPER 6' });
+    useAccount.getState().setPendingCallsign({ userId: USER.id, value: 'VIPER 6' });
+    expect(stored()).toMatchObject({ user: USER, pendingCallsign: { userId: USER.id, value: 'VIPER 6' } });
     useAccount.getState().setPendingCallsign(null);
     expect(useAccount.getState().pendingCallsign).toBeNull();
   });
@@ -183,6 +183,24 @@ describe('account store', () => {
     await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
     await useAccount.getState().forgetOrphanTokens();
     expect(await loadTokens()).toEqual(TOKENS);
+  });
+
+  it('keeps a pending callsign through a sign-in to the same account and drops it for another', async () => {
+    useAccount.setState({ pendingCallsign: { userId: USER.id, value: 'VIPER 6' } });
+    await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
+    expect(useAccount.getState().pendingCallsign).toEqual({ userId: USER.id, value: 'VIPER 6' });
+    await useAccount.getState().signedIn({ user: { ...USER, id: '0b7e2c11-58a4-4f0e-a3d2-9c1e7f6b5a40' }, tokens: TOKENS });
+    expect(useAccount.getState().pendingCallsign).toBeNull();
+  });
+
+  it('reads back a stored pending callsign and refuses one with no account', async () => {
+    Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsign: { userId: USER.id, value: 'VIPER 6' } }, version: 1 }));
+    await useAccount.persist.rehydrate();
+    expect(useAccount.getState().pendingCallsign).toEqual({ userId: USER.id, value: 'VIPER 6' });
+    useAccount.setState(DEFAULT_ACCOUNT);
+    Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsign: 'VIPER 6' }, version: 1 }));
+    await useAccount.persist.rehydrate();
+    expect(useAccount.getState().pendingCallsign).toBeNull();
   });
 
   it('ignores invalid persisted values', async () => {

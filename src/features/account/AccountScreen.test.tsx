@@ -10,6 +10,7 @@ import { CALLSIGN_RULE } from '@/lib/identity/callsign';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
+import { useToast } from '@/stores/toast';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -65,6 +66,7 @@ beforeEach(async () => {
   useProfile.setState({ ...DEFAULT_PROFILE, callsign: 'VIPER 1' });
   await saveTokens(tokens(1));
   useMenu.getState().closeMenu();
+  useToast.setState({ toast: null });
   for (const fn of Object.values(mockRouter)) fn.mockClear();
   jest.mocked(saveCallsign).mockClear();
   Object.assign(mockDims, { width: 390, height: 844 });
@@ -192,6 +194,26 @@ describe('AccountScreen', () => {
       await fireEvent(field, 'submitEditing');
       expect(screen.getByText(CALLSIGN_RULE)).toBeTruthy();
       expect(useProfile.getState().callsign).toBe('VIPER 1');
+    });
+
+    it('a slow me/ that answers after an edit reached the account does not put the old callsign back', async () => {
+      let answerMe: (r: Response) => void = () => {};
+      fetchMock.mockImplementation(async (r: Request) => {
+        if (r.method === 'PATCH') return json(200, { ...USER, ...((await r.clone().json()) as object) });
+        return new Promise<Response>((resolve) => (answerMe = resolve));
+      });
+      await renderWithProviders(<AccountScreen />);
+      await waitFor(() => expect(calls()).toHaveLength(1));
+      const field = screen.getByLabelText('Callsign');
+      await fireEvent.changeText(field, 'viper 2');
+      await fireEvent(field, 'blur');
+      await waitFor(() => expect(useAccount.getState().user?.preferred_callsign).toBe('VIPER 2'));
+      // The GET sent on opening answers now, with the account as it was before the edit.
+      await act(async () => answerMe(json(200, USER)));
+      await act(async () => {});
+      expect(useProfile.getState().callsign).toBe('VIPER 2');
+      expect(useAccount.getState().user?.preferred_callsign).toBe('VIPER 2');
+      expect(useToast.getState().toast).toBeNull();
     });
 
     it('typed and left without finishing, it is still saved', async () => {
