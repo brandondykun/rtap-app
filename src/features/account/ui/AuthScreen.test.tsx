@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
+import * as KeyboardControllerLib from 'react-native-keyboard-controller';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -25,6 +26,18 @@ function SignIn({ onBack = () => {} }: { onBack?: () => void }) {
 }
 
 describe('AuthScreen', () => {
+  it('on iOS, turns keyboard tracking off while account screens are open and back on when the last one closes', async () => {
+    const setEnabled = jest.fn();
+    jest.spyOn(KeyboardControllerLib, 'useKeyboardController').mockReturnValue({ enabled: true, setEnabled });
+    const first = await renderWithProviders(<SignIn onBack={jest.fn()} />);
+    const second = await renderWithProviders(<SignIn onBack={jest.fn()} />);
+    expect(setEnabled).toHaveBeenLastCalledWith(false);
+    await second.unmount();
+    expect(setEnabled).not.toHaveBeenCalledWith(true);
+    await first.unmount();
+    expect(setEnabled).toHaveBeenLastCalledWith(true);
+  });
+
   it('on iOS, scrolls with React Native\'s own keyboard handling (no blink when iOS\'s Passwords bar appears)', async () => {
     await renderWithProviders(<SignIn onBack={jest.fn()} />);
     expect(screen.getByTestId('auth-scroll').props.automaticallyAdjustKeyboardInsets).toBe(true);

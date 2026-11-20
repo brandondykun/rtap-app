@@ -1,7 +1,7 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
-import { useMemo, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
+import { KeyboardAwareScrollView, useKeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
@@ -61,6 +61,7 @@ export function useAuthLandscape(): boolean {
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
 export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'default', mark = true, children, footer }: Props) {
+  useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
   const eyebrowText = (
@@ -220,6 +221,27 @@ function Mark() {
       </Text>
     </View>
   );
+}
+
+/** How many account screens are open (they stack): keyboard tracking stays off until the last one closes. */
+let openOnIOS = 0;
+
+/**
+ * On iPhone, keyboard-controller's app-wide tracking is off while an account screen is open: it attaches to the focused
+ * field, and with iOS's Passwords bar the keyboard blinked a moment after a password field was focused. The account
+ * screens don't use it on iOS (FormScroll); the map's keyboard bar gets it back when they close.
+ */
+function useNoKeyboardTrackingOnIOS() {
+  const { setEnabled } = useKeyboardController();
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    openOnIOS += 1;
+    setEnabled(false);
+    return () => {
+      openOnIOS -= 1;
+      if (openOnIOS === 0) setEnabled(true);
+    };
+  }, [setEnabled]);
 }
 
 /**
