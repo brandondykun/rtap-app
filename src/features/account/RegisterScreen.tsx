@@ -209,15 +209,16 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
         />
         {matches && !landscape ? <Text className="font-mono text-base text-success">Passwords match</Text> : null}
       </View>
-      <View className="flex-row items-start gap-4">
+      <View className="flex-row items-start gap-3">
         <Pressable
           accessibilityRole="checkbox"
           accessibilityLabel="I agree to the Terms and Privacy Policy"
           accessibilityState={{ checked: agreed }}
           onPress={() => setAgreed((a) => !a)}
-          hitSlop={8}
-          className={`active:opacity-60 mt-0.5 h-11 w-11 items-center justify-center rounded-lg border ${agreed ? 'border-accent bg-accent' : 'border-border bg-surface-input'}`}>
-          {agreed ? <Icon name="check" size={24} color={colors['on-accent']} /> : null}
+          // A 22 pt box with a 44 pt tap target.
+          hitSlop={11}
+          className={`active:opacity-60 mt-[3px] h-[22px] w-[22px] items-center justify-center rounded-md border ${agreed ? 'border-accent bg-accent' : 'border-border bg-surface-input'}`}>
+          {agreed ? <Icon name="check" size={16} color={colors['on-accent']} /> : null}
         </Pressable>
         <Text className="shrink font-mono text-base leading-7 text-text-muted">
           {'I agree to the '}
