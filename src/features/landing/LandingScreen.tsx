@@ -10,6 +10,7 @@ import { isLandscape } from '@/features/map/layout';
 import { composeSidc } from '@/features/symbology/presets';
 import { formatAngle, formatDistance } from '@/lib/geo/format/measure';
 import { SymbolImage } from '@/features/symbology/SymbolImage';
+import { isSignedIn, useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -76,6 +77,8 @@ export function LandingScreen() {
   const [scrollY, setScrollY] = useState(0);
   const getStarted = () => {
     useProfile.getState().markLandingSeen();
+    // Already signed in (the welcome came back without the app forgetting the account): straight to the missions.
+    if (isSignedIn(useAccount.getState())) return router.replace('/');
     // Sign in takes the welcome's place; its back arrow brings the welcome back.
     router.replace({ pathname: '/account/sign-in', params: { from: 'welcome' } });
   };

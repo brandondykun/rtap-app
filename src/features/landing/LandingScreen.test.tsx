@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Platform, StyleSheet } from 'react-native';
 
 import { formatDistance } from '@/lib/geo/format/measure';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -15,6 +16,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 
 beforeEach(() => {
   useProfile.setState(DEFAULT_PROFILE);
+  useAccount.setState(DEFAULT_ACCOUNT);
   mockRouter.replace.mockClear();
   Object.assign(mockDims, { width: 390, height: 844 });
 });
@@ -60,6 +62,15 @@ describe('LandingScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Get started' }));
     expect(useProfile.getState().landingSeen).toBe(true);
     expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'welcome' } });
+  });
+
+  it('Get started goes straight to the missions when already signed in', async () => {
+    useAccount.setState({ user: { id: 'u1', email: 'viper1@ridgeline.team', email_confirmed: true, public_id: 'UQRT-9HKU', preferred_callsign: '', date_joined: '2026-11-20T00:00:00Z' } });
+    await renderWithProviders(<LandingScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Get started' }));
+    expect(useProfile.getState().landingSeen).toBe(true);
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
+    expect(mockRouter.replace).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/account/sign-in' }));
   });
 
   it('draws ALPHA-1 then BRAVO-2 measuring to HOS-1 in its dashed ring, once it has room', async () => {
