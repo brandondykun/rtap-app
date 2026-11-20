@@ -1,4 +1,4 @@
-import { api, forgetTokens, onSessionEnded, refreshOnce } from './client';
+import { api, forgetTokens, onRequestSucceeded, onSessionEnded, refreshOnce } from './client';
 import { toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
@@ -73,6 +73,7 @@ beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   sessionEndedHandler.mockClear();
   onSessionEnded(sessionEndedHandler);
+  onRequestSucceeded(null);
 });
 
 describe('api client', () => {
@@ -83,6 +84,20 @@ describe('api client', () => {
     expect(data).toEqual(USER);
     expect(authOf(resourceCalls()[0])).toBe('Bearer access-1');
     expect(refreshCalls()).toHaveLength(0);
+  });
+
+  it('tells the success handler after a signed-in request succeeds, not signed out or on failure', async () => {
+    const handler = jest.fn();
+    onRequestSucceeded(handler);
+    server = rotatingServer(1);
+    await api.GET('/api/v1/me/');
+    expect(handler).not.toHaveBeenCalled();
+    await saveTokens(pair(1));
+    await api.GET('/api/v1/me/');
+    expect(handler).toHaveBeenCalledTimes(1);
+    server.resource = () => jsonResponse(500, { detail: 'x' });
+    await api.GET('/api/v1/me/');
+    expect(handler).toHaveBeenCalledTimes(1);
   });
 
   it('sends no bearer header when signed out', async () => {

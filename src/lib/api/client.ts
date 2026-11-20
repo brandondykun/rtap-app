@@ -24,6 +24,16 @@ export function onSessionEnded(handler: (() => void) | null): void {
   sessionEndedHandler = handler;
 }
 
+let requestSucceededHandler: (() => void) | null = null;
+
+/**
+ * Registers what happens after a signed-in request got a successful answer (proof the server is reachable). The
+ * account feature registers its callsign flush; src/lib can't import it. The handler must not loop through the client.
+ */
+export function onRequestSucceeded(handler: (() => void) | null): void {
+  requestSucceededHandler = handler;
+}
+
 const isExpiring = (tokens: TokenPair) => Date.parse(tokens.access_expires_at) - EXPIRY_MARGIN_MS <= Date.now();
 
 /** Refresh goes around the auth middleware: no bearer header, no refresh of its own. */
@@ -124,12 +134,15 @@ async function authFetch(request: Request): Promise<Response> {
     tokens = await loadTokens();
   }
   const response = await send(request, tokens);
+  if (response.ok && tokens) requestSucceededHandler?.();
   if (response.status !== 401 || !tokens) return response;
 
   const refreshed = await refreshIfStale(tokens);
   if (refreshed === 'offline') throw new OfflineError();
   if (refreshed === 'ended') return response;
-  return send(retry, await loadTokens());
+  const second = await send(retry, await loadTokens());
+  if (second.ok) requestSucceededHandler?.();
+  return second;
 }
 
 /** The typed API client. Every request carries the session's bearer token when there is one. */

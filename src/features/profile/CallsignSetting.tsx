@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
+import { saveCallsign } from '@/features/account/callsign-sync';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { CALLSIGN_MAX, CALLSIGN_RULE } from '@/lib/identity/callsign';
-import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { useCallsignDraft } from './use-callsign-draft';
@@ -15,7 +15,7 @@ import { useCallsignDraft } from './use-callsign-draft';
  */
 export function CallsignSetting() {
   const { colors } = useTheme();
-  const { text, invalid: error, change, commit } = useCallsignDraft((raw) => useProfile.getState().setCallsign(raw));
+  const { text, invalid: error, change, commit } = useCallsignDraft(saveCallsign);
 
   return (
     <View className="gap-1">

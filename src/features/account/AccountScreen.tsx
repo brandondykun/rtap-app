@@ -12,7 +12,7 @@ import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { saveCallsign } from './callsign-sync';
+import { reconcileCallsign, saveCallsign } from './callsign-sync';
 import { request } from './request';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
@@ -41,7 +41,10 @@ export function AccountScreen() {
   useEffect(() => {
     void request(() => api.GET('/api/v1/me/')).then((result) => {
       const current = useAccount.getState().user;
-      if ('data' in result && current && current.id === result.data.id) useAccount.getState().setUser(result.data);
+      if ('data' in result && current && current.id === result.data.id) {
+        useAccount.getState().setUser(result.data);
+        void reconcileCallsign(result.data);
+      }
     });
   }, []);
 

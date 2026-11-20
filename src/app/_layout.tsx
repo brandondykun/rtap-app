@@ -9,6 +9,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
+import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { isLandscape } from '@/features/map/layout';
 import { getAppCommandContext } from '@/lib/db/app-command-context';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
@@ -70,6 +71,8 @@ function RootLayout() {
   const { width, height } = useWindowDimensions();
   // iOS hides the status bar in landscape itself; Android keeps it unless asked, taking room from the map.
   const hideStatusBar = Platform.OS === 'android' && isLandscape(width, height);
+
+  useCallsignFlush();
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
