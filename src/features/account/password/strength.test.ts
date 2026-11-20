@@ -103,4 +103,14 @@ describe("passwordStrength", () => {
   it("works with an empty email", () => {
     expect(passwordStrength("Tr4il-Ridge-Night", "").allowed).toBe(true);
   });
+
+  it("does not refuse passwords for containing the email's domain labels", () => {
+    for (const pw of ["Compass-Trail-9", "my-computer-is-slow"]) {
+      expect(passwordStrength(pw, "bob@gmail.com").allowed).toBe(true);
+    }
+    expect(passwordStrength("viper1ridgeline", EMAIL)).toMatchObject({
+      allowed: false,
+      reason: "Too close to your email.",
+    });
+  });
 });

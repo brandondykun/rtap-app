@@ -76,17 +76,20 @@ const closeToEmail = (password: string, email: string): boolean => {
   const value = email.trim().toLowerCase();
   if (!value) return false;
   const parts = [value, ...value.split(/\W+/)].filter((p) => p.length > 0);
-  return parts.some((part) => {
-    if (
-      part.length >= MIN_PART_LENGTH &&
-      (pw.includes(part) || part.includes(pw))
-    )
-      return true;
-    return (
+  // Containment only looks at the local part: domain labels like "com" or "mail"
+  // would otherwise refuse passwords the server accepts.
+  const at = value.lastIndexOf("@");
+  const local = at >= 0 ? value.slice(0, at) : value;
+  const localParts = [local, ...local.split(/\W+/)].filter(
+    (p) => p.length >= MIN_PART_LENGTH,
+  );
+  if (localParts.some((part) => pw.includes(part) || part.includes(pw)))
+    return true;
+  return parts.some(
+    (part) =>
       quickRatio(pw, part) >= SERVER_SIMILARITY ||
-      ratio(pw, part) >= MAX_SIMILARITY
-    );
-  });
+      ratio(pw, part) >= MAX_SIMILARITY,
+  );
 };
 
 const refused = (
