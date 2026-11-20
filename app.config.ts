@@ -32,6 +32,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ios: {
       ...config.ios,
       bundleIdentifier: id,
+      // Passwords belong to the website (its /.well-known/apple-app-site-association lists every variant's bundle id):
+      // iOS AutoFill, saving and strong-password suggestions work for the account screens.
+      associatedDomains: ['webcredentials:www.rtap.app'],
       infoPlist: {
         ...config.ios?.infoPlist,
         ...(dev && { NSAppTransportSecurity: { NSAllowsLocalNetworking: true } }),

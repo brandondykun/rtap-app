@@ -16,7 +16,7 @@ import { passwordStrength } from './password/strength';
 import { finish, request } from './request';
 import { deletionDue } from './SignInScreen';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField, NO_IOS_PASSWORD_AUTOFILL } from './ui/AuthField';
+import { AuthField } from './ui/AuthField';
 import { AuthScreen } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
@@ -46,8 +46,8 @@ function useLegalDates(): { terms: string | null; privacy: string | null } {
 }
 
 /**
- * Create account: email, password with the strength meter (its eye shows what was typed; there is no confirm field: a
- * second password field makes iOS reload the keyboard), the Terms and Privacy Policy checkbox, CREATE ACCOUNT. The account signs in unconfirmed and goes on to Confirm email. An account scheduled
+ * Create account: email, password with the strength meter (its eye shows what was typed; no confirm field, the owner's
+ * choice), the Terms and Privacy Policy checkbox, CREATE ACCOUNT. The account signs in unconfirmed and goes on to Confirm email. An account scheduled
  * for deletion opens Restore, which asks for that account's password. The phone's callsign, if any, goes with it.
  * Opened from Sign in, which stays under it: its "Sign in" link goes back to it.
  */
@@ -162,7 +162,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           }}
           error={fieldErrors.password}
           secure
-          {...NO_IOS_PASSWORD_AUTOFILL}
+          textContentType="newPassword"
           autoComplete="new-password"
           autoCapitalize="none"
           autoCorrect={false}

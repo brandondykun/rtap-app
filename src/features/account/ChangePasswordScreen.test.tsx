@@ -131,7 +131,7 @@ describe('ChangePasswordScreen', () => {
   it('step 2: the new password with its meter under it; Update wakes only for an allowed one', async () => {
     await renderWithProviders(<ChangePasswordScreen />);
     await toStep2();
-    expect(next().props.textContentType).toBe('password');
+    expect(next().props.textContentType).toBe('newPassword');
     expect(next().props.autoComplete).toBe('new-password');
     expect(screen.queryByRole('button', { name: 'Forgot?' })).toBeNull();
     expect(disabled(update())).toBe(true);

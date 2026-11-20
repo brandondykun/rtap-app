@@ -163,8 +163,7 @@ export function ChangePasswordScreen() {
               }}
               error={fieldErrors.next}
               secure
-              // Sign in's content type, one field at a time: iOS's one-time-code and new-password handling reload the keyboard.
-              textContentType="password"
+              textContentType="newPassword"
               autoComplete="new-password"
               autoCapitalize="none"
               autoCorrect={false}
