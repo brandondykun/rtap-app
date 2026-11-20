@@ -1,15 +1,10 @@
-import { useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 
-/** A placeholder until the Create account screen is built. */
+import { signInFrom } from '@/features/account/after-sign-in';
+import { RegisterScreen } from '@/features/account/RegisterScreen';
+
+/** `/account/register?from=welcome|menu`: opened from Sign in, which stays under it. */
 export default function RegisterRoute() {
-  const router = useRouter();
-  return (
-    <View className="flex-1 items-center justify-center gap-4 bg-surface-sunken p-8">
-      <Text className="font-mono-bold text-2xl text-text">Create account</Text>
-      <Pressable accessibilityRole="button" onPress={() => router.back()} className="active:opacity-60 rounded-2xl border border-border px-5 py-3">
-        <Text className="font-mono-bold text-sm tracking-[2px] text-text">BACK</Text>
-      </Pressable>
-    </View>
-  );
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  return <RegisterScreen from={signInFrom(from)} />;
 }

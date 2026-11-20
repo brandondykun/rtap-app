@@ -122,6 +122,25 @@ describe('RestoreScreen', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
+  it('closes as many screens as are open: from Create account (Sign in, Create account, Restore) that is three', async () => {
+    fetchMock.mockResolvedValue(json(200, AUTH));
+    await renderWithProviders(<RestoreScreen email="viper1@ridgeline.team" from="welcome" due={DUE} screens={3} />);
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'typed here');
+    await restore();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+  });
+
+  it('from the menu, from Create account, closes all three and the menu', async () => {
+    fetchMock.mockResolvedValue(json(200, AUTH));
+    useMenu.getState().openMenu('app.root', {});
+    await renderWithProviders(<RestoreScreen email="viper1@ridgeline.team" from="menu" due={DUE} screens={3} />);
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'typed here');
+    await restore();
+    await waitFor(() => expect(mockRouter.dismiss).toHaveBeenCalledWith(3));
+    expect(useMenu.getState().stack).toEqual([]);
+  });
+
   it('with no password handed over (from Create account), asks for it, with Forgot?', async () => {
     fetchMock.mockResolvedValue(json(200, AUTH));
     await renderWithProviders(<RestoreScreen email="viper1@ridgeline.team" from="welcome" due={DUE} />);

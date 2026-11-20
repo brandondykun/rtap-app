@@ -5,11 +5,14 @@ export const WRONG_CREDENTIALS = 'Wrong email or password.';
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };
 
-/** Sends one request: its data, or what went wrong as one failure (a refusal, no connection, no API in this build). */
+/** Sends one request: its data (undefined for a 204), or what went wrong as one failure (a refusal, no connection, no API in this build). */
 export async function request<T>(send: () => Promise<Answer<T>>): Promise<{ data: T } | { failure: ApiFailure }> {
   try {
     const { data, error, response } = await send();
-    return data !== undefined ? { data } : { failure: toFailure(error, response) };
+    if (data !== undefined) return { data };
+    // A 2xx with no body (204) is a success that has nothing to give back.
+    if (error === undefined && response.ok) return { data: undefined as T };
+    return { failure: toFailure(error, response) };
   } catch (e) {
     return { failure: toFailure(e) };
   }

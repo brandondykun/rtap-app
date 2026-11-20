@@ -28,6 +28,8 @@ type Props = {
   due?: string;
   /** Sign in handed the password over (`restore-handoff`): no field for it. Without one, it is asked for. */
   withPassword?: boolean;
+  /** How many account screens are open, this one included: Sign in under it is 2 (the default), Create account between is 3. */
+  screens?: number;
 };
 
 /**
@@ -35,7 +37,7 @@ type Props = {
  * deletion over the 30-day window, RESTORE ACCOUNT (restores and signs in) and SIGN OUT (leaves; the deletion stays
  * scheduled). From Sign in the password is already known; otherwise (from Create account) it is asked for, with Forgot?.
  */
-export function RestoreScreen({ email, from, due, withPassword = false }: Props) {
+export function RestoreScreen({ email, from, due, withPassword = false, screens = 2 }: Props) {
   const router = useRouter();
   const landscape = useAuthLandscape();
   // Read once: it stays in this screen's state, and leaves memory when the screen goes.
@@ -63,8 +65,8 @@ export function RestoreScreen({ email, from, due, withPassword = false }: Props)
     const result = await request(() => api.POST('/api/v1/auth/restore/', { body: { email, password: secret, device_label: deviceLabel() } }));
     if ('data' in result) {
       clearRestorePassword();
-      // Sign in is still open under Restore.
-      await finish(() => afterSignIn(result.data, from, 2), setFormError);
+      // The screens it was reached through are still open under it.
+      await finish(() => afterSignIn(result.data, from, screens), setFormError);
     } else {
       showFailure(result.failure);
     }
