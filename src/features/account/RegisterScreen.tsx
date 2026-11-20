@@ -17,7 +17,7 @@ import { finish, request } from './request';
 import { deletionDue } from './SignInScreen';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField, NO_IOS_PASSWORD_AUTOFILL } from './ui/AuthField';
-import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
+import { AuthScreen } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
 
@@ -54,7 +54,6 @@ function useLegalDates(): { terms: string | null; privacy: string | null } {
 export function RegisterScreen({ from }: { from: SignInFrom }) {
   const router = useRouter();
   const { colors } = useTheme();
-  const landscape = useAuthLandscape();
   const legal = useLegalDates();
   const passwordRef = useRef<TextInput>(null);
   const [email, setEmail] = useState('');
@@ -163,7 +162,6 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           }}
           error={fieldErrors.password}
           secure
-          trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
           {...NO_IOS_PASSWORD_AUTOFILL}
           autoComplete="new-password"
           autoCapitalize="none"
@@ -171,13 +169,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
           returnKeyType="go"
           onSubmitEditing={() => void submit()}
         />
-        {rated ? (
-          landscape ? (
-            strength.reason ? <Text className="font-mono text-sm text-danger">{strength.reason}</Text> : null
-          ) : (
-            <StrengthMeter strength={strength} />
-          )
-        ) : null}
+        {rated ? <StrengthMeter strength={strength} /> : null}
       </View>
       {/* Room above and below so the agreement stands apart from the password and the button; the box centres on
           the text (a single line in portrait). */}

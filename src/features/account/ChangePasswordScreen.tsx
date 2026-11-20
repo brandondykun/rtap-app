@@ -10,7 +10,7 @@ import { passwordStrength } from './password/strength';
 import { request } from './request';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField, NO_IOS_PASSWORD_AUTOFILL } from './ui/AuthField';
-import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
+import { AuthScreen } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 import { StrengthMeter } from './ui/StrengthMeter';
 
@@ -22,7 +22,6 @@ type FieldErrors = { current?: string; next?: string };
  */
 export function ChangePasswordScreen() {
   const router = useRouter();
-  const landscape = useAuthLandscape();
   const email = useAccount((s) => s.user?.email ?? '');
   const nextRef = useRef<TextInput>(null);
   const [current, setCurrent] = useState('');
@@ -113,7 +112,6 @@ export function ChangePasswordScreen() {
               }}
               error={fieldErrors.next}
               secure
-              trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
               {...NO_IOS_PASSWORD_AUTOFILL}
               autoComplete="new-password"
               autoCapitalize="none"
@@ -121,13 +119,7 @@ export function ChangePasswordScreen() {
               returnKeyType="go"
               onSubmitEditing={() => void submit()}
             />
-            {rated ? (
-              landscape ? (
-                strength.reason ? <Text className="font-mono text-sm text-danger">{strength.reason}</Text> : null
-              ) : (
-                <StrengthMeter strength={strength} />
-              )
-            ) : null}
+            {rated ? <StrengthMeter strength={strength} /> : null}
           </View>
           <View className="gap-3">
             <AuthButton title="Update password" variant="primary" icon="check" onPress={() => void submit()} disabled={!ready} busy={busy} />

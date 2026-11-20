@@ -105,7 +105,7 @@ describe('RegisterScreen', () => {
     expect(screen.queryByLabelText('Confirm password')).toBeNull();
   });
 
-  it('in landscape: Sign in link on the left, the meter inside the password field with its reason under it', async () => {
+  it('in landscape: Sign in link on the left, the meter under the password field with its reason', async () => {
     serve(() => json(201, AUTH));
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<RegisterScreen from="welcome" />);

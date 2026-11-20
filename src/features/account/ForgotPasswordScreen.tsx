@@ -259,7 +259,6 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
           }}
           error={passwordError}
           secure
-          trailing={landscape && rated ? <StrengthMeter strength={strength} /> : undefined}
           textContentType="newPassword"
           autoComplete="new-password"
           autoCapitalize="none"
@@ -267,13 +266,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
           returnKeyType="go"
           onSubmitEditing={() => void reset()}
         />
-        {rated ? (
-          landscape ? (
-            strength.reason ? <Text className="font-mono text-sm text-danger">{strength.reason}</Text> : null
-          ) : (
-            <StrengthMeter strength={strength} />
-          )
-        ) : null}
+        {rated ? <StrengthMeter strength={strength} /> : null}
       </View>
       <View className="gap-3">
         <AuthButton title="Reset password" variant="primary" icon="arrow-right" onPress={() => void reset()} disabled={!ready} busy={busy} />

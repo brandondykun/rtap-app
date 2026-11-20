@@ -25,12 +25,13 @@ describe('StrengthMeter', () => {
     expect(screen.getByText('At least 8 characters.')).toBeTruthy();
   });
 
-  it('spans the width under the field in portrait, and sits compact inside it in landscape', async () => {
-    await renderWithProviders(<StrengthMeter strength={{ level: 4, label: 'Strong', allowed: true }} />);
-    expect(screen.getByTestId('strength-meter').props.className).toContain('w-full');
-    await screen.unmount();
-    Object.assign(mockDims, { width: 844, height: 390 });
-    await renderWithProviders(<StrengthMeter strength={{ level: 4, label: 'Strong', allowed: true }} />);
-    expect(screen.getByTestId('strength-meter').props.className).not.toContain('w-full');
+  it('spans the width under the field, with its reason, in portrait and landscape alike', async () => {
+    for (const dims of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      Object.assign(mockDims, dims);
+      await renderWithProviders(<StrengthMeter strength={{ level: 0, label: 'Too short', allowed: false, reason: 'At least 8 characters.' }} />);
+      expect(screen.getByTestId('strength-meter').props.className).toContain('w-full');
+      expect(screen.getByText('At least 8 characters.')).toBeTruthy();
+      await screen.unmount();
+    }
   });
 });
