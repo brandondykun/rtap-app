@@ -113,6 +113,8 @@ export function MissionsScreen() {
 
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
+  const accountColumnWidth = Math.round(width * ACCOUNT_COLUMN);
+  const backdropWidth = landscape ? insets.left + accountColumnWidth : width;
   const lastOpenedId = pinnedMission(all)?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => ({
@@ -195,16 +197,19 @@ export function MissionsScreen() {
 
   return (
     <View testID="missions-screen" className="flex-1 overflow-hidden bg-surface-sunken" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
-      {/* The account screens' topographic backdrop, behind everything (the safe-area padding doesn't move it). */}
-      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0 }}>
-        <Backdrop width={width} height={height} />
+      {/*
+        The account screens' topographic backdrop (the safe-area padding doesn't move it): the whole screen in portrait,
+        only the account column in landscape, as on the account screens, whose right side is plain.
+      */}
+      <View testID="missions-backdrop" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0 }}>
+        <Backdrop width={backdropWidth} height={height} />
       </View>
       {landscape ? (
         <View className="flex-1 flex-row">
           {/* Who is signed in, in its own column; it scrolls when large text needs more room. */}
           <ScrollView
             testID="missions-account-column"
-            style={{ width: Math.round(width * ACCOUNT_COLUMN) }}
+            style={{ width: accountColumnWidth }}
             className="flex-none border-r border-border-subtle"
             contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: ACCOUNT_SIDE, paddingBottom: insets.bottom + 16 }}
             showsVerticalScrollIndicator={false}>

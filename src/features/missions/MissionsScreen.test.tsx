@@ -200,6 +200,14 @@ describe('MissionsScreen', () => {
     expect(style).toMatchObject({ paddingLeft: 20, paddingRight: 12 });
   });
 
+  it('landscape: the topographic backdrop covers only the account column', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<MissionsScreen />);
+    await screen.findByText('No missions yet');
+    const width = (id: string) => screen.getByTestId(id).props.style.width;
+    expect(within(screen.getByTestId('missions-backdrop')).getByTestId('auth-grid').props.style.width).toBe(width('missions-account-column'));
+  });
+
   it('no missions yet: the account section above the empty state, in both orientations', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
