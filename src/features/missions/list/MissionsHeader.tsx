@@ -32,7 +32,7 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
     <View testID="missions-header" className="gap-4 pt-4">
       <View className="flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row flex-wrap items-baseline gap-x-3">
-          <Text accessibilityRole="header" className="text-3xl font-bold tracking-widest text-text">
+          <Text accessibilityRole="header" className="font-mono-bold text-[28px] leading-[34px] tracking-[1px] text-text">
             MISSIONS
           </Text>
           {showControls ? <Text className="font-mono text-base text-text-muted">{count}</Text> : null}

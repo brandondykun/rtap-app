@@ -17,8 +17,8 @@ const COPIED_MS = 2000;
 // Sizes from the design (points, not the rem scale): the avatar and the callsign, a step smaller in the narrow landscape column.
 const AVATAR_PORTRAIT = 'h-[60px] w-[60px]';
 const AVATAR_LANDSCAPE = 'h-[52px] w-[52px]';
-const CALLSIGN_PORTRAIT = 'text-[24px] leading-[30px] tracking-[3px]';
-const CALLSIGN_LANDSCAPE = 'text-[20px] leading-[26px] tracking-[2px]';
+const CALLSIGN_PORTRAIT = 'text-[24px] leading-[30px] tracking-[1.5px]';
+const CALLSIGN_LANDSCAPE = 'text-[20px] leading-[26px] tracking-[1px]';
 const GUEST_COPY = 'Missions stay on this phone. Sign in to get a callsign your team can see.';
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
