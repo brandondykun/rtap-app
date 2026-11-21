@@ -6,12 +6,12 @@ const MIN = 60_000;
 describe('formatLastOpened', () => {
   it.each([
     [null, 'Never opened'],
-    [NOW - 30_000, 'Opened just now'],
-    [NOW + 5 * MIN, 'Opened just now'], // clock skew: future timestamps never go negative
-    [NOW - 5 * MIN, 'Opened 5 min ago'],
-    [NOW - 3 * 60 * MIN, 'Opened 3 h ago'],
-    [NOW - 2 * 24 * 60 * MIN, 'Opened 2 d ago'],
-    [Date.UTC(2026, 8, 1, 8, 0, 0), 'Opened 2026-09-01'],
+    [NOW - 30_000, 'just now'],
+    [NOW + 5 * MIN, 'just now'], // clock skew: future timestamps never go negative
+    [NOW - 5 * MIN, '5 min ago'],
+    [NOW - 3 * 60 * MIN, '3 h ago'],
+    [NOW - 2 * 24 * 60 * MIN, '2 d ago'],
+    [Date.UTC(2026, 8, 1, 8, 0, 0), '2026-09-01'],
   ])('%p → %p', (ts, expected) => {
     expect(formatLastOpened(ts, NOW)).toBe(expected);
   });

@@ -22,7 +22,7 @@ import { MissionCard } from './list/MissionCard';
 import { MissionsAccountRow } from './list/MissionsAccountRow';
 import { MissionsHeader } from './list/MissionsHeader';
 import { PinnedMissionCard } from './list/PinnedMissionCard';
-import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortHeading, sortMissions } from './mission-list';
+import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
@@ -103,8 +103,8 @@ export function MissionsScreen() {
 
   const all = missions ?? [];
   const pinned = query === null ? pinnedMission(all) : null;
-  const listed = sortMissions(filterMissions(all, query ?? ''), sort, counts).filter((m) => m.id !== pinned?.id);
-  const heading = query === null && listed.length > 0 ? sortHeading(sort) : null;
+  const listed = sortMissions(filterMissions(all, query ?? ''), sort).filter((m) => m.id !== pinned?.id);
+  const heading = null as string | null;
   const cardProps = (m: MissionSummary) => ({
     mission: m,
     counts: countsOf(m.id),

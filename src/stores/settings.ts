@@ -14,11 +14,11 @@ export type AltitudeUnit = 'm' | 'ft';
 export type LabelSize = 'small' | 'medium' | 'large';
 /** Size of the unit and point symbols on the map. */
 export type SymbolSize = 'small' | 'medium' | 'large';
-export type MissionSort = 'recent' | 'name' | 'most';
+export type MissionSort = 'recent' | 'oldest';
 /** How dark the see-through panels over the map are (toolbar, readouts, map buttons, bars, toasts). */
 export type PanelBackground = 'clear' | 'light' | 'heavy' | 'solid';
 export const PANEL_BACKGROUNDS: readonly PanelBackground[] = ['clear', 'light', 'heavy', 'solid'];
-export const MISSION_SORTS: readonly MissionSort[] = ['recent', 'name', 'most'];
+export const MISSION_SORTS: readonly MissionSort[] = ['recent', 'oldest'];
 /** How bold the MGRS grid lines are: wider and less see-through from light to strong. */
 export type GridStrength = 'light' | 'medium' | 'strong';
 export const GRID_STRENGTHS: readonly GridStrength[] = ['light', 'medium', 'strong'];

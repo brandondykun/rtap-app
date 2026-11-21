@@ -8,8 +8,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const CHIPS: readonly { sort: MissionSort; label: string }[] = [
   { sort: 'recent', label: 'Recent' },
-  { sort: 'name', label: 'Name' },
-  { sort: 'most', label: 'Most items' },
+  { sort: 'oldest', label: 'Oldest' },
 ];
 
 type Props = {

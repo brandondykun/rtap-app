@@ -18,8 +18,8 @@ describe('settings store', () => {
 
   it('defaults the missions sort to Recent and remembers a change', () => {
     expect(useSettings.getState().missionSort).toBe('recent');
-    useSettings.getState().setMissionSort('most');
-    expect(useSettings.getState().missionSort).toBe('most');
+    useSettings.getState().setMissionSort('oldest');
+    expect(useSettings.getState().missionSort).toBe('oldest');
   });
 
   it('starts flat and toggles and persists 3D', () => {
@@ -192,6 +192,18 @@ describe('settings store', () => {
 
   describe('hydration', () => {
     const seed = (state: unknown) => Storage.setItemSync('settings', JSON.stringify({ state, version: 1 }));
+
+    it.each(['name', 'most'])('a saved %s sort, no longer offered, falls back to Recent', async (sort) => {
+      seed({ missionSort: sort });
+      await useSettings.persist.rehydrate();
+      expect(useSettings.getState().missionSort).toBe('recent');
+    });
+
+    it('loads a saved Oldest sort', async () => {
+      seed({ missionSort: 'oldest' });
+      await useSettings.persist.rehydrate();
+      expect(useSettings.getState().missionSort).toBe('oldest');
+    });
 
     it('loads valid persisted values, including ±180 declination, and drops the old GPS toggle', async () => {
       seed({ coordinateFormat: 'latlon', angleUnit: 'mil', northRef: 'magnetic', declinationOverrideDeg: 180, basemap: 'dark', showGps: true, altitudeUnit: 'ft' });

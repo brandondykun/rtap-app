@@ -22,13 +22,19 @@ function byRecent(a: MissionSummary, b: MissionSummary): number {
   return byName(a, b);
 }
 
-export function sortMissions(list: readonly MissionSummary[], sort: MissionSort, counts: ReadonlyMap<string, CategoryCounts>): MissionSummary[] {
-  const total = (m: MissionSummary) => totalItems(counts.get(m.id) ?? NO_COUNTS);
-  const compare =
-    sort === 'name' ? (a: MissionSummary, b: MissionSummary) => byName(a, b) || byRecent(a, b)
-    : sort === 'most' ? (a: MissionSummary, b: MissionSummary) => total(b) - total(a) || byRecent(a, b)
-    : byRecent;
-  return [...list].sort(compare);
+/** Opened first, earliest opened first. */
+function byOldest(a: MissionSummary, b: MissionSummary): number {
+  if (a.lastOpenedAt !== b.lastOpenedAt) {
+    if (a.lastOpenedAt === null) return 1;
+    if (b.lastOpenedAt === null) return -1;
+    return a.lastOpenedAt - b.lastOpenedAt;
+  }
+  return byName(a, b);
+}
+
+/** Recent or Oldest; never-opened missions go last either way, by name. */
+export function sortMissions(list: readonly MissionSummary[], sort: MissionSort): MissionSummary[] {
+  return [...list].sort(sort === 'oldest' ? byOldest : byRecent);
 }
 
 /** Missions whose name contains the query, ignoring case; a blank query keeps every mission. */
@@ -60,6 +66,3 @@ export function formatMissionTotals(missions: number): string {
   return plural(missions, 'mission');
 }
 
-export function sortHeading(sort: MissionSort): string {
-  return sort === 'name' ? 'BY NAME' : sort === 'most' ? 'MOST ITEMS' : 'EARLIER';
-}
