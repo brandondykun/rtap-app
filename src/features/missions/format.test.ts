@@ -1,4 +1,4 @@
-import { formatCategoryCounts, formatLastOpened, formatLastSaved } from './format';
+import { formatCategoryCounts, formatLastOpened, formatLastSaved, initials } from './format';
 
 const NOW = Date.UTC(2026, 9, 12, 12, 0, 0);
 const MIN = 60_000;
@@ -32,5 +32,16 @@ describe('formatCategoryCounts', () => {
   it('names both parts with singular and plural', () => {
     expect(formatCategoryCounts({ units: 2, points: 1, lines: 0, polygons: 3 })).toBe('2 units · 1 point · 0 lines · 3 polygons');
     expect(formatCategoryCounts({ units: 2, points: 1, lines: 0, polygons: 3 }, ' and ')).toBe('2 units, 1 point, 0 lines and 3 polygons');
+  });
+});
+
+describe('initials', () => {
+  it.each([
+    ['WHITE RABBIT', 'WR'],
+    ['VIPER 1', 'V1'],
+    ['hawk', 'HA'],
+    ['  ', ''],
+  ])('%p → %p', (callsign, expected) => {
+    expect(initials(callsign)).toBe(expected);
   });
 });

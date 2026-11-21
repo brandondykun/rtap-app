@@ -31,3 +31,10 @@ export function formatCategoryCounts(c: { units: number; points: number; lines: 
   const parts = [plural(c.units, 'unit'), plural(c.points, 'point'), plural(c.lines, 'line'), plural(c.polygons, 'polygon')];
   return joiner === ' and ' ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts.join(joiner);
 }
+
+/** A callsign's initials for its avatar: the first letters of its first two words ("WHITE RABBIT" → "WR"), or the first two characters of one word. */
+export function initials(callsign: string): string {
+  const words = callsign.trim().toUpperCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return '';
+  return words.length === 1 ? words[0].slice(0, 2) : `${words[0][0]}${words[1][0]}`;
+}

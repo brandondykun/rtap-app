@@ -19,7 +19,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { MissionCard } from './list/MissionCard';
-import { MissionsAccountRow } from './list/MissionsAccountRow';
+import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader } from './list/MissionsHeader';
 import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
@@ -125,7 +125,7 @@ export function MissionsScreen() {
               mission in the left column, so it is here only when there is no recent mission. */}
           {query === null && (!landscape || !pinned) ? (
             <View className="mb-3 gap-3">
-              <MissionsAccountRow />
+              <MissionsAccountPanel landscape={landscape} />
               {!landscape && pinned ? <MissionCard lastOpened {...cardProps(pinned)} /> : null}
             </View>
           ) : null}
@@ -180,7 +180,7 @@ export function MissionsScreen() {
       {missions === null ? null : missions.length === 0 ? (
         <>
           <View className="px-4">
-            <MissionsAccountRow />
+            <MissionsAccountPanel landscape={landscape} />
           </View>
           <EmptyState onCreate={openCreate} />
         </>
@@ -191,7 +191,7 @@ export function MissionsScreen() {
           {pinned ? (
             // Who is signed in, then the recent mission at its own height; scrolls if large text needs more room.
             <ScrollView testID="pinned-column" className="flex-1" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 16 }}>
-              <MissionsAccountRow />
+              <MissionsAccountPanel landscape={landscape} />
               <MissionCard lastOpened {...cardProps(pinned)} />
             </ScrollView>
           ) : null}
