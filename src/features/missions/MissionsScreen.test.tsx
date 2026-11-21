@@ -139,13 +139,14 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it('portrait: the account section, a divider, then the missions, all in one scroll', async () => {
+  it('portrait: the account section and divider stay put; only the missions scroll', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByLabelText('Open Op Cobra');
     const scroll = within(screen.getByTestId('missions-scroll'));
-    expect(scroll.getByTestId('missions-account')).toBeTruthy();
-    expect(scroll.getByTestId('missions-divider')).toBeTruthy();
+    expect(scroll.queryByTestId('missions-account')).toBeNull();
+    expect(scroll.queryByTestId('missions-divider')).toBeNull();
+    expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(scroll.getByTestId('missions-header')).toBeTruthy();
     const [first, second, third] = screen.getAllByTestId(/^(missions-account|missions-divider|missions-header)$/);
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);

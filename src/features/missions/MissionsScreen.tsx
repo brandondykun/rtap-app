@@ -153,18 +153,18 @@ export function MissionsScreen() {
       }
     />
   );
-  // Portrait: who is signed in tops the scroll, over a divider; it steps aside while searching so the field is on top.
+  // Portrait: who is signed in stays put at the top, over a divider, while the missions scroll under it; it steps aside
+  // while searching so the field is on top.
   const accountTop =
     landscape || query !== null ? null : (
-      <>
+      <View className="px-4">
         <MissionsAccountPanel landscape={false} />
         <View testID="missions-divider" className="-mx-4 mt-7 h-px bg-border-subtle" />
-      </>
+      </View>
     );
 
   const missionsPart = noMissions ? (
     <View className={`flex-1 ${landscape ? '' : 'px-4'}`}>
-      {accountTop}
       {header}
       <EmptyState onCreate={openCreate} />
     </View>
@@ -174,12 +174,7 @@ export function MissionsScreen() {
       data={missions === null ? [] : listed}
       keyExtractor={(m) => m.id}
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <>
-          {accountTop}
-          {header}
-        </>
-      }
+      ListHeaderComponent={header}
       ListEmptyComponent={
         query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
       }
@@ -209,7 +204,10 @@ export function MissionsScreen() {
           <View className="flex-1 px-6">{missionsPart}</View>
         </View>
       ) : (
-        missionsPart
+        <>
+          {accountTop}
+          {missionsPart}
+        </>
       )}
       <ConfirmDialog
         visible={pending !== null}
