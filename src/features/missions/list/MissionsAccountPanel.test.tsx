@@ -72,10 +72,18 @@ describe.each([false, true])('MissionsAccountPanel (landscape: %p)', (landscape)
     expect(screen.getAllByText('userone@email.com')).toHaveLength(1);
   });
 
-  it('signed out: GUEST, why to sign in, Sign in and Create account (back to Missions after)', async () => {
+  it('signed out: NOT SIGNED IN, the prompt, Sign in and Create account (back to Missions after)', async () => {
     await renderWithProviders(<MissionsAccountPanel landscape={landscape} />);
-    expect(screen.getByText('GUEST')).toBeTruthy();
-    expect(screen.getByText('Missions stay on this phone. Sign in to get a callsign your team can see.')).toBeTruthy();
+    expect(screen.getByText('NOT SIGNED IN')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Sign in to join your team' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        landscape
+          ? 'Get a callsign your team can see and share missions. Missions on this phone stay put.'
+          : 'Get a callsign and share missions with your team.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText('GUEST')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
@@ -88,6 +96,12 @@ describe.each([false, true])('MissionsAccountPanel (landscape: %p)', (landscape)
     ]);
   });
 
+  it('signed out: the NOT SIGNED IN pill also opens Sign in', async () => {
+    await renderWithProviders(<MissionsAccountPanel landscape={landscape} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Not signed in. Sign in' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
+  });
+
   it('accounts unavailable in this build: only RTAP', async () => {
     process.env.EXPO_PUBLIC_API_URL = '';
     useAccount.setState({ user: USER });
@@ -96,5 +110,23 @@ describe.each([false, true])('MissionsAccountPanel (landscape: %p)', (landscape)
     expect(screen.queryByText('GUEST')).toBeNull();
     expect(screen.queryByText('WHITE RABBIT')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+  });
+});
+
+describe('MissionsAccountPanel collapsed (portrait, signed out)', () => {
+  it('hides the prompt and its buttons, leaving RTAP and the NOT SIGNED IN pill', async () => {
+    await renderWithProviders(<MissionsAccountPanel landscape={false} collapsed />);
+    // Hidden from screen readers, so the query has to ask for hidden elements.
+    expect(screen.queryByTestId('sign-in-prompt')).toBeNull();
+    const prompt = screen.getByTestId('sign-in-prompt', { includeHiddenElements: true });
+    expect(prompt.props.accessibilityElementsHidden).toBe(true);
+    expect(prompt.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(prompt.props.pointerEvents).toBe('none');
+    expect(screen.getByRole('button', { name: 'Not signed in. Sign in' })).toBeTruthy();
+  });
+
+  it('expanded, the prompt is reachable', async () => {
+    await renderWithProviders(<MissionsAccountPanel landscape={false} collapsed={false} />);
+    expect(screen.getByTestId('sign-in-prompt').props.accessibilityElementsHidden).toBe(false);
   });
 });

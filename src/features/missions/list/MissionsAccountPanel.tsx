@@ -1,7 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
 import type { components } from '@/lib/api/schema';
@@ -19,60 +20,86 @@ const AVATAR_PORTRAIT = 'h-[60px] w-[60px]';
 const AVATAR_LANDSCAPE = 'h-[52px] w-[52px]';
 const CALLSIGN_PORTRAIT = 'text-[24px] leading-[30px] tracking-[1.5px]';
 const CALLSIGN_LANDSCAPE = 'text-[20px] leading-[26px] tracking-[1px]';
-const GUEST_COPY = 'Missions stay on this phone. Sign in to get a callsign your team can see.';
+const PROMPT_TITLE = 'Sign in to join your team';
+const PROMPT_PORTRAIT = 'Get a callsign and share missions with your team.';
+const PROMPT_LANDSCAPE = 'Get a callsign your team can see and share missions. Missions on this phone stay put.';
+/** How long the prompt takes to fold away or open again. */
+const COLLAPSE_MS = 220;
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
 const REGISTER = { pathname: '/account/register', params: { from: 'menu' } } as const;
 
 /**
  * The top of the missions: RTAP, then who is signed in (initials, callsign, email, public ID, and Account) or, signed
- * out, GUEST with Sign in and Create account. Only RTAP when this build has no account server. Portrait lays the avatar
- * beside the text; landscape (the left column) stacks them, with the buttons at the bottom of the column.
+ * out, NOT SIGNED IN with a prompt to sign in or create an account. Only RTAP when this build has no account server.
+ * Portrait lays the avatar beside the text; landscape (the left column) stacks everything, buttons at the bottom.
+ * `collapsed` (portrait, signed out, while the missions are scrolled) folds the prompt away, leaving the pill.
  */
-export function MissionsAccountPanel({ landscape }: { landscape: boolean }) {
+export function MissionsAccountPanel({ landscape, collapsed = false }: { landscape: boolean; collapsed?: boolean }) {
   const router = useRouter();
   const user = useAccount((s) => s.user);
   const available = getApiUrl() !== null;
   const openAccount = () => router.push('/account');
+  const signIn = () => router.push(SIGN_IN);
   // Create account always sits over Sign in: its finish steps count the screens under it.
   const register = () => {
     router.push(SIGN_IN);
     router.push(REGISTER);
   };
 
-  const accountCorner = available && user && !landscape ? <AccountButton compact onPress={openAccount} /> : null;
+  const corner = !available || landscape ? null : user ? <AccountButton compact onPress={openAccount} /> : <NotSignedInPill onPress={signIn} />;
   const brand = (
     <View className="min-h-11 justify-center">
       <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
-      {accountCorner ? <View className="absolute right-0">{accountCorner}</View> : null}
+      {corner ? <View className="absolute right-0">{corner}</View> : null}
     </View>
   );
   if (!available) return <View testID="missions-account">{brand}</View>;
 
-  const profile = user ? <SignedIn user={user} landscape={landscape} onOpen={openAccount} /> : <Guest landscape={landscape} />;
-  const actions = user ? (
-    landscape ? <AccountButton onPress={openAccount} /> : null
-  ) : (
-    <GuestActions landscape={landscape} onSignIn={() => router.push(SIGN_IN)} onRegister={register} />
-  );
+  if (!user) {
+    const prompt = <SignInPrompt landscape={landscape} />;
+    const buttons = <SignInButtons landscape={landscape} onSignIn={signIn} onRegister={register} />;
+    if (landscape) {
+      return (
+        <View testID="missions-account" className="flex-1">
+          {brand}
+          <View className="mt-6 self-start">
+            <NotSignedInPill onPress={signIn} />
+          </View>
+          <View className="mt-5">{prompt}</View>
+          <View className="min-h-6 flex-1" />
+          {buttons}
+        </View>
+      );
+    }
+    return (
+      <View testID="missions-account">
+        {brand}
+        <Collapsible collapsed={collapsed}>
+          <View className="gap-4 pt-4">
+            {prompt}
+            {buttons}
+          </View>
+        </Collapsible>
+      </View>
+    );
+  }
 
+  const profile = <SignedIn user={user} landscape={landscape} onOpen={openAccount} />;
   if (landscape) {
     return (
       <View testID="missions-account" className="flex-1 gap-6">
         {brand}
         {profile}
         <View className="min-h-6 flex-1" />
-        {actions}
+        <AccountButton onPress={openAccount} />
       </View>
     );
   }
   return (
     <View testID="missions-account" className="gap-6">
       {brand}
-      <View className="gap-4">
-        {profile}
-        {actions ? <View className="pl-[74px]">{actions}</View> : null}
-      </View>
+      {profile}
     </View>
   );
 }
@@ -155,37 +182,85 @@ function IdChip({ publicId }: { publicId: string }) {
   );
 }
 
-function Guest({ landscape }: { landscape: boolean }) {
-  const { colors } = useTheme();
+/** Signed out: an outlined pill with a hollow dot. It opens Sign in, so it still leads there when the prompt is folded away. */
+function NotSignedInPill({ onPress }: { onPress: () => void }) {
   return (
-    <View className={landscape ? 'gap-4' : 'flex-row items-center gap-4'}>
-      <View className={`${landscape ? AVATAR_LANDSCAPE : AVATAR_PORTRAIT} items-center justify-center self-start rounded-2xl border border-dashed border-border`}>
-        <Icon name="account-outline" size={landscape ? 24 : 28} color={colors['text-muted']} />
-      </View>
-      <View className={landscape ? 'gap-2' : 'flex-1 gap-2'}>
-        <Text className={`font-mono-bold text-text-muted ${landscape ? CALLSIGN_LANDSCAPE : CALLSIGN_PORTRAIT}`}>GUEST</Text>
-        <Text className="text-base text-text-muted">{GUEST_COPY}</Text>
-      </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Not signed in. Sign in"
+      onPress={onPress}
+      hitSlop={8}
+      className="active:opacity-60 flex-row items-center gap-2 rounded-full border border-border px-3 py-1.5">
+      <View className="h-2 w-2 rounded-full border-[1.5px] border-text-muted" />
+      <Text className="font-mono-bold text-[11px] tracking-[2px] text-text">NOT SIGNED IN</Text>
+    </Pressable>
+  );
+}
+
+function SignInPrompt({ landscape }: { landscape: boolean }) {
+  return (
+    <View className="gap-1.5">
+      <Text accessibilityRole="header" className={`font-bold text-text ${landscape ? 'text-[22px] leading-[28px]' : 'text-[20px] leading-[26px]'}`}>
+        {PROMPT_TITLE}
+      </Text>
+      <Text className={`text-text-muted ${landscape ? 'text-[15px] leading-[22px]' : 'text-[14px] leading-[20px]'}`}>
+        {landscape ? PROMPT_LANDSCAPE : PROMPT_PORTRAIT}
+      </Text>
     </View>
   );
 }
 
-function GuestActions({ landscape, onSignIn, onRegister }: { landscape: boolean; onSignIn: () => void; onRegister: () => void }) {
+/** Sign in (filled) and Create account (outlined): side by side in portrait, stacked at the bottom of the landscape column. */
+function SignInButtons({ landscape, onSignIn, onRegister }: { landscape: boolean; onSignIn: () => void; onRegister: () => void }) {
   const { colors } = useTheme();
+  const size = landscape ? 'h-[44px]' : 'h-[42px] flex-1';
   return (
-    <View className={landscape ? 'gap-4' : 'flex-row flex-wrap items-center gap-x-6 gap-y-3'}>
+    <View className={landscape ? 'gap-2.5' : 'flex-row gap-2.5'}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Sign in"
         onPress={onSignIn}
-        className={`active:opacity-60 min-h-11 flex-row items-center justify-center gap-1 rounded-xl border border-accent bg-accent-wash px-4 py-2 ${landscape ? '' : 'self-start'}`}>
-        <Text className="text-lg font-bold text-accent">Sign in</Text>
-        <Icon name="chevron-right" size={22} color={colors.accent} />
+        className={`active:opacity-60 ${size} flex-row items-center justify-center gap-2 rounded-xl bg-accent px-3`}>
+        <Icon name="login" size={20} color={colors['on-accent']} />
+        <Text numberOfLines={1} className="text-base font-bold text-on-accent">
+          Sign in
+        </Text>
       </Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Create account" onPress={onRegister} hitSlop={8} className="active:opacity-60 items-center py-2">
-        <Text className="text-lg font-bold text-text">Create account</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Create account"
+        onPress={onRegister}
+        className={`active:opacity-60 ${size} items-center justify-center rounded-xl border border-border px-3`}>
+        <Text numberOfLines={1} className="text-base font-bold text-text">
+          Create account
+        </Text>
       </Pressable>
     </View>
+  );
+}
+
+/**
+ * Folds its children away (height to 0, fading) when `collapsed`, and opens them again: a timed animation, not tied to
+ * the finger, so the list under it doesn't jump twice as fast. Instant with Reduce Motion. Folded, it is out of reach of
+ * touch and screen readers.
+ */
+function Collapsible({ collapsed, children }: { collapsed: boolean; children: ReactNode }) {
+  const [height, setHeight] = useState<number | null>(null);
+  const progress = useSharedValue(collapsed ? 1 : 0);
+  useEffect(() => {
+    progress.value = withTiming(collapsed ? 1 : 0, { duration: COLLAPSE_MS, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System });
+  }, [collapsed, progress]);
+  const style = useAnimatedStyle(() => (height === null ? {} : { height: height * (1 - progress.value), opacity: 1 - progress.value }), [height]);
+  return (
+    <Animated.View
+      testID="sign-in-prompt"
+      style={[{ overflow: 'hidden' }, style]}
+      pointerEvents={collapsed ? 'none' : 'auto'}
+      accessibilityElementsHidden={collapsed}
+      importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}>
+      {/* Measured at its own height (the box above it is what shrinks). */}
+      <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>{children}</View>
+    </Animated.View>
   );
 }
 

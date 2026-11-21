@@ -231,6 +231,36 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-part').props.className).toContain('border-r border-border-subtle');
   });
 
+  describe('portrait, signed out: the sign-in prompt folds away while the missions are scrolled', () => {
+    const scrollTo = (y: number, content = 1500, view = 300) =>
+      fireEvent.scroll(screen.getByTestId('missions-scroll'), {
+        nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: content }, layoutMeasurement: { width: 390, height: view } },
+      });
+    const promptShown = () => screen.queryByTestId('sign-in-prompt') !== null;
+
+    it('folds once scrolled down and opens again at the top, the pill staying', async () => {
+      const { ctx } = await threeMissions();
+      await renderWithProviders(<MissionsScreen />, ctx);
+      await screen.findByLabelText('Open Op Cobra');
+      expect(promptShown()).toBe(true);
+      await scrollTo(60);
+      expect(promptShown()).toBe(false);
+      expect(screen.getByRole('button', { name: 'Not signed in. Sign in' })).toBeTruthy();
+      await scrollTo(30);
+      expect(promptShown()).toBe(false);
+      await scrollTo(0);
+      expect(promptShown()).toBe(true);
+    });
+
+    it('stays open when the list is too short to scroll on without it', async () => {
+      const { ctx } = await threeMissions();
+      await renderWithProviders(<MissionsScreen />, ctx);
+      await screen.findByLabelText('Open Op Cobra');
+      await scrollTo(60, 400, 300);
+      expect(promptShown()).toBe(true);
+    });
+  });
+
   it('no missions yet: the account section above the empty state, in both orientations', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();

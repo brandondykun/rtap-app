@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -33,6 +33,9 @@ const ACCOUNT_COLUMN = 0.32;
 const ACCOUNT_SIDE = 16;
 const LIST_LEFT = 20;
 const LIST_RIGHT = 12;
+/** How far (points) the missions scroll before the sign-in prompt folds, and how much further they must be able to go. */
+const FOLD_AFTER = 24;
+const FOLD_ROOM = 160;
 
 export function MissionsScreen() {
   const ctx = useCommandContext();
@@ -115,6 +118,19 @@ export function MissionsScreen() {
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
   const listScroll = useScrolled();
+  // Portrait, signed out: the sign-in prompt folds away once the missions are scrolled (if the list has room to scroll on
+  // without it) and opens again back at the top.
+  const [accountFolded, setAccountFolded] = useState(false);
+  const onListScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    listScroll.onScroll(e);
+    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    if (contentOffset.y <= 0) setAccountFolded(false);
+    else if (contentOffset.y > FOLD_AFTER && contentSize.height - layoutMeasurement.height > FOLD_ROOM) setAccountFolded(true);
+  };
+  const changeQuery = (next: string | null) => {
+    setQuery(next);
+    setAccountFolded(false);
+  };
   const accountColumnWidth = Math.round(width * ACCOUNT_COLUMN);
   const backdropWidth = landscape ? insets.left + accountColumnWidth : width;
   const lastOpenedId = pinnedMission(all)?.id ?? null;
@@ -135,7 +151,7 @@ export function MissionsScreen() {
       count={all.length}
       showControls={all.length > 0}
       query={query}
-      onQuery={setQuery}
+      onQuery={changeQuery}
       onNew={openCreate}
       extra={
         __DEV__ ? (
@@ -164,7 +180,7 @@ export function MissionsScreen() {
   const accountTop =
     landscape || query !== null ? null : (
       <View className="px-4">
-        <MissionsAccountPanel landscape={false} />
+        <MissionsAccountPanel landscape={false} collapsed={accountFolded} />
         <View testID="missions-divider" className="-mx-4 mt-7 h-px bg-border-subtle" />
       </View>
     );
@@ -186,7 +202,7 @@ export function MissionsScreen() {
           data={missions === null ? [] : listed}
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
-          onScroll={listScroll.onScroll}
+          onScroll={onListScroll}
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={query === null && missions !== null ? <MissionsSortRow sort={sort} onSort={setSort} /> : null}
           ListEmptyComponent={
