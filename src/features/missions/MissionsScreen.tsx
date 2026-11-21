@@ -25,6 +25,8 @@ import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './missio
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
+/** The landscape account column's share of the width. */
+const ACCOUNT_COLUMN = 0.32;
 
 export function MissionsScreen() {
   const ctx = useCommandContext();
@@ -101,45 +103,82 @@ export function MissionsScreen() {
   };
 
   const all = missions ?? [];
-  const pinned = query === null ? pinnedMission(all) : null;
-  const listed = sortMissions(filterMissions(all, query ?? ''), sort).filter((m) => m.id !== pinned?.id);
-  const heading = null as string | null;
+  const lastOpenedId = pinnedMission(all)?.id ?? null;
+  const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => ({
     mission: m,
     counts: countsOf(m.id),
     now,
+    lastOpened: m.id === lastOpenedId,
     onOpen: () => openMission(m.id),
     onRename: () => openRename(m.id),
     onDelete: () => askDelete(m, countsOf(m.id)),
     onOpenActions: rowOpened,
   });
 
-  const list = (
+  const header = (
+    <MissionsHeader
+      count={all.length}
+      showControls={all.length > 0}
+      sort={sort}
+      onSort={setSort}
+      query={query}
+      onQuery={setQuery}
+      onNew={openCreate}
+      extra={
+        __DEV__ ? (
+          <DevMenu
+            actions={[
+              { label: 'Seed 5k', icon: 'database-plus-outline', onPress: () => void seed() },
+              {
+                // Shows the first-launch callsign sheet again.
+                label: 'Reset callsign',
+                icon: 'account-edit-outline',
+                onPress: () => {
+                  useProfile.getState().resetProfile();
+                  router.push('/callsign');
+                },
+              },
+              // Shows the first-launch landing screen again (the missions route sends it there).
+              { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
+            ]}
+          />
+        ) : null
+      }
+    />
+  );
+  // Portrait: who is signed in tops the scroll, over a divider; it steps aside while searching so the field is on top.
+  const accountTop =
+    landscape || query !== null ? null : (
+      <>
+        <MissionsAccountPanel landscape={false} />
+        <View testID="missions-divider" className="-mx-4 my-6 h-px bg-border-subtle" />
+      </>
+    );
+  const empty = missions !== null && missions.length === 0;
+
+  const missionsPart = empty ? (
+    <View className={`flex-1 ${landscape ? '' : 'px-4'}`}>
+      {accountTop}
+      {header}
+      <EmptyState onCreate={openCreate} />
+    </View>
+  ) : (
     <FlatList
-      data={listed}
+      testID="missions-scroll"
+      data={missions === null ? [] : listed}
       keyExtractor={(m) => m.id}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <>
-          {/* Who is signed in tops the missions (but not search results); in landscape it sits over the recent
-              mission in the left column, so it is here only when there is no recent mission. */}
-          {query === null && (!landscape || !pinned) ? (
-            <View className="mb-3 gap-3">
-              <MissionsAccountPanel landscape={landscape} />
-              {!landscape && pinned ? <MissionCard lastOpened {...cardProps(pinned)} /> : null}
-            </View>
-          ) : null}
-          {heading ? <Text className="mt-2 text-sm font-bold tracking-widest text-text-muted">{heading}</Text> : null}
+          {accountTop}
+          {header}
         </>
       }
       ListEmptyComponent={
-        query?.trim() ? (
-          <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text>
-        ) : pinned ? (
-          <Text className="py-8 text-center text-base text-text-muted">Your other missions will show up here</Text>
-        ) : null
+        query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
       }
-      ListFooterComponent={<SwipeHint />}
+      ListFooterComponent={missions === null ? null : <SwipeHint />}
       contentContainerStyle={{ paddingHorizontal: landscape ? 0 : 16, paddingBottom: insets.bottom + 16, gap: 12 }}
       renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
     />
@@ -147,57 +186,21 @@ export function MissionsScreen() {
 
   return (
     <View className="flex-1 bg-surface" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
-      <MissionsHeader
-        count={all.length}
-        showControls={all.length > 0}
-        sort={sort}
-        onSort={setSort}
-        query={query}
-        onQuery={setQuery}
-        onNew={openCreate}
-        extra={
-          __DEV__ ? (
-            <DevMenu
-              actions={[
-                { label: 'Seed 5k', icon: 'database-plus-outline', onPress: () => void seed() },
-                {
-                  // Shows the first-launch callsign sheet again.
-                  label: 'Reset callsign',
-                  icon: 'account-edit-outline',
-                  onPress: () => {
-                    useProfile.getState().resetProfile();
-                    router.push('/callsign');
-                  },
-                },
-                // Shows the first-launch landing screen again (the missions route sends it there).
-                { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
-              ]}
-            />
-          ) : null
-        }
-      />
-      {missions === null ? null : missions.length === 0 ? (
-        <>
-          <View className="px-4">
-            <MissionsAccountPanel landscape={landscape} />
-          </View>
-          <EmptyState onCreate={openCreate} />
-        </>
-      ) : landscape ? (
-        // The list scrolls to the bottom edge (its content carries the bottom inset); only the pinned
-        // card keeps a margin there.
-        <View testID="landscape-columns" className="flex-1 flex-row gap-4 px-4">
-          {pinned ? (
-            // Who is signed in, then the recent mission at its own height; scrolls if large text needs more room.
-            <ScrollView testID="pinned-column" className="flex-1" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 16 }}>
-              <MissionsAccountPanel landscape={landscape} />
-              <MissionCard lastOpened {...cardProps(pinned)} />
-            </ScrollView>
-          ) : null}
-          <View className="flex-1">{list}</View>
+      {landscape ? (
+        <View className="flex-1 flex-row">
+          {/* Who is signed in, in its own column; it scrolls when large text needs more room. */}
+          <ScrollView
+            testID="missions-account-column"
+            style={{ width: Math.round(width * ACCOUNT_COLUMN) }}
+            className="flex-none border-r border-border-subtle"
+            contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}
+            showsVerticalScrollIndicator={false}>
+            <MissionsAccountPanel landscape />
+          </ScrollView>
+          <View className="flex-1 px-6">{missionsPart}</View>
         </View>
       ) : (
-        list
+        missionsPart
       )}
       <ConfirmDialog
         visible={pending !== null}
@@ -224,7 +227,7 @@ function SwipeHint() {
 
 function EmptyState({ onCreate }: { onCreate: () => void }) {
   return (
-    <View className="flex-1 items-center justify-center gap-3 px-8">
+    <View className="flex-1 items-center justify-center gap-3 px-4 pb-8">
       <Text className="text-lg font-semibold text-text">No missions yet</Text>
       <Text className="text-center text-sm text-text-muted">
         A mission is a map for one operation or training day. Create one to start placing points.

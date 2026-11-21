@@ -1,5 +1,4 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 import { placePoint } from '@/features/map-items/commands';
@@ -85,159 +84,101 @@ describe('MissionsScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
   });
 
-  it('pins the last-opened mission and lists the rest under EARLIER with counts', async () => {
+  // Three missions: Op Iron opened first, then Op Cobra (the last opened); Op Zulu never opened.
+  async function threeMissions() {
     const ctx = makeTestContext();
     const iron = await createMission(ctx, { name: 'Op Iron' });
     const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    if (!iron.ok || !cobra.ok) throw new Error('setup');
+    const zulu = await createMission(ctx, { name: 'Op Zulu' });
+    if (!iron.ok || !cobra.ok || !zulu.ok) throw new Error('setup');
+    await markMissionOpened(ctx, iron.value.id);
     await markMissionOpened(ctx, cobra.value.id);
     await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
     await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-2' });
+    return { ctx, cobraId: cobra.value.id };
+  }
+  const order = () => screen.getAllByLabelText(/^Open /).map((n) => n.props.accessibilityLabel);
 
+  it('lists every mission by Recent, the last opened one highlighted and not pinned', async () => {
+    const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
-
-    expect(await screen.findByText('2 missions')).toBeTruthy();
-    expect(screen.getByText('Last opened')).toBeTruthy();
-    expect(screen.getByLabelText('Resume Op Cobra')).toBeTruthy();
-    expect(screen.getByText('EARLIER')).toBeTruthy();
-    expect(screen.queryByText('Your other missions will show up here')).toBeNull();
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
+    expect(screen.getByText('MISSIONS')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
+    expect(screen.getAllByText('Last opened')).toHaveLength(1);
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
     expect(screen.getByText('Never opened')).toBeTruthy();
-    // The pinned mission is not listed again.
-    expect(screen.getAllByLabelText('Open Op Cobra')).toHaveLength(1);
   });
 
-  it('Resume opens the pinned mission', async () => {
-    const ctx = makeTestContext();
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    if (!cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
+  it('Oldest reverses the opened missions and is remembered; the last opened keeps its highlight', async () => {
+    const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
-    await fireEvent.press(await screen.findByLabelText('Resume Op Cobra'));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: cobra.value.id } });
+    await screen.findByLabelText('Open Op Cobra');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
+    expect(order()).toEqual(['Open Op Iron', 'Open Op Cobra', 'Open Op Zulu']);
+    expect(useSettings.getState().missionSort).toBe('oldest');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
   });
 
-  it('sorts with the chips and remembers the choice', async () => {
-    const ctx = makeTestContext();
-    for (const name of ['bravo', 'Alpha', 'charlie']) await createMission(ctx, { name });
-    const big = await createMission(ctx, { name: 'zulu' });
-    if (!big.ok) throw new Error('setup');
-    await placePoint(ctx, { missionId: big.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+  it('searches by name: filters, says when nothing matches, and Cancel brings the list back', async () => {
+    const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
-    const order = () => screen.getAllByLabelText(/^Open /).map((n) => n.props.accessibilityLabel);
-
-    await screen.findByText('EARLIER');
-    expect(order()).toEqual(['Open Alpha', 'Open bravo', 'Open charlie', 'Open zulu']);
-    await fireEvent.press(screen.getByLabelText('Most items'));
-    expect(screen.getByText('MOST ITEMS')).toBeTruthy();
-    await waitFor(() => expect(order()[0]).toBe('Open zulu'));
-    await fireEvent.press(screen.getByLabelText('Name'));
-    expect(screen.getByText('BY NAME')).toBeTruthy();
-    expect(useSettings.getState().missionSort).toBe('name');
-  });
-
-  it('searches by name: hides the pinned card, filters, and says when nothing matches', async () => {
-    const ctx = makeTestContext();
-    const iron = await createMission(ctx, { name: 'Op Iron' });
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    if (!iron.ok || !cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
-    await renderWithProviders(<MissionsScreen />, ctx);
-
     await fireEvent.press(await screen.findByLabelText('Search missions'));
-    expect(screen.queryByText('Last opened')).toBeNull();
-    expect(screen.queryByText('EARLIER')).toBeNull();
     await fireEvent.changeText(screen.getByPlaceholderText('Search by name'), 'iron');
-    expect(screen.getByLabelText('Open Op Iron')).toBeTruthy();
-    expect(screen.queryByLabelText('Open Op Cobra')).toBeNull();
+    expect(order()).toEqual(['Open Op Iron']);
     await fireEvent.changeText(screen.getByPlaceholderText('Search by name'), 'zzz');
     expect(screen.getByText('No missions match “zzz”')).toBeTruthy();
     await fireEvent.press(screen.getByText('Cancel'));
-    expect(screen.getByText('Last opened')).toBeTruthy();
+    expect(order()).toHaveLength(3);
   });
 
-  it('portrait: the account row sits above a shorter recent mission', async () => {
-    const ctx = makeTestContext();
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    await createMission(ctx, { name: 'Op Iron' });
-    if (!cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
+  it('portrait: the account section, a divider, then the missions, all in one scroll', async () => {
+    const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
-    await screen.findByText('Last opened');
-    // In tree order: the row first, then the recent mission's (shorter) thumbnail.
-    const [first, pinnedThumb] = screen.getAllByTestId(/^(missions-account-row|mission-thumb-placeholder)$/);
-    expect(first.props.testID).toBe('missions-account-row');
-    expect(StyleSheet.flatten(pinnedThumb.props.style)).toMatchObject({ aspectRatio: 3.5 });
+    await screen.findByLabelText('Open Op Cobra');
+    const scroll = within(screen.getByTestId('missions-scroll'));
+    expect(scroll.getByTestId('missions-account')).toBeTruthy();
+    expect(scroll.getByTestId('missions-divider')).toBeTruthy();
+    expect(scroll.getByTestId('missions-header')).toBeTruthy();
+    const [first, second, third] = screen.getAllByTestId(/^(missions-account|missions-divider|missions-header)$/);
+    expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
-  it('landscape: the account row tops the left column and the recent mission no longer fills it', async () => {
+  it('portrait: searching hides the account section so the field sits at the top', async () => {
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await fireEvent.press(await screen.findByLabelText('Search missions'));
+    expect(screen.queryByTestId('missions-account')).toBeNull();
+    expect(screen.queryByTestId('missions-divider')).toBeNull();
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(screen.getByTestId('missions-account')).toBeTruthy();
+  });
+
+  it('landscape: the account section in its own column, the missions beside it', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
-    const ctx = makeTestContext();
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    await createMission(ctx, { name: 'Op Iron' });
-    if (!cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
+    const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
-    const column = within(await screen.findByTestId('pinned-column'));
-    expect(column.getByTestId('missions-account-row')).toBeTruthy();
-    expect(StyleSheet.flatten(column.getByTestId('mission-thumb-placeholder').props.style)).toMatchObject({ aspectRatio: 3.5 });
+    await screen.findByLabelText('Open Op Cobra');
+    const column = within(screen.getByTestId('missions-account-column'));
+    expect(column.getByTestId('missions-account')).toBeTruthy();
+    expect(column.queryByTestId('missions-header')).toBeNull();
+    expect(column.queryByLabelText('Open Op Cobra')).toBeNull();
+    // Searching keeps the column: the field has the right side's own top.
+    await fireEvent.press(screen.getByLabelText('Search missions'));
+    expect(screen.getByTestId('missions-account')).toBeTruthy();
   });
 
-  it('missions that were never opened: the account row still shows, in portrait and landscape', async () => {
-    const ctx = makeTestContext();
-    await createMission(ctx, { name: 'Op Iron' });
-    await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
-    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
-    await screen.unmount();
-    Object.assign(mockDims, { width: 844, height: 390 });
-    await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
-    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
-  });
-
-  it('no missions yet: the account row shows above the empty state', async () => {
+  it('no missions yet: the account section above the empty state, in both orientations', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
-    expect(screen.getByTestId('missions-account-row')).toBeTruthy();
-  });
-
-  it('puts the pinned card in its own column in landscape', async () => {
+    expect(screen.getByTestId('missions-account')).toBeTruthy();
+    await screen.unmount();
     Object.assign(mockDims, { width: 844, height: 390 });
-    const ctx = makeTestContext();
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    await createMission(ctx, { name: 'Op Iron' });
-    if (!cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
-    await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByTestId('pinned-column')).toBeTruthy();
-    expect(screen.getByText('Last opened')).toBeTruthy();
-    expect(screen.getByLabelText('Open Op Iron')).toBeTruthy();
-  });
-
-  it('lets the landscape list scroll to the bottom edge; only the pinned card keeps a bottom margin', async () => {
-    Object.assign(mockDims, { width: 844, height: 390 });
-    const ctx = makeTestContext();
-    const cobra = await createMission(ctx, { name: 'Op Cobra' });
-    await createMission(ctx, { name: 'Op Iron' });
-    if (!cobra.ok) throw new Error('setup');
-    await markMissionOpened(ctx, cobra.value.id);
-    await renderWithProviders(<MissionsScreen />, ctx);
-    const pinnedColumn = await screen.findByTestId('pinned-column');
-    // The row holding both columns reaches the bottom of the screen.
-    expect(StyleSheet.flatten(screen.getByTestId('landscape-columns').props.style)?.paddingBottom ?? 0).toBe(0);
-    expect(StyleSheet.flatten(pinnedColumn.props.contentContainerStyle).paddingBottom).toBeGreaterThan(0);
-  });
-
-  it('says where other missions go when the only mission is pinned', async () => {
-    const ctx = makeTestContext();
-    const iron = await createMission(ctx, { name: 'Op Iron' });
-    if (!iron.ok) throw new Error('setup');
-    await markMissionOpened(ctx, iron.value.id);
-    await renderWithProviders(<MissionsScreen />, ctx);
-
-    expect(await screen.findByText('Your other missions will show up here')).toBeTruthy();
-    expect(screen.getByText('Last opened')).toBeTruthy();
+    await renderWithProviders(<MissionsScreen />);
+    expect(await screen.findByText('No missions yet')).toBeTruthy();
+    expect(within(screen.getByTestId('missions-account-column')).getByTestId('missions-account')).toBeTruthy();
   });
 
   it('opens a mission and offers New when the list is not empty', async () => {
