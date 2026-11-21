@@ -159,7 +159,7 @@ function Guest({ landscape }: { landscape: boolean }) {
   const { colors } = useTheme();
   return (
     <View className={landscape ? 'gap-4' : 'flex-row items-center gap-4'}>
-      <View className={`${landscape ? AVATAR_LANDSCAPE : AVATAR_PORTRAIT} items-center justify-center self-start rounded-2xl border-2 border-dashed border-border`}>
+      <View className={`${landscape ? AVATAR_LANDSCAPE : AVATAR_PORTRAIT} items-center justify-center self-start rounded-2xl border border-dashed border-border`}>
         <Icon name="account-outline" size={landscape ? 24 : 28} color={colors['text-muted']} />
       </View>
       <View className={landscape ? 'gap-2' : 'flex-1 gap-2'}>
