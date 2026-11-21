@@ -45,7 +45,9 @@ export function MissionsScreen() {
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
   const sort = useSettings((s) => s.missionSort);
   const setSort = useSettings((s) => s.setMissionSort);
-  const [query, setQuery] = useState<string | null>(null);
+  const [search, setQuery] = useState<string | null>(null);
+  // With no missions there is nothing to search: the account section and the empty state show (see confirmDelete).
+  const query = missions !== null && missions.length === 0 ? null : search;
   const [now, setNow] = useState(Date.now);
   useFocusEffect(
     useCallback(() => {
@@ -89,6 +91,8 @@ export function MissionsScreen() {
     const result = await deleteMission(ctx, pending.id);
     deleting.current = false;
     if (result.ok) notifySuccess();
+    // Deleting the last mission ends a search, so it doesn't reopen when the next mission is made.
+    if (result.ok && (missions?.length ?? 0) <= 1) setQuery(null);
     if (result.ok || result.error === 'not_found') setPending(null);
     else setDeleteError('Could not delete the mission. Try again.');
   };
@@ -103,6 +107,7 @@ export function MissionsScreen() {
   };
 
   const all = missions ?? [];
+  const noMissions = missions !== null && missions.length === 0;
   const lastOpenedId = pinnedMission(all)?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => ({
@@ -155,9 +160,8 @@ export function MissionsScreen() {
         <View testID="missions-divider" className="-mx-4 my-6 h-px bg-border-subtle" />
       </>
     );
-  const empty = missions !== null && missions.length === 0;
 
-  const missionsPart = empty ? (
+  const missionsPart = noMissions ? (
     <View className={`flex-1 ${landscape ? '' : 'px-4'}`}>
       {accountTop}
       {header}

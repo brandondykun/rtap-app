@@ -146,6 +146,21 @@ describe('MissionsScreen', () => {
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
+  it('deleting the last mission while searching ends the search, so the account section and empty state come back', async () => {
+    const ctx = makeTestContext();
+    const iron = await createMission(ctx, { name: 'Op Iron' });
+    if (!iron.ok) throw new Error('setup');
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await fireEvent.press(await screen.findByLabelText('Search missions'));
+    await fireEvent.press(screen.getByLabelText('Delete Op Iron'));
+    await fireEvent.press(screen.getByLabelText('Delete'));
+    expect(await screen.findByText('No missions yet')).toBeTruthy();
+    expect(screen.getByTestId('missions-account')).toBeTruthy();
+    await createMission(ctx, { name: 'Op Cobra' });
+    expect(await screen.findByLabelText('Open Op Cobra')).toBeTruthy();
+    expect(screen.queryByPlaceholderText('Search by name')).toBeNull();
+  });
+
   it('portrait: searching hides the account section so the field sits at the top', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
