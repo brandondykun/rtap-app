@@ -5,6 +5,7 @@ import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSw
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { PERF_SEED_COUNT, seedPerformanceMission } from '@/features/dev/commands';
 import { DevMenu } from '@/features/dev/DevMenu';
@@ -189,7 +190,11 @@ export function MissionsScreen() {
   );
 
   return (
-    <View testID="missions-screen" className="flex-1 bg-surface-sunken" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    <View testID="missions-screen" className="flex-1 overflow-hidden bg-surface-sunken" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+      {/* The account screens' topographic backdrop, behind everything (the safe-area padding doesn't move it). */}
+      <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0 }}>
+        <Backdrop width={width} height={height} />
+      </View>
       {landscape ? (
         <View className="flex-1 flex-row">
           {/* Who is signed in, in its own column; it scrolls when large text needs more room. */}

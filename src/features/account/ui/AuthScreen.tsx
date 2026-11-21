@@ -260,7 +260,8 @@ const GRID_OPACITY = 0.05;
 const CONTOUR_OPACITY = 0.08;
 
 /** The welcome screen's background, still: amber contours over a grid. */
-function Backdrop({ width, height }: { width: number; height: number }) {
+/** The account screens' topographic backdrop (faint grid and amber contours), filling `width` × `height` behind the content. */
+export function Backdrop({ width, height }: { width: number; height: number }) {
   const { colors } = useTheme();
   const contours = useMemo(() => contourPaths(width, height), [width, height]);
   const grid = useMemo(() => gridLines(width, height), [width, height]);
