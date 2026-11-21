@@ -12,6 +12,7 @@ import { DevMenu } from '@/features/dev/DevMenu';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
@@ -21,7 +22,7 @@ import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { MissionCard } from './list/MissionCard';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
-import { MissionsHeader } from './list/MissionsHeader';
+import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
 import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
@@ -113,6 +114,7 @@ export function MissionsScreen() {
 
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
+  const listScroll = useScrolled();
   const accountColumnWidth = Math.round(width * ACCOUNT_COLUMN);
   const backdropWidth = landscape ? insets.left + accountColumnWidth : width;
   const lastOpenedId = pinnedMission(all)?.id ?? null;
@@ -132,8 +134,6 @@ export function MissionsScreen() {
     <MissionsHeader
       count={all.length}
       showControls={all.length > 0}
-      sort={sort}
-      onSort={setSort}
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
@@ -169,30 +169,35 @@ export function MissionsScreen() {
       </View>
     );
 
-  const missionsPart = noMissions ? (
-    <View className="flex-1" style={landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 }}>
-      {header}
-      <EmptyState onCreate={openCreate} />
+  // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
+  const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
+  const missionsPart = (
+    <View className="flex-1">
+      <View style={sidePadding}>{header}</View>
+      <View testID="missions-header-divider" className={`h-px ${listScroll.scrolled && !noMissions ? 'bg-border-subtle' : 'bg-transparent'}`} />
+      {noMissions ? (
+        <View className="flex-1" style={sidePadding}>
+          <EmptyState onCreate={openCreate} />
+        </View>
+      ) : (
+        <FlatList
+          testID="missions-scroll"
+          data={missions === null ? [] : listed}
+          keyExtractor={(m) => m.id}
+          keyboardShouldPersistTaps="handled"
+          onScroll={listScroll.onScroll}
+          scrollEventThrottle={listScroll.scrollEventThrottle}
+          ListHeaderComponent={query === null && missions !== null ? <MissionsSortRow sort={sort} onSort={setSort} /> : null}
+          ListEmptyComponent={
+            query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
+          }
+          ListFooterComponent={missions === null ? null : <SwipeHint />}
+          // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
+          contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
+          renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
+        />
+      )}
     </View>
-  ) : (
-    <FlatList
-      testID="missions-scroll"
-      data={missions === null ? [] : listed}
-      keyExtractor={(m) => m.id}
-      keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={header}
-      ListEmptyComponent={
-        query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
-      }
-      ListFooterComponent={missions === null ? null : <SwipeHint />}
-      // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
-      contentContainerStyle={{
-        ...(landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 }),
-        paddingBottom: insets.bottom + 16,
-        gap: 10,
-      }}
-      renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
-    />
   );
 
   return (

@@ -139,15 +139,28 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it('portrait: the account section and divider stay put; only the missions scroll', async () => {
+  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS PHONE scrolls with the missions (landscape: %p)', async (landscape) => {
+    if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByLabelText('Open Op Cobra');
-    const scroll = within(screen.getByTestId('missions-scroll'));
+    const list = screen.getByTestId('missions-scroll');
+    const scroll = within(list);
     expect(scroll.queryByTestId('missions-account')).toBeNull();
-    expect(scroll.queryByTestId('missions-divider')).toBeNull();
+    expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
-    expect(scroll.getByTestId('missions-header')).toBeTruthy();
+    expect(screen.getByTestId('missions-header')).toBeTruthy();
+    expect(scroll.getByText('ON THIS PHONE')).toBeTruthy();
+    // A divider under the MISSIONS row once the list has scrolled under it.
+    expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
+    await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
+    expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-border-subtle');
+  });
+
+  it('portrait: the account section sits above the MISSIONS row', async () => {
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('Open Op Cobra');
     const [first, second, third] = screen.getAllByTestId(/^(missions-account|missions-divider|missions-header)$/);
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });

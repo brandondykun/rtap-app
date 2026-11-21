@@ -14,8 +14,6 @@ type Props = {
   count: number;
   /** Sorting, search and New only make sense with missions to show. */
   showControls: boolean;
-  sort: MissionSort;
-  onSort: (sort: MissionSort) => void;
   /** null when not searching. */
   query: string | null;
   onQuery: (query: string | null) => void;
@@ -24,12 +22,12 @@ type Props = {
   extra?: ReactNode;
 };
 
-/** MISSIONS and how many, search and New; under them ON THIS PHONE and the sort (or the search field while searching). */
-export function MissionsHeader({ count, showControls, sort, onSort, query, onQuery, onNew, extra }: Props) {
+/** MISSIONS and how many, search and New, and the search field while searching: the pinned top of the missions. */
+export function MissionsHeader({ count, showControls, query, onQuery, onNew, extra }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
   return (
-    <View testID="missions-header" className="gap-4 pt-4">
+    <View testID="missions-header" className="gap-4 pb-3 pt-4">
       <View className="flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row flex-wrap items-baseline gap-x-3">
           <Text accessibilityRole="header" className="font-mono-bold text-[28px] leading-[34px] tracking-[1px] text-text">
@@ -58,7 +56,7 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
           </Pressable>
         ) : null}
       </View>
-      {!showControls ? null : searching ? (
+      {showControls && searching ? (
         <View className="flex-row items-center gap-2">
           <View className="flex-1">
             <TextField
@@ -74,21 +72,27 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
             <Text className="text-base font-semibold text-text">Cancel</Text>
           </Pressable>
         </View>
-      ) : (
-        <View className="flex-row items-center gap-3">
-          <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS PHONE</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}
-            onPress={() => onSort(NEXT_SORT[sort])}
-            hitSlop={12}
-            className="active:opacity-60 flex-row items-center gap-1.5">
-            <Icon name="swap-vertical" size={20} color={colors['text-muted']} />
-            <Text className="text-base font-bold text-text">{SORT_LABEL[sort]}</Text>
-            <Icon name="chevron-down" size={20} color={colors['text-muted']} />
-          </Pressable>
-        </View>
-      )}
+      ) : null}
+    </View>
+  );
+}
+
+/** ON THIS PHONE and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
+export function MissionsSortRow({ sort, onSort }: { sort: MissionSort; onSort: (sort: MissionSort) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="missions-sort-row" className="flex-row items-center gap-3 pt-1">
+      <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS PHONE</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}
+        onPress={() => onSort(NEXT_SORT[sort])}
+        hitSlop={12}
+        className="active:opacity-60 flex-row items-center gap-1.5">
+        <Icon name="swap-vertical" size={20} color={colors['text-muted']} />
+        <Text className="text-base font-bold text-text">{SORT_LABEL[sort]}</Text>
+        <Icon name="chevron-down" size={20} color={colors['text-muted']} />
+      </Pressable>
     </View>
   );
 }

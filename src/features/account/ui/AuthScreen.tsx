@@ -5,6 +5,7 @@ import { KeyboardAwareScrollView, useKeyboardController } from 'react-native-key
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { contourPaths, gridLines } from '@/features/landing/landing-art';
 import { isLandscape } from '@/features/map/layout';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -70,6 +71,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   const insets = useSafeAreaInsets();
   const landscape = isLandscape(width, height);
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
+  const formScroll = useScrolled();
+  const asideScroll = useScrolled();
 
   if (landscape) {
     // Without the mark (whose own eyebrow heads it), the screen's eyebrow heads the title.
@@ -79,20 +82,31 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
       <View testID="auth-landscape" className="flex-1 flex-row bg-surface-sunken">
         <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
           <Backdrop width={leftWidth} height={height} />
+          {/* Back stays put at the top of the column; the rest scrolls under it. */}
+          {onBack ? (
+            <>
+              <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
+                <BackButton onPress={onBack} />
+              </View>
+              <TopDivider scrolled={asideScroll.scrolled} />
+            </>
+          ) : null}
           {/* Keyboard-aware too: an aside can hold a field (Account's callsign card). */}
           <FormScroll
+            testID="auth-aside-scroll"
             bottomOffset={bottomOffset}
             keyboardShouldPersistTaps="handled"
+            onScroll={asideScroll.onScroll}
+            scrollEventThrottle={asideScroll.scrollEventThrottle}
             contentContainerStyle={{
               flexGrow: 1,
-              paddingTop: insets.top + 20,
+              paddingTop: onBack ? 0 : insets.top + 20,
               paddingBottom: insets.bottom + 24,
               paddingLeft: Math.max(LANDSCAPE_SIDE, insets.left + 24),
               paddingRight: 24,
             }}
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}>
-            {onBack ? <BackButton onPress={onBack} /> : null}
             {showMark ? null : <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
             <Text accessibilityRole="header" className={`${showMark ? 'mt-6' : 'mt-2'} font-mono-bold text-[32px] leading-[40px] text-text`}>
               {title}
@@ -129,19 +143,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   return (
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
-      <FormScroll
-        testID="auth-scroll"
-        bottomOffset={bottomOffset}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          flexGrow: 1,
-          paddingTop: insets.top + 12,
-          paddingBottom: insets.bottom + 24,
-          paddingLeft: insets.left + PORTRAIT_SIDE,
-          paddingRight: insets.right + PORTRAIT_SIDE,
-        }}
-        showsVerticalScrollIndicator={false}>
-        {/* RTAP centred across the page, the back chevron over it at the left. */}
+      {/* RTAP centred across the page, the back chevron over it at the left: they stay put while the form scrolls under them. */}
+      <View testID="auth-top" style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + PORTRAIT_SIDE, paddingRight: insets.right + PORTRAIT_SIDE }}>
         <View className="min-h-11 justify-center">
           <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
           {onBack ? (
@@ -150,6 +153,21 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
             </View>
           ) : null}
         </View>
+      </View>
+      <TopDivider scrolled={formScroll.scrolled} />
+      <FormScroll
+        testID="auth-scroll"
+        bottomOffset={bottomOffset}
+        keyboardShouldPersistTaps="handled"
+        onScroll={formScroll.onScroll}
+        scrollEventThrottle={formScroll.scrollEventThrottle}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingBottom: insets.bottom + 24,
+          paddingLeft: insets.left + PORTRAIT_SIDE,
+          paddingRight: insets.right + PORTRAIT_SIDE,
+        }}
+        showsVerticalScrollIndicator={false}>
         <View className="mt-12">{eyebrowText}</View>
         <Text accessibilityRole="header" className="mt-2 font-mono-bold text-4xl leading-[44px] text-text">
           {title}
@@ -176,6 +194,11 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
 function Subtitle({ children }: { children: ReactNode }) {
   if (children == null) return null;
   return typeof children === 'string' ? <Text className="font-mono text-base leading-6 text-text-muted">{children}</Text> : <>{children}</>;
+}
+
+/** Under a pinned top: a faint line once the content has scrolled under it, as native headers show. */
+function TopDivider({ scrolled }: { scrolled: boolean }) {
+  return <View testID="auth-top-divider" className={`h-px ${scrolled ? 'bg-border-subtle' : 'bg-transparent'}`} />;
 }
 
 function BackButton({ onPress }: { onPress: () => void }) {

@@ -3,13 +3,11 @@ import { Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
-import { MissionsHeader } from './MissionsHeader';
+import { MissionsHeader, MissionsSortRow } from './MissionsHeader';
 
 const props = () => ({
   count: 5,
   showControls: true,
-  sort: 'recent' as const,
-  onSort: jest.fn(),
   query: null as string | null,
   onQuery: jest.fn(),
   onNew: jest.fn(),
@@ -34,8 +32,8 @@ describe('MissionsHeader', () => {
   });
 
   it('ON THIS PHONE and a sort button that toggles Recent and Oldest', async () => {
-    const p = props();
-    await renderWithProviders(<MissionsHeader {...p} />);
+    const p = { onSort: jest.fn() };
+    await renderWithProviders(<MissionsSortRow sort="recent" {...p} />);
     expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
     expect(screen.getByText('Recent')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
@@ -43,8 +41,8 @@ describe('MissionsHeader', () => {
   });
 
   it('sorted Oldest, the button says so and goes back to Recent', async () => {
-    const p = props();
-    await renderWithProviders(<MissionsHeader {...p} sort="oldest" />);
+    const p = { onSort: jest.fn() };
+    await renderWithProviders(<MissionsSortRow sort="oldest" {...p} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest' }));
     expect(p.onSort).toHaveBeenCalledWith('recent');
   });

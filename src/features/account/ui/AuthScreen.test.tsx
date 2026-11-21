@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import * as KeyboardControllerLib from 'react-native-keyboard-controller';
 
@@ -58,6 +58,23 @@ describe('AuthScreen', () => {
     expect(screen.queryByText('New to RTAP?')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(onBack).toHaveBeenCalled();
+  });
+
+  it('in portrait: back and RTAP stay put over the scrolling form, with a divider once it has scrolled', async () => {
+    await renderWithProviders(<SignIn onBack={jest.fn()} />);
+    const scroll = screen.getByTestId('auth-scroll');
+    expect(within(scroll).queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(within(screen.getByTestId('auth-top')).getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.getByTestId('auth-top-divider').props.className).toContain('bg-transparent');
+    await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
+    expect(screen.getByTestId('auth-top-divider').props.className).toContain('bg-border-subtle');
+  });
+
+  it('in landscape: back stays put at the top of the left column', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<SignIn onBack={jest.fn()} />);
+    expect(within(screen.getByTestId('auth-aside-scroll')).queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(within(screen.getByTestId('auth-top')).getByRole('button', { name: 'Back' })).toBeTruthy();
   });
 
   it('in landscape: title, aside and the RTAP mark on the left, the form on the right', async () => {
