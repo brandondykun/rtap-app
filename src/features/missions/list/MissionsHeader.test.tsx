@@ -1,61 +1,69 @@
-import { screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
 import { MissionsHeader } from './MissionsHeader';
 
-const props = {
-  subtitle: '3 missions',
+const props = () => ({
+  count: 5,
   showControls: true,
   sort: 'recent' as const,
   onSort: jest.fn(),
-  query: null,
+  query: null as string | null,
   onQuery: jest.fn(),
   onNew: jest.fn(),
   extra: <Text>Seed 5k</Text>,
-};
+});
 
-const classes = (testID: string) => String(screen.getByTestId(testID).props.className ?? '');
-
-describe('MissionsHeader in landscape', () => {
-  // Layout itself cannot be measured under Jest; these pin the structure that keeps the title,
-  // subtitle, dev button, chips and buttons on one row without overlapping.
-  it('stacks the subtitle under MISSIONS and keeps the controls on the same row', async () => {
-    await renderWithProviders(<MissionsHeader landscape {...props} />);
-    expect(classes('missions-header')).toContain('flex-row');
-    expect(classes('missions-header')).not.toContain('flex-wrap');
-    // The title column takes the room the controls leave, so its text wraps instead of running under them.
-    expect(classes('missions-title')).toContain('flex-1');
-    expect(classes('missions-title')).not.toContain('flex-row');
-    expect(screen.getByTestId('missions-title')).toHaveTextContent(/Missions.*3 missions/);
-    expect(classes('missions-controls')).toContain('shrink-0');
-    expect(screen.getByTestId('missions-controls')).toHaveTextContent(/Recent.*Name.*Most items.*New/);
+describe('MissionsHeader', () => {
+  it('MISSIONS with the count beside it, search and New', async () => {
+    const p = props();
+    await renderWithProviders(<MissionsHeader {...p} />);
+    expect(screen.getByText('MISSIONS')).toBeTruthy();
+    expect(screen.getByText('5')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Search missions' }));
+    expect(p.onQuery).toHaveBeenCalledWith('');
+    await fireEvent.press(screen.getByRole('button', { name: 'New mission' }));
+    expect(p.onNew).toHaveBeenCalled();
   });
 
-  it('keeps the dev button beside MISSIONS, not between the subtitle and the chips', async () => {
-    await renderWithProviders(<MissionsHeader landscape {...props} />);
-    expect(screen.getByTestId('missions-title-row')).toHaveTextContent(/Missions.*Seed 5k/);
+  it('keeps the dev button beside MISSIONS', async () => {
+    await renderWithProviders(<MissionsHeader {...props()} />);
+    expect(screen.getByTestId('missions-title-row')).toHaveTextContent(/MISSIONS.*Seed 5k/);
   });
 
-  it('while searching, shows only MISSIONS and gives the rest of the row to the search field', async () => {
-    await renderWithProviders(<MissionsHeader landscape {...props} query="" />);
-    expect(classes('missions-controls')).toContain('flex-1');
-    // The title only takes its own width, so the field never slides over it.
-    expect(classes('missions-title')).toContain('shrink-0');
-    expect(classes('missions-title')).not.toContain('flex-1');
-    // The subtitle and dev button hide but keep their room, so the row keeps its height and New stays still.
-    expect(screen.queryByText('Seed 5k')).toBeNull();
-    expect(screen.queryByText('3 missions')).toBeNull();
-    const hidden = screen.getAllByTestId('missions-hidden', { includeHiddenElements: true });
-    expect(hidden.map((h) => h.props.className)).toEqual(['opacity-0', 'opacity-0']);
-    for (const h of hidden) expect(h.props.pointerEvents).toBe('none');
-    expect(screen.getByText('3 missions', { includeHiddenElements: true })).toBeTruthy();
+  it('ON THIS PHONE and a sort button that toggles Recent and Oldest', async () => {
+    const p = props();
+    await renderWithProviders(<MissionsHeader {...p} />);
+    expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(screen.getByText('Recent')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
+    expect(p.onSort).toHaveBeenCalledWith('oldest');
+  });
+
+  it('sorted Oldest, the button says so and goes back to Recent', async () => {
+    const p = props();
+    await renderWithProviders(<MissionsHeader {...p} sort="oldest" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest' }));
+    expect(p.onSort).toHaveBeenCalledWith('recent');
+  });
+
+  it('while searching: the field and Cancel replace the sort row, and search hides', async () => {
+    const p = props();
+    await renderWithProviders(<MissionsHeader {...p} query="" />);
     expect(screen.getByLabelText('Search by name')).toBeTruthy();
+    expect(screen.queryByText('ON THIS PHONE')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(p.onQuery).toHaveBeenCalledWith(null);
   });
 
-  it('lets the dev button wrap under MISSIONS rather than overlap when the title column is narrow', async () => {
-    await renderWithProviders(<MissionsHeader landscape {...props} />);
-    expect(classes('missions-title-row')).toContain('flex-wrap');
+  it('no missions: no count, no controls, no ON THIS PHONE', async () => {
+    await renderWithProviders(<MissionsHeader {...props()} count={0} showControls={false} />);
+    expect(screen.getByText('MISSIONS')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByText('ON THIS PHONE')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New mission' })).toBeNull();
   });
 });

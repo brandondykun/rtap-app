@@ -1,4 +1,4 @@
-import { filterMissions, formatMissionTotals, mgrsSquare, pinnedMission, sortMissions } from './mission-list';
+import { filterMissions, mgrsSquare, pinnedMission, sortMissions } from './mission-list';
 import type { MissionSummary } from './repository';
 
 const m = (id: string, name: string, lastOpenedAt: number | null): MissionSummary => ({ id, name, createdAt: 0, lastOpenedAt, camera: null, snapshot: null });
@@ -39,9 +39,5 @@ describe('labels', () => {
   it('mgrsSquare gives zone, band and 100 km square', () => {
     expect(mgrsSquare({ lat: 38.8977, lon: -77.0365 })).toBe('18S UJ');
     expect(mgrsSquare({ lat: 89, lon: 0 })).toBeNull();
-  });
-  it('formatMissionTotals uses singular forms for one', () => {
-    expect(formatMissionTotals(3)).toBe('3 missions');
-    expect(formatMissionTotals(1)).toBe('1 mission');
   });
 });

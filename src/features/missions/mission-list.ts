@@ -59,10 +59,3 @@ export function mgrsSquare(center: LatLon): string | null {
   const parts = splitMgrs(mgrs.value);
   return parts.ok ? `${parts.value.zoneBand} ${parts.value.square}` : null;
 }
-
-const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
-
-export function formatMissionTotals(missions: number): string {
-  return plural(missions, 'mission');
-}
-

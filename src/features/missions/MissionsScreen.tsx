@@ -21,7 +21,7 @@ import { formatCategoryCounts } from './format';
 import { MissionCard } from './list/MissionCard';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader } from './list/MissionsHeader';
-import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
+import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
@@ -148,8 +148,7 @@ export function MissionsScreen() {
   return (
     <View className="flex-1 bg-surface" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       <MissionsHeader
-        landscape={landscape}
-        subtitle={formatMissionTotals(all.length)}
+        count={all.length}
         showControls={all.length > 0}
         sort={sort}
         onSort={setSort}
