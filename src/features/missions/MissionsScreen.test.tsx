@@ -191,6 +191,15 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-account')).toBeTruthy();
   });
 
+  it('landscape: the list holds its own side padding, so the scrollbar runs beside the cards, not over them', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('Open Op Cobra');
+    const style = screen.getByTestId('missions-scroll').props.contentContainerStyle;
+    expect(style).toMatchObject({ paddingLeft: 20, paddingRight: 12 });
+  });
+
   it('no missions yet: the account section above the empty state, in both orientations', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();

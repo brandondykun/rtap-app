@@ -28,6 +28,10 @@ import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, t
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
+/** Landscape side padding (points): the account column's sides, and the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
+const ACCOUNT_SIDE = 16;
+const LIST_LEFT = 20;
+const LIST_RIGHT = 12;
 
 export function MissionsScreen() {
   const ctx = useCommandContext();
@@ -164,7 +168,7 @@ export function MissionsScreen() {
     );
 
   const missionsPart = noMissions ? (
-    <View className={`flex-1 ${landscape ? '' : 'px-4'}`}>
+    <View className="flex-1" style={landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 }}>
       {header}
       <EmptyState onCreate={openCreate} />
     </View>
@@ -179,7 +183,12 @@ export function MissionsScreen() {
         query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
       }
       ListFooterComponent={missions === null ? null : <SwipeHint />}
-      contentContainerStyle={{ paddingHorizontal: landscape ? 0 : 16, paddingBottom: insets.bottom + 16, gap: 10 }}
+      // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
+      contentContainerStyle={{
+        ...(landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 }),
+        paddingBottom: insets.bottom + 16,
+        gap: 10,
+      }}
       renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
     />
   );
@@ -197,11 +206,11 @@ export function MissionsScreen() {
             testID="missions-account-column"
             style={{ width: Math.round(width * ACCOUNT_COLUMN) }}
             className="flex-none border-r border-border-subtle"
-            contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}
+            contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: ACCOUNT_SIDE, paddingBottom: insets.bottom + 16 }}
             showsVerticalScrollIndicator={false}>
             <MissionsAccountPanel landscape />
           </ScrollView>
-          <View className="flex-1 px-6">{missionsPart}</View>
+          <View className="flex-1">{missionsPart}</View>
         </View>
       ) : (
         <>
