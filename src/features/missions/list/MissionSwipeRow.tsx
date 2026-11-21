@@ -1,11 +1,5 @@
 import { useRef, type ReactNode } from "react";
-import {
-  Pressable,
-  Text,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { Pressable, Text, View } from "react-native";
 import ReanimatedSwipeable, {
   type SwipeableMethods,
 } from "react-native-gesture-handler/ReanimatedSwipeable";
@@ -21,8 +15,8 @@ type Props = {
   onOpenActions: (row: SwipeableMethods) => void;
   /** The card's own look. */
   className: string;
-  /** Fill the parent's height (the landscape pinned card). */
-  fill?: boolean;
+  /** Read after the name by screen readers ("Last opened"). */
+  hint?: string;
   children: ReactNode;
 };
 
@@ -34,20 +28,17 @@ export function MissionSwipeRow({
   onDelete,
   onOpenActions,
   className,
-  fill,
+  hint,
   children,
 }: Props) {
   const row = useRef<SwipeableMethods>(null);
   const { colors } = useTheme();
-  const grow: StyleProp<ViewStyle> = fill ? { flex: 1 } : undefined;
   return (
     <ReanimatedSwipeable
       ref={row}
       friction={2}
       rightThreshold={40}
       overshootRight={false}
-      containerStyle={grow}
-      childrenContainerStyle={grow}
       onSwipeableWillOpen={() => {
         if (row.current) onOpenActions(row.current);
       }}
@@ -80,12 +71,12 @@ export function MissionSwipeRow({
       */}
       <View
         testID="mission-card-backing"
-        style={grow}
         className="rounded-2xl bg-surface"
       >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open ${name}`}
+          accessibilityHint={hint}
           // Swiping is hard to find with VoiceOver, so Rename and Delete are also accessibility actions.
           accessibilityActions={[
             { name: "rename", label: "Rename" },
@@ -96,7 +87,6 @@ export function MissionSwipeRow({
             if (e.nativeEvent.actionName === "delete") onDelete();
           }}
           onPress={onPress}
-          style={grow}
           className={`active:opacity-60 ${className}`}
         >
           {children}

@@ -21,30 +21,50 @@ export type CardProps = {
   onOpenActions: (row: SwipeableMethods) => void;
 };
 
-/** A mission in the list: thumbnail, name, when it was opened and where, and its counts. */
-export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onOpenActions }: CardProps) {
+/**
+ * A mission in the list: thumbnail, name, when it was opened and where, and its counts. The last-opened mission sorts
+ * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron.
+ */
+export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onOpenActions, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
   const opened = formatLastOpened(mission.lastOpenedAt, now);
   const square = mission.lastOpenedAt !== null && mission.camera ? mgrsSquare(mission.camera.center) : null;
   return (
     <MissionSwipeRow
       name={mission.name}
+      hint={lastOpened ? 'Last opened' : undefined}
       onPress={onOpen}
       onRename={onRename}
       onDelete={onDelete}
       onOpenActions={onOpenActions}
-      className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-raised p-3">
-      <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-20 w-20 rounded-xl" iconSize={24} />
+      className={`flex-row items-center gap-4 rounded-2xl border p-3 ${lastOpened ? 'border-2 border-accent bg-accent-subtle' : 'border-border bg-surface-raised'}`}>
+      <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-16 w-16 rounded-xl" iconSize={24} />
       <View className="flex-1 gap-1">
-        <Text numberOfLines={1} className="text-lg font-bold text-text">
-          {mission.name}
-        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
+            {mission.name}
+          </Text>
+          {lastOpened ? (
+            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-subtle px-2 py-0.5">
+              <View className="h-1.5 w-1.5 rounded-full bg-accent" />
+              <Text numberOfLines={1} className="font-mono-bold text-xs uppercase tracking-[2px] text-accent">
+                Last opened
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <Text numberOfLines={1} className="text-sm text-text-muted">
-          {square ? `${opened} · ${square}` : opened}
+          {opened}
+          {square ? (
+            <>
+              {' · '}
+              <Text className="font-mono-bold text-text">{square}</Text>
+            </>
+          ) : null}
         </Text>
         {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
       </View>
-      <Icon name="chevron-right" size={24} color={colors['text-muted']} />
+      <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
     </MissionSwipeRow>
   );
 }

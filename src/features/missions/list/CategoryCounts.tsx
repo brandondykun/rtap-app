@@ -28,21 +28,3 @@ export function CountsRow({ counts }: { counts: CategoryCounts }) {
     </View>
   );
 }
-
-/** The pinned card's stats: icon and large number over a spaced label. */
-export function StatsRow({ counts }: { counts: CategoryCounts }) {
-  const { colors } = useTheme();
-  return (
-    <View accessible accessibilityLabel={formatCategoryCounts(counts)} className="flex-row">
-      {CATEGORIES.map((c) => (
-        <View key={c.key} className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
-            <Icon name={c.icon} size={18} color={colors[c.color]} />
-            <Text className="text-2xl font-bold text-text">{counts[c.key]}</Text>
-          </View>
-          <Text className="text-xs font-semibold tracking-widest text-text-muted">{c.label}</Text>
-        </View>
-      ))}
-    </View>
-  );
-}

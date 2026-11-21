@@ -6,7 +6,6 @@ import type { MissionSummary } from '../repository';
 import { snapshotFile } from '../snapshot-files';
 import { MissionCard } from './MissionCard';
 import { MissionThumb } from './MissionThumb';
-import { PinnedMissionCard } from './PinnedMissionCard';
 
 const NOW = 1_000_000_000;
 const camera = { center: { lat: 38.8977, lon: -77.0365 }, zoom: 12, bearing: 0 };
@@ -36,7 +35,8 @@ describe('MissionCard', () => {
     const h = handlers();
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...h} />);
     expect(screen.getByText('FTIG')).toBeTruthy();
-    expect(screen.getByText('Opened 13 h ago · 18S UJ')).toBeTruthy();
+    expect(screen.getByText('13 h ago · 18S UJ')).toBeTruthy();
+    expect(screen.getByText('18S UJ').props.className).toContain('font-mono-bold');
     expect(screen.getByLabelText('6 units · 3 points · 3 lines · 1 polygon')).toBeTruthy();
     expect(screen.getByTestId('mission-thumb')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Open FTIG'));
@@ -69,21 +69,21 @@ describe('MissionCard', () => {
   });
 });
 
-describe('PinnedMissionCard', () => {
-  it('shows LAST OPENED, the grid square, Resume and the four stats', async () => {
-    const h = handlers();
-    await renderWithProviders(<PinnedMissionCard mission={mission({ name: 'Mission 1', lastOpenedAt: NOW - 60_000 })} counts={counts} now={NOW} {...h} />);
+describe('MissionCard, last opened', () => {
+  it('last opened: amber border, warm fill, LAST OPENED badge and amber chevron', async () => {
+    await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.getByText('Last opened')).toBeTruthy();
-    expect(screen.getByText('18S UJ')).toBeTruthy();
-    expect(screen.getByText('Opened 1 min ago')).toBeTruthy();
-    for (const label of ['UNITS', 'POINTS', 'LINES', 'POLYGONS']) expect(screen.getByText(label)).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Resume Mission 1'));
-    expect(h.onOpen).toHaveBeenCalled();
+    expect(screen.getByTestId('mission-card-last-opened')).toBeTruthy();
+    const card = screen.getByLabelText('Open FTIG');
+    expect(card.props.className).toContain('border-accent');
+    expect(card.props.className).toContain('bg-accent-subtle');
+    expect(card.props.accessibilityHint).toBe('Last opened');
   });
 
-  it('hides the grid square without a saved camera', async () => {
-    await renderWithProviders(<PinnedMissionCard mission={mission({ camera: null })} counts={counts} now={NOW} {...handlers()} />);
-    expect(screen.queryByText('18S UJ')).toBeNull();
+  it('plain card: no badge', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    expect(screen.queryByText('Last opened')).toBeNull();
+    expect(screen.getByLabelText('Open FTIG').props.className).toContain('border-border');
   });
 });
 

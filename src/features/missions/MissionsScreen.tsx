@@ -21,7 +21,6 @@ import { formatCategoryCounts } from './format';
 import { MissionCard } from './list/MissionCard';
 import { MissionsAccountRow } from './list/MissionsAccountRow';
 import { MissionsHeader } from './list/MissionsHeader';
-import { PinnedMissionCard } from './list/PinnedMissionCard';
 import { filterMissions, formatMissionTotals, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
@@ -127,7 +126,7 @@ export function MissionsScreen() {
           {query === null && (!landscape || !pinned) ? (
             <View className="mb-3 gap-3">
               <MissionsAccountRow />
-              {!landscape && pinned ? <PinnedMissionCard {...cardProps(pinned)} /> : null}
+              {!landscape && pinned ? <MissionCard lastOpened {...cardProps(pinned)} /> : null}
             </View>
           ) : null}
           {heading ? <Text className="mt-2 text-sm font-bold tracking-widest text-text-muted">{heading}</Text> : null}
@@ -193,7 +192,7 @@ export function MissionsScreen() {
             // Who is signed in, then the recent mission at its own height; scrolls if large text needs more room.
             <ScrollView testID="pinned-column" className="flex-1" contentContainerStyle={{ gap: 12, paddingBottom: insets.bottom + 16 }}>
               <MissionsAccountRow />
-              <PinnedMissionCard {...cardProps(pinned)} />
+              <MissionCard lastOpened {...cardProps(pinned)} />
             </ScrollView>
           ) : null}
           <View className="flex-1">{list}</View>
