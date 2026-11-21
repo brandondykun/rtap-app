@@ -52,7 +52,7 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
             accessibilityRole="button"
             accessibilityLabel="New mission"
             onPress={onNew}
-            className="h-12 flex-row items-center gap-1 rounded-xl bg-accent px-4 active:opacity-60">
+            className="h-10 flex-row items-center gap-1 rounded-xl bg-accent px-4 active:opacity-60">
             <Icon name="plus" size={22} color={colors['on-accent']} />
             <Text className="text-base font-bold text-on-accent">New</Text>
           </Pressable>
