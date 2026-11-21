@@ -71,7 +71,7 @@ export function MissionSwipeRow({
       */}
       <View
         testID="mission-card-backing"
-        className="rounded-2xl bg-surface"
+        className="rounded-2xl bg-surface-sunken"
       >
         <Pressable
           accessibilityRole="button"

@@ -55,6 +55,10 @@ const dark = {
   'text-muted': 'stone-400',
   accent: 'amber-500',
   'accent-subtle': 'amber-950',
+  /** A faint amber tint over a dark card (the last-opened mission). */
+  'accent-wash': { color: 'amber-500', alpha: 0.1 },
+  /** A tag on accent-wash (LAST OPENED): a step stronger, so it shows as a pill. */
+  'accent-tag': { color: 'amber-500', alpha: 0.18 },
   /** The quick-plot card's header strip: accent-subtle a shade darker, laid over surface-input (no darker amber in the palette). */
   'accent-header': { color: 'amber-950', alpha: 0.7 },
   /** The line under accent-header: a darker amber than accent, so it divides without glaring. */

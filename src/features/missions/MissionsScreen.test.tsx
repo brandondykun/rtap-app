@@ -134,6 +134,11 @@ describe('MissionsScreen', () => {
     expect(order()).toHaveLength(3);
   });
 
+  it('sits on the darker screen colour, so the mission cards stand out', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
+  });
+
   it('portrait: the account section, a divider, then the missions, all in one scroll', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);

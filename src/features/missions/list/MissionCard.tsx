@@ -37,17 +37,17 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
       onRename={onRename}
       onDelete={onDelete}
       onOpenActions={onOpenActions}
-      className={`flex-row items-center gap-4 rounded-2xl border p-3 ${lastOpened ? 'border-2 border-accent bg-accent-subtle' : 'border-border bg-surface-raised'}`}>
-      <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-16 w-16 rounded-xl" iconSize={24} />
+      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
+      <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
       <View className="flex-1 gap-1">
         <View className="flex-row items-center gap-2">
           <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
             {mission.name}
           </Text>
           {lastOpened ? (
-            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-subtle px-2 py-0.5">
+            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-tag px-2 py-0.5">
               <View className="h-1.5 w-1.5 rounded-full bg-accent" />
-              <Text numberOfLines={1} className="font-mono-bold text-xs uppercase tracking-[2px] text-accent">
+              <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-accent">
                 Last opened
               </Text>
             </View>

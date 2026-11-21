@@ -29,7 +29,7 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
   const { colors } = useTheme();
   const searching = query !== null;
   return (
-    <View testID="missions-header" className="gap-4 pb-3 pt-4">
+    <View testID="missions-header" className="gap-4 pt-4">
       <View className="flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row flex-wrap items-baseline gap-x-3">
           <Text accessibilityRole="header" className="text-3xl font-bold tracking-widest text-text">
@@ -76,13 +76,13 @@ export function MissionsHeader({ count, showControls, sort, onSort, query, onQue
         </View>
       ) : (
         <View className="flex-row items-center gap-3">
-          <Text className="flex-1 font-mono-bold text-sm tracking-[4px] text-text-muted">ON THIS PHONE</Text>
+          <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS PHONE</Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}
             onPress={() => onSort(NEXT_SORT[sort])}
-            hitSlop={8}
-            className="active:opacity-60 min-h-11 flex-row items-center gap-1.5">
+            hitSlop={12}
+            className="active:opacity-60 flex-row items-center gap-1.5">
             <Icon name="swap-vertical" size={20} color={colors['text-muted']} />
             <Text className="text-base font-bold text-text">{SORT_LABEL[sort]}</Text>
             <Icon name="chevron-down" size={20} color={colors['text-muted']} />

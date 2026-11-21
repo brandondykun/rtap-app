@@ -14,6 +14,11 @@ import { initials } from '../format';
 type User = components['schemas']['User'];
 
 const COPIED_MS = 2000;
+// Sizes from the design (points, not the rem scale): the avatar and the callsign, a step smaller in the narrow landscape column.
+const AVATAR_PORTRAIT = 'h-[60px] w-[60px]';
+const AVATAR_LANDSCAPE = 'h-[52px] w-[52px]';
+const CALLSIGN_PORTRAIT = 'text-[24px] leading-[30px] tracking-[3px]';
+const CALLSIGN_LANDSCAPE = 'text-[20px] leading-[26px] tracking-[2px]';
 const GUEST_COPY = 'Missions stay on this phone. Sign in to get a callsign your team can see.';
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
@@ -62,11 +67,11 @@ export function MissionsAccountPanel({ landscape }: { landscape: boolean }) {
     );
   }
   return (
-    <View testID="missions-account" className="gap-5">
+    <View testID="missions-account" className="gap-6">
       {brand}
       <View className="gap-4">
         {profile}
-        {actions ? <View className="pl-[96px]">{actions}</View> : null}
+        {actions ? <View className="pl-[74px]">{actions}</View> : null}
       </View>
     </View>
   );
@@ -78,15 +83,15 @@ function SignedIn({ user, landscape, onOpen }: { user: User; landscape: boolean;
   return (
     <View className={landscape ? 'gap-4' : 'flex-row items-center gap-4'}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onOpen} className="active:opacity-60 self-start">
-        <Avatar text={initials(callsign)} confirmed={user.email_confirmed} />
+        <Avatar text={initials(callsign)} confirmed={user.email_confirmed} landscape={landscape} />
       </Pressable>
       <View className={landscape ? 'gap-1' : 'flex-1 gap-1'}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onOpen} className="active:opacity-60 gap-1">
-          <Text numberOfLines={callsign ? 2 : 1} className={callsign ? 'font-mono-bold text-3xl uppercase tracking-[4px] text-text' : 'text-lg font-bold text-text'}>
+          <Text numberOfLines={callsign ? 2 : 1} className={callsign ? `font-mono-bold uppercase text-text ${landscape ? CALLSIGN_LANDSCAPE : CALLSIGN_PORTRAIT}` : 'text-lg font-bold text-text'}>
             {name}
           </Text>
           {callsign ? (
-            <Text numberOfLines={1} className="text-base text-text-muted">
+            <Text numberOfLines={1} className="text-base text-text-body">
               {user.email}
             </Text>
           ) : null}
@@ -97,24 +102,24 @@ function SignedIn({ user, landscape, onOpen }: { user: User; landscape: boolean;
   );
 }
 
-function Avatar({ text, confirmed }: { text: string; confirmed: boolean }) {
+function Avatar({ text, confirmed, landscape }: { text: string; confirmed: boolean; landscape: boolean }) {
   const { colors } = useTheme();
   return (
     <View
       accessible
       accessibilityLabel={confirmed ? 'Email confirmed' : 'Email not confirmed'}
-      className="h-20 w-20 items-center justify-center rounded-2xl bg-surface-raised">
+      className={`${landscape ? AVATAR_LANDSCAPE : AVATAR_PORTRAIT} items-center justify-center rounded-2xl bg-surface-raised`}>
       {text ? (
-        <Text className="font-mono-bold text-3xl text-text">{text}</Text>
+        <Text className={`font-mono-bold text-text ${landscape ? 'text-[20px]' : 'text-[24px]'}`}>{text}</Text>
       ) : (
         <View testID="account-avatar-icon">
-          <Icon name="account-outline" size={36} color={colors.text} />
+          <Icon name="account-outline" size={landscape ? 24 : 28} color={colors.text} />
         </View>
       )}
       {/* The surface ring cuts the dot out of the avatar's corner. */}
       <View
         testID="account-status-dot"
-        className={`absolute -bottom-1 -right-1 h-6 w-6 rounded-full border-4 border-surface ${confirmed ? 'bg-success' : 'bg-accent'}`}
+        className={`absolute -bottom-1 -right-1 h-[18px] w-[18px] rounded-full border-[3px] border-surface-sunken ${confirmed ? 'bg-success' : 'bg-accent'}`}
       />
     </View>
   );
@@ -141,10 +146,11 @@ function IdChip({ publicId }: { publicId: string }) {
       accessibilityRole="button"
       accessibilityLabel={copied ? 'Copied' : 'Copy public ID'}
       onPress={() => void copy()}
-      className="active:opacity-60 mt-1 flex-row items-center gap-2 self-start rounded-lg border border-border bg-surface-raised px-3 py-1.5">
-      <Text className="font-mono text-base tracking-[2px] text-text-muted">ID</Text>
-      <Text className="font-mono-bold text-base text-text">{publicId}</Text>
-      <Icon name={copied ? 'check' : 'content-copy'} size={16} color={colors.accent} />
+      hitSlop={8}
+      className="active:opacity-60 mt-1 flex-row items-center gap-1.5 self-start rounded-md border border-border-subtle bg-surface px-2.5 py-[3px]">
+      <Text className="font-mono text-[13px] tracking-[2px] text-text-muted">ID</Text>
+      <Text className="font-mono-bold text-[13px] text-text">{publicId}</Text>
+      <Icon name={copied ? 'check' : 'content-copy'} size={14} color={colors.accent} />
     </Pressable>
   );
 }
@@ -153,11 +159,11 @@ function Guest({ landscape }: { landscape: boolean }) {
   const { colors } = useTheme();
   return (
     <View className={landscape ? 'gap-4' : 'flex-row items-center gap-4'}>
-      <View className="h-20 w-20 items-center justify-center self-start rounded-2xl border-2 border-dashed border-border">
-        <Icon name="account-outline" size={32} color={colors['text-muted']} />
+      <View className={`${landscape ? AVATAR_LANDSCAPE : AVATAR_PORTRAIT} items-center justify-center self-start rounded-2xl border-2 border-dashed border-border`}>
+        <Icon name="account-outline" size={landscape ? 24 : 28} color={colors['text-muted']} />
       </View>
       <View className={landscape ? 'gap-2' : 'flex-1 gap-2'}>
-        <Text className="font-mono-bold text-3xl tracking-[4px] text-text-muted">GUEST</Text>
+        <Text className={`font-mono-bold text-text-muted ${landscape ? CALLSIGN_LANDSCAPE : CALLSIGN_PORTRAIT}`}>GUEST</Text>
         <Text className="text-base text-text-muted">{GUEST_COPY}</Text>
       </View>
     </View>
@@ -172,7 +178,7 @@ function GuestActions({ landscape, onSignIn, onRegister }: { landscape: boolean;
         accessibilityRole="button"
         accessibilityLabel="Sign in"
         onPress={onSignIn}
-        className={`active:opacity-60 min-h-12 flex-row items-center justify-center gap-1 rounded-xl border border-accent bg-accent-subtle px-5 py-2.5 ${landscape ? '' : 'self-start'}`}>
+        className={`active:opacity-60 min-h-11 flex-row items-center justify-center gap-1 rounded-xl border border-accent bg-accent-wash px-4 py-2 ${landscape ? '' : 'self-start'}`}>
         <Text className="text-lg font-bold text-accent">Sign in</Text>
         <Icon name="chevron-right" size={22} color={colors.accent} />
       </Pressable>
@@ -198,10 +204,10 @@ function AccountButton({ compact = false, onPress }: { compact?: boolean; onPres
       accessibilityRole="button"
       accessibilityLabel="Account"
       onPress={onPress}
-      className="active:opacity-60 min-h-14 flex-row items-center gap-3 rounded-2xl border border-border px-5 py-3">
-      <Icon name="account-outline" size={24} color={colors.text} />
-      <Text className="flex-1 text-lg font-bold text-text">Account</Text>
-      <Icon name="chevron-right" size={22} color={colors['text-muted']} />
+      className="active:opacity-60 min-h-11 flex-row items-center gap-3 rounded-xl border border-border px-4 py-2">
+      <Icon name="account-outline" size={22} color={colors.text} />
+      <Text className="flex-1 text-base font-bold text-text">Account</Text>
+      <Icon name="chevron-right" size={20} color={colors['text-muted']} />
     </Pressable>
   );
 }

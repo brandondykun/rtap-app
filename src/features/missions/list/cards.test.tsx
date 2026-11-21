@@ -64,7 +64,7 @@ describe('MissionCard', () => {
   it('sits the card on an opaque backing, so Delete never shows through it as it dims under a press', async () => {
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     const backing = screen.getByTestId('mission-card-backing');
-    expect(backing.props.className).toMatch(/\bbg-surface\b/);
+    expect(backing.props.className).toMatch(/\bbg-surface-sunken\b/);
     expect(within(backing).getByLabelText('Open FTIG').props.className).toContain('active:opacity-60');
   });
 });
@@ -76,14 +76,17 @@ describe('MissionCard, last opened', () => {
     expect(screen.getByTestId('mission-card-last-opened')).toBeTruthy();
     const card = screen.getByLabelText('Open FTIG');
     expect(card.props.className).toContain('border-accent');
-    expect(card.props.className).toContain('bg-accent-subtle');
+    expect(card.props.className).toContain('bg-accent-wash');
+    expect(card.props.className).not.toMatch(/(^|\s)border(\s|$)/);
+    expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-tag');
     expect(card.props.accessibilityHint).toBe('Last opened');
   });
 
   it('plain card: no badge', async () => {
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.queryByText('Last opened')).toBeNull();
-    expect(screen.getByLabelText('Open FTIG').props.className).toContain('border-border');
+    expect(screen.getByLabelText('Open FTIG').props.className).toContain('border-border-subtle');
+    expect(screen.getByLabelText('Open FTIG').props.className).toMatch(/\bbg-surface(?!-)/);
   });
 });
 

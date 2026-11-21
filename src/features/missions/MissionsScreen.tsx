@@ -157,7 +157,7 @@ export function MissionsScreen() {
     landscape || query !== null ? null : (
       <>
         <MissionsAccountPanel landscape={false} />
-        <View testID="missions-divider" className="-mx-4 my-6 h-px bg-border-subtle" />
+        <View testID="missions-divider" className="-mx-4 mt-7 h-px bg-border-subtle" />
       </>
     );
 
@@ -183,13 +183,13 @@ export function MissionsScreen() {
         query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
       }
       ListFooterComponent={missions === null ? null : <SwipeHint />}
-      contentContainerStyle={{ paddingHorizontal: landscape ? 0 : 16, paddingBottom: insets.bottom + 16, gap: 12 }}
+      contentContainerStyle={{ paddingHorizontal: landscape ? 0 : 16, paddingBottom: insets.bottom + 16, gap: 10 }}
       renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
     />
   );
 
   return (
-    <View className="flex-1 bg-surface" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
+    <View testID="missions-screen" className="flex-1 bg-surface-sunken" style={{ paddingTop: insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       {landscape ? (
         <View className="flex-1 flex-row">
           {/* Who is signed in, in its own column; it scrolls when large text needs more room. */}

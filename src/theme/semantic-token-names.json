@@ -14,6 +14,8 @@
   "text-muted",
   "accent",
   "accent-subtle",
+  "accent-wash",
+  "accent-tag",
   "accent-header",
   "accent-header-line",
   "on-accent",
