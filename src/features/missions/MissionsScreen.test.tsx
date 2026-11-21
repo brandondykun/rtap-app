@@ -221,6 +221,16 @@ describe('MissionsScreen', () => {
     expect(within(screen.getByTestId('missions-backdrop')).getByTestId('auth-grid').props.style.width).toBe(width('missions-account-column'));
   });
 
+  it('landscape: the missions have a right edge for the header divider to meet; portrait has none', async () => {
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(screen.getByTestId('missions-part').props.className).not.toContain('border-r');
+    await screen.unmount();
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(screen.getByTestId('missions-part').props.className).toContain('border-r border-border-subtle');
+  });
+
   it('no missions yet: the account section above the empty state, in both orientations', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();

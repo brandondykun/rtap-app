@@ -172,7 +172,8 @@ export function MissionsScreen() {
   // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
   const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
   const missionsPart = (
-    <View className="flex-1">
+    // Landscape: a right edge at the safe area, so the divider under the MISSIONS row meets a line instead of stopping short.
+    <View testID="missions-part" className={landscape ? 'flex-1 border-r border-border-subtle' : 'flex-1'}>
       <View style={sidePadding}>{header}</View>
       <View testID="missions-header-divider" className={`h-px ${listScroll.scrolled && !noMissions ? 'bg-border-subtle' : 'bg-transparent'}`} />
       {noMissions ? (
