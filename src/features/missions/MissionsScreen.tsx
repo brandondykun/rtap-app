@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Reveal } from '@/components/ui/Reveal';
 import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
@@ -142,14 +143,15 @@ export function MissionsScreen() {
       }
     />
   );
-  // Portrait: who is signed in stays put at the top, over a divider, while the missions scroll under it; it steps aside
+  // Portrait: who is signed in stays put at the top, over a divider, while the missions scroll under it; it folds away
   // while searching so the field is on top.
-  const accountTop =
-    landscape || query !== null ? null : (
+  const accountTop = landscape ? null : (
+    <Reveal testID="missions-account-top" shown={query === null}>
       <View className="px-4">
         <MissionsAccountPanel />
       </View>
-    );
+    </Reveal>
+  );
 
   // Toasts (the picker's failure, the callsign note) at the top, clear of the safe areas. Only while the list is on top: a
   // mission's map shows its own, and leaving the list drops the one showing here. In landscape over the missions part, so
@@ -185,7 +187,13 @@ export function MissionsScreen() {
           keyboardDismissMode="on-drag"
           onScroll={listScroll.onScroll}
           scrollEventThrottle={listScroll.scrollEventThrottle}
-          ListHeaderComponent={query === null && missions !== null ? <MissionsSortRow sort={sort} onSort={setSort} /> : null}
+          ListHeaderComponent={
+            missions === null ? null : (
+              <Reveal shown={query === null}>
+                <MissionsSortRow sort={sort} onSort={setSort} />
+              </Reveal>
+            )
+          }
           ListEmptyComponent={
             query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
           }

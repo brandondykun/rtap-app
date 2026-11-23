@@ -1,13 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Keyboard, Pressable, Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
+import { Reveal } from '@/components/ui/Reveal';
 import { TextField } from '@/components/ui/TextField';
 import type { MissionSort } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const SORT_LABEL: Record<MissionSort, string> = { recent: 'Recent', oldest: 'Oldest' };
 const NEXT_SORT: Record<MissionSort, MissionSort> = { recent: 'oldest', oldest: 'recent' };
+/** Search fades out as its field opens, and back as it closes. */
+const SEARCH_BUTTON_FADE_MS = 200;
 
 type Props = {
   /** How many missions are on this phone. */
@@ -28,10 +32,13 @@ type Props = {
 export function MissionsHeader({ count, showControls, query, onQuery, onNew, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
+  // The last search, shown in the field while it closes.
+  const [lastQuery, setLastQuery] = useState(query ?? '');
+  if (query !== null && query !== lastQuery) setLastQuery(query);
   return (
     // While searching little of the screen shows above the keyboard: a tap anywhere on the header that isn't a control
     // closes it. pressed-feedback-exempt: the header's background, not a visible control.
-    <Pressable testID="missions-header" accessible={false} onPress={Keyboard.dismiss} className={`gap-4 pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
+    <Pressable testID="missions-header" accessible={false} onPress={Keyboard.dismiss} className={`pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
       {/* As tall as the search button (h-12) even while it is hidden for searching, so nothing in the row moves. */}
       <View testID="missions-header-row" className="min-h-12 flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row items-center gap-x-3">
@@ -47,14 +54,22 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
           </View>
           {extra}
         </View>
-        {showControls && !searching ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Search missions"
-            onPress={() => onQuery('')}
-            className="h-12 w-12 items-center justify-center rounded-xl active:opacity-60">
-            <Icon name="magnify" size={26} color={colors.text} />
-          </Pressable>
+        {showControls ? (
+          // Fades out in place while searching (its slot stays, so New doesn't move), and back when search closes.
+          <Animated.View
+            testID="missions-search-button"
+            style={{ opacity: searching ? 0 : 1, transitionProperty: 'opacity', transitionDuration: SEARCH_BUTTON_FADE_MS }}
+            pointerEvents={searching ? 'none' : 'auto'}
+            accessibilityElementsHidden={searching}
+            importantForAccessibility={searching ? 'no-hide-descendants' : 'auto'}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Search missions"
+              onPress={() => onQuery('')}
+              className="h-12 w-12 items-center justify-center rounded-xl active:opacity-60">
+              <Icon name="magnify" size={26} color={colors.text} />
+            </Pressable>
+          </Animated.View>
         ) : null}
         {showControls ? (
           <Pressable
@@ -67,23 +82,34 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
           </Pressable>
         ) : null}
       </View>
-      {showControls && searching ? (
-        <View className="flex-row items-center gap-2">
+      {/* The search field opens under the title row, pushing the missions down, and closes back up. */}
+      <Reveal testID="missions-search" shown={showControls && searching}>
+        <View className="flex-row items-center gap-2 pt-4">
           <View className="flex-1">
             <TextField
               autoFocus
-              value={query}
+              // While it closes, it keeps showing what was searched rather than blanking.
+              value={query ?? lastQuery}
               onChangeText={onQuery}
               placeholder="Search by name"
               accessibilityLabel="Search by name"
               returnKeyType="search"
             />
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Cancel" onPress={() => onQuery(null)} hitSlop={8} className="active:opacity-60 px-2">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Cancel"
+            onPress={() => {
+              // The keyboard goes with the field, not after it has closed.
+              Keyboard.dismiss();
+              onQuery(null);
+            }}
+            hitSlop={8}
+            className="active:opacity-60 px-2">
             <Text className="text-base font-semibold text-text">Cancel</Text>
           </Pressable>
         </View>
-      ) : null}
+      </Reveal>
     </Pressable>
   );
 }

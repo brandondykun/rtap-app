@@ -1,0 +1,56 @@
+import { act, screen } from '@testing-library/react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
+import * as Reanimated from 'react-native-reanimated';
+
+import { renderWithProviders } from '@/test-utils/render';
+
+import { Reveal } from './Reveal';
+
+const at = (shown: boolean) => (
+  <Reveal testID="reveal" shown={shown}>
+    <Text>Inside</Text>
+  </Reveal>
+);
+
+// rerender drops the providers (and so remounts): the harness flips `shown` in place instead.
+const control = { setShown: (_shown: boolean) => {} };
+function Harness({ initial }: { initial: boolean }) {
+  const [shown, set] = useState(initial);
+  useEffect(() => {
+    control.setShown = set;
+  }, []);
+  return at(shown);
+}
+const flip = (shown: boolean) => act(async () => control.setShown(shown));
+
+afterEach(() => jest.restoreAllMocks());
+
+it('shown from the start: its content at its natural height, in reach', async () => {
+  await renderWithProviders(at(true));
+  expect(screen.getByText('Inside')).toBeTruthy();
+  expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 'auto', opacity: 1 });
+});
+
+it('hidden from the start: nothing there', async () => {
+  await renderWithProviders(at(false));
+  expect(screen.queryByText('Inside')).toBeNull();
+});
+
+it('opens to show its content, and is gone once closed', async () => {
+  await renderWithProviders(<Harness initial={false} />);
+  await flip(true);
+  expect(screen.getByText('Inside')).toBeTruthy();
+  await flip(false);
+  expect(screen.queryByText('Inside')).toBeNull();
+});
+
+it('while closing, stays on screen but out of reach of touch and screen readers', async () => {
+  await renderWithProviders(<Harness initial />);
+  // The close never finishes here, so it is caught part way.
+  jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number) => to) as typeof Reanimated.withTiming);
+  await flip(false);
+  const box = screen.getByTestId('reveal', { includeHiddenElements: true });
+  expect(box.props.pointerEvents).toBe('none');
+  expect(box.props.accessibilityElementsHidden).toBe(true);
+});

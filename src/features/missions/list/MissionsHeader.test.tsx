@@ -47,6 +47,26 @@ describe('MissionsHeader', () => {
     }
   });
 
+  it('fades search out in place while searching, so New stays where it is', async () => {
+    await renderWithProviders(<MissionsHeader {...props()} query="" />);
+    const slot = screen.getByTestId('missions-search-button', { includeHiddenElements: true });
+    expect(slot.props.style).toMatchObject({ opacity: 0, transitionProperty: 'opacity' });
+    expect(slot.props.pointerEvents).toBe('none');
+  });
+
+  it('closes the keyboard with the field when Cancel is pressed', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    const onQuery = jest.fn();
+    try {
+      await renderWithProviders(<MissionsHeader {...props()} query="iron" onQuery={onQuery} />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      expect(dismiss).toHaveBeenCalled();
+      expect(onQuery).toHaveBeenCalledWith(null);
+    } finally {
+      dismiss.mockRestore();
+    }
+  });
+
   it('MISSIONS with the count beside it, search and New', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} />);
