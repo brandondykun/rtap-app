@@ -15,8 +15,10 @@ import { isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
+import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission } from './commands';
@@ -60,6 +62,16 @@ export function MissionsScreen() {
   useFocusEffect(
     useCallback(() => {
       setNow(Date.now());
+    }, []),
+  );
+
+  // After an account switch: say once whose missions are showing, then forget the note.
+  useFocusEffect(
+    useCallback(() => {
+      const note = usePhoneAccounts.getState().switchNote;
+      if (!note) return;
+      usePhoneAccounts.getState().setSwitchNote(null);
+      useToast.getState().show(`Showing ${note.shown}'s missions. ${note.kept}'s are kept on this phone.`, 'info');
     }, []),
   );
 

@@ -3,7 +3,9 @@ import * as Haptics from 'expo-haptics';
 
 import { placePoint } from '@/features/map-items/commands';
 import { makeTestContext } from '@/lib/db/test-database';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { useToast } from '@/stores/toast';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -41,6 +43,28 @@ beforeEach(() => {
   Object.assign(mockDims, { width: 390, height: 844 });
   useSettings.setState(DEFAULT_SETTINGS);
   useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
+  useToast.setState({ toast: null });
+});
+
+describe('MissionsScreen switch note', () => {
+  it('shows the switch note once, as an info toast, then clears it', async () => {
+    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
+    await renderWithProviders(<MissionsScreen />);
+    await waitFor(() =>
+      expect(useToast.getState().toast).toMatchObject({
+        message: "Showing WHITE RABBIT's missions. GHOST's are kept on this phone.",
+        kind: 'info',
+      }),
+    );
+    expect(usePhoneAccounts.getState().switchNote).toBeNull();
+  });
+
+  it('no note when nothing switched', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    expect(await screen.findByText('No missions yet')).toBeTruthy();
+    expect(useToast.getState().toast).toBeNull();
+  });
 });
 
 describe('MissionsScreen callsign screen', () => {

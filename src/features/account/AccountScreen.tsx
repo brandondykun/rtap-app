@@ -65,7 +65,7 @@ export function AccountScreen() {
 
 type User = NonNullable<ReturnType<typeof useAccount.getState>['user']>;
 
-const SUBTITLE = 'Your maps stay on this phone, signed in or not.';
+const SUBTITLE = 'Your maps stay on this phone when you sign out.';
 
 function SignedIn({ user }: { user: User }) {
   const router = useRouter();
