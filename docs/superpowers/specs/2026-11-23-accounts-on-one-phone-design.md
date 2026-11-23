@@ -138,6 +138,26 @@ Screens that hold query results reload when the database changes.
 - **The look is the user's to decide:** they will provide designs, as with the account section. Until then the
   builder can lay out a plain version that fits the section.
 
+## Callsigns per account (the user's decision, added 2026-11-23)
+
+Found in review: the phone had one callsign shared by every account, and Create account sent it as the new account's,
+so a second account got the same callsign and the picker listed the same name twice. The user chose both fixes:
+
+- **The picker shows the email under the callsign** on the open row and on every row in the list (just the email when
+  an account has no callsign). The email is what is unique; a created date was considered and rejected (nobody
+  remembers it).
+- **The callsign belongs to the account.**
+  - The phone's callsign is always the open account's. Each account on the phone keeps its own callsign; switching
+    accounts switches the phone's callsign to the incoming account's (empty if it has none).
+  - Editing the callsign while signed out changes the open account's. Each account's unsent callsign edit waits for
+    that account's next sign-in; another account signing in no longer drops it.
+  - **Create account shows a callsign field when another account is already on this phone,** prefilled with the
+    current callsign and editable (optional, same rules as the callsign screen). With no account on the phone yet it
+    stays as today: the phone's callsign goes along unseen.
+  - After a sign-in that switched accounts, the "Callsign set to … from your account" toast is not shown (the switch
+    note already says whose missions and name are showing).
+  - With one account nothing changes.
+
 ## Calls I made (correct any)
 
 - **No "no account" space after the first sign-in.** Once an account owns `rtap.db`, signed-out use always works in
