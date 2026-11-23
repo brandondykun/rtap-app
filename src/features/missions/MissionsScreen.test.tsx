@@ -75,6 +75,12 @@ describe('MissionsScreen toast', () => {
     expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
   });
 
+  it('closes the keyboard when the missions are dragged', async () => {
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    expect(await screen.findByTestId('missions-scroll')).toBeTruthy();
+    expect(screen.getByTestId('missions-scroll').props.keyboardDismissMode).toBe('on-drag');
+  });
+
   it('in landscape sits over the missions, centered beside the account column, under the top safe area', async () => {
     // The safe-area mock is a jest.fn already: put its own implementation back after (a spy's restore wouldn't).
     const insets = SafeArea.useSafeAreaInsets as jest.Mock;

@@ -1,5 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { Keyboard, Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -33,6 +33,18 @@ describe('MissionsHeader', () => {
     await renderWithProviders(<MissionsHeader {...props()} query="" />);
     expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
     expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-12(\s|$)/);
+  });
+
+  // Little of the screen shows above the keyboard while searching: a tap on the header (MISSIONS, the gaps) closes it.
+  it('closes the keyboard when the header itself is tapped', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    try {
+      await renderWithProviders(<MissionsHeader {...props()} query="" />);
+      await fireEvent.press(screen.getByText('MISSIONS'));
+      expect(dismiss).toHaveBeenCalledTimes(1);
+    } finally {
+      dismiss.mockRestore();
+    }
   });
 
   it('MISSIONS with the count beside it, search and New', async () => {

@@ -181,6 +181,8 @@ export function MissionsScreen() {
           data={missions === null ? [] : listed}
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
+          // Searching, the keyboard covers most of the screen: dragging the missions puts it away.
+          keyboardDismissMode="on-drag"
           onScroll={listScroll.onScroll}
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={query === null && missions !== null ? <MissionsSortRow sort={sort} onSort={setSort} /> : null}

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
@@ -29,7 +29,9 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
   const { colors } = useTheme();
   const searching = query !== null;
   return (
-    <View testID="missions-header" className={`gap-4 pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
+    // While searching little of the screen shows above the keyboard: a tap anywhere on the header that isn't a control
+    // closes it. pressed-feedback-exempt: the header's background, not a visible control.
+    <Pressable testID="missions-header" accessible={false} onPress={Keyboard.dismiss} className={`gap-4 pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
       {/* As tall as the search button (h-12) even while it is hidden for searching, so nothing in the row moves. */}
       <View testID="missions-header-row" className="min-h-12 flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row items-center gap-x-3">
@@ -82,7 +84,7 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
           </Pressable>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
