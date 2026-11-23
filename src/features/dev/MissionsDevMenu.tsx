@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { DevSettings } from 'react-native';
 
+import { AVERAGE_START_MESSAGE, AVERAGE_START_TITLE } from '@/features/location/average-actions';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
@@ -13,6 +14,9 @@ import { fixtureSummary, formatFixture, parseFixture, toFixture } from './fixtur
 import fixtureFile from './fixtures/missions.json';
 import { freshInstall } from './fresh-install';
 import { readFixtureTables } from './repository';
+
+/** How long the example toasts show: long enough to look them over. */
+const EXAMPLE_TOAST_MS = 10_000;
 
 /**
  * Development builds only (MissionsScreen renders it under `__DEV__`): the missions screen's developer actions. The
@@ -101,6 +105,23 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
             icon: 'cellphone-arrow-down',
             onPress: () => void once(fresh),
             confirm: { title: 'Fresh install?', message: "Clears every account's missions and all app settings on this phone.", confirmLabel: 'Erase' },
+          },
+          // One example of each kind of toast, held for EXAMPLE_TOAST_MS so its look can be checked.
+          {
+            label: 'Info toast',
+            icon: 'information-outline',
+            onPress: () => useToast.getState().show('Callsign set to VIPER 1 from your account', 'info', { durationMs: EXAMPLE_TOAST_MS }),
+          },
+          {
+            label: 'Error toast',
+            icon: 'alert-circle-outline',
+            onPress: () =>
+              useToast.getState().show('There is already an overlay named Fires.', 'error', { detail: 'Choose a different name.', durationMs: EXAMPLE_TOAST_MS }),
+          },
+          {
+            label: 'Average toast',
+            icon: 'vibrate',
+            onPress: () => useToast.getState().show(AVERAGE_START_MESSAGE, 'average', { title: AVERAGE_START_TITLE, durationMs: EXAMPLE_TOAST_MS }),
           },
         ]}
       />

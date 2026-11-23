@@ -38,7 +38,7 @@ async function choose(label: string) {
 it('keeps the existing actions and adds the fixture ones', async () => {
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
-  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Hide button']) {
+  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
     expect(screen.getByRole('button', { name })).toBeTruthy();
   }
 });
@@ -85,4 +85,14 @@ it('Fresh install asks first, then clears everything and reloads', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Erase' }));
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   expect(freshInstall).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['Info toast', { kind: 'info', sticky: false, durationMs: 10_000 }],
+  ['Error toast', { kind: 'error', sticky: false, durationMs: 10_000, detail: expect.any(String) }],
+  ['Average toast', { kind: 'average', sticky: false, durationMs: 10_000, title: 'HOLD STILL' }],
+])('%s shows an example of that kind for 10 seconds', async (label, expected) => {
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose(label);
+  expect(useToast.getState().toast).toMatchObject(expected);
 });
