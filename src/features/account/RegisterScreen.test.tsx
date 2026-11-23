@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
+import { CALLSIGN_RULE } from '@/lib/identity/callsign';
 import { NO_CONNECTION } from '@/lib/api/errors';
 import { loadTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -182,6 +183,69 @@ describe('RegisterScreen', () => {
     await fireEvent.press(create());
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/confirm', params: { from: 'menu', screens: '2' } }));
     expect(await registerCalls()[0].json()).toMatchObject({ email: 'viper1@ridgeline.team', preferred_callsign: '' });
+  });
+
+  describe('callsign', () => {
+    const OTHER = { ...USER, id: '0b9e2a77-1c4d-4f5e-8a6b-7c8d9e0f1a2b', email: 'ghost@ridgeline.team', preferred_callsign: 'GHOST' };
+    const onPhone = () => {
+      usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(OTHER).userId);
+      useProfile.setState({ callsign: 'GHOST', callsignPrompted: true });
+    };
+    const field = () => screen.getByLabelText('Callsign');
+
+    it("no account on the phone: no callsign field, the phone's callsign is sent", async () => {
+      serve(() => json(201, AUTH));
+      useProfile.setState({ callsign: 'VIPER 1' });
+      await renderWithProviders(<RegisterScreen from="welcome" />);
+      expect(screen.queryByLabelText('Callsign')).toBeNull();
+      await fillIn();
+      await fireEvent.press(create());
+      await waitFor(() => expect(registerCalls()).toHaveLength(1));
+      expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: 'VIPER 1' });
+    });
+
+    it("an account already on the phone: a callsign field after Email, prefilled with the phone's, and the edited value is sent", async () => {
+      serve(() => json(201, AUTH));
+      onPhone();
+      await renderWithProviders(<RegisterScreen from="menu" />);
+      expect(screen.getByText('CALLSIGN')).toBeTruthy();
+      expect(screen.getByText('What your team sees on this account.')).toBeTruthy();
+      expect(field().props.value).toBe('GHOST');
+      const labels = screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/).map((n) => n.props.children);
+      expect(labels).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
+      await fireEvent.changeText(field(), 'white  rabbit');
+      await fillIn();
+      await fireEvent.press(create());
+      await waitFor(() => expect(registerCalls()).toHaveLength(1));
+      expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: 'WHITE RABBIT' });
+    });
+
+    it("an invalid callsign shows the callsign screen's error and sends nothing", async () => {
+      serve(() => json(201, AUTH));
+      onPhone();
+      await renderWithProviders(<RegisterScreen from="menu" />);
+      await fillIn();
+      await fireEvent.changeText(field(), '!!!');
+      expect(screen.getByText(CALLSIGN_RULE).props.className).toContain('text-danger');
+      expect(screen.queryByText('What your team sees on this account.')).toBeNull();
+      await fireEvent.press(create());
+      expect(registerCalls()).toHaveLength(0);
+      await fireEvent.changeText(field(), 'GHOST 2');
+      expect(screen.queryByText(CALLSIGN_RULE)).toBeNull();
+    });
+
+    it('a cleared callsign sends an empty callsign: the new account has none and the phone has none after the switch', async () => {
+      serve(() => json(201, AUTH));
+      onPhone();
+      await renderWithProviders(<RegisterScreen from="menu" />);
+      await fillIn();
+      await fireEvent.changeText(field(), '');
+      await fireEvent.press(create());
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+      expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: '' });
+      expect(usePhoneAccounts.getState().accounts.find((a) => a.userId === USER.id)?.callsign).toBe('');
+      expect(useProfile.getState()).toMatchObject({ callsign: null, callsignPrompted: true });
+    });
   });
 
   it('a new account on a phone with another one opens its own missions and tells Confirm email it switched', async () => {

@@ -5,6 +5,8 @@ import { Linking, Pressable, Text, View, type TextInput } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api/client';
 import { failureMessage, type ApiFailure } from '@/lib/api/errors';
+import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -56,6 +58,11 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const { colors } = useTheme();
   const legal = useLegalDates();
   const passwordRef = useRef<TextInput>(null);
+  const callsignRef = useRef<TextInput>(null);
+  // A phone that already has an account asks which callsign this one gets; the first account takes the phone's.
+  const asksCallsign = usePhoneAccounts((s) => s.accounts.length >= 1);
+  const [callsign, setCallsign] = useState(() => useProfile.getState().callsign ?? '');
+  const callsignInvalid = asksCallsign && callsign.trim() !== '' && normalizeCallsign(callsign) === null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -71,7 +78,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   // password brings it back.
   const refused = password === refusedPassword;
   const rated = password.length > 0 && !refused;
-  const ready = looksLikeEmail(address) && strength.allowed && !refused && agreed;
+  const ready = looksLikeEmail(address) && strength.allowed && !refused && agreed && !callsignInvalid;
 
   const showFailure = (f: ApiFailure) => {
     if (f.kind === 'api' && (f.code === 'email_taken' || f.fields.email || f.fields.password)) {
@@ -91,7 +98,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
       email: address,
       password,
       accepted_terms: true as const,
-      preferred_callsign: useProfile.getState().callsign ?? '',
+      preferred_callsign: asksCallsign ? (normalizeCallsign(callsign) ?? '') : (useProfile.getState().callsign ?? ''),
       device_label: deviceLabel(),
     };
     const result = await request(() => api.POST('/api/v1/auth/register/', { body }));
@@ -150,8 +157,25 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
         autoCorrect={false}
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => passwordRef.current?.focus()}
+        onSubmitEditing={() => (asksCallsign ? callsignRef : passwordRef).current?.focus()}
       />
+      {asksCallsign ? (
+        <AuthField
+          ref={callsignRef}
+          label="Callsign"
+          value={callsign}
+          onChangeText={setCallsign}
+          error={callsignInvalid ? CALLSIGN_RULE : null}
+          hint="What your team sees on this account."
+          placeholder="e.g. VIPER 6"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          maxLength={CALLSIGN_MAX + 4}
+          returnKeyType="next"
+          submitBehavior="submit"
+          onSubmitEditing={() => passwordRef.current?.focus()}
+        />
+      ) : null}
       <View className="gap-2">
         <AuthField
           ref={passwordRef}

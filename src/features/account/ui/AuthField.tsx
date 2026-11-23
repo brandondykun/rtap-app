@@ -12,6 +12,8 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'secureTe
   onChangeText: (text: string) => void;
   /** Red under the field, which is outlined in red. */
   error?: string | null;
+  /** Muted under the field while there is no error. */
+  hint?: string;
   /** A password: hidden, with an eye at the right that shows it. */
   secure?: boolean;
   /** Inside the field at the right, before the eye (the strength meter in landscape, the match tick). */
@@ -26,7 +28,7 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText' | 'secureTe
  * in its large size (amber border while focused, like every other field), an eye that shows a password, and its error
  * in red underneath.
  */
-export function AuthField({ label, value, onChangeText, error, secure = false, trailing, labelAction, ...rest }: Props) {
+export function AuthField({ label, value, onChangeText, error, hint, secure = false, trailing, labelAction, ...rest }: Props) {
   const { colors } = useTheme();
   const [shown, setShown] = useState(false);
   const eye = secure ? (
@@ -68,7 +70,7 @@ export function AuthField({ label, value, onChangeText, error, secure = false, t
         trailing={inside}
         {...rest}
       />
-      {error ? <Text className="font-mono text-sm text-danger">{error}</Text> : null}
+      {error ? <Text className="font-mono text-sm text-danger">{error}</Text> : hint ? <Text className="font-mono text-sm text-text-muted">{hint}</Text> : null}
     </View>
   );
 }
