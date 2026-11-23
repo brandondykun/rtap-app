@@ -107,6 +107,33 @@ describe('PhoneAccountPicker', () => {
     await waitFor(() => expect(list.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ left: 20, top: 192, width: 350 })])));
   });
 
+  describe('many accounts', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({ ...B, userId: `u${i}`, email: `user${i}@email.com`, file: `rtap-u${i}.db` }));
+
+    it('the list stops above the bottom of the screen and scrolls the rest', async () => {
+      mockDims = { width: 844, height: 390, scale: 2, fontScale: 1 };
+      usePhoneAccounts.setState({ accounts: many, openUserId: 'u0' });
+      measure = jest.spyOn(View.prototype as never, 'measureInWindow' as never).mockImplementation(((cb: (x: number, y: number, w: number, h: number) => void) =>
+        cb(16, 120, 240, 44)) as never);
+      await renderWithProviders(<PhoneAccountPicker compact />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Missions of user0@email.com, BLUE FOX. Choose account' }));
+      const scroll = screen.getByTestId('account-picker-scroll');
+      // Room below: 390 high, list top 120 + 44 + gap; less the bottom margin and the card's 1 pt border top and bottom.
+      const top = 120 + 44 + 6;
+      await waitFor(() => expect(scroll.props.style).toEqual(expect.objectContaining({ maxHeight: 390 - top - 16 - 2 })));
+      expect(screen.getAllByRole('button', { name: /^Open missions of/ })).toHaveLength(25);
+    });
+
+    it('opens scrolled to the open account when it is further down', async () => {
+      usePhoneAccounts.setState({ accounts: many, openUserId: 'u20' });
+      await renderWithProviders(<PhoneAccountPicker />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Missions of user20@email.com, BLUE FOX. Choose account' }));
+      const row = screen.getByRole('button', { name: 'Open missions of user20@email.com, BLUE FOX' });
+      await fireEvent(row, 'layout', { nativeEvent: { layout: { x: 5, y: 1100, width: 340, height: 54 } } });
+      expect(screen.getByTestId('account-picker-scroll').props.contentOffset).toEqual({ x: 0, y: 1100 - 5 });
+    });
+  });
+
   it('choosing the open account just closes', async () => {
     await renderWithProviders(<PhoneAccountPicker />);
     await openList();

@@ -22,6 +22,8 @@ const SIZES = {
 } as const;
 /** The gap between the trigger and the list under it, and the room kept free below the list. */
 const GAP = 6;
+/** Padding inside the list card, around the rows. */
+const LIST_PAD = 5;
 const BOTTOM_ROOM = 16;
 const APPEAR_MS = 150;
 const POPOVER_SHADOW = '0px 10px 24px rgba(0, 0, 0, 0.55)';
@@ -41,6 +43,7 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
   const current = usePhoneAccounts(openAccount);
   const [expanded, setExpanded] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const [selectedY, setSelectedY] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const trigger = useRef<View>(null);
   const size = SIZES[compact ? 'compact' : 'regular'];
@@ -58,6 +61,7 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
 
   const show = () => {
     setAnchor(null);
+    setSelectedY(null);
     setExpanded(true);
     trigger.current?.measureInWindow((x, y, w, h) => setAnchor({ x, y, width: w, height: h }));
   };
@@ -113,7 +117,7 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
         supportedOrientations={['portrait', 'landscape']}
         statusBarTranslucent
         navigationBarTranslucent>
-        <Popover anchor={anchor} onClose={close}>
+        <Popover anchor={anchor} focusY={selectedY} onClose={close}>
           {accounts.map((a) => {
             const selected = a.userId === current?.userId;
             return (
@@ -124,6 +128,8 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
                 accessibilityState={{ selected, disabled: busy }}
                 disabled={busy}
                 onPress={() => void choose(a.userId)}
+                // Where the open account sits in the list, so a long list opens scrolled to it.
+                onLayout={selected ? (e) => setSelectedY(e.nativeEvent.layout.y) : undefined}
                 className={`active:opacity-60 ${size.row} flex-row items-center gap-3 rounded-[10px] py-[8px] pl-[7px] pr-[12px] ${selected ? 'bg-accent-wash' : ''} ${busy ? 'opacity-50' : ''}`}>
                 <AccountLines account={a} avatar={size.rowAvatar} initialsClass={size.initials} selected={selected} />
                 {selected ? (
@@ -141,8 +147,14 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
 }
 
 /** The list card under the trigger, over a backdrop that closes it; it scrolls if it would run off the bottom. */
-function Popover({ anchor, onClose, children }: { anchor: Anchor | null; onClose: () => void; children: ReactNode }) {
+function Popover({ anchor, focusY, onClose, children }: { anchor: Anchor | null; focusY: number | null; onClose: () => void; children: ReactNode }) {
   const { height } = useWindowDimensions();
+  const scroll = useRef<ScrollView>(null);
+  // Scrolled so the open account is the first row showing (the list's own padding above it stays in view).
+  const offset = focusY === null ? 0 : Math.max(0, focusY - LIST_PAD);
+  useEffect(() => {
+    if (offset > 0) scroll.current?.scrollTo({ y: offset, animated: false });
+  }, [offset]);
   const insets = useSafeAreaInsets();
   const shown = useSharedValue(0);
   useEffect(() => {
@@ -153,7 +165,10 @@ function Popover({ anchor, onClose, children }: { anchor: Anchor | null; onClose
     return { opacity: p, transform: [{ translateY: -4 * (1 - p) }] };
   });
   const top = anchor ? anchor.y + anchor.height + GAP : 0;
-  const place = anchor ? { left: anchor.x, top, width: anchor.width, maxHeight: Math.max(0, height - top - insets.bottom - BOTTOM_ROOM) } : { left: 0, top: 0 };
+  // However many accounts, the card ends above the bottom of the screen and the list inside it scrolls. The cap is on
+  // the scroll view itself (less the card's border), so it never relies on the scroll view shrinking to fit.
+  const room = anchor ? Math.max(0, height - top - insets.bottom - BOTTOM_ROOM) : 0;
+  const place = anchor ? { left: anchor.x, top, width: anchor.width } : { left: 0, top: 0 };
   return (
     <View className="flex-1">
       {/* pressed-feedback-exempt: the clear backdrop around the list, not a visible control */}
@@ -163,7 +178,13 @@ function Popover({ anchor, onClose, children }: { anchor: Anchor | null; onClose
         accessibilityViewIsModal
         style={[{ position: 'absolute', boxShadow: POPOVER_SHADOW }, place, appear]}
         className="overflow-hidden rounded-[12px] border border-border bg-surface">
-        <ScrollView bounces={false} contentContainerStyle={{ padding: 5, gap: 2 }}>
+        <ScrollView
+          ref={scroll}
+          testID="account-picker-scroll"
+          style={{ maxHeight: Math.max(0, room - 2) }}
+          contentOffset={{ x: 0, y: offset }}
+          bounces={false}
+          contentContainerStyle={{ padding: LIST_PAD, gap: 2 }}>
           {children}
         </ScrollView>
       </Animated.View>
