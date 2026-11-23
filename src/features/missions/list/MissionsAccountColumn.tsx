@@ -11,8 +11,8 @@ import { initials } from '../format';
 import { fadeFolded, fadeOpen, useAccountFolded, useToggleAccount } from './account-collapse';
 import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInPrompt, StaticNudge, useAccountRoutes, type User } from './account-parts';
 
-/** The folded column's width (points). */
-export const RAIL_WIDTH = 88;
+/** The folded column's width (points): 12 either side of its 44 pt buttons. */
+export const RAIL_WIDTH = 68;
 const SIDE = 16;
 const PROMPT_BODY = 'Get a callsign your team can see and share missions.';
 
