@@ -5,7 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithProviders } from '@/test-utils/render';
 
-import { Reveal, revealFrame } from './Reveal';
+import { Reveal, revealSteps } from './Reveal';
 
 const at = (shown: boolean) => (
   <Reveal testID="reveal" shown={shown}>
@@ -29,7 +29,7 @@ afterEach(() => jest.restoreAllMocks());
 it('shown from the start: its content at its natural height, in reach', async () => {
   await renderWithProviders(at(true));
   expect(screen.getByText('Inside')).toBeTruthy();
-  expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 'auto', opacity: 1 });
+  expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 'auto' });
 });
 
 it('hidden from the start: nothing there', async () => {
@@ -55,14 +55,13 @@ it('while closing, stays on screen but out of reach of touch and screen readers'
   expect(box.props.accessibilityElementsHidden).toBe(true);
 });
 
-// The content rides on the bottom edge of the opening box, so its bottom (a field's outline) shows the whole way and its
-// top comes into view last, as if it slides out from under what is above.
-it('keeps the content flush with the bottom of the opening box, all the way', () => {
-  for (const p of [0, 0.1, 0.5, 0.9, 1]) {
-    const f = revealFrame(p, 64);
-    expect(f.height).toBeCloseTo(64 * p);
-    expect(f.translateY + 64).toBeCloseTo(f.height);
-  }
-  expect(revealFrame(1, 64)).toMatchObject({ opacity: 1, translateY: 0 });
-  expect(revealFrame(0, 64).opacity).toBe(0);
+// Never part-drawn: opening, the room opens first and the content fades in whole once it has; closing, the content
+// fades out first and then the room closes.
+it('opens the room before fading the content in, and fades it out before closing the room', () => {
+  const open = revealSteps(true);
+  expect(open.fade.delay).toBeGreaterThanOrEqual(open.room.delay + open.room.duration);
+  const close = revealSteps(false);
+  expect(close.room.delay).toBeGreaterThanOrEqual(close.fade.delay + close.fade.duration);
+  // The fade is quick next to the room.
+  expect(open.fade.duration).toBeLessThan(open.room.duration);
 });

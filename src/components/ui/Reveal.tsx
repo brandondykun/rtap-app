@@ -1,6 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
-import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 /** As long as the account section's fold, on the same curve, so the missions screen moves as one. */
@@ -8,19 +7,23 @@ export const REVEAL_MS = 300;
 const REVEAL_EASING = Easing.bezier(0.32, 0.72, 0, 1);
 const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const;
 
+/** The content's fade, after the room has opened or before it closes: quick, so it doesn't drag. */
+export const REVEAL_FADE_MS = 150;
+
+type Step = { delay: number; duration: number };
 /**
- * One frame, `p` 0 (closed) to 1 (open), for content `height` tall: the box is that share of the height, and the content
- * rides on its bottom edge, so its bottom (a field's outline) shows the whole way and it seems to slide out from under
- * what is above. It fades in as it comes.
+ * When the room (the height) and the fade run. Opening: the room opens, then the content fades in whole. Closing: the
+ * content fades out, then the room closes. So the content is never shown cut off part way.
  */
-export function revealFrame(p: number, height: number): { height: number; opacity: number; translateY: number } {
-  'worklet';
-  return { height: height * p, opacity: p, translateY: height * (p - 1) };
+export function revealSteps(shown: boolean): { room: Step; fade: Step } {
+  return shown
+    ? { room: { delay: 0, duration: REVEAL_MS }, fade: { delay: REVEAL_MS, duration: REVEAL_FADE_MS } }
+    : { fade: { delay: 0, duration: REVEAL_FADE_MS }, room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS } };
 }
 
 /**
- * Opens and closes a section in place: its height grows or shrinks while it slides out from under what is above it (or
- * back under) and fades, so what is under it slides rather than jumps. Closed, nothing is there; while closing it is out of reach of touch and screen
+ * Opens and closes a section in place: the room for it grows or shrinks, so what is under it slides rather than jumps,
+ * and the content fades in once the room is open (out before it closes). Closed, nothing is there; while closing it is out of reach of touch and screen
  * readers. Open and at rest it is at its natural height, so it can change size on its own. Instant with Reduce Motion.
  */
 export function Reveal({ shown, testID, children }: { shown: boolean; testID?: string; children: ReactNode }) {
@@ -34,21 +37,30 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
   const [height, setHeight] = useState<number | null>(null);
   const progress = useSharedValue(shown ? 1 : 0);
 
+  const fade = useSharedValue(shown ? 1 : 0);
+
   useEffect(() => {
+    const steps = revealSteps(shown);
+    const timing = (step: Step) => ({ duration: step.duration, easing: REVEAL_EASING, reduceMotion: ReduceMotion.System });
+    fade.set(withDelay(steps.fade.delay, withTiming(shown ? 1 : 0, timing(steps.fade)), ReduceMotion.System));
     progress.set(
-      withTiming(shown ? 1 : 0, { duration: REVEAL_MS, easing: REVEAL_EASING, reduceMotion: ReduceMotion.System }, (finished) => {
-        if (!finished) return;
-        if (shown) scheduleOnRN(setSettled, true);
-        else scheduleOnRN(setPresent, false);
-      }),
+      withDelay(
+        steps.room.delay,
+        withTiming(shown ? 1 : 0, timing(steps.room), (finished) => {
+          if (!finished) return;
+          if (shown) scheduleOnRN(setSettled, true);
+          else scheduleOnRN(setPresent, false);
+        }),
+        ReduceMotion.System,
+      ),
     );
-  }, [shown, progress]);
+  }, [shown, progress, fade]);
 
   const style = useAnimatedStyle(() => {
-    if (settled) return { height: 'auto', opacity: 1, transform: [{ translateY: 0 }] };
-    const f = revealFrame(progress.get(), height ?? 0);
-    return { height: f.height, opacity: f.opacity, transform: [{ translateY: f.translateY }] };
+    if (settled) return { height: 'auto' };
+    return { height: (height ?? 0) * progress.get() };
   }, [settled, height]);
+  const contentStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
   if (!present) return null;
   return (
@@ -58,14 +70,14 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
       pointerEvents={shown ? 'auto' : 'none'}
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
-      <View
-        style={settled ? undefined : OUT_OF_FLOW}
+      <Animated.View
+        style={[settled ? undefined : OUT_OF_FLOW, contentStyle]}
         onLayout={(e) => {
           const next = e.nativeEvent.layout.height;
           if (next > 0) setHeight(next);
         }}>
         {children}
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }
