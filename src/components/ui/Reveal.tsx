@@ -10,16 +10,22 @@ const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const
 /** The content's fade, after the room has opened or before it closes: quick, so it doesn't drag. */
 export const REVEAL_FADE_MS = 150;
 
+/**
+ * When the fade in starts, into the room's opening: by then its eased height is nearly all there, and waiting for the
+ * very end reads as a stop before the content appears.
+ */
+const REVEAL_SETTLING_MS = Math.round(REVEAL_MS * 0.6);
+
 type Step = { delay: number; duration: number };
 /**
  * When the room (the height) and the fade run. Closing: the content fades out, then the room closes. Opening: the room
- * opens, then the content fades in whole. So the content is never shown cut off part way. Opening waits out the length
+ * opens, and the content fades in whole as it settles. So the content is never shown cut off part way. Opening waits out the length
  * of a closing fade first, so that when one section opens as another closes (search opening as the account section
  * folds), both rooms move together and the screen's height holds steady rather than growing and shrinking back.
  */
 export function revealSteps(shown: boolean): { room: Step; fade: Step } {
   return shown
-    ? { room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS }, fade: { delay: REVEAL_FADE_MS + REVEAL_MS, duration: REVEAL_FADE_MS } }
+    ? { room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS }, fade: { delay: REVEAL_FADE_MS + REVEAL_SETTLING_MS, duration: REVEAL_FADE_MS } }
     : { fade: { delay: 0, duration: REVEAL_FADE_MS }, room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS } };
 }
 

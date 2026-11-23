@@ -55,11 +55,13 @@ it('while closing, stays on screen but out of reach of touch and screen readers'
   expect(box.props.accessibilityElementsHidden).toBe(true);
 });
 
-// Never part-drawn: opening, the room opens first and the content fades in whole once it has; closing, the content
+// Never part-drawn: opening, the room opens first and the content fades in whole as it settles; closing, the content
 // fades out first and then the room closes.
 it('opens the room before fading the content in, and fades it out before closing the room', () => {
   const open = revealSteps(true);
-  expect(open.fade.delay).toBeGreaterThanOrEqual(open.room.delay + open.room.duration);
+  // The fade starts as the room is settling (its eased height is nearly all there), so there is no pause between them.
+  expect(open.fade.delay).toBeGreaterThanOrEqual(open.room.delay + open.room.duration / 2);
+  expect(open.fade.delay).toBeLessThan(open.room.delay + open.room.duration);
   const close = revealSteps(false);
   expect(close.room.delay).toBeGreaterThanOrEqual(close.fade.delay + close.fade.duration);
   // One section opening as another closes (search opening as the account section folds): their rooms move at the same

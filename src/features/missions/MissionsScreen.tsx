@@ -143,14 +143,12 @@ export function MissionsScreen() {
       }
     />
   );
-  // Portrait: who is signed in stays put at the top, over a divider, while the missions scroll under it; it folds away
-  // while searching so the field is on top.
+  // Portrait: who is signed in stays put at the top, over a divider, while the missions scroll under it; while searching
+  // only its top row stays, so the field sits near the top.
   const accountTop = landscape ? null : (
-    <Reveal testID="missions-account-top" shown={query === null}>
-      <View className="px-4">
-        <MissionsAccountPanel />
-      </View>
-    </Reveal>
+    <View className="px-4">
+      <MissionsAccountPanel searching={query !== null} />
+    </View>
   );
 
   // Toasts (the picker's failure, the callsign note) at the top, clear of the safe areas. Only while the list is on top: a

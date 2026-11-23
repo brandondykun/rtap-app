@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
+import { Reveal } from '@/components/ui/Reveal';
 import { getApiUrl } from '@/lib/api/config';
 import { useAccount } from '@/stores/account';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,8 +20,9 @@ const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const
  * Portrait: the top of the missions. RTAP and Account › (signed in) or the NOT SIGNED IN pill (signed out), then who is
  * signed in or the prompt to sign in, then a divider. ⌃ (or the pill) folds that away, leaving one row: the callsign
  * chip and Account ›, or RTAP and the pill. Remembered between launches. Only RTAP when this build has no account server.
+ * While `searching`, the top row stays and what is under it (and the divider) folds away, so the field sits near the top.
  */
-export function MissionsAccountPanel() {
+export function MissionsAccountPanel({ searching = false }: { searching?: boolean }) {
   const user = useAccount((s) => s.user);
   const available = getApiUrl() !== null;
   const folded = useAccountFolded();
@@ -46,13 +48,15 @@ export function MissionsAccountPanel() {
           <Brand />
           <SignInPill folded={folded} progress={progress} onPress={toggle} />
         </View>
-        <Fold folded={folded} progress={progress}>
-          <View className="gap-4 pt-4">
-            <PhoneAccountPicker />
-            <SignInPrompt body={PROMPT_BODY} large={false} />
-            <SignInButtons stacked={false} onSignIn={routes.signIn} onRegister={routes.register} />
-          </View>
-        </Fold>
+        <Details searching={searching}>
+          <Fold folded={folded} progress={progress}>
+            <View className="gap-4 pt-4">
+              <PhoneAccountPicker />
+              <SignInPrompt body={PROMPT_BODY} large={false} />
+              <SignInButtons stacked={false} onSignIn={routes.signIn} onRegister={routes.register} />
+            </View>
+          </Fold>
+        </Details>
       </View>
     );
   }
@@ -71,11 +75,26 @@ export function MissionsAccountPanel() {
         </View>
         <AccountButton compact onPress={routes.openAccount} />
       </View>
-      <Fold folded={folded} progress={progress}>
-        <View className="pt-4">
-          <Profile user={user} stacked={false} onOpen={routes.openAccount} aside={<FoldButton onPress={toggle} />} />
-        </View>
-      </Fold>
+      <Details searching={searching}>
+        <Fold folded={folded} progress={progress}>
+          <View className="pt-4">
+            <Profile user={user} stacked={false} onOpen={routes.openAccount} aside={<FoldButton onPress={toggle} />} />
+          </View>
+        </Fold>
+      </Details>
+    </View>
+  );
+}
+
+/** What is under the top row, folded away while searching (the top row stays). */
+function Details({ searching, children }: { searching: boolean; children: ReactNode }) {
+  // The divider runs edge to edge, past the screen's side padding (Fold's -mx-4): the box reaches out as far, so its
+  // clipping (while it folds) doesn't cut the divider's ends.
+  return (
+    <View className="-mx-4">
+      <Reveal testID="missions-account-details" shown={!searching}>
+        <View className="px-4">{children}</View>
+      </Reveal>
     </View>
   );
 }
