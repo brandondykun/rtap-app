@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import * as Reanimated from 'react-native-reanimated';
@@ -87,4 +87,20 @@ it('opens the room before fading the content in, and fades it out before closing
   expect(open.room).toEqual(close.room);
   // The fade is quick next to the room.
   expect(open.fade.duration).toBeLessThan(open.room.duration);
+});
+
+// Closing, the content stays in the layout, where a phone may squeeze it with the shrinking box. Those shrinking sizes
+// must not become its height, or it would close faster than what opens beside it (the screen rising too far, then
+// settling back), and open again short.
+it('keeps the height it was open at, ignoring the sizes it is squeezed to while closing', async () => {
+  await renderWithProviders(<Harness initial />);
+  const layout = (height: number) =>
+    fireEvent(screen.getByTestId('reveal-content', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
+  await layout(64);
+  // Animations never finish here: it is caught closing, then opening again.
+  jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number) => to) as typeof Reanimated.withTiming);
+  await flip(false);
+  await layout(20);
+  await flip(true);
+  expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 64 });
 });

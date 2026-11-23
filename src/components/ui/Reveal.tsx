@@ -85,8 +85,10 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
         // box empty, and what is under it jumping, for a frame. A box clips what is in it without squeezing it.
         style={[shown && !settled ? OUT_OF_FLOW : undefined, contentStyle]}
         onLayout={(e) => {
+          // Measured only while open or opening: closing, the shrinking box may squeeze it, and those sizes would make it
+          // close faster than what opens beside it (the screen rising too far, then settling back).
           const next = e.nativeEvent.layout.height;
-          if (next > 0) setHeight(next);
+          if (shown && next > 0) setHeight(next);
         }}>
         {children}
       </Animated.View>
