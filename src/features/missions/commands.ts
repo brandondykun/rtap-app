@@ -93,11 +93,12 @@ export async function saveMissionCamera(
   ctx: CommandContext,
   missionId: string,
   camera: MissionCamera,
-): Promise<Result<void, 'invalid_camera' | 'write_failed'>> {
+): Promise<Result<void, 'invalid_camera' | 'not_found' | 'write_failed'>> {
   if (!isValidCamera(camera)) return err('invalid_camera', 'Camera values must be finite numbers');
   try {
-    await upsertViewState(ctx, missionId, { camera: JSON.stringify(camera) });
-    return ok(undefined);
+    // A mission not in this file (deleted, or another account's after a switch) gets no view state.
+    const saved = await upsertViewState(ctx, missionId, { camera: JSON.stringify(camera) }, { requireMission: true });
+    return saved ? ok(undefined) : err('not_found', `No mission ${missionId}`);
   } catch (e) {
     return err('write_failed', String(e));
   }

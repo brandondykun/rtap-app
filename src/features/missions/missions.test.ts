@@ -80,6 +80,14 @@ describe('missions', () => {
     expect(await getMissionCamera(ctx.db, r.value.id)).toEqual(camera);
   });
 
+  it('refuses a camera for a mission that is not in this file', async () => {
+    // Another account's file, or a mission deleted meanwhile: no view state is made for it.
+    const ctx = makeTestContext();
+    const camera = { center: { lat: 38.9, lon: -77 }, zoom: 13.5, bearing: 12 };
+    expect(await saveMissionCamera(ctx, 'not-in-this-file', camera)).toMatchObject({ ok: false, error: 'not_found' });
+    expect(await ctx.db.getAll('SELECT * FROM mission_view_state')).toEqual([]);
+  });
+
   it('rejects a non-finite camera', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'A' });

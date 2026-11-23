@@ -355,6 +355,37 @@ describe('MapScreen', () => {
       );
     });
 
+    it('an account switch under the map unmounts it at once: the new file gets none of the old mission\'s camera', async () => {
+      const before = makeTestContext();
+      const r = await createMission(before, { name: 'Op Iron' });
+      if (!r.ok) throw new Error('setup');
+      const view = await renderWithProviders(<MapScreen missionId={r.value.id} />, before);
+      await screen.findByTestId('map-view');
+      // The user moved the map; the account screens then open over it (not focused) and the sign-in switches files.
+      mockFocus.focused = false;
+      const moved = mapboxMock().__props.MapView.main as { onCameraChanged: (s: unknown) => void };
+      await act(async () => moved.onCameraChanged(state(true)));
+      const after = makeTestContext();
+      await view.rerender(
+        <CommandContextProvider value={after}>
+          <ThemeProvider theme="dark">
+            <MapScreen missionId={r.value.id} />
+          </ThemeProvider>
+        </CommandContextProvider>,
+      );
+      expect(screen.queryByTestId('map-view')).toBeNull();
+      // Whatever the map still reports goes nowhere near the new file.
+      const latest = mapboxMock().__props.MapView.main as { onCameraChanged: (s: unknown) => void; onMapIdle: (s: unknown) => void };
+      await act(async () => latest.onCameraChanged(state(true)));
+      await act(async () => latest.onMapIdle(state(false)));
+      await view.unmount();
+      // Long enough for a camera save to land (without the fix, one does).
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+      });
+      expect(await after.db.getAll('SELECT * FROM mission_view_state')).toEqual([]);
+    });
+
     it('saves the live camera when backgrounded before the map goes idle', async () => {
       const listeners: ((s: AppStateStatus) => void)[] = [];
       const spy = jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
