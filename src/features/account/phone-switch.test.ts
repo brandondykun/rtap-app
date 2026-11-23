@@ -242,6 +242,20 @@ describe("the phone's callsign is the open account's", () => {
     expect(useProfile.getState().callsign).toBe('VIPER 1');
   });
 
+  it("the first sign-in with no server callsign puts the phone's callsign on the entry, so a switch away and back keeps it", async () => {
+    // The PATCH sending it to the account never lands (offline): the entry is all that remembers it.
+    useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
+    await keepSignIn(signIn(NO_CALLSIGN));
+    expect(entry(NO_CALLSIGN.id)?.callsign).toBe('VIPER 1');
+
+    await useAccount.getState().signOut();
+    await keepSignIn(signIn(RABBIT));
+    expect(useProfile.getState().callsign).toBe('WHITE RABBIT');
+    await useAccount.getState().signOut();
+    await keepSignIn(signIn(NO_CALLSIGN));
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
+  });
+
   it("editing the callsign updates the open account's entry", async () => {
     const stop = startCallsignFollowsAccount();
     try {

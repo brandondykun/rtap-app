@@ -42,12 +42,20 @@ export function clearMissionState(): void {
 /** A callsign as the phone holds it: normalized, null for none (one the phone can't hold is compared as it is). */
 const asOnPhone = (raw: string): string | null => (raw.trim() === '' ? null : (normalizeCallsign(raw) ?? raw));
 
+/** Puts the phone's callsign on the open account's entry, when it differs. */
+function writeToOpenEntry(callsign: string | null): void {
+  const phone = usePhoneAccounts.getState();
+  const open = openAccount(phone);
+  if (open && asOnPhone(open.callsign) !== callsign) phone.setAccountCallsign(open.userId, callsign ?? '');
+}
+
 /**
  * The phone's callsign becomes the incoming account's, or none when it has none. The first-launch callsign card stays
  * answered. A callsign the phone can't hold clears it rather than leave the outgoing account's showing.
  */
 function showCallsignOf(account: PhoneAccount): void {
   const profile = useProfile.getState();
+  // A server callsign the phone can't hold is cleared on switch, and the entry is deliberately overwritten with that.
   if (profile.callsign === asOnPhone(account.callsign)) return;
   if (!profile.setCallsign(account.callsign)) profile.setCallsign('');
 }
@@ -61,11 +69,7 @@ let stopFollowing: (() => void) | null = null;
  */
 export function startCallsignFollowsAccount(): () => void {
   if (stopFollowing) return stopFollowing;
-  const follow = (callsign: string | null) => {
-    const phone = usePhoneAccounts.getState();
-    const open = openAccount(phone);
-    if (open && asOnPhone(open.callsign) !== callsign) phone.setAccountCallsign(open.userId, callsign ?? '');
-  };
+  const follow = writeToOpenEntry;
   const unsubscribe = useProfile.subscribe((state, prev) => {
     if (state.callsign !== prev.callsign) follow(state.callsign);
   });
@@ -88,6 +92,9 @@ async function openNow(userId: string): Promise<{ switched: boolean }> {
   if (!next) throw new Error(`Account ${userId} is not on this phone`);
   if (next.file === getOpenDatabaseFile()) {
     phone.setOpen(userId);
+    // The phone's callsign stays; the entry takes it, so a callsign the account never received (offline, refused)
+    // isn't lost when the phone switches away and back.
+    writeToOpenEntry(useProfile.getState().callsign);
     return { switched: false };
   }
   try {
@@ -134,8 +141,12 @@ export function openAccountOnPhone(userId: string): Promise<{ switched: boolean 
  * to end the new session and the error is rethrown, still signed out.
  */
 export function keepSignIn(res: AuthResponse): Promise<{ switched: boolean }> {
-  // An unsent edit made on this account (signed out) is its latest callsign, newer than the server's.
-  usePhoneAccounts.getState().remember(res.user, { callsign: useAccount.getState().pendingCallsigns[res.user.id] });
+  // An unsent edit made on this account (signed out) is its latest callsign, newer than the server's. An account the
+  // server has no callsign for keeps the one its entry holds: the phone's fills it, and it may never have arrived.
+  const phone = usePhoneAccounts.getState();
+  const held = phone.accounts.find((a) => a.userId === res.user.id)?.callsign;
+  const serverHasNone = (res.user.preferred_callsign ?? '').trim() === '';
+  phone.remember(res.user, { callsign: useAccount.getState().pendingCallsigns[res.user.id] ?? (serverHasNone ? held : undefined) });
   return enqueue(async () => {
     let result: { switched: boolean };
     try {
