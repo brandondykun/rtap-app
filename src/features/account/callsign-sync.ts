@@ -86,7 +86,8 @@ export async function reconcileCallsign(user: User, opts: { quiet?: boolean } = 
     // The first-launch card is skipped by setCallsign marking the callsign as answered. First launch: no toast either.
     const firstLaunch = profile.callsign === null && !profile.callsignPrompted;
     if (!profile.setCallsign(theirs)) return;
-    if (!firstLaunch && !opts.quiet) notifyInfo(`Callsign set to ${useProfile.getState().callsign} from your account`);
+    const callsign = useProfile.getState().callsign ?? '';
+    if (!firstLaunch && !opts.quiet) notifyInfo(`Callsign set to ${callsign} from your account`, { emphasis: callsign });
     return;
   }
   if (profile.callsign !== null) {

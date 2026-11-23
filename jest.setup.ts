@@ -85,7 +85,8 @@ jest.mock('expo-sensors', () => {
 });
 
 jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
-jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
+// Reanimated's mock, plus the reduced-motion hook it leaves out (motion is on in tests).
+jest.mock('react-native-reanimated', () => ({ ...require('react-native-reanimated/mock'), useReducedMotion: () => false }));
 require('react-native-gesture-handler/jestSetup');
 // FlashList lists measured at a fixed size (Jest has no layout). From FlashList's jestSetup, without its remapping of
 // FlashList to RecyclerView, which 2.0 no longer exports (FlashList is the recycler view).

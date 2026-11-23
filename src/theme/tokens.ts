@@ -20,13 +20,18 @@ export const palette = {
   'green-300': '#86efac',
   'green-400': '#4ade80',
   'red-50': '#fef2f2',
+  'red-200': '#fecaca',
+  'red-300': '#fca5a5',
   'red-400': '#f87171',
   'red-500': '#ef4444',
   'red-950': '#450a0a',
   'yellow-400': '#facc15',
   'fuchsia-500': '#d946ef',
+  'sky-50': '#f0f9ff',
   'sky-300': '#7dd3fc',
   'sky-400': '#38bdf8',
+  'sky-500': '#0ea5e9',
+  'sky-950': '#082f49',
   'yellow-300': '#fde047',
 } as const;
 
@@ -73,6 +78,21 @@ const dark = {
   /** A card that warns (Delete account's timeline): a faint red wash and a dim red edge over the dark screen. */
   'danger-card': { color: 'red-950', alpha: 0.35 },
   'danger-card-border': { color: 'red-500', alpha: 0.35 },
+  /**
+   * The info toast: deep sky blue edged in bright sky, its icon on a faint sky tile, its countdown sky over a dim track.
+   * The error toast is danger-subtle edged in danger, its title on-danger-subtle, with the red counterparts below.
+   */
+  'toast-info': 'sky-950',
+  'toast-info-border': 'sky-500',
+  'toast-info-text': 'sky-50',
+  'toast-info-icon': 'sky-300',
+  'toast-info-tile': { color: 'sky-300', alpha: 0.2 },
+  'toast-info-track': { color: 'sky-300', alpha: 0.25 },
+  'toast-error-detail': 'red-200',
+  'toast-error-icon': 'red-300',
+  'toast-error-bar': 'red-400',
+  'toast-error-tile': { color: 'red-400', alpha: 0.2 },
+  'toast-error-track': { color: 'red-400', alpha: 0.25 },
   /**
    * Value colors: each kind of value has one color everywhere it shows (readouts, cards, forms, the map), so it can be
    * told apart at a glance. Grids are `friendly` for you and friendly units, `text` otherwise. See AGENTS.md, Value colors.

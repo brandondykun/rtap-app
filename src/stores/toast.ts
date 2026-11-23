@@ -5,10 +5,11 @@ export type ToastKind = 'error' | 'info' | 'average';
 /**
  * `detail`: a quieter second line (what to do about it). `title`: a short heading before the message (Average mode's
  * notice). `sticky`: stays until its close button is pressed (no timeout, no tap-to-dismiss). `durationMs`: how long it
- * shows unless sticky (toastDuration, unless the caller asked for another).
+ * shows unless sticky (toastDuration, unless the caller asked for another). `emphasis`: a part of the message (a callsign)
+ * to set in bold mono.
  */
-type ToastValue = { id: number; message: string; title?: string; detail?: string; kind: ToastKind; sticky: boolean; durationMs: number };
-type ToastOptions = { sticky?: boolean; detail?: string; title?: string; durationMs?: number };
+type ToastValue = { id: number; message: string; title?: string; detail?: string; emphasis?: string; kind: ToastKind; sticky: boolean; durationMs: number };
+type ToastOptions = { sticky?: boolean; detail?: string; title?: string; emphasis?: string; durationMs?: number };
 
 /** Time to read: a floor, plus a little for every character, up to a cap. An error stays longer: it often says what to do. */
 const BASE_MS = 4000;
@@ -42,6 +43,7 @@ export const useToast = create<ToastState>()((set, get) => ({
         message,
         title: opts?.title,
         detail: opts?.detail,
+        emphasis: opts?.emphasis,
         kind,
         sticky: opts?.sticky ?? false,
         durationMs: opts?.durationMs ?? toastDuration(message, kind, opts),

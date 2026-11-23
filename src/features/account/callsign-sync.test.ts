@@ -92,6 +92,8 @@ describe('reconcileCallsign', () => {
     await reconcileCallsign(user('VIPER-1'));
     expect(useProfile.getState().callsign).toBe('VIPER-1');
     expect(toasts()).toBe('Callsign set to VIPER-1 from your account');
+    // The callsign is set apart in the toast (bold mono).
+    expect(useToast.getState().toast?.emphasis).toBe('VIPER-1');
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

@@ -110,7 +110,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           {
             label: 'Info toast',
             icon: 'information-outline',
-            onPress: () => useToast.getState().show('Callsign set to VIPER 1 from your account', 'info', { durationMs: EXAMPLE_TOAST_MS }),
+            onPress: () => useToast.getState().show('Callsign set to VIPER 1 from your account', 'info', { emphasis: 'VIPER 1', durationMs: EXAMPLE_TOAST_MS }),
           },
           {
             label: 'Error toast',

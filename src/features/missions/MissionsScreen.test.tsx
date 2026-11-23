@@ -75,7 +75,7 @@ describe('MissionsScreen toast', () => {
     expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
   });
 
-  it('sits under the top safe area and inside the side ones', async () => {
+  it('in landscape sits over the missions, centered beside the account column, under the top safe area', async () => {
     // The safe-area mock is a jest.fn already: put its own implementation back after (a spy's restore wouldn't).
     const insets = SafeArea.useSafeAreaInsets as jest.Mock;
     const original = insets.getMockImplementation();
@@ -85,7 +85,8 @@ describe('MissionsScreen toast', () => {
       useToast.getState().show('Saved.', 'info');
       await renderWithProviders(<MissionsScreen />);
       expect(await screen.findByText('Saved.')).toBeTruthy();
-      expect(screen.getByTestId('missions-toast')).toHaveStyle({ position: 'absolute', top: 0, left: 59, right: 47, bottom: 0 });
+      // Inside the missions part (itself inside the side safe areas), so the card centers over the missions.
+      expect(within(screen.getByTestId('missions-part')).getByTestId('missions-toast')).toHaveStyle({ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 });
       // Under the top safe area (none here, in landscape), plus the gap.
       expect(within(screen.getByTestId('missions-toast')).getByTestId('toast')).toHaveStyle({ top: 8 });
     } finally {

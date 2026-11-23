@@ -33,8 +33,9 @@ export function notifyError(message: string, detail?: string): void {
   haptic(Haptics.NotificationFeedbackType.Error);
 }
 
-export function notifyInfo(message: string): void {
-  useToast.getState().show(message, 'info');
+/** `emphasis`: a part of the message (a callsign) set in bold mono. */
+export function notifyInfo(message: string, opts?: { emphasis?: string }): void {
+  useToast.getState().show(message, 'info', opts);
 }
 
 /** Averaging paused because the phone moved: a warning buzz, since the user may not be looking at the screen. */

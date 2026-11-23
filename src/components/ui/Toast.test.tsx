@@ -1,11 +1,14 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { EDGE } from '@/features/map/layout';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
-import { ARRIVAL_SETTLE_MS, Toast } from './Toast';
+import { ARRIVAL_SETTLE_MS, Toast, TOAST_EXIT_MS, TOAST_MAX_WIDTH, TOAST_SWIPE_DISTANCE, TOAST_SWIPE_VELOCITY } from './Toast';
 
 const LONG = 60_000;
 
@@ -53,16 +56,29 @@ describe('Toast', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the message for its own duration, then hides itself', async () => {
+  const card = () => screen.getByRole('alert');
+  const swipe = (translationY: number, velocityY = 0) =>
+    act(() => {
+      fireGestureHandler(getByGestureTestId('toast-swipe'), [
+        { state: State.BEGAN, translationY: 0, velocityY: 0 },
+        { state: State.ACTIVE, translationY, velocityY },
+        { state: State.END, translationY, velocityY },
+      ]);
+    });
+
+  it('counts down for its own duration, then slides out', async () => {
     jest.useFakeTimers();
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Could not add the point.'));
     const { durationMs } = useToast.getState().toast!;
-    expect(screen.getByText('Could not add the point.')).toBeTruthy();
+    expect(screen.getByTestId('toast-countdown')).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(durationMs - 1));
-    expect(screen.getByText('Could not add the point.')).toBeTruthy();
+    expect(useToast.getState().toast).not.toBeNull();
+    // Time is up: it slides out, and is gone once it has.
+    await act(async () => jest.advanceTimersByTime(1 + TOAST_EXIT_MS - 1));
+    expect(useToast.getState().toast).not.toBeNull();
     await act(async () => jest.advanceTimersByTime(1));
-    expect(screen.queryByText('Could not add the point.')).toBeNull();
+    expect(useToast.getState().toast).toBeNull();
   });
 
   // Raised while another screen was on top (Sign in), it turns up as this screen slides back in: the slide doesn't count.
@@ -71,40 +87,100 @@ describe('Toast', () => {
     useToast.getState().show('Callsign set to VIPER 1 from your account', 'info');
     const { durationMs } = useToast.getState().toast!;
     await renderWithProviders(<Toast top={100} landscape={false} />);
-    await act(async () => jest.advanceTimersByTime(durationMs + ARRIVAL_SETTLE_MS - 1));
-    expect(screen.getByText('Callsign set to VIPER 1 from your account')).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(durationMs + ARRIVAL_SETTLE_MS + TOAST_EXIT_MS - 1));
+    expect(useToast.getState().toast).not.toBeNull();
     await act(async () => jest.advanceTimersByTime(1));
-    expect(screen.queryByText('Callsign set to VIPER 1 from your account')).toBeNull();
-  });
-
-  it('hides when tapped', async () => {
-    await renderWithProviders(<Toast top={100} landscape={false} />);
-    await act(async () => useToast.getState().show('Tap me', 'info'));
-    await fireEvent.press(screen.getByText('Tap me'));
     expect(useToast.getState().toast).toBeNull();
   });
 
-  it('is a solid card, dark red edged in red for an error, its text light red', async () => {
+  it('closes when swiped up, far enough or fast enough', async () => {
+    jest.useFakeTimers();
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Swipe me', 'info'));
+    await swipe(-(TOAST_SWIPE_DISTANCE + 1));
+    await act(async () => jest.advanceTimersByTime(TOAST_EXIT_MS));
+    expect(useToast.getState().toast).toBeNull();
+
+    await act(async () => useToast.getState().show('Flick me', 'info'));
+    await swipe(-5, -(TOAST_SWIPE_VELOCITY + 1));
+    await act(async () => jest.advanceTimersByTime(TOAST_EXIT_MS));
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it('stays when the swipe is short, or downward', async () => {
+    jest.useFakeTimers();
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Stay put', 'info'));
+    await swipe(-(TOAST_SWIPE_DISTANCE - 5));
+    await swipe(80, 2000);
+    await act(async () => jest.advanceTimersByTime(TOAST_EXIT_MS));
+    expect(useToast.getState().toast?.message).toBe('Stay put');
+  });
+
+  // Holding is the countdown's (countdown.test.ts); here, a touch that lets go carries on where it was, not from the start.
+  it('carries on with its countdown after a touch, rather than starting over', async () => {
+    jest.useFakeTimers();
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Touch me', 'info'));
+    const { durationMs } = useToast.getState().toast!;
+    await act(async () => jest.advanceTimersByTime(1000));
+    await act(() => {
+      fireGestureHandler(getByGestureTestId('toast-swipe'), [{ state: State.BEGAN, translationY: 0 }, { state: State.END, translationY: 0 }]);
+    });
+    await act(async () => jest.advanceTimersByTime(durationMs - 1000 + TOAST_EXIT_MS - 1));
+    expect(useToast.getState().toast).not.toBeNull();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it('does not close on a tap (swipe it up instead); screen readers get a Dismiss action', async () => {
+    jest.useFakeTimers();
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Tap me', 'info'));
+    await fireEvent.press(screen.getByText('Tap me'));
+    expect(useToast.getState().toast).not.toBeNull();
+    expect(card().props.accessibilityActions).toEqual(expect.arrayContaining([expect.objectContaining({ name: 'escape' })]));
+    await fireEvent(card(), 'accessibilityAction', { nativeEvent: { actionName: 'escape' } });
+    await act(async () => jest.advanceTimersByTime(TOAST_EXIT_MS));
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it('is sky blue with an icon tile for info, dark red edged in red for an error', async () => {
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Saved.', 'info'));
-    let card = screen.getByRole('alert').props.className as string;
-    expect(card).toContain('bg-surface-raised');
-    expect(card).not.toContain('surface-glass');
-    expect(card).toContain('border-border');
+    let cls = card().props.className as string;
+    expect(cls).toContain('bg-toast-info');
+    expect(cls).toContain('border-toast-info-border');
+    expect(screen.getByTestId('toast-icon-tile').props.className).toContain('bg-toast-info-tile');
+    expect(screen.getByText('Saved.').props.className).toContain('text-toast-info-text');
     await act(async () => useToast.getState().show('Could not save.', 'error'));
-    card = screen.getByRole('alert').props.className as string;
-    expect(card).toContain('bg-danger-subtle');
-    expect(card).toContain('border-danger');
+    cls = card().props.className as string;
+    expect(cls).toContain('bg-danger-subtle');
+    expect(cls).toContain('border-danger');
+    expect(screen.getByTestId('toast-icon-tile').props.className).toContain('bg-toast-error-tile');
     expect(screen.getByText('Could not save.').props.className).toContain('text-on-danger-subtle');
+  });
+
+  it('is as wide as the screen allows, up to TOAST_MAX_WIDTH', async () => {
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Saved.', 'info'));
+    expect(StyleSheet.flatten(card().props.style)).toMatchObject({ width: '100%', maxWidth: TOAST_MAX_WIDTH });
   });
 
   it('shows a quieter second line under the message when there is one', async () => {
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Name taken.', 'error', { detail: 'Choose a different name.' }));
     expect(screen.getByText('Name taken.')).toBeTruthy();
-    expect(screen.getByText('Choose a different name.').props.className).toContain('text-xs');
+    expect(screen.getByText('Choose a different name.').props.className).toContain('text-toast-error-detail');
     await act(async () => useToast.getState().show('Saved.', 'info'));
     expect(screen.queryByText('Choose a different name.')).toBeNull();
+  });
+
+  it('sets the emphasised part of the message (a callsign) in bold mono', async () => {
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Callsign set to VIPER 1 from your account', 'info', { emphasis: 'VIPER 1' }));
+    expect(screen.getByText('VIPER 1').props.className).toContain('font-mono-bold');
+    expect(screen.getByText(/^Callsign set to/)).toHaveTextContent('Callsign set to VIPER 1 from your account');
   });
 
   it('keeps a sticky toast until its close button is pressed; tapping the message does nothing', async () => {
@@ -114,7 +190,9 @@ describe('Toast', () => {
     await act(async () => jest.advanceTimersByTime(LONG));
     await fireEvent.press(screen.getByText('Stay'));
     expect(screen.getByText('Stay')).toBeTruthy();
+    expect(screen.queryByTestId('toast-countdown')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Dismiss'));
+    await act(async () => jest.advanceTimersByTime(TOAST_EXIT_MS));
     expect(screen.queryByText('Stay')).toBeNull();
   });
 

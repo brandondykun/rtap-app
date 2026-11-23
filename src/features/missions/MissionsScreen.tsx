@@ -151,6 +151,19 @@ export function MissionsScreen() {
       </View>
     );
 
+  // Toasts (the picker's failure, the callsign note) at the top, clear of the safe areas. Only while the list is on top: a
+  // mission's map shows its own, and leaving the list drops the one showing here. In landscape over the missions part, so
+  // the card centers beside the account column.
+  const toastHost = focused ? (
+    <View
+      testID="missions-toast"
+      pointerEvents="box-none"
+      style={{ position: 'absolute', top: 0, left: landscape ? 0 : insets.left, right: landscape ? 0 : insets.right, bottom: 0 }}>
+      {/* In landscape the missions part already starts under the top safe area. */}
+      <Toast top={(landscape ? 0 : insets.top) + GAP} landscape={landscape} />
+    </View>
+  ) : null;
+
   // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
   const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
   const missionsPart = (
@@ -180,6 +193,7 @@ export function MissionsScreen() {
           renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
         />
       )}
+      {landscape ? toastHost : null}
     </View>
   );
 
@@ -203,15 +217,7 @@ export function MissionsScreen() {
           {missionsPart}
         </>
       )}
-      {/*
-        Toasts (the switch note, the picker's failure) at the top, clear of the safe areas. Only while
-        the list is on top: a mission's map shows its own, and leaving the list drops the one showing here.
-      */}
-      {focused ? (
-        <View testID="missions-toast" pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: insets.left, right: insets.right, bottom: 0 }}>
-          <Toast top={insets.top + GAP} landscape={landscape} />
-        </View>
-      ) : null}
+      {landscape ? null : toastHost}
       <ConfirmDialog
         visible={pending !== null}
         title="Delete mission?"
