@@ -33,3 +33,13 @@ export function deleteQuietly(file: File): void {
     // Best effort: a leftover file is harmless.
   }
 }
+
+/** Removes every mission's pictures, of every account on the phone (the development Fresh install). */
+export function deleteAllSnapshots(): void {
+  try {
+    const dir = snapshotDir();
+    if (dir.exists) dir.delete();
+  } catch {
+    // Best effort: a leftover file is harmless.
+  }
+}
