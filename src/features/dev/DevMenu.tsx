@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** `confirm`: ask first. The question replaces the list in the same card (iOS can't open a second modal while this one closes). */
 export type DevAction = { label: string; icon: IconName; onPress: () => void; confirm?: { title: string; message: string; confirmLabel: string } };
+
+/** Room kept above and below the card, inside the safe areas. */
+const SCREEN_ROOM = 24;
 
 /** How long "Hide button" keeps the wrench out of the header, for screenshots. */
 export const DEV_BUTTON_HIDE_MS = 10_000;
@@ -22,6 +26,10 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  // However many actions, the card fits the screen (landscape is short); the list of actions scrolls inside it.
+  const maxHeight = Math.max(0, height - insets.top - insets.bottom - 2 * SCREEN_ROOM);
   /** The action whose question is showing, if any. */
   const [asking, setAsking] = useState<DevAction | null>(null);
   const close = () => {
@@ -48,7 +56,7 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
         <View className="flex-1 items-center justify-center px-6">
           {/* pressed-feedback-exempt: the backdrop behind the menu, not a visible control */}
           <Pressable accessibilityLabel="Close developer menu" onPress={close} className="absolute inset-0 bg-surface-chrome" />
-          <View testID="dev-menu" accessibilityViewIsModal className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-surface-raised p-5">
+          <View testID="dev-menu" accessibilityViewIsModal style={{ maxHeight }} className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-surface-raised p-5">
             {asking?.confirm ? (
               // The question, styled as ConfirmDialog: red confirm, outlined Cancel.
               <>
@@ -77,6 +85,7 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
                   </Text>
                   <Text className="text-sm text-text-muted">Development builds only</Text>
                 </View>
+                <ScrollView testID="dev-menu-actions" style={{ flexGrow: 0, flexShrink: 1 }} contentContainerStyle={{ gap: 12 }}>
                 {allActions.map((a) => (
                   <Pressable
                     key={a.label}
@@ -88,6 +97,7 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
                     <Text className="font-semibold text-text">{a.label}</Text>
                   </Pressable>
                 ))}
+                </ScrollView>
                 <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} className="mt-1 items-center py-2 active:opacity-60">
                   <Text className="font-semibold text-text-muted">Close</Text>
                 </Pressable>

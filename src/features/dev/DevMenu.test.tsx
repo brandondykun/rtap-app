@@ -4,6 +4,12 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import { DEV_BUTTON_HIDE_MS, DevMenu } from './DevMenu';
 
+let mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
+beforeEach(() => {
+  mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+});
+
 describe('DevMenu', () => {
   it('is one small button until opened, then lists its actions', async () => {
     const run = jest.fn();
@@ -51,6 +57,20 @@ describe('DevMenu', () => {
     // Opening it again shows the list, not the question.
     await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
     expect(screen.queryByRole('header', { name: 'Empty?' })).toBeNull();
+  });
+
+  it('never runs off the screen: the card is capped to the screen and the actions scroll', async () => {
+    mockDims = { width: 844, height: 390, scale: 3, fontScale: 1 };
+    const many = Array.from({ length: 12 }, (_, i) => ({ label: `Action ${i}`, icon: 'database-plus-outline' as const, onPress: jest.fn() }));
+    await renderWithProviders(<DevMenu actions={many} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+    // 390 high, less 24 pt of room top and bottom (no safe-area insets in tests).
+    expect(screen.getByTestId('dev-menu').props.style).toEqual(expect.objectContaining({ maxHeight: 390 - 48 }));
+    const list = screen.getByTestId('dev-menu-actions');
+    expect(within(list).getByRole('button', { name: 'Action 11' })).toBeTruthy();
+    // The title and Close stay outside the scrolling list.
+    expect(within(list).queryByRole('header', { name: 'Developer' })).toBeNull();
+    expect(within(list).queryByRole('button', { name: 'Close' })).toBeNull();
   });
 
   it('closes from Close or a tap outside, running nothing', async () => {
