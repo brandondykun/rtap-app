@@ -31,11 +31,17 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
   return (
     <View testID="missions-header" className={`gap-4 pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
       <View className="flex-row items-center gap-3">
-        <View testID="missions-title-row" className="flex-1 flex-row flex-wrap items-baseline gap-x-3">
-          <Text accessibilityRole="header" className="font-mono-bold text-[28px] leading-[34px] tracking-[1px] text-text">
-            MISSIONS
-          </Text>
-          {showControls ? <Text className="font-mono text-base text-text-muted">{count}</Text> : null}
+        <View testID="missions-title-row" className="flex-1 flex-row items-center gap-x-3">
+          {/*
+            MISSIONS and the count share a baseline. The dev button sits beside them, outside that group, so neither its
+            icon nor the blank left when it hides can move the title.
+          */}
+          <View testID="missions-title-text" className="shrink flex-row flex-wrap items-baseline gap-x-3">
+            <Text accessibilityRole="header" className="font-mono-bold text-[28px] leading-[34px] tracking-[1px] text-text">
+              MISSIONS
+            </Text>
+            {showControls ? <Text className="font-mono text-base text-text-muted">{count}</Text> : null}
+          </View>
           {extra}
         </View>
         {showControls && !searching ? (

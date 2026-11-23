@@ -35,9 +35,15 @@ describe('MissionsHeader', () => {
     expect(p.onNew).toHaveBeenCalled();
   });
 
-  it('keeps the dev button beside MISSIONS', async () => {
+  it('keeps the dev button beside MISSIONS, outside the row that lines up the title text', async () => {
     await renderWithProviders(<MissionsHeader {...props()} />);
     expect(screen.getByTestId('missions-title-row')).toHaveTextContent(/MISSIONS.*Seed 5k/);
+    // MISSIONS and the count share a baseline; anything else there (the wrench's icon glyph, or the blank left when it
+    // hides) would move the title. So the dev button sits beside that group, not in it.
+    const baseline = screen.getByTestId('missions-title-text');
+    expect(baseline.props.className).toContain('items-baseline');
+    expect(baseline).toHaveTextContent(/^MISSIONS\s*5$/);
+    expect(screen.getByTestId('missions-title-row').props.className).not.toContain('items-baseline');
   });
 
   it('ON THIS PHONE and a sort button that toggles Recent and Oldest', async () => {
