@@ -94,7 +94,7 @@ function OpenColumn() {
         <View className="mt-6 self-start rounded-full border border-border px-3 py-1.5">
           <NotSignedInLabel />
         </View>
-        <PhoneAccountPicker className="mt-4" />
+        <PhoneAccountPicker className="mt-4" compact />
         <View className="mt-5">
           <SignInPrompt body={PROMPT_BODY} large />
         </View>
