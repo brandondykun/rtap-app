@@ -3,6 +3,7 @@ import * as Clipboard from 'expo-clipboard';
 
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -109,6 +110,18 @@ describe('MissionsAccountPanel (portrait)', () => {
       [{ pathname: '/account/sign-in', params: { from: 'menu' } }],
       [{ pathname: '/account/register', params: { from: 'menu' } }],
     ]);
+  });
+
+  it('signed out with two accounts, the picker is in the account section', async () => {
+    usePhoneAccounts.setState({
+      accounts: [
+        { userId: 'a', publicId: 'A', callsign: 'WHITE RABBIT', email: 'a@email.com', file: 'rtap.db' },
+        { userId: 'b', publicId: 'B', callsign: 'BLUE FOX', email: 'b@email.com', file: 'rtap-b.db' },
+      ],
+      openUserId: 'a',
+    });
+    await renderWithProviders(<MissionsAccountPanel />);
+    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' })).toBeTruthy();
   });
 
   it('signed out: the pill folds the prompt away and back, with an amber nudge (which fades with the fold)', async () => {

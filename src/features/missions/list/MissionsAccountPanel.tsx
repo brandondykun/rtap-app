@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { initials } from '../format';
 import { fadeFolded, fadeOpen, useAccountFolded, useCollapseProgress, useToggleAccount } from './account-collapse';
+import { PhoneAccountPicker } from './PhoneAccountPicker';
 import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInNudge, SignInPrompt, useAccountRoutes, type User } from './account-parts';
 
 const PROMPT_BODY = 'Get a callsign and share missions with your team.';
@@ -47,6 +48,7 @@ export function MissionsAccountPanel() {
         </View>
         <Fold folded={folded} progress={progress}>
           <View className="gap-4 pt-4">
+            <PhoneAccountPicker />
             <SignInPrompt body={PROMPT_BODY} large={false} />
             <SignInButtons stacked={false} onSignIn={routes.signIn} onRegister={routes.register} />
           </View>

@@ -2,6 +2,7 @@ import { fireEvent, screen } from '@testing-library/react-native';
 
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -80,6 +81,18 @@ describe('MissionsAccountColumn (landscape)', () => {
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/account/register', params: { from: 'menu' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Hide sign in' }));
     expect(useSettings.getState().accountCollapsed).toBe(true);
+  });
+
+  it('signed out with two accounts, the picker is in the account section', async () => {
+    usePhoneAccounts.setState({
+      accounts: [
+        { userId: 'a', publicId: 'A', callsign: 'WHITE RABBIT', email: 'a@email.com', file: 'rtap.db' },
+        { userId: 'b', publicId: 'B', callsign: 'BLUE FOX', email: 'b@email.com', file: 'rtap-b.db' },
+      ],
+      openUserId: 'a',
+    });
+    await renderWithProviders(<Column />);
+    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' })).toBeTruthy();
   });
 
   it('signed out, rail: a nudge on ›, NOT SIGNED IN up the side, and a Sign in button', async () => {

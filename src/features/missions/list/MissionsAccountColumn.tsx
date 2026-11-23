@@ -9,6 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { initials } from '../format';
 import { fadeFolded, fadeOpen, useAccountFolded, useToggleAccount } from './account-collapse';
+import { PhoneAccountPicker } from './PhoneAccountPicker';
 import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInPrompt, StaticNudge, useAccountRoutes, type User } from './account-parts';
 
 /** The folded column's width (points): 12 either side of its 44 pt buttons. */
@@ -93,6 +94,7 @@ function OpenColumn() {
         <View className="mt-6 self-start rounded-full border border-border px-3 py-1.5">
           <NotSignedInLabel />
         </View>
+        <PhoneAccountPicker className="mt-4" />
         <View className="mt-5">
           <SignInPrompt body={PROMPT_BODY} large />
         </View>
