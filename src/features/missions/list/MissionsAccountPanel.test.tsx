@@ -108,9 +108,8 @@ describe('MissionsAccountPanel (portrait)', () => {
     ]);
   });
 
-  it('signed out: the pill folds the prompt away and back, with an amber nudge while folded', async () => {
+  it('signed out: the pill folds the prompt away and back, with an amber nudge (which fades with the fold)', async () => {
     await renderWithProviders(<MissionsAccountPanel />);
-    expect(screen.queryByTestId('sign-in-nudge')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Not signed in. Hide sign in' }));
     expect(useSettings.getState().accountCollapsed).toBe(true);
     expect(screen.queryByRole('header', { name: 'Sign in to join your team' })).toBeNull();

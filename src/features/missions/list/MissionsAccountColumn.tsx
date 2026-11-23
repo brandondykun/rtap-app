@@ -9,7 +9,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { initials } from '../format';
 import { fadeFolded, fadeOpen, useAccountFolded, useToggleAccount } from './account-collapse';
-import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInNudge, SignInPrompt, useAccountRoutes, type User } from './account-parts';
+import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInPrompt, StaticNudge, useAccountRoutes, type User } from './account-parts';
 
 /** The folded column's width (points). */
 export const RAIL_WIDTH = 88;
@@ -196,7 +196,7 @@ function SquareToggle({ open, label, onPress, nudge = false }: { open: boolean; 
       hitSlop={4}
       className="active:opacity-60 h-10 w-10 items-center justify-center rounded-xl border border-border-subtle bg-surface-raised">
       <Icon name={open ? 'chevron-left' : 'chevron-right'} size={22} color={colors.text} />
-      <SignInNudge shown={nudge} />
+      {nudge ? <StaticNudge /> : null}
     </Pressable>
   );
 }

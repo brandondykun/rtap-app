@@ -194,7 +194,7 @@ function SignInPill({ folded, progress, onPress }: { folded: boolean; progress: 
       <Animated.View style={chevron}>
         <Icon name="chevron-up" size={18} color={colors.text} />
       </Animated.View>
-      <SignInNudge shown={folded} />
+      <SignInNudge progress={progress} />
     </Pressable>
   );
 }

@@ -2,13 +2,14 @@ import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
 import type { components } from '@/lib/api/schema';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { initials } from '../format';
+import { fadeFolded } from './account-collapse';
 
 export type User = components['schemas']['User'];
 
@@ -113,18 +114,24 @@ export function NotSignedInLabel() {
   );
 }
 
-/** Signed out and folded: an amber dot on the control that opens the prompt again, so signing in isn't forgotten. */
-export function SignInNudge({ shown }: { shown: boolean }) {
-  if (!shown) return null;
-  return (
-    <Animated.View
-      testID="sign-in-nudge"
-      entering={ZoomIn.duration(200)}
-      exiting={ZoomOut.duration(150)}
-      pointerEvents="none"
-      className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface-sunken bg-accent"
-    />
-  );
+const NUDGE = 'absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-surface-sunken bg-accent';
+
+/**
+ * Signed out and folded: an amber dot on the control that opens the prompt again, so signing in isn't forgotten. It is
+ * always there and fades with the fold (`progress`, 0 open to 1 folded); mounting and unmounting it with Reanimated's
+ * entering/exiting animations held up the fold opening again.
+ */
+export function SignInNudge({ progress }: { progress: SharedValue<number> }) {
+  const style = useAnimatedStyle(() => {
+    const o = fadeFolded(progress.get());
+    return { opacity: o, transform: [{ scale: 0.6 + 0.4 * o }] };
+  });
+  return <Animated.View testID="sign-in-nudge" style={style} pointerEvents="none" className={NUDGE} />;
+}
+
+/** The same dot, still: on the landscape rail, which only shows folded. */
+export function StaticNudge() {
+  return <View testID="sign-in-nudge" pointerEvents="none" className={NUDGE} />;
 }
 
 export function SignInPrompt({ body, large }: { body: string; large: boolean }) {
