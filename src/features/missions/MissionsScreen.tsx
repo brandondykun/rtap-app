@@ -9,8 +9,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
-import { PERF_SEED_COUNT, seedPerformanceMission } from '@/features/dev/commands';
-import { DevMenu } from '@/features/dev/DevMenu';
+import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
@@ -107,15 +106,6 @@ export function MissionsScreen() {
     else setDeleteError('Could not delete the mission. Try again.');
   };
 
-  const seeding = useRef(false);
-  const seed = async () => {
-    if (seeding.current) return;
-    seeding.current = true;
-    const result = await seedPerformanceMission(ctx, { count: PERF_SEED_COUNT });
-    seeding.current = false;
-    if (result.ok) openMission(result.value.missionId);
-  };
-
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
   const listScroll = useScrolled();
@@ -148,24 +138,7 @@ export function MissionsScreen() {
       onNew={openCreate}
       landscape={landscape}
       extra={
-        __DEV__ ? (
-          <DevMenu
-            actions={[
-              { label: 'Seed 5k', icon: 'database-plus-outline', onPress: () => void seed() },
-              {
-                // Shows the first-launch callsign sheet again.
-                label: 'Reset callsign',
-                icon: 'account-edit-outline',
-                onPress: () => {
-                  useProfile.getState().resetProfile();
-                  router.push('/callsign');
-                },
-              },
-              // Shows the first-launch landing screen again (the missions route sends it there).
-              { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
-            ]}
-          />
-        ) : null
+        __DEV__ ? <MissionsDevMenu onOpenMission={openMission} /> : null
       }
     />
   );
