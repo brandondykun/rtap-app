@@ -11,14 +11,18 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { isLandscape } from '@/features/map/layout';
-import { getAppCommandContext } from '@/lib/db/app-command-context';
+import { useAppCommandContext } from '@/lib/db/app-command-context';
+import { setInitialDatabaseFile } from '@/lib/db/app-database';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
+import { fileOnLaunch, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 initMonitoring();
+// The open account's missions file. The store hydrates synchronously, so it's known before anything opens a file.
+setInitialDatabaseFile(fileOnLaunch(usePhoneAccounts.getState()));
 void SplashScreen.preventAutoHideAsync();
 
 // Android draws no grabber (MissionNameForm adds one) and defaults to square corners: 28 is Material 3's sheet radius.
@@ -81,6 +85,7 @@ function RootLayout() {
   const hideStatusBar = Platform.OS === 'android' && isLandscape(width, height);
 
   useCallsignFlush();
+  const commandContext = useAppCommandContext();
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -100,7 +105,7 @@ function RootLayout() {
       {/* Reports the keyboard as it starts to open on Android too (the menu panel follows it). The app is edge to edge:
           without the translucent flags Android would move it out from under the status and navigation bars. */}
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
-        <CommandContextProvider value={getAppCommandContext()}>
+        <CommandContextProvider value={commandContext}>
           <ThemeProvider theme="dark">
             <StatusBar style="light" hidden={hideStatusBar} />
             <ThemedStack />

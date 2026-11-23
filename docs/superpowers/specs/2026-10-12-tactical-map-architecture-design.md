@@ -142,6 +142,8 @@ src/
 
 ## 5. Data model
 
+One database file per account on the phone, one open at a time: the first account keeps `rtap.db`, later accounts get `rtap-<user id>.db`, and signing in as another account switches the open file (`lib/db/app-database.ts`). See [Accounts on one phone](2026-11-23-accounts-on-one-phone-design.md).
+
 ### 5.1 Tables (schema v1)
 
 ```

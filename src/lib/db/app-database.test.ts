@@ -1,0 +1,208 @@
+import type { AppDb } from './app-db';
+
+// Every event, in order: a file opened, its first query answered or failed, a listener called, a file closed.
+const mockLog: string[] = [];
+// Files whose first query fails, as a file that can't be opened would.
+const mockBroken = new Set<string>();
+const mockOpened: { file: string; db: AppDb; close: jest.Mock }[] = [];
+
+jest.mock('./powersync-db', () => ({
+  createPowerSyncAppDb: (file: string) => {
+    mockLog.push(`open ${file}`);
+    const close = jest.fn(async () => {
+      mockLog.push(`close ${file}`);
+    });
+    const getOptional = jest.fn(async () => {
+      // A tick later, as a real database's setup would.
+      await Promise.resolve();
+      if (mockBroken.has(file)) {
+        mockLog.push(`failed ${file}`);
+        throw new Error(`can't open ${file}`);
+      }
+      mockLog.push(`ready ${file}`);
+      return null;
+    });
+    const db = { getOptional } as unknown as AppDb;
+    mockOpened.push({ file, db, close });
+    return { db, close };
+  },
+}));
+
+type AppDatabaseModule = typeof import('./app-database');
+type CommandContextModule = typeof import('./app-command-context');
+
+/** Fresh module state per test: nothing opened, no initial file set. */
+function load(): { appDatabase: AppDatabaseModule; commandContext: CommandContextModule } {
+  let modules!: { appDatabase: AppDatabaseModule; commandContext: CommandContextModule };
+  jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    modules = { appDatabase: require('./app-database'), commandContext: require('./app-command-context') };
+  });
+  return modules;
+}
+
+const opened = (file: string) => mockOpened.filter((o) => o.file === file);
+
+beforeEach(() => {
+  mockLog.length = 0;
+  mockBroken.clear();
+  mockOpened.length = 0;
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
+it('opens the initial file on first use', () => {
+  const { appDatabase } = load();
+  appDatabase.setInitialDatabaseFile('rtap-u2.db');
+
+  const db = appDatabase.getAppDatabase();
+
+  expect(mockOpened.map((o) => o.file)).toEqual(['rtap-u2.db']);
+  expect(db).toBe(mockOpened[0].db);
+  expect(appDatabase.getAppDatabase()).toBe(db);
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+  // Set too late: the open file stays.
+  appDatabase.setInitialDatabaseFile('rtap-u3.db');
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+  expect(mockOpened).toHaveLength(1);
+});
+
+it('opens the default file when no initial file was set', () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
+});
+
+it('switching opens the new file, swaps, notifies, then closes the old one', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  await Promise.resolve();
+  mockLog.length = 0;
+  const listener = jest.fn(() => {
+    mockLog.push(`listener sees ${appDatabase.getOpenDatabaseFile()}`);
+  });
+  appDatabase.onAppDatabaseChange(listener);
+
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+
+  expect(mockLog).toEqual(['open rtap-u2.db', 'ready rtap-u2.db', 'listener sees rtap-u2.db', 'close rtap.db']);
+  expect(appDatabase.getAppDatabase()).toBe(opened('rtap-u2.db')[0].db);
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it('a file that will not open leaves the old one open and rejects', async () => {
+  const { appDatabase } = load();
+  const old = appDatabase.getAppDatabase();
+  const listener = jest.fn();
+  appDatabase.onAppDatabaseChange(listener);
+  mockBroken.add('rtap-u2.db');
+
+  await expect(appDatabase.switchAppDatabase('rtap-u2.db')).rejects.toThrow("can't open rtap-u2.db");
+
+  expect(listener).not.toHaveBeenCalled();
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
+  expect(appDatabase.getAppDatabase()).toBe(old);
+  expect(opened('rtap-u2.db')[0].close).toHaveBeenCalledTimes(1);
+  expect(opened('rtap.db')[0].close).not.toHaveBeenCalled();
+});
+
+it('switching to the open file does nothing', async () => {
+  const { appDatabase } = load();
+  appDatabase.setInitialDatabaseFile('rtap-u2.db');
+  const db = appDatabase.getAppDatabase();
+  const listener = jest.fn();
+  appDatabase.onAppDatabaseChange(listener);
+
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+
+  expect(mockOpened).toHaveLength(1);
+  expect(listener).not.toHaveBeenCalled();
+  expect(appDatabase.getAppDatabase()).toBe(db);
+});
+
+it('two switches run one after the other', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  await Promise.resolve();
+  mockLog.length = 0;
+  appDatabase.onAppDatabaseChange(() => {
+    mockLog.push(`swap to ${appDatabase.getOpenDatabaseFile()}`);
+  });
+
+  const first = appDatabase.switchAppDatabase('rtap-u2.db');
+  const second = appDatabase.switchAppDatabase('rtap-u3.db');
+  // A double tap: the second waits, then finds its file already open.
+  const third = appDatabase.switchAppDatabase('rtap-u3.db');
+  await Promise.all([first, second, third]);
+
+  expect(mockLog).toEqual([
+    'open rtap-u2.db',
+    'ready rtap-u2.db',
+    'swap to rtap-u2.db',
+    'close rtap.db',
+    'open rtap-u3.db',
+    'ready rtap-u3.db',
+    'swap to rtap-u3.db',
+    'close rtap-u2.db',
+  ]);
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u3.db');
+});
+
+it('a failed switch does not stop the next one', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  mockBroken.add('rtap-u2.db');
+
+  const failed = appDatabase.switchAppDatabase('rtap-u2.db');
+  const next = appDatabase.switchAppDatabase('rtap-u3.db');
+
+  await expect(failed).rejects.toThrow();
+  await next;
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u3.db');
+});
+
+it('an error closing the old file is logged, not thrown', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  opened('rtap.db')[0].close.mockRejectedValueOnce(new Error('busy'));
+
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+  expect(console.error).toHaveBeenCalled();
+});
+
+it('a listener can unsubscribe', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  const listener = jest.fn();
+  const unsubscribe = appDatabase.onAppDatabaseChange(listener);
+  unsubscribe();
+
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+
+  expect(listener).not.toHaveBeenCalled();
+});
+
+it('the command context changes after a switch', async () => {
+  const { appDatabase, commandContext } = load();
+  const before = commandContext.getAppCommandContext();
+  expect(commandContext.getAppCommandContext()).toBe(before);
+  expect(before.db).toBe(opened('rtap.db')[0].db);
+
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+
+  const after = commandContext.getAppCommandContext();
+  expect(after).not.toBe(before);
+  expect(after.db).toBe(opened('rtap-u2.db')[0].db);
+  expect(commandContext.getAppCommandContext()).toBe(after);
+});
+
+it('lib and the phone accounts store agree on the first file', () => {
+  const { appDatabase } = load();
+  // The store's FIRST_FILE (src/stores/phone-accounts.ts) is the same literal; lib can't import the store.
+  expect(appDatabase.DEFAULT_DB_FILE).toBe('rtap.db');
+});
