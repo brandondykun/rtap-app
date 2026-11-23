@@ -55,6 +55,24 @@ it('while closing, stays on screen but out of reach of touch and screen readers'
   expect(box.props.accessibilityElementsHidden).toBe(true);
 });
 
+// The box swaps its natural height for a number of points as it starts to close (on the UI thread), while React lays out
+// the content. If the content left the layout first, the box would be empty at its natural height for a frame: nothing
+// tall, so what is under it would jump up and back. Kept in the layout, the box is as tall either way.
+it('keeps its content in the layout as it closes, so the box never empties for a frame', async () => {
+  await renderWithProviders(<Harness initial />);
+  jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number) => to) as typeof Reanimated.withTiming);
+  await flip(false);
+  const content = screen.getByTestId('reveal-content', { includeHiddenElements: true });
+  expect(StyleSheet.flatten(content.props.style)?.position).toBeUndefined();
+});
+
+it('measures its content out of the layout while it opens', async () => {
+  jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number) => to) as typeof Reanimated.withTiming);
+  await renderWithProviders(<Harness initial={false} />);
+  await flip(true);
+  expect(StyleSheet.flatten(screen.getByTestId('reveal-content').props.style)).toMatchObject({ position: 'absolute' });
+});
+
 // Never part-drawn: opening, the room opens first and the content fades in whole as it settles; closing, the content
 // fades out first and then the room closes.
 it('opens the room before fading the content in, and fades it out before closing the room', () => {

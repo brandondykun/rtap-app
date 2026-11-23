@@ -38,8 +38,7 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
   // Kept until the close has played out.
   const [present, setPresent] = useState(shown);
   if (shown && !present) setPresent(true);
-  // Open and done opening: in the layout at its natural height. Otherwise it is measured out of the layout, so the
-  // growing or shrinking box can't squeeze it.
+  // Open and done opening: the box at its natural height. Otherwise the box is a number of points tall.
   const [settled, setSettled] = useState(shown);
   if (!shown && settled) setSettled(false);
   const [height, setHeight] = useState<number | null>(null);
@@ -79,7 +78,12 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
       accessibilityElementsHidden={!shown}
       importantForAccessibility={shown ? 'auto' : 'no-hide-descendants'}>
       <Animated.View
-        style={[settled ? undefined : OUT_OF_FLOW, contentStyle]}
+        testID={testID ? `${testID}-content` : undefined}
+        // Opening, the content is measured out of the layout, so the growing box can't squeeze it (nor report it as
+        // nothing when it starts shut). Open, and while closing, it stays in the layout: as a close starts the box swaps
+        // its natural height for points on the UI thread, and content that had left the layout first would leave the
+        // box empty, and what is under it jumping, for a frame. A box clips what is in it without squeezing it.
+        style={[shown && !settled ? OUT_OF_FLOW : undefined, contentStyle]}
         onLayout={(e) => {
           const next = e.nativeEvent.layout.height;
           if (next > 0) setHeight(next);
