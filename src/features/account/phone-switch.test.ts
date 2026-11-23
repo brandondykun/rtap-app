@@ -163,6 +163,45 @@ describe('openAccountOnPhone', () => {
     expect(usePhoneAccounts.getState().switchNote).toEqual({ shown: 'GHOST', kept: 'WHITE RABBIT' });
   });
 
+  it("a picker open asked for during a sign-in waits until the sign-in is kept, and doesn't open another account's file under it", async () => {
+    await ghostOnPhone();
+    usePhoneAccounts.getState().remember(NO_CALLSIGN);
+    const events: string[] = [];
+    const switchImpl = jest.mocked(switchAppDatabase).getMockImplementation()!;
+    jest.mocked(switchAppDatabase).mockImplementation(async (file: string) => {
+      events.push(`open ${file}`);
+      await switchImpl(file);
+    });
+    const signedIn = useAccount.getState().signedIn;
+    useAccount.setState({
+      signedIn: async (res) => {
+        await signedIn(res);
+        events.push(`signed in ${res.user.preferred_callsign}`);
+      },
+    });
+    try {
+      const viperFile = usePhoneAccounts.getState().accounts.find((a) => a.userId === NO_CALLSIGN.id)!.file;
+
+      // RABBIT signs in; before that settles, the picker (still showing, signed out) taps the third account.
+      const signingIn = keepSignIn(signIn(RABBIT));
+      const picked = openAccountOnPhone(NO_CALLSIGN.id);
+      await Promise.allSettled([signingIn, picked]);
+
+      const rabbitFile = usePhoneAccounts.getState().accounts.find((a) => a.userId === RABBIT.id)!.file;
+      // RABBIT's file opened and RABBIT kept before anything else ran; the stale tap then left RABBIT's missions open.
+      expect(events).toEqual([`open ${rabbitFile}`, 'signed in WHITE RABBIT']);
+      expect(events).not.toContain(`open ${viperFile}`);
+      expect(await signingIn).toEqual({ switched: true });
+      expect(await picked).toEqual({ switched: false });
+      expect(useAccount.getState().user?.id).toBe(RABBIT.id);
+      expect(mockDb.open).toBe(rabbitFile);
+      expect(usePhoneAccounts.getState().openUserId).toBe(RABBIT.id);
+    } finally {
+      jest.mocked(switchAppDatabase).mockImplementation(switchImpl);
+      useAccount.setState({ signedIn });
+    }
+  });
+
   it('an account that is not on the phone is refused', async () => {
     await expect(openAccountOnPhone('nobody')).rejects.toThrow();
     expect(switchAppDatabase).not.toHaveBeenCalled();

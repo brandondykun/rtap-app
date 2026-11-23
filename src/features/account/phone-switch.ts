@@ -61,32 +61,45 @@ async function openNow(userId: string): Promise<{ switched: boolean }> {
   return { switched: true };
 }
 
-/**
- * Opens the missions file of an account on the phone's list. Already open: just marks it the open account. Otherwise
- * switches to its file, clears the map's in-memory state and leaves a note naming both accounts. A file that won't
- * open throws `AccountFileError` and changes nothing.
- */
-export function openAccountOnPhone(userId: string): Promise<{ switched: boolean }> {
-  const run = queue.then(() => openNow(userId));
+/** Runs a job after every one queued before it (whether that one succeeded or not). */
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job);
   queue = run.catch(() => {});
   return run;
 }
 
 /**
- * Keeps a sign-in (sign in, register, restore, reset, confirm): remembers the account, opens its missions, and only
- * then keeps the session, so the phone is never signed in as one account with another's missions open. If its file
- * won't open, the server is told to end the new session and the error is rethrown, still signed out.
+ * Opens the missions file of an account on the phone's list. Already open: just marks it the open account. Otherwise
+ * switches to its file, clears the map's in-memory state and leaves a note naming both accounts. A file that won't
+ * open throws `AccountFileError` and changes nothing. An open that waited behind a sign-in as another account (a
+ * picker tap made while signed out) does nothing: the signed-in account's missions stay open.
  */
-export async function keepSignIn(res: AuthResponse): Promise<{ switched: boolean }> {
+export function openAccountOnPhone(userId: string): Promise<{ switched: boolean }> {
+  return enqueue(async () => {
+    const user = useAccount.getState().user;
+    if (user && user.id !== userId) return { switched: false };
+    return openNow(userId);
+  });
+}
+
+/**
+ * Keeps a sign-in (sign in, register, restore, reset, confirm): remembers the account, opens its missions, and only
+ * then keeps the session, so the phone is never signed in as one account with another's missions open. The open and
+ * the sign-in are one step in the queue: no other open runs between them. If its file won't open, the server is told
+ * to end the new session and the error is rethrown, still signed out.
+ */
+export function keepSignIn(res: AuthResponse): Promise<{ switched: boolean }> {
   usePhoneAccounts.getState().remember(res.user);
-  let result: { switched: boolean };
-  try {
-    result = await openAccountOnPhone(res.user.id);
-  } catch (error) {
-    // Best effort and not waited for: if the server never hears, the session ends when its refresh token expires.
-    logout(res.tokens.access);
-    throw error;
-  }
-  await useAccount.getState().signedIn(res);
-  return result;
+  return enqueue(async () => {
+    let result: { switched: boolean };
+    try {
+      result = await openNow(res.user.id);
+    } catch (error) {
+      // Best effort and not waited for: if the server never hears, the session ends when its refresh token expires.
+      logout(res.tokens.access);
+      throw error;
+    }
+    await useAccount.getState().signedIn(res);
+    return result;
+  });
 }
