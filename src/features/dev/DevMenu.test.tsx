@@ -35,6 +35,18 @@ describe('DevMenu', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('shown or hidden, the wrench takes the same box, out of the header text alignment', async () => {
+    // The MISSIONS row lines its text up on a baseline. The wrench (an icon glyph) and the blank left in its place must
+    // both stay out of that, at one fixed size, or hiding it would move the title.
+    await renderWithProviders(<DevMenu actions={[]} />);
+    const box = (cls: string) => cls.split(/\s+/).filter((c) => /^(h-|w-|self-)/.test(c)).sort();
+    const shown = box(screen.getByRole('button', { name: 'Developer menu' }).props.className);
+    expect(shown).toContain('self-center');
+    await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Hide button' }));
+    expect(box(screen.getByTestId('dev-menu-hidden').props.className)).toEqual(shown);
+  });
+
   it('Hide button hides the wrench for a while, then brings it back', async () => {
     jest.useFakeTimers();
     try {

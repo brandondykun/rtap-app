@@ -14,6 +14,9 @@ export const DEV_BUTTON_HIDE_MS = 10_000;
  * in a centered card, styled as ConfirmDialog. Choosing one closes the card, then runs it. The last action, Hide
  * button, blanks the wrench for DEV_BUTTON_HIDE_MS (keeping its space so the header doesn't shift) for screenshots.
  */
+// One fixed box for the wrench and the blank left in its place: as tall as the MISSIONS title's line, and centred on its
+// own (`self-center`) so it never takes part in the title row's baseline alignment. Hiding it then moves nothing.
+const SLOT = 'h-[34px] w-8 self-center';
 export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
@@ -25,10 +28,10 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
     return () => clearTimeout(timer);
   }, [hidden]);
   const allActions: readonly DevAction[] = [...actions, { label: 'Hide button', icon: 'eye-off-outline', onPress: () => setHidden(true) }];
-  if (hidden) return <View testID="dev-menu-hidden" className="h-12 w-8" />;
+  if (hidden) return <View testID="dev-menu-hidden" className={SLOT} />;
   return (
     <>
-      <Pressable accessibilityRole="button" accessibilityLabel="Developer menu" onPress={() => setOpen(true)} hitSlop={8} className="h-12 w-8 items-center justify-center active:opacity-60">
+      <Pressable accessibilityRole="button" accessibilityLabel="Developer menu" onPress={() => setOpen(true)} hitSlop={8} className={`${SLOT} items-center justify-center active:opacity-60`}>
         <Icon name="wrench-outline" size={20} color={colors['text-muted']} />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}>

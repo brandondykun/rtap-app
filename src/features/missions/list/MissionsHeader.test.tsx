@@ -15,6 +15,15 @@ const props = () => ({
 });
 
 describe('MissionsHeader', () => {
+  it('sits closer to the top in landscape', async () => {
+    const portrait = await renderWithProviders(<MissionsHeader {...props()} />);
+    expect(screen.getByTestId('missions-header').props.className).toMatch(/(^|\s)pt-4(\s|$)/);
+    await portrait.unmount();
+    await renderWithProviders(<MissionsHeader {...props()} landscape />);
+    expect(screen.getByTestId('missions-header').props.className).toMatch(/(^|\s)pt-\[6px\](\s|$)/);
+  });
+
+
   it('MISSIONS with the count beside it, search and New', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} />);

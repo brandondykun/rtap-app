@@ -146,6 +146,7 @@ export function MissionsScreen() {
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
+      landscape={landscape}
       extra={
         __DEV__ ? (
           <DevMenu

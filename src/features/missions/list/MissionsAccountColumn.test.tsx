@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -42,6 +42,21 @@ afterAll(() => {
 });
 
 describe('MissionsAccountColumn (landscape)', () => {
+  it.each([
+    ['signed in', USER, 'Hide account', 'userone@email.com'],
+    ['signed out', null, 'Hide sign in', 'Sign in to join your team'],
+  ])('%s: RTAP and ‹ stay put at the top while what is under them scrolls', async (_, user, hide, below) => {
+    useAccount.setState({ user });
+    await renderWithProviders(<Column />);
+    const scroll = screen.getByTestId('missions-account-scroll');
+    expect(within(scroll).queryByText('RTAP')).toBeNull();
+    expect(within(scroll).queryByRole('button', { name: hide })).toBeNull();
+    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.getByRole('button', { name: hide })).toBeTruthy();
+    expect(within(scroll).getByText(below)).toBeTruthy();
+  });
+
+
   it('signed in, open: RTAP, the profile and Account at the bottom; ‹ folds it to the rail', async () => {
     useAccount.setState({ user: USER });
     await renderWithProviders(<Column />);

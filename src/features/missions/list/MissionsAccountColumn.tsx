@@ -45,10 +45,14 @@ export function MissionsAccountColumn({ width, progress, bottomInset }: { width:
   return (
     <Animated.View testID="missions-account-column" style={column} className="overflow-hidden border-r border-border-subtle">
       <Hideable hidden={folded} style={[inner, { width: width - 1 }, open]}>
-        {/* It scrolls when large text needs more room. */}
+        {/* RTAP and ‹ stay put; what is under them scrolls when it needs more room (more accounts, large text). */}
+        <View style={{ paddingTop: 8, paddingHorizontal: SIDE }}>
+          <ColumnTop />
+        </View>
         <ScrollView
           testID="missions-account-scroll"
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: SIDE, paddingBottom: bottomInset + 16 }}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ flexGrow: 1, paddingHorizontal: SIDE, paddingBottom: bottomInset + 16 }}
           showsVerticalScrollIndicator={false}>
           <OpenColumn />
         </ScrollView>
@@ -75,22 +79,28 @@ function Hideable({ hidden, style, children }: { hidden: boolean; style: object;
   );
 }
 
-function OpenColumn() {
+/** RTAP and ‹ (folds the column): fixed at the top of the open column. */
+function ColumnTop() {
   const user = useAccount((s) => s.user);
   const available = getApiUrl() !== null;
   const toggle = useToggleAccount();
-  const routes = useAccountRoutes();
-  const top = (
+  return (
     <View className="min-h-11 flex-row items-center justify-between">
       <Brand />
       {available ? <SquareToggle open label={user ? 'Hide account' : 'Hide sign in'} onPress={toggle} /> : null}
     </View>
   );
-  if (!available) return <View testID="missions-account">{top}</View>;
+}
+
+/** Under RTAP: who is signed in, or NOT SIGNED IN, the picker and the prompt to sign in; it scrolls. */
+function OpenColumn() {
+  const user = useAccount((s) => s.user);
+  const available = getApiUrl() !== null;
+  const routes = useAccountRoutes();
+  if (!available) return <View testID="missions-account" />;
   if (!user) {
     return (
       <View testID="missions-account" className="flex-1">
-        {top}
         <View className="mt-6 self-start rounded-full border border-border px-3 py-1.5">
           <NotSignedInLabel />
         </View>
@@ -105,7 +115,6 @@ function OpenColumn() {
   }
   return (
     <View testID="missions-account" className="flex-1">
-      {top}
       <View className="mt-6">
         <Profile user={user} stacked onOpen={routes.openAccount} />
       </View>
