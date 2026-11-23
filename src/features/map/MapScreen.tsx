@@ -44,5 +44,5 @@ export function MapScreen({ missionId }: { missionId: string }) {
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
-  return <MissionMap missionId={missionId} savedCamera={opened.camera} />;
+  return <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />;
 }

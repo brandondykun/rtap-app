@@ -10,7 +10,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 /**
  * Signed out with two or more accounts remembered on this phone: whose missions are open, and a list of the others to
- * open instead. A plain version until the designs. The switch note toast is shown by the missions screen, not here.
+ * open instead. A plain version until the designs. Its failure toast, like the switch note, shows on the missions
+ * screen's Toast.
  */
 export function PhoneAccountPicker({ className = '' }: { className?: string }) {
   const { colors } = useTheme();

@@ -1,23 +1,37 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import * as SafeArea from 'react-native-safe-area-context';
+
+import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 
 import { placePoint } from '@/features/map-items/commands';
+import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
-import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
+import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { createMission, markMissionOpened } from './commands';
 import { findMission } from './repository';
 import { MissionsScreen } from './MissionsScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
+const mockFocus = { focused: true };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useIsFocused: () => mockFocus.focused,
   useFocusEffect: (effect: () => void) => (jest.requireActual('react') as typeof import('react')).useEffect(effect, [effect]),
 }));
+
+jest.mock('@/features/account/phone-switch', () => {
+  const actual = jest.requireActual('@/features/account/phone-switch');
+  return { ...actual, openAccountOnPhone: jest.fn() };
+});
+const mockOpenAccount = openAccountOnPhone as jest.Mock;
 
 const mockSeed = jest.fn(async (..._args: unknown[]) => ({ ok: true as const, value: { missionId: 'seeded' } }));
 jest.mock('@/features/dev/commands', () => ({ PERF_SEED_COUNT: 5000, seedPerformanceMission: (...a: unknown[]) => mockSeed(...a) }));
@@ -45,6 +59,8 @@ beforeEach(() => {
   useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useToast.setState({ toast: null });
+  useAccount.setState(DEFAULT_ACCOUNT);
+  mockFocus.focused = true;
 });
 
 describe('MissionsScreen switch note', () => {
@@ -68,6 +84,64 @@ describe('MissionsScreen switch note', () => {
       expect(useToast.getState().toast?.message).toBe("Showing WHITE RABBIT's missions. GHOST's are kept on this phone."),
     );
     expect(usePhoneAccounts.getState().switchNote).toBeNull();
+  });
+
+  it('shows the note on screen, where it can be read', async () => {
+    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
+    await renderWithProviders(<MissionsScreen />);
+    expect(await screen.findByText("Showing WHITE RABBIT's missions. GHOST's are kept on this phone.")).toBeTruthy();
+  });
+
+  it("a picker switch whose file won't open shows the error on screen", async () => {
+    const A: PhoneAccount = { userId: 'a', publicId: 'AAAA-1111', callsign: 'WHITE RABBIT', email: 'a@email.com', file: 'rtap.db' };
+    const B: PhoneAccount = { userId: 'b', publicId: 'BBBB-2222', callsign: 'BLUE FOX', email: 'b@email.com', file: 'rtap-b.db' };
+    usePhoneAccounts.setState({ accounts: [A, B], openUserId: 'a' });
+    mockOpenAccount.mockRejectedValue(new AccountFileError(new Error('x')));
+    await renderWithProviders(<MissionsScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
+    await fireEvent.press(screen.getByRole('button', { name: "Open BLUE FOX's missions" }));
+    expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
+  });
+
+  it('sits under the top safe area and inside the side ones', async () => {
+    // The safe-area mock is a jest.fn already: put its own implementation back after (a spy's restore wouldn't).
+    const insets = SafeArea.useSafeAreaInsets as jest.Mock;
+    const original = insets.getMockImplementation();
+    insets.mockReturnValue({ top: 0, right: 47, bottom: 21, left: 59 });
+    try {
+      Object.assign(mockDims, { width: 844, height: 390 });
+      useToast.getState().show('Saved.', 'info');
+      await renderWithProviders(<MissionsScreen />);
+      expect(await screen.findByText('Saved.')).toBeTruthy();
+      expect(screen.getByTestId('missions-toast')).toHaveStyle({ position: 'absolute', top: 0, left: 59, right: 47, bottom: 0 });
+      // Under the top safe area (none here, in landscape), plus the gap.
+      expect(within(screen.getByTestId('missions-toast')).getByTestId('toast')).toHaveStyle({ top: 8 });
+    } finally {
+      insets.mockReset();
+      insets.mockImplementation(original);
+    }
+  });
+
+  it('shows no toast while another screen is on top, and drops the one it showed on leaving', async () => {
+    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
+    const ctx = makeTestContext();
+    const view = await renderWithProviders(<MissionsScreen />, ctx);
+    const note = "Showing WHITE RABBIT's missions. GHOST's are kept on this phone.";
+    expect(await screen.findByText(note)).toBeTruthy();
+    // A mission opens over the list: the note doesn't wait in the store to show over the map.
+    mockFocus.focused = false;
+    await view.rerender(
+      <CommandContextProvider value={ctx}>
+        <ThemeProvider theme="dark">
+          <MissionsScreen />
+        </ThemeProvider>
+      </CommandContextProvider>,
+    );
+    expect(screen.queryByText(note)).toBeNull();
+    expect(useToast.getState().toast).toBeNull();
+    // A toast raised while the list is under another screen isn't drawn under it.
+    await act(async () => useToast.getState().show('Point deleted.', 'info'));
+    expect(screen.queryByText('Point deleted.')).toBeNull();
   });
 
   it('no note when nothing switched', async () => {

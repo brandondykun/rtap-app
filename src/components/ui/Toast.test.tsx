@@ -100,4 +100,22 @@ describe('Toast', () => {
     await fireEvent.press(screen.getByLabelText('Dismiss'));
     expect(screen.queryByText('Stay')).toBeNull();
   });
+
+  // A toast belongs to the screen that showed it: leaving that screen (its Toast unmounts) drops it, so it never turns up
+  // later on another screen.
+  it('drops the toast it was showing when it unmounts', async () => {
+    const view = await renderWithProviders(<Toast top={0} landscape={false} />);
+    await act(async () => useToast.getState().show('Point deleted.', 'info', { sticky: true }));
+    await view.unmount();
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it("leaves a toast it never showed when it unmounts", async () => {
+    const view = await renderWithProviders(<Toast top={0} landscape={false} />);
+    await act(async () => useToast.getState().show('Shown here.', 'info'));
+    await act(async () => useToast.getState().hide());
+    await view.unmount();
+    useToast.getState().show('Raised after.', 'info');
+    expect(useToast.getState().toast?.message).toBe('Raised after.');
+  });
 });

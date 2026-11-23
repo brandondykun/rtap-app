@@ -93,6 +93,28 @@ describe('MapScreen', () => {
     expect(useToast.getState().toast?.id).toBe(first);
   });
 
+  it('shows toasts only while on top, and drops the one it showed when another screen opens over it', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    const view = await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    await screen.findByTestId('map-view');
+    await act(async () => useToast.getState().show('Point deleted.', 'info', { sticky: true }));
+    expect(screen.getByText('Point deleted.')).toBeTruthy();
+    mockFocus.focused = false;
+    await view.rerender(
+      <CommandContextProvider value={ctx}>
+        <ThemeProvider theme="dark">
+          <MapScreen missionId={r.value.id} />
+        </ThemeProvider>
+      </CommandContextProvider>,
+    );
+    expect(screen.queryByText('Point deleted.')).toBeNull();
+    expect(useToast.getState().toast).toBeNull();
+    await act(async () => useToast.getState().show('Raised under it.', 'info'));
+    expect(screen.queryByText('Raised under it.')).toBeNull();
+  });
+
   it('answers ground elevation lookups from the map view', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'Op Iron' });

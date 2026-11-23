@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -19,12 +19,26 @@ const AVERAGE_EDGE = 3;
 /**
  * One short message at the top of the screen (command failures, confirmations), on a solid card so it reads over the
  * map or a panel: red for an error. Tap to dismiss; a sticky one has ✕. Average mode's notice has its own look
- * (AverageNotice).
+ * (AverageNotice). Mounted by the map and the missions list, each only while it is the screen on top, so one shows at a
+ * time; unmounting drops the toast it was showing.
  */
 export function Toast({ top, landscape }: { top: number; landscape: boolean }) {
   const toast = useToast((s) => s.toast);
   const hide = useToast((s) => s.hide);
   const { colors } = useTheme();
+
+  // A toast belongs to the screen that showed it: when that screen goes (or another opens over it, which unmounts its
+  // Toast), the toast goes too, rather than waiting in the store to turn up later on some other screen.
+  const shown = useRef<number | null>(null);
+  useEffect(() => {
+    shown.current = toast?.id ?? null;
+  }, [toast]);
+  useEffect(
+    () => () => {
+      if (shown.current !== null) useToast.getState().hide(shown.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!toast || toast.sticky) return;
@@ -36,7 +50,7 @@ export function Toast({ top, landscape }: { top: number; landscape: boolean }) {
   if (toast.kind === 'average') return <AverageNotice top={top} landscape={landscape} title={toast.title ?? ''} message={toast.message} onClose={() => hide(toast.id)} />;
   const error = toast.kind === 'error';
   return (
-    <View pointerEvents="box-none" className="absolute left-0 right-0 items-center" style={{ top }}>
+    <View testID="toast" pointerEvents="box-none" className="absolute left-0 right-0 items-center" style={{ top }}>
       <Pressable
         accessibilityRole="alert"
         disabled={toast.sticky}

@@ -97,7 +97,8 @@ function isViewingItem(): boolean {
   return id !== undefined && ITEM_VIEW_MENUS.has(id) && useDraft.getState().locked && !useDraft.getState().notesEditing;
 }
 
-export function MissionMap({ missionId, savedCamera }: { missionId: string; savedCamera: MissionCamera | null }) {
+/** `focused`: the map is the screen on top. Its toasts show only then (see Toast). */
+export function MissionMap({ missionId, savedCamera, focused = true }: { missionId: string; savedCamera: MissionCamera | null; focused?: boolean }) {
   const ctx = useCommandContext();
   // Menus opened over the map (an item's Overlays, Layers) have the mission's overlays from their first frame.
   useKeepOverlaysAtHand(missionId);
@@ -679,7 +680,7 @@ export function MissionMap({ missionId, savedCamera }: { missionId: string; save
       {plotTemp && !plotEntryOpen && landscape ? <QuickPlotCard landscape panel={panel} /> : null}
       <MapTopLeft panel={panel} />
       <MenuHost landscape={landscape} missionId={missionId} />
-      <Toast top={insets.top + toastTop(toolbar, landscape)} landscape={landscape} />
+      {focused ? <Toast top={insets.top + toastTop(toolbar, landscape)} landscape={landscape} /> : null}
       {/* Over everything: previous / next / Done on top of the keyboard, for any field on the map screen. */}
       <KeyboardBar landscape={landscape} />
     </View>

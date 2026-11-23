@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
@@ -8,10 +8,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
+import { Toast } from '@/components/ui/Toast';
 import { PERF_SEED_COUNT, seedPerformanceMission } from '@/features/dev/commands';
 import { DevMenu } from '@/features/dev/DevMenu';
 import { notifySuccess } from '@/features/feedback/feedback';
-import { isLandscape } from '@/features/map/layout';
+import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -44,6 +45,7 @@ export function MissionsScreen() {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
+  const focused = useIsFocused();
 
   // First launch: ask for a callsign once (the sheet marks it answered as it opens).
   useEffect(() => {
@@ -240,6 +242,15 @@ export function MissionsScreen() {
           {missionsPart}
         </>
       )}
+      {/*
+        Toasts (the switch note, the picker's failure) at the top, clear of the safe areas. Only while
+        the list is on top: a mission's map shows its own, and leaving the list drops the one showing here.
+      */}
+      {focused ? (
+        <View testID="missions-toast" pointerEvents="box-none" style={{ position: 'absolute', top: 0, left: insets.left, right: insets.right, bottom: 0 }}>
+          <Toast top={insets.top + GAP} landscape={landscape} />
+        </View>
+      ) : null}
       <ConfirmDialog
         visible={pending !== null}
         title="Delete mission?"
