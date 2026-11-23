@@ -5,6 +5,7 @@ import { api, refreshOnce } from '@/lib/api/client';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
 import { DEFAULT_ACCOUNT, isSignedIn, useAccount } from './account';
+import { usePhoneAccounts } from './phone-accounts';
 import { useProfile } from './profile';
 
 const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
@@ -237,5 +238,31 @@ describe('account store', () => {
       expect(useAccount.getState()).toMatchObject({ user: USER, sessionEndedNotice: false });
       expect(await loadTokens()).toEqual(expired);
     });
+  });
+});
+
+describe('account store and the phone accounts', () => {
+  beforeEach(() => usePhoneAccounts.setState({ accounts: [], openUserId: null, switchNote: null }));
+
+  it("setUser refreshes the phone account's callsign", () => {
+    usePhoneAccounts.getState().remember(USER);
+    useAccount.getState().setUser({ ...USER, preferred_callsign: 'RENAMED' });
+    expect(usePhoneAccounts.getState().accounts).toMatchObject([{ userId: USER.id, callsign: 'RENAMED', file: 'rtap.db' }]);
+  });
+
+  it('setUser never adds an account to the phone', () => {
+    useAccount.getState().setUser(USER);
+    expect(usePhoneAccounts.getState().accounts).toEqual([]);
+  });
+
+  it('signOut and sessionEnded leave the phone accounts and the open account alone', async () => {
+    usePhoneAccounts.getState().remember(USER);
+    usePhoneAccounts.getState().setOpen(USER.id);
+    const before = usePhoneAccounts.getState().accounts;
+    await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
+    await useAccount.getState().signOut();
+    useAccount.getState().sessionEnded();
+    expect(usePhoneAccounts.getState().accounts).toEqual(before);
+    expect(usePhoneAccounts.getState().openUserId).toBe(USER.id);
   });
 });

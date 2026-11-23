@@ -6,6 +6,8 @@ import { forgetTokens, logout, onSessionEnded } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
+import { usePhoneAccounts } from './phone-accounts';
+
 type User = components['schemas']['User'];
 type AuthResponse = components['schemas']['AuthResponse'];
 
@@ -102,7 +104,12 @@ export const useAccount = create<AccountState>()(
         const pending = get().pendingCallsign;
         set({ user: res.user, sessionEndedNotice: false, ...(pending && pending.userId !== res.user.id ? { pendingCallsign: null } : null) });
       },
-      setUser: (user) => set({ user }),
+      setUser: (user) => {
+        set({ user });
+        // Refresh the name on the phone's list, only for an account already in it: adding happens at sign-in.
+        const phone = usePhoneAccounts.getState();
+        if (phone.accounts.some((a) => a.userId === user.id)) phone.remember(user);
+      },
       signOut: async () => {
         // Forget the session on the phone first, so a hanging network or a killed app can't undo the sign-out.
         const tokens = await loadTokens();
