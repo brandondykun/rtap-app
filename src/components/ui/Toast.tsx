@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -9,7 +9,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { glassHalo } from './glass';
 import { Icon } from './Icon';
 
-export const TOAST_DURATION_MS = 3000;
+/**
+ * Extra time for a toast that was already waiting when this one appeared (raised while another screen was on top): it
+ * turns up as this screen slides back in, and the slide shouldn't eat into the time to read it.
+ */
+export const ARRIVAL_SETTLE_MS = 500;
 /** Lifts it off whatever is under it (map or panel). */
 const TOAST_SHADOW = '0px 2px 8px rgba(0, 0, 0, 0.45)';
 
@@ -40,11 +44,14 @@ export function Toast({ top, landscape }: { top: number; landscape: boolean }) {
     [],
   );
 
+  // The toast in the store when this mounted, if any: it gets ARRIVAL_SETTLE_MS more.
+  const [arrived] = useState(() => useToast.getState().toast?.id ?? null);
   useEffect(() => {
     if (!toast || toast.sticky) return;
-    const timer = setTimeout(() => hide(toast.id), TOAST_DURATION_MS);
+    const settle = toast.id === arrived ? ARRIVAL_SETTLE_MS : 0;
+    const timer = setTimeout(() => hide(toast.id), toast.durationMs + settle);
     return () => clearTimeout(timer);
-  }, [toast, hide]);
+  }, [toast, hide, arrived]);
 
   if (!toast) return null;
   if (toast.kind === 'average') return <AverageNotice top={top} landscape={landscape} title={toast.title ?? ''} message={toast.message} onClose={() => hide(toast.id)} />;

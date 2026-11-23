@@ -5,7 +5,9 @@ import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
-import { Toast, TOAST_DURATION_MS } from './Toast';
+import { ARRIVAL_SETTLE_MS, Toast } from './Toast';
+
+const LONG = 60_000;
 
 beforeEach(() => useToast.setState({ toast: null }));
 afterEach(() => jest.useRealTimers());
@@ -41,7 +43,7 @@ describe('Toast', () => {
       jest.useFakeTimers();
       await renderWithProviders(<Toast top={100} landscape={false} />);
       await show();
-      await act(async () => jest.advanceTimersByTime(TOAST_DURATION_MS * 10));
+      await act(async () => jest.advanceTimersByTime(LONG));
       expect(screen.getByTestId('toast-average')).toBeTruthy();
     });
   });
@@ -51,13 +53,28 @@ describe('Toast', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows the message and hides itself after the duration', async () => {
+  it('shows the message for its own duration, then hides itself', async () => {
     jest.useFakeTimers();
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Could not add the point.'));
+    const { durationMs } = useToast.getState().toast!;
     expect(screen.getByText('Could not add the point.')).toBeTruthy();
-    await act(async () => jest.advanceTimersByTime(TOAST_DURATION_MS));
+    await act(async () => jest.advanceTimersByTime(durationMs - 1));
+    expect(screen.getByText('Could not add the point.')).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(1));
     expect(screen.queryByText('Could not add the point.')).toBeNull();
+  });
+
+  // Raised while another screen was on top (Sign in), it turns up as this screen slides back in: the slide doesn't count.
+  it('gives a toast raised before it appeared extra time while its screen settles', async () => {
+    jest.useFakeTimers();
+    useToast.getState().show('Callsign set to VIPER 1 from your account', 'info');
+    const { durationMs } = useToast.getState().toast!;
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => jest.advanceTimersByTime(durationMs + ARRIVAL_SETTLE_MS - 1));
+    expect(screen.getByText('Callsign set to VIPER 1 from your account')).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(1));
+    expect(screen.queryByText('Callsign set to VIPER 1 from your account')).toBeNull();
   });
 
   it('hides when tapped', async () => {
@@ -94,7 +111,7 @@ describe('Toast', () => {
     jest.useFakeTimers();
     await renderWithProviders(<Toast top={0} landscape={false} />);
     await act(async () => useToast.getState().show('Stay', 'info', { sticky: true }));
-    await act(async () => jest.advanceTimersByTime(TOAST_DURATION_MS * 3));
+    await act(async () => jest.advanceTimersByTime(LONG));
     await fireEvent.press(screen.getByText('Stay'));
     expect(screen.getByText('Stay')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Dismiss'));
