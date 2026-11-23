@@ -121,7 +121,7 @@ describe('MissionsAccountPanel (portrait)', () => {
       openUserId: 'a',
     });
     await renderWithProviders(<MissionsAccountPanel />);
-    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' })).toBeTruthy();
   });
 
   it('signed out: the pill folds the prompt away and back, with an amber nudge (which fades with the fold)', async () => {

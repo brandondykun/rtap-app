@@ -98,8 +98,8 @@ describe('MissionsScreen switch note', () => {
     usePhoneAccounts.setState({ accounts: [A, B], openUserId: 'a' });
     mockOpenAccount.mockRejectedValue(new AccountFileError(new Error('x')));
     await renderWithProviders(<MissionsScreen />);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
-    await fireEvent.press(screen.getByRole('button', { name: "Open BLUE FOX's missions" }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    await fireEvent.press(screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" }));
     expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
   });
 

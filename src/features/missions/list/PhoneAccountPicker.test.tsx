@@ -42,36 +42,61 @@ describe('PhoneAccountPicker', () => {
   it('signed out with two accounts: shows whose missions are open and switches to the other', async () => {
     await renderWithProviders(<PhoneAccountPicker />);
     expect(screen.getByText('MISSIONS OF')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
-    expect(screen.queryByRole('button', { name: "Open WHITE RABBIT's missions" })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: "Open BLUE FOX's missions" }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    expect(screen.queryByRole('button', { name: "Open missions of WHITE RABBIT, a@email.com" })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" }));
     expect(mockOpen).toHaveBeenCalledWith('b');
-    await waitFor(() => expect(screen.queryByRole('button', { name: "Open BLUE FOX's missions" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: "Open missions of BLUE FOX, b@email.com" })).toBeNull());
     expect(useToast.getState().toast).toBeNull();
   });
 
   it('ignores a second tap while switching', async () => {
     mockOpen.mockReturnValue(new Promise(() => {}));
     await renderWithProviders(<PhoneAccountPicker />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
-    const row = screen.getByRole('button', { name: "Open BLUE FOX's missions" });
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    const row = screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" });
     await fireEvent.press(row);
-    await fireEvent.press(screen.getByRole('button', { name: "Open BLUE FOX's missions" }));
+    await fireEvent.press(screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" }));
     expect(mockOpen).toHaveBeenCalledTimes(1);
   });
 
   it("a file that won't open shows the error toast", async () => {
     mockOpen.mockRejectedValue(new AccountFileError(new Error('x')));
     await renderWithProviders(<PhoneAccountPicker />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
-    await fireEvent.press(screen.getByRole('button', { name: "Open BLUE FOX's missions" }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    await fireEvent.press(screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" }));
     await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error', message: "Couldn't open this account's missions on this phone. Try again." }));
   });
 
   it('an account without a callsign is listed by its email', async () => {
     usePhoneAccounts.setState({ accounts: [A, { ...B, callsign: '' }] });
     await renderWithProviders(<PhoneAccountPicker />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' }));
-    expect(screen.getByRole('button', { name: "Open b@email.com's missions" })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    expect(screen.getByRole('button', { name: "Open missions of b@email.com" })).toBeTruthy();
+  });
+
+  it('two accounts with the same callsign are told apart by their emails', async () => {
+    usePhoneAccounts.setState({ accounts: [A, { ...B, callsign: 'WHITE RABBIT' }] });
+    await renderWithProviders(<PhoneAccountPicker />);
+    expect(screen.getAllByText('a@email.com')).toHaveLength(1);
+    expect(screen.queryByText('b@email.com')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    expect(screen.getAllByText('a@email.com')).toHaveLength(1);
+    expect(screen.getAllByText('b@email.com')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Open missions of WHITE RABBIT, b@email.com' })).toBeTruthy();
+  });
+
+  it('an account without a callsign shows only its email', async () => {
+    usePhoneAccounts.setState({ accounts: [A, { ...B, callsign: '' }] });
+    await renderWithProviders(<PhoneAccountPicker />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
+    expect(screen.getAllByText('b@email.com')).toHaveLength(1);
+  });
+
+  it('the open account without a callsign is labelled by its email alone', async () => {
+    usePhoneAccounts.setState({ accounts: [{ ...A, callsign: '' }, B] });
+    await renderWithProviders(<PhoneAccountPicker />);
+    expect(screen.getAllByText('a@email.com')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Missions of a@email.com. Choose account' })).toBeTruthy();
   });
 });

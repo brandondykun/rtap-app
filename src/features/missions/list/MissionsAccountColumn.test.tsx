@@ -92,7 +92,7 @@ describe('MissionsAccountColumn (landscape)', () => {
       openUserId: 'a',
     });
     await renderWithProviders(<Column />);
-    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT. Choose account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' })).toBeTruthy();
   });
 
   it('signed out, rail: a nudge on ›, NOT SIGNED IN up the side, and a Sign in button', async () => {

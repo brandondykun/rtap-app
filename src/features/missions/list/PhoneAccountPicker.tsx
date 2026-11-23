@@ -38,19 +38,27 @@ export function PhoneAccountPicker({ className = '' }: { className?: string }) {
   };
 
   const name = open ? accountName(open) : '';
+  const openLabel = open?.callsign ? `${open.callsign}, ${open.email}` : name;
   return (
     <View testID="phone-account-picker" className={`gap-2 ${className}`}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Missions of ${name}. Choose account`}
+        accessibilityLabel={`Missions of ${openLabel}. Choose account`}
         accessibilityState={{ expanded, disabled: busy }}
         disabled={busy}
         onPress={() => setExpanded((v) => !v)}
         className="active:opacity-60 min-h-11 flex-row items-center gap-2.5 rounded-xl border border-border px-3">
         <Text className="font-mono text-[11px] tracking-[2px] text-text-muted">MISSIONS OF</Text>
-        <Text numberOfLines={1} className="flex-1 text-base font-bold text-text">
-          {name}
-        </Text>
+        <View className="flex-1 py-1.5">
+          <Text numberOfLines={1} className="text-base font-bold text-text">
+            {name}
+          </Text>
+          {open?.callsign ? (
+            <Text numberOfLines={1} className="text-xs text-text-muted">
+              {open.email}
+            </Text>
+          ) : null}
+        </View>
         <Icon name={expanded ? 'chevron-up' : 'chevron-down'} size={20} color={colors['text-muted']} />
       </Pressable>
       {expanded
@@ -58,14 +66,19 @@ export function PhoneAccountPicker({ className = '' }: { className?: string }) {
             <Pressable
               key={a.userId}
               accessibilityRole="button"
-              accessibilityLabel={`Open ${accountName(a)}'s missions`}
+              accessibilityLabel={a.callsign ? `Open missions of ${a.callsign}, ${a.email}` : `Open missions of ${a.email}`}
               accessibilityState={{ disabled: busy }}
               disabled={busy}
               onPress={() => void choose(a.userId)}
-              className={`active:opacity-60 min-h-11 justify-center rounded-xl border border-border-subtle bg-surface px-3 ${busy ? 'opacity-50' : ''}`}>
+              className={`active:opacity-60 min-h-11 justify-center rounded-xl border border-border-subtle bg-surface px-3 py-1.5 ${busy ? 'opacity-50' : ''}`}>
               <Text numberOfLines={1} className="text-base text-text">
                 {accountName(a)}
               </Text>
+              {a.callsign ? (
+                <Text numberOfLines={1} className="text-xs text-text-muted">
+                  {a.email}
+                </Text>
+              ) : null}
             </Pressable>
           ))
         : null}
