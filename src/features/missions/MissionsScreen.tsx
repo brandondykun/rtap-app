@@ -16,10 +16,8 @@ import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
-import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
-import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission } from './commands';
@@ -65,17 +63,6 @@ export function MissionsScreen() {
     useCallback(() => {
       setNow(Date.now());
     }, []),
-  );
-
-  // After an account switch: say once whose missions are showing, then forget the note.
-  // Depends on the note, so one set while the list is showing is seen at once; on a blurred list it waits for focus.
-  const switchNote = usePhoneAccounts((s) => s.switchNote);
-  useFocusEffect(
-    useCallback(() => {
-      if (!switchNote) return;
-      usePhoneAccounts.getState().setSwitchNote(null);
-      useToast.getState().show(`Showing ${switchNote.shown}'s missions. ${switchNote.kept}'s are kept on this phone.`, 'info');
-    }, [switchNote]),
   );
 
   const openCreate = () => router.push('/missions/new');

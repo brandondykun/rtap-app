@@ -258,7 +258,7 @@ describe('account store', () => {
 });
 
 describe('account store and the phone accounts', () => {
-  beforeEach(() => usePhoneAccounts.setState({ accounts: [], openUserId: null, switchNote: null }));
+  beforeEach(() => usePhoneAccounts.setState({ accounts: [], openUserId: null }));
 
   it("setUser refreshes the phone account's callsign", () => {
     usePhoneAccounts.getState().remember(USER);

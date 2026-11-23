@@ -19,7 +19,7 @@ const A = userOf('aaaa');
 const B = userOf('bbbb');
 
 beforeEach(() => {
-  usePhoneAccounts.setState({ accounts: [], openUserId: null, switchNote: null });
+  usePhoneAccounts.setState({ accounts: [], openUserId: null });
 });
 
 describe('phone accounts store', () => {
@@ -89,18 +89,29 @@ describe('phone accounts store', () => {
   it('persists, and drops invalid persisted entries', async () => {
     usePhoneAccounts.getState().remember(A);
     usePhoneAccounts.getState().setOpen('aaaa');
-    usePhoneAccounts.getState().setSwitchNote({ shown: 'a', kept: 'b' });
-    expect(JSON.parse(Storage.getItemSync('phone-accounts') ?? '{}').state).toMatchObject({ openUserId: 'aaaa', switchNote: { shown: 'a', kept: 'b' } });
+    expect(JSON.parse(Storage.getItemSync('phone-accounts') ?? '{}').state).toMatchObject({ openUserId: 'aaaa' });
 
-    usePhoneAccounts.setState({ accounts: [], openUserId: null, switchNote: null });
+    usePhoneAccounts.setState({ accounts: [], openUserId: null });
     const good: PhoneAccount = { userId: 'g', publicId: 'P', callsign: 'C', email: 'e', file: 'rtap.db' };
     Storage.setItemSync(
       'phone-accounts',
-      JSON.stringify({ state: { accounts: [good, { userId: 5 }, null, { ...good, file: 3 }], openUserId: 7, switchNote: { shown: 1 } }, version: 1 }),
+      JSON.stringify({ state: { accounts: [good, { userId: 5 }, null, { ...good, file: 3 }], openUserId: 7, switchNote: { shown: 'a', kept: 'b' } }, version: 1 }),
     );
     await usePhoneAccounts.persist.rehydrate();
     expect(usePhoneAccounts.getState().accounts).toEqual([good]);
     expect(usePhoneAccounts.getState().openUserId).toBeNull();
-    expect(usePhoneAccounts.getState().switchNote).toBeNull();
+    expect(usePhoneAccounts.getState()).not.toHaveProperty('switchNote');
+  });
+
+  it('loads data saved by a version that still stored a switch note, ignoring the note', async () => {
+    const good: PhoneAccount = { userId: 'g', publicId: 'P', callsign: 'C', email: 'e', file: 'rtap.db' };
+    Storage.setItemSync(
+      'phone-accounts',
+      JSON.stringify({ state: { accounts: [good], openUserId: 'g', switchNote: { shown: 'a', kept: 'b' } }, version: 1 }),
+    );
+    await usePhoneAccounts.persist.rehydrate();
+    expect(usePhoneAccounts.getState().accounts).toEqual([good]);
+    expect(usePhoneAccounts.getState().openUserId).toBe('g');
+    expect(usePhoneAccounts.getState()).not.toHaveProperty('switchNote');
   });
 });

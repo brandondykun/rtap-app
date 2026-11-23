@@ -9,7 +9,7 @@ import { useInteraction } from '@/stores/interaction';
 import { useManualEntry } from '@/stores/manual-entry';
 import { useMeasure } from '@/stores/measure';
 import { useMenu } from '@/stores/menu';
-import { accountName, openAccount, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
+import { openAccount, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { usePlacing } from '@/stores/placing';
 import { useProfile } from '@/stores/profile';
 import { useQuickPlot } from '@/stores/quick-plot';
@@ -108,7 +108,6 @@ async function openNow(userId: string): Promise<{ switched: boolean }> {
   phone.setOpen(userId);
   if (previous && previous.userId !== userId) {
     showCallsignOf(next);
-    phone.setSwitchNote({ shown: accountName(next), kept: accountName(previous) });
   }
   return { switched: true };
 }

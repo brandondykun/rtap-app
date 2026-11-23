@@ -118,15 +118,13 @@ All database access already goes through one shared opener (`getAppDatabase` in 
 by the command context), so that opener becomes the one place that knows which file is open and how to swap it.
 Screens that hold query results reload when the database changes.
 
-### The note on a switch (the user's decision)
+### No note on a switch
 
-- Whenever the open account changes (signing in as another account, or the picker), the missions list shows a short
-  note once: "Showing WHITE RABBIT's missions. GHOST's are kept on this phone." (callsigns, or emails when there's no
-  callsign). It names the account that was open before, so an empty list never reads as missions deleted.
-- Never shown when nothing switched (the first sign-in, signing back in as the account already open, signing out).
+A note shown after a switch ("Showing X's missions. Y's are kept on this phone.") was dropped on 2026-11-23 at the
+user's request: nothing is shown on a switch.
+
 - The Account screen's line "Your maps stay on this phone, signed in or not." becomes "Your maps stay on this phone
   when you sign out." The ON THIS PHONE header stays.
-- How the note looks (toast or a line in the list) follows the app's existing patterns; the copy is fixed above.
 
 ### The picker
 
@@ -154,8 +152,8 @@ so a second account got the same callsign and the picker listed the same name tw
   - **Create account shows a callsign field when another account is already on this phone,** prefilled with the
     current callsign and editable (optional, same rules as the callsign screen). With no account on the phone yet it
     stays as today: the phone's callsign goes along unseen.
-  - After a sign-in that switched accounts, the "Callsign set to … from your account" toast is not shown (the switch
-    note already says whose missions and name are showing).
+  - After a sign-in that switched accounts, the "Callsign set to … from your account" toast is not shown (a switch
+    already shows that account's callsign, so the toast is noise).
   - With one account nothing changes.
 
 ## Calls I made (correct any)
@@ -204,5 +202,4 @@ so a second account got the same callsign and the picker listed the same name tw
 - Signing in as the other account switches; signing back in as an account already on the phone reopens its file.
 - Session ended, sign out, delete account: nothing switches, nothing removed.
 - Switching mid-mission returns to the list with no leftover selection or draft.
-- The note shows once after a switch, naming both accounts, and never when nothing switched.
 - Upgrade with someone already signed in: they own `rtap.db`.

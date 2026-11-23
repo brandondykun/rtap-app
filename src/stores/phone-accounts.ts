@@ -17,7 +17,6 @@ type PhoneAccountsValues = {
   /** The account whose missions file is open, null before any account has been remembered. */
   openUserId: string | null;
   /** Shown once after a switch: the account that was signed in and the one whose missions were kept. */
-  switchNote: { shown: string; kept: string } | null;
 };
 
 type PhoneAccountsActions = {
@@ -29,12 +28,11 @@ type PhoneAccountsActions = {
   /** Sets the callsign of an account on the list (empty: none); the open account's follows the phone's. */
   setAccountCallsign: (userId: string, callsign: string) => void;
   setOpen: (userId: string) => void;
-  setSwitchNote: (note: PhoneAccountsValues['switchNote']) => void;
 };
 
 export type PhoneAccountsState = PhoneAccountsValues & PhoneAccountsActions;
 
-export const DEFAULT_PHONE_ACCOUNTS: PhoneAccountsValues = { accounts: [], openUserId: null, switchNote: null };
+export const DEFAULT_PHONE_ACCOUNTS: PhoneAccountsValues = { accounts: [], openUserId: null };
 
 export const openAccount = (state: Pick<PhoneAccountsValues, 'accounts' | 'openUserId'>): PhoneAccount | null =>
   state.accounts.find((a) => a.userId === state.openUserId) ?? null;
@@ -59,8 +57,6 @@ const isPhoneAccount = (v: unknown): v is PhoneAccount =>
   typeof v.email === 'string' &&
   typeof v.file === 'string';
 
-const isSwitchNote = (v: unknown): v is { shown: string; kept: string } => isRecord(v) && typeof v.shown === 'string' && typeof v.kept === 'string';
-
 /** Validates persisted values field by field; anything invalid keeps the current value (bad list entries are dropped). */
 function mergePersisted(persisted: unknown, current: PhoneAccountsState): PhoneAccountsState {
   const p = isRecord(persisted) ? persisted : {};
@@ -68,7 +64,6 @@ function mergePersisted(persisted: unknown, current: PhoneAccountsState): PhoneA
     ...current,
     accounts: Array.isArray(p.accounts) ? p.accounts.filter(isPhoneAccount) : current.accounts,
     openUserId: p.openUserId === null || typeof p.openUserId === 'string' ? p.openUserId : current.openUserId,
-    switchNote: p.switchNote === null || isSwitchNote(p.switchNote) ? p.switchNote : current.switchNote,
   };
 }
 
@@ -95,14 +90,13 @@ export const usePhoneAccounts = create<PhoneAccountsState>()(
         set({ accounts: accounts.map((a) => (a.userId === userId ? { ...a, callsign } : a)) });
       },
       setOpen: (openUserId) => set({ openUserId }),
-      setSwitchNote: (switchNote) => set({ switchNote }),
-    }),
+        }),
     {
       name: 'phone-accounts',
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ accounts, openUserId, switchNote }) => ({ accounts, openUserId, switchNote }),
+      partialize: ({ accounts, openUserId }) => ({ accounts, openUserId }),
     },
   ),
 );

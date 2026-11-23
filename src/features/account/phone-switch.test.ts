@@ -71,7 +71,7 @@ async function ghostOnPhone() {
 }
 
 describe('keepSignIn', () => {
-  it('the first sign-in keeps rtap.db open: no switch, no note', async () => {
+  it('the first sign-in keeps rtap.db open: no switch', async () => {
     expect(await keepSignIn(signIn(GHOST))).toEqual({ switched: false });
 
     expect(switchAppDatabase).not.toHaveBeenCalled();
@@ -79,11 +79,10 @@ describe('keepSignIn', () => {
     const phone = usePhoneAccounts.getState();
     expect(phone.accounts.map((a) => [a.userId, a.file])).toEqual([[GHOST.id, 'rtap.db']]);
     expect(phone.openUserId).toBe(GHOST.id);
-    expect(phone.switchNote).toBeNull();
     expect(useAccount.getState().user?.id).toBe(GHOST.id);
   });
 
-  it('a second account switches to its own file and leaves a note naming both', async () => {
+  it('a second account switches to its own file and ', async () => {
     await ghostOnPhone();
 
     expect(await keepSignIn(signIn(RABBIT))).toEqual({ switched: true });
@@ -91,14 +90,12 @@ describe('keepSignIn', () => {
     expect(switchAppDatabase).toHaveBeenCalledWith(`rtap-${RABBIT.id}.db`);
     expect(mockDb.open).toBe(`rtap-${RABBIT.id}.db`);
     expect(usePhoneAccounts.getState().openUserId).toBe(RABBIT.id);
-    expect(usePhoneAccounts.getState().switchNote).toEqual({ shown: 'WHITE RABBIT', kept: 'GHOST' });
     expect(useAccount.getState().user?.id).toBe(RABBIT.id);
 
     // And back: GHOST's own file opens again.
     await useAccount.getState().signOut();
     expect(await keepSignIn(signIn(GHOST))).toEqual({ switched: true });
     expect(mockDb.open).toBe('rtap.db');
-    expect(usePhoneAccounts.getState().switchNote).toEqual({ shown: 'GHOST', kept: 'WHITE RABBIT' });
   });
 
   it("signing back in as the open account doesn't switch", async () => {
@@ -107,7 +104,6 @@ describe('keepSignIn', () => {
     expect(await keepSignIn(signIn(GHOST))).toEqual({ switched: false });
 
     expect(switchAppDatabase).not.toHaveBeenCalled();
-    expect(usePhoneAccounts.getState().switchNote).toBeNull();
     expect(useAccount.getState().user?.id).toBe(GHOST.id);
   });
 
@@ -121,7 +117,6 @@ describe('keepSignIn', () => {
     expect(logout).toHaveBeenCalledWith(`access-${RABBIT.id}`);
     expect(mockDb.open).toBe('rtap.db');
     expect(usePhoneAccounts.getState().openUserId).toBe(GHOST.id);
-    expect(usePhoneAccounts.getState().switchNote).toBeNull();
     expect(secureStore.__store.size).toBe(0);
   });
 
@@ -140,13 +135,6 @@ describe('keepSignIn', () => {
     expect(useMenu.getState().stack).toEqual([]);
   });
 
-  it('an account without a callsign is named by its email in the note', async () => {
-    await ghostOnPhone();
-
-    await keepSignIn(signIn(NO_CALLSIGN));
-
-    expect(usePhoneAccounts.getState().switchNote).toEqual({ shown: 'viper1@ridgeline.team', kept: 'GHOST' });
-  });
 });
 
 describe('openAccountOnPhone', () => {
@@ -162,7 +150,6 @@ describe('openAccountOnPhone', () => {
 
     expect(mockDb.open).toBe('rtap.db');
     expect(usePhoneAccounts.getState().openUserId).toBe(GHOST.id);
-    expect(usePhoneAccounts.getState().switchNote).toEqual({ shown: 'GHOST', kept: 'WHITE RABBIT' });
   });
 
   it("a picker open asked for during a sign-in waits until the sign-in is kept, and doesn't open another account's file under it", async () => {

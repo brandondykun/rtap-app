@@ -63,35 +63,7 @@ beforeEach(() => {
   mockFocus.focused = true;
 });
 
-describe('MissionsScreen switch note', () => {
-  it('shows the switch note once, as an info toast, then clears it', async () => {
-    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
-    await renderWithProviders(<MissionsScreen />);
-    await waitFor(() =>
-      expect(useToast.getState().toast).toMatchObject({
-        message: "Showing WHITE RABBIT's missions. GHOST's are kept on this phone.",
-        kind: 'info',
-      }),
-    );
-    expect(usePhoneAccounts.getState().switchNote).toBeNull();
-  });
-
-  it('shows a note set while the list is already showing', async () => {
-    await renderWithProviders(<MissionsScreen />);
-    expect(await screen.findByText('No missions yet')).toBeTruthy();
-    await act(async () => usePhoneAccounts.getState().setSwitchNote({ shown: 'WHITE RABBIT', kept: 'GHOST' }));
-    await waitFor(() =>
-      expect(useToast.getState().toast?.message).toBe("Showing WHITE RABBIT's missions. GHOST's are kept on this phone."),
-    );
-    expect(usePhoneAccounts.getState().switchNote).toBeNull();
-  });
-
-  it('shows the note on screen, where it can be read', async () => {
-    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
-    await renderWithProviders(<MissionsScreen />);
-    expect(await screen.findByText("Showing WHITE RABBIT's missions. GHOST's are kept on this phone.")).toBeTruthy();
-  });
-
+describe('MissionsScreen toast', () => {
   it("a picker switch whose file won't open shows the error on screen", async () => {
     const A: PhoneAccount = { userId: 'a', publicId: 'AAAA-1111', callsign: 'WHITE RABBIT', email: 'a@email.com', file: 'rtap.db' };
     const B: PhoneAccount = { userId: 'b', publicId: 'BBBB-2222', callsign: 'BLUE FOX', email: 'b@email.com', file: 'rtap-b.db' };
@@ -123,12 +95,12 @@ describe('MissionsScreen switch note', () => {
   });
 
   it('shows no toast while another screen is on top, and drops the one it showed on leaving', async () => {
-    usePhoneAccounts.setState({ switchNote: { shown: 'WHITE RABBIT', kept: 'GHOST' } });
+    useToast.getState().show('Saved.', 'info');
     const ctx = makeTestContext();
     const view = await renderWithProviders(<MissionsScreen />, ctx);
-    const note = "Showing WHITE RABBIT's missions. GHOST's are kept on this phone.";
+    const note = 'Saved.';
     expect(await screen.findByText(note)).toBeTruthy();
-    // A mission opens over the list: the note doesn't wait in the store to show over the map.
+    // A mission opens over the list: the toast doesn't wait in the store to show over the map.
     mockFocus.focused = false;
     await view.rerender(
       <CommandContextProvider value={ctx}>
@@ -144,11 +116,6 @@ describe('MissionsScreen switch note', () => {
     expect(screen.queryByText('Point deleted.')).toBeNull();
   });
 
-  it('no note when nothing switched', async () => {
-    await renderWithProviders(<MissionsScreen />);
-    expect(await screen.findByText('No missions yet')).toBeTruthy();
-    expect(useToast.getState().toast).toBeNull();
-  });
 });
 
 describe('MissionsScreen callsign screen', () => {
