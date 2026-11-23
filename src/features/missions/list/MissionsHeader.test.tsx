@@ -24,6 +24,17 @@ describe('MissionsHeader', () => {
   });
 
 
+  // Search is the row's tallest control (48 pt): hiding it while searching must not shorten the row and pull MISSIONS
+  // and New up.
+  it('keeps the title row as tall as the search button, searching or not', async () => {
+    const idle = await renderWithProviders(<MissionsHeader {...props()} />);
+    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-12(\s|$)/);
+    await idle.unmount();
+    await renderWithProviders(<MissionsHeader {...props()} query="" />);
+    expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
+    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-12(\s|$)/);
+  });
+
   it('MISSIONS with the count beside it, search and New', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} />);

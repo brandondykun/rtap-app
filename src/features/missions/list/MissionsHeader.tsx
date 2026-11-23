@@ -30,7 +30,8 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
   const searching = query !== null;
   return (
     <View testID="missions-header" className={`gap-4 pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
-      <View className="flex-row items-center gap-3">
+      {/* As tall as the search button (h-12) even while it is hidden for searching, so nothing in the row moves. */}
+      <View testID="missions-header-row" className="min-h-12 flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row items-center gap-x-3">
           {/*
             MISSIONS and the count share a baseline. The dev button sits beside them, outside that group, so neither its
