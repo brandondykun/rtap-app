@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { DevSettings } from 'react-native';
 
@@ -78,7 +78,8 @@ it('Empty asks first; Cancel does nothing', async () => {
 it('Fresh install asks first, then clears everything and reloads', async () => {
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await choose('Fresh install');
-  expect(screen.getByRole('header', { name: 'Fresh install?' })).toBeTruthy();
+  // Asked inside the dev menu's own card: no second modal opening while the first closes (iOS can't).
+  expect(within(screen.getByTestId('dev-menu')).getByRole('header', { name: 'Fresh install?' })).toBeTruthy();
   expect(screen.getByText("Clears every account's missions and all app settings on this phone.")).toBeTruthy();
   expect(freshInstall).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Erase' }));

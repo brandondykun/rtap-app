@@ -4,7 +4,8 @@ import { Modal, Pressable, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
-export type DevAction = { label: string; icon: IconName; onPress: () => void };
+/** `confirm`: ask first. The question replaces the list in the same card (iOS can't open a second modal while this one closes). */
+export type DevAction = { label: string; icon: IconName; onPress: () => void; confirm?: { title: string; message: string; confirmLabel: string } };
 
 /** How long "Hide button" keeps the wrench out of the header, for screenshots. */
 export const DEV_BUTTON_HIDE_MS = 10_000;
@@ -21,7 +22,16 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(false);
-  const close = () => setOpen(false);
+  /** The action whose question is showing, if any. */
+  const [asking, setAsking] = useState<DevAction | null>(null);
+  const close = () => {
+    setOpen(false);
+    setAsking(null);
+  };
+  const run = (a: DevAction) => {
+    close();
+    a.onPress();
+  };
   useEffect(() => {
     if (!hidden) return;
     const timer = setTimeout(() => setHidden(false), DEV_BUTTON_HIDE_MS);
@@ -39,29 +49,50 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
           {/* pressed-feedback-exempt: the backdrop behind the menu, not a visible control */}
           <Pressable accessibilityLabel="Close developer menu" onPress={close} className="absolute inset-0 bg-surface-chrome" />
           <View testID="dev-menu" accessibilityViewIsModal className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-surface-raised p-5">
-            <View>
-              <Text accessibilityRole="header" className="text-lg font-bold text-text">
-                Developer
-              </Text>
-              <Text className="text-sm text-text-muted">Development builds only</Text>
-            </View>
-            {allActions.map((a) => (
-              <Pressable
-                key={a.label}
-                accessibilityRole="button"
-                accessibilityLabel={a.label}
-                onPress={() => {
-                  close();
-                  a.onPress();
-                }}
-                className="h-12 flex-row items-center gap-3 rounded-xl border border-border bg-surface px-4 active:opacity-60">
-                <Icon name={a.icon} size={20} color={colors.text} />
-                <Text className="font-semibold text-text">{a.label}</Text>
-              </Pressable>
-            ))}
-            <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} className="mt-1 items-center py-2 active:opacity-60">
-              <Text className="font-semibold text-text-muted">Close</Text>
-            </Pressable>
+            {asking?.confirm ? (
+              // The question, styled as ConfirmDialog: red confirm, outlined Cancel.
+              <>
+                <Text accessibilityRole="header" className="text-lg font-bold text-text">
+                  {asking.confirm.title}
+                </Text>
+                <Text className="text-base text-text-muted">{asking.confirm.message}</Text>
+                <View className="mt-2 flex-row gap-3">
+                  <Pressable accessibilityRole="button" onPress={close} className="flex-1 items-center rounded-xl border border-border bg-surface px-4 py-3 active:opacity-60">
+                    <Text className="font-semibold text-text">Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={asking.confirm.confirmLabel}
+                    onPress={() => run(asking)}
+                    className="flex-1 items-center rounded-xl bg-danger px-4 py-3 active:opacity-60">
+                    <Text className="font-bold text-text">{asking.confirm.confirmLabel}</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <>
+                <View>
+                  <Text accessibilityRole="header" className="text-lg font-bold text-text">
+                    Developer
+                  </Text>
+                  <Text className="text-sm text-text-muted">Development builds only</Text>
+                </View>
+                {allActions.map((a) => (
+                  <Pressable
+                    key={a.label}
+                    accessibilityRole="button"
+                    accessibilityLabel={a.label}
+                    onPress={() => (a.confirm ? setAsking(a) : run(a))}
+                    className="h-12 flex-row items-center gap-3 rounded-xl border border-border bg-surface px-4 active:opacity-60">
+                    <Icon name={a.icon} size={20} color={colors.text} />
+                    <Text className="font-semibold text-text">{a.label}</Text>
+                  </Pressable>
+                ))}
+                <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} className="mt-1 items-center py-2 active:opacity-60">
+                  <Text className="font-semibold text-text-muted">Close</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         </View>
       </Modal>

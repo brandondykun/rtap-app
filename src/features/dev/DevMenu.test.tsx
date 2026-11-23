@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -21,6 +21,36 @@ describe('DevMenu', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Landing' }));
     expect(run).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('dev-menu')).toBeNull();
+  });
+
+  it('an action that asks first asks inside the same card (no second dialog), and runs only when confirmed', async () => {
+    // iOS can't show a second modal while this one is still closing, so the question replaces the list in this card.
+    const run = jest.fn();
+    const confirm = { title: 'Empty?', message: 'Deletes the missions.', confirmLabel: 'Empty' };
+    await renderWithProviders(<DevMenu actions={[{ label: 'Empty', icon: 'delete-sweep-outline', onPress: run, confirm }]} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Empty' }));
+    const card = screen.getByTestId('dev-menu');
+    expect(within(card).getByRole('header', { name: 'Empty?' })).toBeTruthy();
+    expect(within(card).getByText('Deletes the missions.')).toBeTruthy();
+    expect(run).not.toHaveBeenCalled();
+    await fireEvent.press(within(card).getByRole('button', { name: 'Empty' }));
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('dev-menu')).toBeNull();
+  });
+
+  it('Cancel on the question runs nothing and closes', async () => {
+    const run = jest.fn();
+    const confirm = { title: 'Empty?', message: 'Deletes the missions.', confirmLabel: 'Empty' };
+    await renderWithProviders(<DevMenu actions={[{ label: 'Empty', icon: 'delete-sweep-outline', onPress: run, confirm }]} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Empty' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(run).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('dev-menu')).toBeNull();
+    // Opening it again shows the list, not the question.
+    await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+    expect(screen.queryByRole('header', { name: 'Empty?' })).toBeNull();
   });
 
   it('closes from Close or a tap outside, running nothing', async () => {

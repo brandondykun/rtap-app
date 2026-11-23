@@ -1,9 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { DevSettings } from 'react-native';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
@@ -15,8 +14,6 @@ import fixtureFile from './fixtures/missions.json';
 import { freshInstall } from './fresh-install';
 import { readFixtureTables } from './repository';
 
-type Confirm = { title: string; message: string; confirmLabel: string; run: () => Promise<void> };
-
 /**
  * Development builds only (MissionsScreen renders it under `__DEV__`): the missions screen's developer actions. The
  * ones that delete data ask first.
@@ -24,7 +21,6 @@ type Confirm = { title: string; message: string; confirmLabel: string; run: () =
 export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: string) => void }) {
   const ctx = useCommandContext();
   const router = useRouter();
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
   const busy = useRef(false);
   const toast = (message: string, kind: 'info' | 'error' = 'info') => useToast.getState().show(message, kind);
 
@@ -73,7 +69,6 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
   };
 
   return (
-    <>
       <DevMenu
         actions={[
           { label: 'Seed 5k', icon: 'database-plus-outline', onPress: () => void seed() },
@@ -92,39 +87,22 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           {
             label: 'Reset to fixtures',
             icon: 'database-refresh-outline',
-            onPress: () =>
-              setConfirm({ title: 'Reset to fixtures?', message: "Replaces this account's missions with the fixtures.", confirmLabel: 'Reset', run: reset }),
+            onPress: () => void once(reset),
+            confirm: { title: 'Reset to fixtures?', message: "Replaces this account's missions with the fixtures.", confirmLabel: 'Reset' },
           },
           {
             label: 'Empty',
             icon: 'delete-sweep-outline',
-            onPress: () => setConfirm({ title: 'Empty?', message: "Deletes this account's missions.", confirmLabel: 'Empty', run: empty }),
+            onPress: () => void once(empty),
+            confirm: { title: 'Empty?', message: "Deletes this account's missions.", confirmLabel: 'Empty' },
           },
           {
             label: 'Fresh install',
             icon: 'cellphone-arrow-down',
-            onPress: () =>
-              setConfirm({
-                title: 'Fresh install?',
-                message: "Clears every account's missions and all app settings on this phone.",
-                confirmLabel: 'Erase',
-                run: fresh,
-              }),
+            onPress: () => void once(fresh),
+            confirm: { title: 'Fresh install?', message: "Clears every account's missions and all app settings on this phone.", confirmLabel: 'Erase' },
           },
         ]}
       />
-      <ConfirmDialog
-        visible={confirm !== null}
-        title={confirm?.title ?? ''}
-        message={confirm?.message ?? ''}
-        confirmLabel={confirm?.confirmLabel ?? ''}
-        onConfirm={() => {
-          if (!confirm) return;
-          setConfirm(null);
-          void once(confirm.run);
-        }}
-        onCancel={() => setConfirm(null)}
-      />
-    </>
   );
 }
