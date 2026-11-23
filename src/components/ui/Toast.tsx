@@ -24,8 +24,9 @@ export const TOAST_EXIT_MS = 220;
 /** A swipe up this far (points), or this fast (points a second), closes it; anything less springs it back. */
 export const TOAST_SWIPE_DISTANCE = 30;
 export const TOAST_SWIPE_VELOCITY = 500;
-/** Across the screen in portrait; in landscape no wider than this, centered. */
+/** Across the screen in portrait. In landscape as wide as its text, but no narrower or wider than these (it wraps then). */
 export const TOAST_MAX_WIDTH = 444;
+export const TOAST_MIN_WIDTH = 240;
 /** Lifts it off whatever is under it (map or panel). */
 const TOAST_SHADOW = '0px 2px 8px rgba(0, 0, 0, 0.45)';
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
@@ -78,10 +79,10 @@ export function Toast({ top, landscape }: { top: number; landscape: boolean }) {
   if (!toast) return null;
   if (toast.kind === 'average') return <AverageNotice top={top} landscape={landscape} title={toast.title ?? ''} message={toast.message} onClose={() => hide(toast.id)} />;
   // Keyed by the toast: a new one replaces the old and slides in afresh.
-  return <ToastCard key={toast.id} toast={toast} top={top} settleMs={toast.id === arrived ? ARRIVAL_SETTLE_MS : 0} onGone={() => hide(toast.id)} />;
+  return <ToastCard key={toast.id} toast={toast} top={top} landscape={landscape} settleMs={toast.id === arrived ? ARRIVAL_SETTLE_MS : 0} onGone={() => hide(toast.id)} />;
 }
 
-function ToastCard({ toast, top, settleMs, onGone }: { toast: ToastValue; top: number; settleMs: number; onGone: () => void }) {
+function ToastCard({ toast, top, landscape, settleMs, onGone }: { toast: ToastValue; top: number; landscape: boolean; settleMs: number; onGone: () => void }) {
   const { colors } = useTheme();
   const reduced = useReducedMotion();
   const error = toast.kind === 'error';
@@ -182,7 +183,7 @@ function ToastCard({ toast, top, settleMs, onGone }: { toast: ToastValue; top: n
           accessibilityActions={[{ name: 'escape' }, { name: 'activate', label: 'Dismiss' }]}
           onAccessibilityAction={life.leave}
           onLayout={(e) => life.measured(e.nativeEvent.layout.height)}
-          style={[{ width: '100%', maxWidth: TOAST_MAX_WIDTH, boxShadow: TOAST_SHADOW }, cardStyle]}
+          style={[landscape ? { minWidth: TOAST_MIN_WIDTH, maxWidth: TOAST_MAX_WIDTH } : { width: '100%', maxWidth: TOAST_MAX_WIDTH }, { boxShadow: TOAST_SHADOW }, cardStyle]}
           // Info: deep sky blue edged in sky. Error: dark red edged in red.
           className={`overflow-hidden rounded-[14px] border ${error ? 'border-danger bg-danger-subtle' : 'border-toast-info-border bg-toast-info'}`}>
           <View className="flex-row items-center gap-3 px-[11px] py-[10px]">

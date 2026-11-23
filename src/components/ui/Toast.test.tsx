@@ -8,7 +8,7 @@ import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
-import { ARRIVAL_SETTLE_MS, Toast, TOAST_EXIT_MS, TOAST_MAX_WIDTH, TOAST_SWIPE_DISTANCE, TOAST_SWIPE_VELOCITY } from './Toast';
+import { ARRIVAL_SETTLE_MS, Toast, TOAST_EXIT_MS, TOAST_MAX_WIDTH, TOAST_MIN_WIDTH, TOAST_SWIPE_DISTANCE, TOAST_SWIPE_VELOCITY } from './Toast';
 
 const LONG = 60_000;
 
@@ -161,10 +161,18 @@ describe('Toast', () => {
     expect(screen.getByText('Could not save.').props.className).toContain('text-on-danger-subtle');
   });
 
-  it('is as wide as the screen allows, up to TOAST_MAX_WIDTH', async () => {
+  it('is as wide as the screen in portrait', async () => {
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Saved.', 'info'));
     expect(StyleSheet.flatten(card().props.style)).toMatchObject({ width: '100%', maxWidth: TOAST_MAX_WIDTH });
+  });
+
+  it('in landscape fits its text, between TOAST_MIN_WIDTH and TOAST_MAX_WIDTH (then wraps)', async () => {
+    await renderWithProviders(<Toast top={100} landscape />);
+    await act(async () => useToast.getState().show('Saved.', 'info'));
+    const style = StyleSheet.flatten(card().props.style);
+    expect(style).toMatchObject({ minWidth: TOAST_MIN_WIDTH, maxWidth: TOAST_MAX_WIDTH });
+    expect(style.width).toBeUndefined();
   });
 
   it('shows a quieter second line under the message when there is one', async () => {
