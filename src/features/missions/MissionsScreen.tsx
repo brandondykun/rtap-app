@@ -187,7 +187,7 @@ export function MissionsScreen() {
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={
             missions === null ? null : (
-              <Reveal shown={query === null}>
+              <Reveal testID="missions-sort-reveal" shown={query === null}>
                 <MissionsSortRow sort={sort} onSort={setSort} />
               </Reveal>
             )

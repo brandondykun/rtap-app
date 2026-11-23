@@ -104,3 +104,18 @@ it('keeps the height it was open at, ignoring the sizes it is squeezed to while 
   await flip(true);
   expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 64 });
 });
+
+// Measured out of the layout (opening) and in it (at rest), a phone can round the same content to sizes a pixel apart.
+// Opening to the out-of-layout size would leave a last pixel's nudge when it comes to rest; it opens to the size it had
+// at rest instead.
+it('opens to the height it had at rest, not one measured out of the layout on the way', async () => {
+  await renderWithProviders(<Harness initial />);
+  const layout = (height: number) =>
+    fireEvent(screen.getByTestId('reveal-content', { includeHiddenElements: true }), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 300, height } } });
+  await layout(65);
+  jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number) => to) as typeof Reanimated.withTiming);
+  await flip(false);
+  await flip(true);
+  await layout(64.67);
+  expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 65 });
+});
