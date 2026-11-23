@@ -47,7 +47,7 @@ const AVATAR = {
   portrait: { box: 'h-[60px] w-[60px] rounded-2xl', text: 'text-[24px]', icon: 28, dot: 'h-[18px] w-[18px] border-[3px] -bottom-1 -right-1' },
   landscape: { box: 'h-[52px] w-[52px] rounded-2xl', text: 'text-[20px]', icon: 24, dot: 'h-[18px] w-[18px] border-[3px] -bottom-1 -right-1' },
   rail: { box: 'h-[44px] w-[44px] rounded-xl', text: 'text-[16px]', icon: 20, dot: 'h-[14px] w-[14px] border-[3px] -bottom-1 -right-1' },
-  chip: { box: 'h-[30px] w-[30px] rounded-full', text: 'text-[11px]', icon: 16, dot: 'h-[11px] w-[11px] border-2 -bottom-0.5 -right-0.5' },
+  chip: { box: 'h-[26px] w-[26px] rounded-full', text: 'text-[10px]', icon: 14, dot: 'h-[10px] w-[10px] border-2 -bottom-0.5 -right-0.5' },
 } as const;
 
 /** Initials (or a person icon) with the email status dot in the corner: green confirmed, amber not yet. */

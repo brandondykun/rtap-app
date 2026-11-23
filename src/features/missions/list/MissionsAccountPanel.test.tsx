@@ -86,8 +86,8 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
     const chip = screen.getByRole('button', { name: 'WHITE RABBIT. Show account' });
     expect(chip.props.accessibilityState).toMatchObject({ expanded: false });
-    // The avatar (30 pt) sits concentric with the pill's rounded end: (40 - 2 border - 30) / 2 = 4 pt above, below and left.
-    expect(chip.props.className).toMatch(/(^|\s)h-\[40px\](\s|$)/);
+    // The avatar (26 pt) sits concentric with the pill's rounded end: (36 - 2 border - 26) / 2 = 4 pt above, below and left.
+    expect(chip.props.className).toMatch(/(^|\s)h-\[36px\](\s|$)/);
     expect(chip.props.className).toMatch(/(^|\s)pl-\[4px\](\s|$)/);
     await fireEvent.press(chip);
     expect(useSettings.getState().accountCollapsed).toBe(false);
