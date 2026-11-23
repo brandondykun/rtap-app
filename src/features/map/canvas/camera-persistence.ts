@@ -70,7 +70,10 @@ export function useCameraPersistence(ctx: CommandContext, missionId: string, get
     () =>
       createCameraSaver(
         (camera) => {
-          void saveMissionCamera(ctx, missionId, camera);
+          // A failed save (the file closing after an account switch, say) keeps the last saved camera; never shown.
+          void saveMissionCamera(ctx, missionId, camera).then((result) => {
+            if (!result.ok && result.error === 'write_failed') console.warn('[camera] save failed', result.message);
+          });
         },
         CAMERA_SAVE_DEBOUNCE_MS,
         getFallback,

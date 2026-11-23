@@ -56,15 +56,32 @@ async function switchNow(file: string): Promise<void> {
     throw error;
   }
   open = { file, ...next };
-  listeners.forEach((listener) => listener());
-  // Only now: anything still running on the old file has had the swap to see the new one.
-  await old.close().catch((error: unknown) => console.error('[db] close failed', error));
+  // One listener failing can't undo a swap that has happened, or keep the others from hearing of it.
+  listeners.forEach((listener) => {
+    try {
+      listener();
+    } catch (error) {
+      console.error('[db] change listener failed', error);
+    }
+  });
+  closeLater(old);
+}
+
+/**
+ * Closes a file the app has switched away from, a macrotask later: React re-renders onto the new file first, so the
+ * cleanups of screens still holding the old one (a mission map's camera save and snapshot) run while it is open.
+ * Writes that still reach it after that fail on their own and are caught where they're made.
+ */
+function closeLater(old: Open): void {
+  setTimeout(() => {
+    old.close().catch((error: unknown) => console.error('[db] close failed', error));
+  }, 0);
 }
 
 /**
  * Opens `file` and makes it the app's database: the new file must answer a first query before the swap, listeners
- * hear of it, then the old file closes. Does nothing when `file` is already open; rejects, keeping the old file, when
- * it can't be opened. A call made while another runs waits for it.
+ * hear of it, and the old file closes a moment later (resolving doesn't wait for that). Does nothing when `file` is
+ * already open; rejects, keeping the old file, when it can't be opened. A call made while another runs waits for it.
  */
 export function switchAppDatabase(file: string): Promise<void> {
   const run = queue.then(() => switchNow(file));

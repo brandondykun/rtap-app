@@ -42,6 +42,8 @@ function load(): { appDatabase: AppDatabaseModule; commandContext: CommandContex
 }
 
 const opened = (file: string) => mockOpened.filter((o) => o.file === file);
+/** Lets a macrotask run: the old file closes in one, after React has had the swap to re-render. */
+const nextMacrotask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   mockLog.length = 0;
@@ -88,9 +90,31 @@ it('switching opens the new file, swaps, notifies, then closes the old one', asy
 
   await appDatabase.switchAppDatabase('rtap-u2.db');
 
-  expect(mockLog).toEqual(['open rtap-u2.db', 'ready rtap-u2.db', 'listener sees rtap-u2.db', 'close rtap.db']);
+  // The switch is done once swapped; the old file is still open for cleanups that run as screens re-render.
+  expect(mockLog).toEqual(['open rtap-u2.db', 'ready rtap-u2.db', 'listener sees rtap-u2.db']);
   expect(appDatabase.getAppDatabase()).toBe(opened('rtap-u2.db')[0].db);
   expect(listener).toHaveBeenCalledTimes(1);
+
+  await nextMacrotask();
+  expect(mockLog).toEqual(['open rtap-u2.db', 'ready rtap-u2.db', 'listener sees rtap-u2.db', 'close rtap.db']);
+});
+
+it('a listener that throws is logged: the switch still completes and the old file still closes', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  const after = jest.fn();
+  appDatabase.onAppDatabaseChange(() => {
+    throw new Error('listener broke');
+  });
+  appDatabase.onAppDatabaseChange(after);
+
+  await expect(appDatabase.switchAppDatabase('rtap-u2.db')).resolves.toBeUndefined();
+
+  expect(after).toHaveBeenCalledTimes(1);
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+  expect(console.error).toHaveBeenCalledWith('[db] change listener failed', expect.any(Error));
+  await nextMacrotask();
+  expect(opened('rtap.db')[0].close).toHaveBeenCalledTimes(1);
 });
 
 it('a file that will not open leaves the old one open and rejects', async () => {
@@ -137,17 +161,18 @@ it('two switches run one after the other', async () => {
   // A double tap: the second waits, then finds its file already open.
   const third = appDatabase.switchAppDatabase('rtap-u3.db');
   await Promise.all([first, second, third]);
+  await nextMacrotask();
 
-  expect(mockLog).toEqual([
+  // Each swap finishes before the next opens; the old files close once React has had each swap.
+  expect(mockLog.filter((e) => !e.startsWith('close'))).toEqual([
     'open rtap-u2.db',
     'ready rtap-u2.db',
     'swap to rtap-u2.db',
-    'close rtap.db',
     'open rtap-u3.db',
     'ready rtap-u3.db',
     'swap to rtap-u3.db',
-    'close rtap-u2.db',
   ]);
+  expect(mockLog.filter((e) => e.startsWith('close'))).toEqual(['close rtap.db', 'close rtap-u2.db']);
   expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u3.db');
 });
 
@@ -170,9 +195,10 @@ it('an error closing the old file is logged, not thrown', async () => {
   opened('rtap.db')[0].close.mockRejectedValueOnce(new Error('busy'));
 
   await appDatabase.switchAppDatabase('rtap-u2.db');
+  await nextMacrotask();
 
   expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
-  expect(console.error).toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith('[db] close failed', expect.any(Error));
 });
 
 it('a listener can unsubscribe', async () => {
