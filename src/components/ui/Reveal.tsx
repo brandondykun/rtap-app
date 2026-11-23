@@ -106,12 +106,7 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
           if (!shown || next <= 0) return;
           // At rest, in the layout: its true height. Opening, out of the layout: only until it has one, since a phone can
           // round the same content a pixel differently out of the layout, which would show as a nudge when it comes to rest.
-          if (settled) {
-            if (__DEV__ && height !== null && Math.abs(next - height) > 0.01) {
-              console.log(`[Reveal ${testID ?? ''}] at rest ${next}, opened to ${height}`);
-            }
-            setHeight(next);
-          } else if (height === null) setHeight(next);
+          if (settled || height === null) setHeight(next);
         }}>
         {children}
       </Animated.View>
