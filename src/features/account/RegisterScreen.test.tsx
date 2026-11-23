@@ -5,6 +5,7 @@ import type { components } from '@/lib/api/schema';
 import { NO_CONNECTION } from '@/lib/api/errors';
 import { loadTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -14,8 +15,15 @@ import { PRIVACY_URL, TERMS_URL } from './links';
 import { RegisterScreen } from './RegisterScreen';
 import { clearRestorePassword, restorePassword } from './restore-handoff';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn(), dismissAll: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, get router() { return mockRouter; } }));
+const mockDb = { open: 'rtap.db' };
+jest.mock('@/lib/db/app-database', () => ({
+  getOpenDatabaseFile: () => mockDb.open,
+  switchAppDatabase: async (file: string) => {
+    mockDb.open = file;
+  },
+}));
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
@@ -62,6 +70,8 @@ beforeEach(() => {
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   useAccount.setState(DEFAULT_ACCOUNT);
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
+  mockDb.open = 'rtap.db';
   useProfile.setState(DEFAULT_PROFILE);
   for (const fn of Object.values(mockRouter)) fn.mockClear();
   clearRestorePassword();
@@ -172,6 +182,21 @@ describe('RegisterScreen', () => {
     await fireEvent.press(create());
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/confirm', params: { from: 'menu', screens: '2' } }));
     expect(await registerCalls()[0].json()).toMatchObject({ email: 'viper1@ridgeline.team', preferred_callsign: '' });
+  });
+
+  it('a new account on a phone with another one opens its own missions and tells Confirm email it switched', async () => {
+    const other = { ...USER, id: '0b9e2a77-1c4d-4f5e-8a6b-7c8d9e0f1a2b', email: 'ghost@ridgeline.team', preferred_callsign: 'GHOST' };
+    usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(other).userId);
+    serve(() => json(201, AUTH));
+    await renderWithProviders(<RegisterScreen from="menu" />);
+    await fillIn();
+    await fireEvent.press(create());
+    await waitFor(() =>
+      expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/confirm', params: { from: 'menu', screens: '2', switched: '1' } }),
+    );
+    expect(mockDb.open).toBe(`rtap-${USER.id}.db`);
+    expect(usePhoneAccounts.getState().openUserId).toBe(USER.id);
+    expect(useAccount.getState().user).toEqual(USER);
   });
 
   it('an email that already has an account says so under Email and keeps what was typed', async () => {

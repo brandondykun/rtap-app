@@ -1,6 +1,7 @@
 import { NO_CONNECTION } from '@/lib/api/errors';
 
-import { request } from './request';
+import { AccountFileError, ACCOUNT_FILE_FAILED } from './phone-switch';
+import { finish, NOT_SAVED, request } from './request';
 
 const answer = (status: number, body?: unknown) => ({
   data: (status >= 400 ? undefined : body) as never,
@@ -29,5 +30,24 @@ describe('request', () => {
     });
     expect(result).toEqual({ failure: { kind: 'offline' } });
     expect(NO_CONNECTION).toBeTruthy();
+  });
+});
+
+describe('finish', () => {
+  it('shows the account file message for an AccountFileError', async () => {
+    const showError = jest.fn();
+    await finish(async () => {
+      throw new AccountFileError(new Error("can't open"));
+    }, showError);
+    expect(showError).toHaveBeenCalledWith(ACCOUNT_FILE_FAILED);
+    expect(ACCOUNT_FILE_FAILED).toBe("Couldn't open this account's missions on this phone. Try again.");
+  });
+
+  it('shows the not-saved message for anything else', async () => {
+    const showError = jest.fn();
+    await finish(async () => {
+      throw new Error('secure storage');
+    }, showError);
+    expect(showError).toHaveBeenCalledWith(NOT_SAVED);
   });
 });

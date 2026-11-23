@@ -7,6 +7,7 @@ import { mgrsFieldsFor } from '@/components/menu/mgrs-fields';
 import { placeLine, placePoint, placePolygon } from '@/features/map-items/commands';
 import { hiddenFilter } from '@/features/map-items/selectors';
 import { createMission } from '@/features/missions/commands';
+import * as openMissionModule from '@/features/missions/open-mission';
 import { getMissionCamera } from '@/features/missions/repository';
 import { elevationAt } from '@/features/map/terrain/elevation';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -22,10 +23,12 @@ import { INITIAL_QUICK_PLOT, useQuickPlot } from '@/stores/quick-plot';
 import { INITIAL_MENU, topMenu, useMenu } from '@/stores/menu';
 import { INITIAL_PLACING, usePlacing } from '@/stores/placing';
 import { INITIAL_PRESENCE, usePresence } from '@/stores/presence';
+import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
 import { mapboxMock } from '@/test-utils/mapbox-mock';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
+import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { MapScreen } from './MapScreen';
 
@@ -35,14 +38,17 @@ let mockToken: string | null = 'pk.test';
 jest.mock('@/config/env', () => ({ getMapboxToken: () => mockToken }));
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
+const mockFocus = { focused: true };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
+  useIsFocused: () => mockFocus.focused,
   useNavigation: () => ({ addListener: () => () => {}, dispatch: jest.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocus.focused = true;
   mockToken = 'pk.test';
   useMenu.setState(INITIAL_MENU);
   useDraft.setState(INITIAL_DRAFT);
@@ -187,6 +193,33 @@ describe('MapScreen', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
     expect(mockRouter.back).not.toHaveBeenCalled();
     mockRouter.canGoBack.mockReturnValue(true);
+  });
+
+  it("a missing mission doesn't navigate while the screen isn't focused", async () => {
+    // A switch under the account screens: the mission isn't in the new file, and the screens over the map must stay.
+    mockFocus.focused = false;
+    const opening = jest.spyOn(openMissionModule, 'openMission');
+    const view = await renderWithProviders(<MapScreen missionId="in-the-other-file" />);
+    await waitFor(() => expect(opening).toHaveBeenCalled());
+    // The mission has been looked up and found missing.
+    await act(async () => {
+      await expect(opening.mock.results[0].value).resolves.toEqual({ status: 'missing' });
+    });
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('map-view')).toBeNull();
+
+    // Back in focus with the mission still missing, it returns to the list.
+    mockFocus.focused = true;
+    await view.rerender(
+      <CommandContextProvider value={view.ctx}>
+        <ThemeProvider theme="dark">
+          <MapScreen missionId="in-the-other-file" />
+        </ThemeProvider>
+      </CommandContextProvider>,
+    );
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    opening.mockRestore();
   });
 
   it('shows a setup error without a Mapbox token and goes back from it', async () => {

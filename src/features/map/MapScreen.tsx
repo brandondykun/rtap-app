@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -31,9 +31,12 @@ export function MapScreen({ missionId }: { missionId: string }) {
     else router.replace('/');
   }, [router]);
 
+  // Only while on top: an account switch under the account screens leaves this mission missing from the new file,
+  // and the sign-in flow takes the app to the list itself. Popping here would close the account screens instead.
+  const focused = useIsFocused();
   useEffect(() => {
-    if (opened?.status === 'missing') leave();
-  }, [opened, leave]);
+    if (focused && opened?.status === 'missing') leave();
+  }, [focused, opened, leave]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;

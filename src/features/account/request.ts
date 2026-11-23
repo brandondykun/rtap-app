@@ -1,5 +1,7 @@
 import { toFailure, type ApiFailure } from '@/lib/api/errors';
 
+import { AccountFileError, ACCOUNT_FILE_FAILED } from './phone-switch';
+
 /** The app's wording for `invalid_credentials`. */
 export const WRONG_CREDENTIALS = 'Wrong email or password.';
 
@@ -21,11 +23,14 @@ export async function request<T>(send: () => Promise<Answer<T>>): Promise<{ data
 /** The session couldn't be kept on this phone (secure storage failed): nothing to do with the connection. */
 export const NOT_SAVED = "Couldn't keep the sign-in on this phone. Try again.";
 
-/** Runs `afterSignIn`; if it fails (secure storage), says so instead of leaving the button doing nothing. */
+/**
+ * Runs `afterSignIn`; if it fails, says so instead of leaving the button doing nothing: the account's missions file
+ * wouldn't open, or (anything else) the session couldn't be kept in secure storage.
+ */
 export async function finish(after: () => Promise<void>, showError: (message: string) => void): Promise<void> {
   try {
     await after();
-  } catch {
-    showError(NOT_SAVED);
+  } catch (error) {
+    showError(error instanceof AccountFileError ? ACCOUNT_FILE_FAILED : NOT_SAVED);
   }
 }

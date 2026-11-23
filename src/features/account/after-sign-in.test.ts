@@ -2,14 +2,22 @@ import { waitFor } from '@testing-library/react-native';
 
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 
 import { afterSignIn } from './after-sign-in';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn(), dismissAll: jest.fn() };
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
+  },
+}));
+const mockDb = { open: 'rtap.db' };
+jest.mock('@/lib/db/app-database', () => ({
+  getOpenDatabaseFile: () => mockDb.open,
+  switchAppDatabase: async (file: string) => {
+    mockDb.open = file;
   },
 }));
 
@@ -39,6 +47,8 @@ beforeEach(() => {
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   useAccount.setState(DEFAULT_ACCOUNT);
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
+  mockDb.open = 'rtap.db';
   useProfile.setState({ ...DEFAULT_PROFILE, callsign: 'VIPER 1', callsignPrompted: true });
   for (const fn of Object.values(mockRouter)) fn.mockClear();
 });
@@ -58,5 +68,19 @@ describe('afterSignIn', () => {
     await afterSignIn({ ...RES, user: { ...RES.user, preferred_callsign: 'GHOST 3' } }, 'welcome');
     expect(useProfile.getState().callsign).toBe('GHOST 3');
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  });
+
+  it('from the menu, a switch ends on the missions list', async () => {
+    // Another account's missions are open: this sign-in switches to a file of its own.
+    const other = { ...RES.user, id: '0b9e2a77-1c4d-4f5e-8a6b-7c8d9e0f1a2b', email: 'ghost@ridgeline.team' };
+    usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(other).userId);
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+
+    await afterSignIn(RES, 'menu', 2);
+
+    expect(mockDb.open).toBe(`rtap-${RES.user.id}.db`);
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
+    expect(useAccount.getState().user?.id).toBe(RES.user.id);
   });
 });

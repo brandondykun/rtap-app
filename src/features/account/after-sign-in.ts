@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 
 import type { components } from '@/lib/api/schema';
-import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 
 import { reconcileCallsign } from './callsign-sync';
+import { keepSignIn } from './phone-switch';
 
 type AuthResponse = components['schemas']['AuthResponse'];
 
@@ -15,13 +15,14 @@ export type SignInFrom = 'welcome' | 'menu';
 export const signInFrom = (raw: unknown): SignInFrom => (raw === 'welcome' ? 'welcome' : 'menu');
 
 /**
- * Finishes any sign-in (sign in, restore, register, reset): keeps the session, brings the callsign into step, and
- * leaves the account screens. From the welcome it goes on to the missions with nothing to go back to; from the menu
- * it returns to the map with the menu closed. `screens` is how many account screens are open (Sign in alone is 1,
- * Restore over it 2). Signing in never starts sync.
+ * Finishes any sign-in (sign in, restore, register, reset): opens the account's missions and keeps the session,
+ * brings the callsign into step, and leaves the account screens. From the welcome it goes on to the missions with
+ * nothing to go back to; from the menu it returns to where it was with the menu closed, or to the missions list when
+ * another account's missions were open (the mission under the account screens isn't in this account's file).
+ * `screens` is how many account screens are open (Sign in alone is 1, Restore over it 2). Signing in never starts sync.
  */
 export async function afterSignIn(res: AuthResponse, from: SignInFrom, screens = 1): Promise<void> {
-  await useAccount.getState().signedIn(res);
+  const { switched } = await keepSignIn(res);
   // Only the phone side is waited for: sending the callsign to the account goes on in the background.
   await reconcileCallsign(res.user);
   if (from === 'welcome') {
@@ -30,6 +31,7 @@ export async function afterSignIn(res: AuthResponse, from: SignInFrom, screens =
     router.replace('/');
   } else {
     useMenu.getState().closeMenu();
-    router.dismiss(screens);
+    if (switched) router.dismissAll();
+    else router.dismiss(screens);
   }
 }

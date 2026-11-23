@@ -122,3 +122,11 @@ jest.mock('expo-secure-store', () => {
     deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
   };
 });
+
+// PowerSync's native module can't load under Jest. Tests get their database from `makeTestContext`; the sign-in flow
+// only asks which file is open, which never opens one. A test that switches files mocks `@/lib/db/app-database`.
+jest.mock('@/lib/db/powersync-db', () => ({
+  createPowerSyncAppDb: () => {
+    throw new Error('PowerSync is not available in tests: use makeTestContext, or mock @/lib/db/app-database');
+  },
+}));

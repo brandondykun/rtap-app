@@ -6,12 +6,13 @@ import { NO_CONNECTION } from '@/lib/api/errors';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { reconcileCallsign } from './callsign-sync';
 import { ConfirmEmailScreen } from './ConfirmEmailScreen';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn(), dismissAll: jest.fn() };
 const mockFocus = { focused: true };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -51,6 +52,7 @@ beforeEach(async () => {
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER });
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   await saveTokens(tokens(1));
   useMenu.getState().closeMenu();
   for (const fn of Object.values(mockRouter)) fn.mockClear();
@@ -250,6 +252,28 @@ describe('ConfirmEmailScreen', () => {
     expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
     expect(mockRouter.push).toHaveBeenCalledWith('/account');
     expect(useAccount.getState().user).toEqual(USER);
+  });
+
+  it('after a switch, leaving from the menu ends on the list', async () => {
+    // Create account switched to this account's own file: the mission map under the account screens is gone.
+    useMenu.getState().openMenu('app.root', {});
+    await renderWithProviders(<ConfirmEmailScreen from="menu" screens={2} switched />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith('/account');
+    expect(mockRouter.dismissAll.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder[0]);
+    expect(useMenu.getState().stack).toEqual([]);
+  });
+
+  it('after a switch, a good code from the menu also ends on the list', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, CONFIRMED));
+    await renderWithProviders(<ConfirmEmailScreen from="menu" screens={2} switched />);
+    await fireEvent.changeText(code(), '482913');
+    await fireEvent.press(verify());
+    await waitFor(() => expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1));
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith('/account');
   });
 
   it('Android\'s back button leaves the same way the arrow does', async () => {

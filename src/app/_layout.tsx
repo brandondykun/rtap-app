@@ -16,7 +16,7 @@ import { setInitialDatabaseFile } from '@/lib/db/app-database';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
-import { fileOnLaunch, usePhoneAccounts } from '@/stores/phone-accounts';
+import { adoptSignedIn, fileOnLaunch, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
@@ -92,9 +92,11 @@ function RootLayout() {
   }, [ready]);
 
   // Both stores hydrate synchronously from kv-store, so they're ready here. A landing screen already seen means an
-  // install from before accounts, which gets the accounts note once.
+  // install from before accounts, which gets the accounts note once. Someone signed in on an install from before the
+  // phone's list of accounts owns the file that is open (rtap.db).
   useEffect(() => {
     const account = useAccount.getState();
+    adoptSignedIn(account.user);
     account.initAccountsNote(useProfile.getState().landingSeen);
     void account.forgetOrphanTokens();
   }, []);

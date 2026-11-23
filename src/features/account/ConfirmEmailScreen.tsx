@@ -9,6 +9,7 @@ import { useMenu } from '@/stores/menu';
 
 import type { SignInFrom } from './after-sign-in';
 import { reconcileCallsign } from './callsign-sync';
+import { keepSignIn } from './phone-switch';
 import { finish, request } from './request';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
@@ -25,6 +26,8 @@ type Props = {
   from: SignInFrom;
   /** How many account screens are open, this one included: 2 after Create account (Sign in under it), 1 from Account. */
   screens?: number;
+  /** Create account opened this account's own missions file: the mission map that was under the menu is gone. */
+  switched?: boolean;
 };
 
 /**
@@ -33,7 +36,7 @@ type Props = {
  * confirmation). Leaving, by back or by success, keeps the person signed in: from the welcome on to the missions, from
  * the menu on to Account, which prompts an unconfirmed account to finish.
  */
-export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
+export function ConfirmEmailScreen({ from, screens = 1, switched = false }: Props) {
   const router = useRouter();
   const landscape = useAuthLandscape();
   const user = useAccount((s) => s.user);
@@ -56,18 +59,23 @@ export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
     return () => clearInterval(id);
   }, [waiting]);
 
-  /** Leaves the account screens, signed in. From the welcome: the missions. From the menu: closed, on to Account. */
-  const leave = () => {
+  /**
+   * Leaves the account screens, signed in. From the welcome: the missions. From the menu: closed, on to Account; after
+   * a switch, Account opens over the missions list (the map that was under the menu belongs to the other account).
+   */
+  const leaveAfter = (afterSwitch: boolean) => {
     if (from === 'welcome') {
       if (screens > 1) router.dismiss(screens - 1);
       router.replace('/');
       return;
     }
     useMenu.getState().closeMenu();
-    router.dismiss(screens);
+    if (afterSwitch) router.dismissAll();
+    else router.dismiss(screens);
     // Opened from Create account, Account is not under it yet.
     if (screens > 1) router.push('/account');
   };
+  const leave = () => leaveAfter(switched);
 
   // Android's back button leaves the same way the arrow does (the edge swipe is off for this screen).
   const leaveRef = useRef(leave);
@@ -97,10 +105,10 @@ export function ConfirmEmailScreen({ from, screens = 1 }: Props) {
     const result = await request(() => api.POST('/api/v1/auth/confirm-email/', { body: { code } }));
     if ('data' in result) {
       await finish(async () => {
-        // The new tokens carry the confirmation: they replace the old ones.
-        await useAccount.getState().signedIn(result.data);
+        // The new tokens carry the confirmation: they replace the old ones. Same account, so normally no switch.
+        const kept = await keepSignIn(result.data);
         await reconcileCallsign(result.data.user);
-        leave();
+        leaveAfter(switched || kept.switched);
       }, setFormError);
     } else if (result.failure.kind === 'api' && result.failure.code === 'invalid_code') {
       setCode('');

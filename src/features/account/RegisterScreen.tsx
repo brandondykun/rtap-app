@@ -5,7 +5,6 @@ import { Linking, Pressable, Text, View, type TextInput } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { api } from '@/lib/api/client';
 import { failureMessage, type ApiFailure } from '@/lib/api/errors';
-import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -13,6 +12,7 @@ import type { SignInFrom } from './after-sign-in';
 import { deviceLabel } from './device-label';
 import { PRIVACY_URL, TERMS_URL } from './links';
 import { passwordStrength } from './password/strength';
+import { keepSignIn } from './phone-switch';
 import { finish, request } from './request';
 import { deletionDue } from './SignInScreen';
 import { AuthButton } from './ui/AuthButton';
@@ -97,9 +97,10 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
     const result = await request(() => api.POST('/api/v1/auth/register/', { body }));
     if ('data' in result) {
       // Signed in, unconfirmed. Create account takes Sign in's place under Confirm email: two account screens open.
+      // A new account on a phone that has another opens its own (empty) missions; Confirm email then ends on the list.
       await finish(async () => {
-        await useAccount.getState().signedIn(result.data);
-        router.replace({ pathname: '/account/confirm', params: { from, screens: '2' } });
+        const { switched } = await keepSignIn(result.data);
+        router.replace({ pathname: '/account/confirm', params: { from, screens: '2', ...(switched ? { switched: '1' } : null) } });
       }, setFormError);
       setBusy(false);
       return;
