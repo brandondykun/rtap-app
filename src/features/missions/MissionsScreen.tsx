@@ -66,13 +66,14 @@ export function MissionsScreen() {
   );
 
   // After an account switch: say once whose missions are showing, then forget the note.
+  // Depends on the note, so one set while the list is showing is seen at once; on a blurred list it waits for focus.
+  const switchNote = usePhoneAccounts((s) => s.switchNote);
   useFocusEffect(
     useCallback(() => {
-      const note = usePhoneAccounts.getState().switchNote;
-      if (!note) return;
+      if (!switchNote) return;
       usePhoneAccounts.getState().setSwitchNote(null);
-      useToast.getState().show(`Showing ${note.shown}'s missions. ${note.kept}'s are kept on this phone.`, 'info');
-    }, []),
+      useToast.getState().show(`Showing ${switchNote.shown}'s missions. ${switchNote.kept}'s are kept on this phone.`, 'info');
+    }, [switchNote]),
   );
 
   const openCreate = () => router.push('/missions/new');

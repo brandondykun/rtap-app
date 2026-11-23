@@ -1,12 +1,12 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 
 import { placePoint } from '@/features/map-items/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
-import { useToast } from '@/stores/toast';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createMission, markMissionOpened } from './commands';
@@ -56,6 +56,16 @@ describe('MissionsScreen switch note', () => {
         message: "Showing WHITE RABBIT's missions. GHOST's are kept on this phone.",
         kind: 'info',
       }),
+    );
+    expect(usePhoneAccounts.getState().switchNote).toBeNull();
+  });
+
+  it('shows a note set while the list is already showing', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    expect(await screen.findByText('No missions yet')).toBeTruthy();
+    await act(async () => usePhoneAccounts.getState().setSwitchNote({ shown: 'WHITE RABBIT', kept: 'GHOST' }));
+    await waitFor(() =>
+      expect(useToast.getState().toast?.message).toBe("Showing WHITE RABBIT's missions. GHOST's are kept on this phone."),
     );
     expect(usePhoneAccounts.getState().switchNote).toBeNull();
   });
