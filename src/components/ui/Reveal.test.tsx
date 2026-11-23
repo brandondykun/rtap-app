@@ -5,7 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithProviders } from '@/test-utils/render';
 
-import { Reveal } from './Reveal';
+import { Reveal, revealFrame } from './Reveal';
 
 const at = (shown: boolean) => (
   <Reveal testID="reveal" shown={shown}>
@@ -53,4 +53,16 @@ it('while closing, stays on screen but out of reach of touch and screen readers'
   const box = screen.getByTestId('reveal', { includeHiddenElements: true });
   expect(box.props.pointerEvents).toBe('none');
   expect(box.props.accessibilityElementsHidden).toBe(true);
+});
+
+// The content rides on the bottom edge of the opening box, so its bottom (a field's outline) shows the whole way and its
+// top comes into view last, as if it slides out from under what is above.
+it('keeps the content flush with the bottom of the opening box, all the way', () => {
+  for (const p of [0, 0.1, 0.5, 0.9, 1]) {
+    const f = revealFrame(p, 64);
+    expect(f.height).toBeCloseTo(64 * p);
+    expect(f.translateY + 64).toBeCloseTo(f.height);
+  }
+  expect(revealFrame(1, 64)).toMatchObject({ opacity: 1, translateY: 0 });
+  expect(revealFrame(0, 64).opacity).toBe(0);
 });

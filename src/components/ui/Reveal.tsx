@@ -6,13 +6,21 @@ import { scheduleOnRN } from 'react-native-worklets';
 /** As long as the account section's fold, on the same curve, so the missions screen moves as one. */
 export const REVEAL_MS = 300;
 const REVEAL_EASING = Easing.bezier(0.32, 0.72, 0, 1);
-/** How far it lifts as it closes (and drops as it opens). */
-const LIFT = 8;
 const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const;
 
 /**
- * Opens and closes a section in place: its height grows or shrinks while it fades and drops or lifts a little, so what
- * is under it slides rather than jumps. Closed, nothing is there; while closing it is out of reach of touch and screen
+ * One frame, `p` 0 (closed) to 1 (open), for content `height` tall: the box is that share of the height, and the content
+ * rides on its bottom edge, so its bottom (a field's outline) shows the whole way and it seems to slide out from under
+ * what is above. It fades in as it comes.
+ */
+export function revealFrame(p: number, height: number): { height: number; opacity: number; translateY: number } {
+  'worklet';
+  return { height: height * p, opacity: p, translateY: height * (p - 1) };
+}
+
+/**
+ * Opens and closes a section in place: its height grows or shrinks while it slides out from under what is above it (or
+ * back under) and fades, so what is under it slides rather than jumps. Closed, nothing is there; while closing it is out of reach of touch and screen
  * readers. Open and at rest it is at its natural height, so it can change size on its own. Instant with Reduce Motion.
  */
 export function Reveal({ shown, testID, children }: { shown: boolean; testID?: string; children: ReactNode }) {
@@ -38,8 +46,8 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
 
   const style = useAnimatedStyle(() => {
     if (settled) return { height: 'auto', opacity: 1, transform: [{ translateY: 0 }] };
-    const p = progress.get();
-    return { height: (height ?? 0) * p, opacity: p, transform: [{ translateY: -LIFT * (1 - p) }] };
+    const f = revealFrame(progress.get(), height ?? 0);
+    return { height: f.height, opacity: f.opacity, transform: [{ translateY: f.translateY }] };
   }, [settled, height]);
 
   if (!present) return null;
