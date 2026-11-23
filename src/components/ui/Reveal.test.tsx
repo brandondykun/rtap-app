@@ -62,6 +62,9 @@ it('opens the room before fading the content in, and fades it out before closing
   expect(open.fade.delay).toBeGreaterThanOrEqual(open.room.delay + open.room.duration);
   const close = revealSteps(false);
   expect(close.room.delay).toBeGreaterThanOrEqual(close.fade.delay + close.fade.duration);
+  // One section opening as another closes (search opening as the account section folds): their rooms move at the same
+  // time, so the total height holds steady instead of growing and then shrinking back.
+  expect(open.room).toEqual(close.room);
   // The fade is quick next to the room.
   expect(open.fade.duration).toBeLessThan(open.room.duration);
 });

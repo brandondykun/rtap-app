@@ -12,12 +12,14 @@ export const REVEAL_FADE_MS = 150;
 
 type Step = { delay: number; duration: number };
 /**
- * When the room (the height) and the fade run. Opening: the room opens, then the content fades in whole. Closing: the
- * content fades out, then the room closes. So the content is never shown cut off part way.
+ * When the room (the height) and the fade run. Closing: the content fades out, then the room closes. Opening: the room
+ * opens, then the content fades in whole. So the content is never shown cut off part way. Opening waits out the length
+ * of a closing fade first, so that when one section opens as another closes (search opening as the account section
+ * folds), both rooms move together and the screen's height holds steady rather than growing and shrinking back.
  */
 export function revealSteps(shown: boolean): { room: Step; fade: Step } {
   return shown
-    ? { room: { delay: 0, duration: REVEAL_MS }, fade: { delay: REVEAL_MS, duration: REVEAL_FADE_MS } }
+    ? { room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS }, fade: { delay: REVEAL_FADE_MS + REVEAL_MS, duration: REVEAL_FADE_MS } }
     : { fade: { delay: 0, duration: REVEAL_FADE_MS }, room: { delay: REVEAL_FADE_MS, duration: REVEAL_MS } };
 }
 
