@@ -25,9 +25,10 @@ const PIXEL_RATIO = PixelRatio.get();
 /**
  * The room's height at `p` (0 closed, 1 open) for content `height` tall, in whole screen pixels. The phone snaps every
  * edge to a pixel; left to it, a height just short of the end (23.64 of 23.67) can land a pixel short on one frame and
- * back on the next, a last nudge of what is under it. Rounded here it only ever steps toward its end.
+ * back on the next, a last nudge of what is under it. Rounded here it only ever steps toward its end. `ratio` is passed in
+ * (PIXEL_RATIO), never a default: a worklet carries over the outside values its body names, and a default's aren't.
  */
-export function roomHeight(p: number, height: number, ratio: number = PIXEL_RATIO): number {
+export function roomHeight(p: number, height: number, ratio: number): number {
   'worklet';
   return Math.round(height * p * ratio) / ratio;
 }
@@ -79,7 +80,7 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
 
   const style = useAnimatedStyle(() => {
     if (settled) return { height: 'auto' };
-    return { height: roomHeight(progress.get(), height ?? 0) };
+    return { height: roomHeight(progress.get(), height ?? 0, PIXEL_RATIO) };
   }, [settled, height]);
   const contentStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
