@@ -5,7 +5,7 @@ import * as Reanimated from 'react-native-reanimated';
 
 import { renderWithProviders } from '@/test-utils/render';
 
-import { Reveal, revealSteps } from './Reveal';
+import { Reveal, revealSteps, roomHeight } from './Reveal';
 
 const at = (shown: boolean) => (
   <Reveal testID="reveal" shown={shown}>
@@ -118,4 +118,19 @@ it('opens to the height it had at rest, not one measured out of the layout on th
   await flip(true);
   await layout(64.67);
   expect(StyleSheet.flatten(screen.getByTestId('reveal').props.style)).toMatchObject({ height: 65 });
+});
+
+// The phone snaps edges to whole pixels: a height like 23.64 (99.9% of 23.67) could land a pixel short on one frame and
+// back on the next. In whole pixels, and never shrinking as it opens, it can't dip on its way in.
+it('grows its room in whole pixels, never going back, and ends exactly at the height', () => {
+  const ratio = 3;
+  let last = 0;
+  for (let i = 0; i <= 1000; i++) {
+    const h = roomHeight(i / 1000, 23.666671752929688, ratio);
+    expect(Math.abs(h * ratio - Math.round(h * ratio))).toBeLessThan(1e-9);
+    expect(h).toBeGreaterThanOrEqual(last);
+    last = h;
+  }
+  expect(roomHeight(1, 23.666671752929688, ratio)).toBeCloseTo(71 / 3, 9);
+  expect(roomHeight(0, 23.666671752929688, ratio)).toBe(0);
 });

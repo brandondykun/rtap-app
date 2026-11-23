@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { PixelRatio } from 'react-native';
 import Animated, { Easing, ReduceMotion, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
@@ -17,6 +18,19 @@ export const REVEAL_FADE_MS = 150;
 const REVEAL_SETTLING_MS = Math.round(REVEAL_MS * 0.6);
 
 type Step = { delay: number; duration: number };
+
+/** The screen's pixels per point. */
+const PIXEL_RATIO = PixelRatio.get();
+
+/**
+ * The room's height at `p` (0 closed, 1 open) for content `height` tall, in whole screen pixels. The phone snaps every
+ * edge to a pixel; left to it, a height just short of the end (23.64 of 23.67) can land a pixel short on one frame and
+ * back on the next, a last nudge of what is under it. Rounded here it only ever steps toward its end.
+ */
+export function roomHeight(p: number, height: number, ratio: number = PIXEL_RATIO): number {
+  'worklet';
+  return Math.round(height * p * ratio) / ratio;
+}
 /**
  * When the room (the height) and the fade run. Closing: the content fades out, then the room closes. Opening: the room
  * opens, and the content fades in whole as it settles. So the content is never shown cut off part way. Opening waits out the length
@@ -65,7 +79,7 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
 
   const style = useAnimatedStyle(() => {
     if (settled) return { height: 'auto' };
-    return { height: (height ?? 0) * progress.get() };
+    return { height: roomHeight(progress.get(), height ?? 0) };
   }, [settled, height]);
   const contentStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
 
