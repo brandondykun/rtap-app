@@ -121,6 +121,19 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
+  it('signed out: opens back to its full height after folding, even if it was measured while shut', async () => {
+    await renderWithProviders(<MissionsAccountPanel />);
+    const layout = (height: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width: 358, height } } });
+    const content = () => screen.getByTestId('account-details-content', { includeHiddenElements: true });
+    const foldHeight = () => [screen.getByTestId('account-details', { includeHiddenElements: true }).props.style].flat(Infinity).reduce((h, s) => s?.height ?? h, undefined);
+    await fireEvent(content(), 'layout', layout(150));
+    await fireEvent.press(screen.getByRole('button', { name: 'Not signed in. Hide sign in' }));
+    // A phone can lay the content out again at the shut size while it folds.
+    await fireEvent(content(), 'layout', layout(0));
+    await fireEvent.press(screen.getByRole('button', { name: 'Not signed in. Show sign in' }));
+    expect(foldHeight()).toBe(150);
+  });
+
   it('starts folded when it was left folded', async () => {
     useSettings.setState({ accountCollapsed: true });
     await renderWithProviders(<MissionsAccountPanel />);

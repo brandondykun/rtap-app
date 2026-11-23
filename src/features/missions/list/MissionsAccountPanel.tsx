@@ -12,6 +12,7 @@ import { fadeFolded, fadeOpen, useAccountFolded, useCollapseProgress, useToggleA
 import { AccountButton, Avatar, Brand, displayName, NotSignedInLabel, Profile, SignInButtons, SignInNudge, SignInPrompt, useAccountRoutes, type User } from './account-parts';
 
 const PROMPT_BODY = 'Get a callsign and share missions with your team.';
+const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const;
 
 /**
  * Portrait: the top of the missions. RTAP and Account › (signed in) or the NOT SIGNED IN pill (signed out), then who is
@@ -102,8 +103,18 @@ function Fold({ folded, progress, children }: { folded: boolean; progress: Share
       pointerEvents={folded ? 'none' : 'auto'}
       accessibilityElementsHidden={folded}
       importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}>
-      {/* Measured at its own height (the box above it is what shrinks). */}
-      <View className="px-4" onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      {/*
+        Measured at its own height. Once measured it sits out of the layout, so the shrinking box can't squeeze it, and a
+        zero (laid out while shut) never replaces the height it opens back to.
+      */}
+      <View
+        testID="account-details-content"
+        className="px-4"
+        style={height === null ? undefined : OUT_OF_FLOW}
+        onLayout={(e) => {
+          const next = e.nativeEvent.layout.height;
+          if (next > 0) setHeight(next);
+        }}>
         {children}
         <Divider />
       </View>
