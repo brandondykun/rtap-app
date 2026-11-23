@@ -88,12 +88,16 @@ function Divider() {
  */
 function Fold({ folded, progress, children }: { folded: boolean; progress: SharedValue<number>; children: ReactNode }) {
   const [height, setHeight] = useState<number | null>(null);
+  // Mounted folded (left folded, or folded in landscape and turned back): the box starts shut, so the content is measured
+  // out of the layout from the first frame. Laid out inside a shut box, a phone can measure it as nothing and it would
+  // open to nothing.
+  const [startedFolded] = useState(folded);
   const style = useAnimatedStyle(() => {
     const p = progress.get();
-    // Not measured yet: stay shut if it starts folded, so it doesn't flash open on the first frame.
-    if (height === null) return p > 0.5 ? { height: 0, opacity: 0 } : {};
+    // Not measured yet: shut if it started folded, otherwise left to its natural height so it doesn't jump on mount.
+    if (height === null) return startedFolded ? { height: 0, opacity: 0 } : {};
     return { height: height * (1 - p), opacity: fadeOpen(p), transform: [{ translateY: -8 * p }] };
-  }, [height]);
+  }, [height, startedFolded]);
   return (
     <Animated.View
       testID="account-details"
@@ -104,13 +108,13 @@ function Fold({ folded, progress, children }: { folded: boolean; progress: Share
       accessibilityElementsHidden={folded}
       importantForAccessibility={folded ? 'no-hide-descendants' : 'auto'}>
       {/*
-        Measured at its own height. Once measured it sits out of the layout, so the shrinking box can't squeeze it, and a
-        zero (laid out while shut) never replaces the height it opens back to.
+        Measured at its own height. Once measured (or from the start, when mounted folded) it sits out of the layout, so
+        the shrinking box can't squeeze it, and a zero never replaces the height it opens back to.
       */}
       <View
         testID="account-details-content"
         className="px-4"
-        style={height === null ? undefined : OUT_OF_FLOW}
+        style={height === null && !startedFolded ? undefined : OUT_OF_FLOW}
         onLayout={(e) => {
           const next = e.nativeEvent.layout.height;
           if (next > 0) setHeight(next);

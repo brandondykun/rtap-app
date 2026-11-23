@@ -136,6 +136,23 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(foldHeight()).toBe(150);
   });
 
+  // Folded in landscape, then turned back to portrait: the panel mounts already folded, inside a box shut to zero.
+  it.each([
+    ['signed in', USER, 'WHITE RABBIT. Show account'],
+    ['signed out', null, 'Not signed in. Show sign in'],
+  ])('%s: mounted folded, it still opens to its full height', async (_, user, show) => {
+    useAccount.setState({ user });
+    useSettings.setState({ accountCollapsed: true });
+    await renderWithProviders(<MissionsAccountPanel />);
+    const content = screen.getByTestId('account-details-content', { includeHiddenElements: true });
+    // Measured out of the layout from the start, so the shut box can't squeeze it to nothing.
+    expect([content.props.style].flat(Infinity)).toContainEqual(expect.objectContaining({ position: 'absolute' }));
+    await fireEvent(content, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 358, height: 150 } } });
+    await fireEvent.press(screen.getByRole('button', { name: show }));
+    const fold = screen.getByTestId('account-details');
+    expect([fold.props.style].flat(Infinity).reduce((h, s) => s?.height ?? h, undefined)).toBe(150);
+  });
+
   it('starts folded when it was left folded', async () => {
     useSettings.setState({ accountCollapsed: true });
     await renderWithProviders(<MissionsAccountPanel />);
