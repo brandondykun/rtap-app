@@ -82,7 +82,10 @@ export function Reveal({ shown, testID, children }: { shown: boolean; testID?: s
     if (settled) return { height: 'auto' };
     return { height: roomHeight(progress.get(), height ?? 0, PIXEL_RATIO) };
   }, [settled, height]);
-  const contentStyle = useAnimatedStyle(() => ({ opacity: fade.get() }));
+  // At rest it is plainly visible, and depends on `settled` so that this is what its view's props hold too. Without
+  // that, the props keep the opacity it was built with (0, when built to open), and a screen redrawn from its props
+  // (left for a mission and come back to) would show it invisible, its room still there.
+  const contentStyle = useAnimatedStyle(() => (settled ? { opacity: 1 } : { opacity: fade.get() }), [settled]);
 
   if (!present) return null;
   return (
