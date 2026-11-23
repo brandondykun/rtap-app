@@ -107,7 +107,7 @@ export function ConfirmEmailScreen({ from, screens = 1, switched = false }: Prop
       await finish(async () => {
         // The new tokens carry the confirmation: they replace the old ones. Same account, so normally no switch.
         const kept = await keepSignIn(result.data);
-        await reconcileCallsign(result.data.user);
+        await reconcileCallsign(result.data.user, { quiet: switched || kept.switched });
         leaveAfter(switched || kept.switched);
       }, setFormError);
     } else if (result.failure.kind === 'api' && result.failure.code === 'invalid_code') {

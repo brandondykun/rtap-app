@@ -11,9 +11,6 @@ import { usePhoneAccounts } from './phone-accounts';
 type User = components['schemas']['User'];
 type AuthResponse = components['schemas']['AuthResponse'];
 
-/** A callsign edit not yet on the account, and the account it was made on: it is only ever sent to that one. */
-export type PendingCallsign = { userId: string; value: string };
-
 /**
  * The account on this phone. The tokens are never here: they live in secure storage only (`@/lib/api/tokens`). No
  * account change (sign out, session ended, deleted, offline) touches local missions, items or settings.
@@ -22,11 +19,11 @@ type AccountValues = {
   /** The signed-in user, null when signed out. */
   user: User | null;
   /**
-   * A callsign edit made while signed in that the account hasn't taken yet (offline, or the PATCH still out), sent on
-   * the next success or foreground. It survives a sign-out for the same account's return; another account's sign-in
-   * drops it.
+   * Callsign edits the accounts haven't taken yet, by account id (offline, signed out, or the PATCH still out). Each is
+   * only ever sent to its own account: on the next success or foreground while it is signed in, or at its next sign-in.
+   * Another account signing in leaves them all. An empty value clears that account's callsign.
    */
-  pendingCallsign: PendingCallsign | null;
+  pendingCallsigns: Record<string, string>;
   /** The one-time "accounts are here" note: `show` for an install that predates accounts, `done` once answered. */
   accountsNote: 'unset' | 'show' | 'done';
   /** The server ended the session; the note shows until dismissed or the next sign-in. */
@@ -42,7 +39,8 @@ type AccountActions = {
   /** The server ended the session: clear the tokens and user, and tell the user if they were signed in. */
   sessionEnded: () => void;
   dismissSessionEnded: () => void;
-  setPendingCallsign: (pending: PendingCallsign | null) => void;
+  /** Records an account's unsent callsign edit; null removes it. */
+  setPendingCallsign: (userId: string, value: string | null) => void;
   /** Decides the accounts note once: shown to an existing install (landing seen), not to a new one. */
   initAccountsNote: (landingSeen: boolean) => void;
   answerAccountsNote: () => void;
@@ -52,7 +50,7 @@ type AccountActions = {
 
 export type AccountState = AccountValues & AccountActions;
 
-export const DEFAULT_ACCOUNT: AccountValues = { user: null, pendingCallsign: null, accountsNote: 'unset', sessionEndedNotice: false };
+export const DEFAULT_ACCOUNT: AccountValues = { user: null, pendingCallsigns: {}, accountsNote: 'unset', sessionEndedNotice: false };
 
 export const isSignedIn = (state: Pick<AccountValues, 'user'>) => state.user !== null;
 
@@ -64,7 +62,17 @@ const syncStorage: StateStorage = {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-const isPending = (v: unknown): v is PendingCallsign => isRecord(v) && typeof v.userId === 'string' && typeof v.value === 'string';
+/**
+ * The stored pending edits, dropping any entry that isn't a string. An install from before this kept one edit as
+ * `pendingCallsign: { userId, value }`: it becomes that account's.
+ */
+function pendingOf(p: Record<string, unknown>, current: Record<string, string>): Record<string, string> {
+  const old = p.pendingCallsign;
+  const migrated = isRecord(old) && typeof old.userId === 'string' && typeof old.value === 'string' ? { [old.userId]: old.value } : {};
+  if (!isRecord(p.pendingCallsigns)) return 'pendingCallsign' in p ? migrated : current;
+  const kept = Object.entries(p.pendingCallsigns).filter((e): e is [string, string] => typeof e[1] === 'string');
+  return { ...migrated, ...Object.fromEntries(kept) };
+}
 
 function isUser(v: unknown): v is User {
   return (
@@ -85,7 +93,7 @@ function mergePersisted(persisted: unknown, current: AccountState): AccountState
   return {
     ...current,
     user: p.user === null || isUser(p.user) ? (p.user as User | null) : current.user,
-    pendingCallsign: p.pendingCallsign === null || isPending(p.pendingCallsign) ? p.pendingCallsign : current.pendingCallsign,
+    pendingCallsigns: pendingOf(p, current.pendingCallsigns),
     accountsNote: note === 'unset' || note === 'show' || note === 'done' ? note : current.accountsNote,
     sessionEndedNotice: typeof p.sessionEndedNotice === 'boolean' ? p.sessionEndedNotice : current.sessionEndedNotice,
   };
@@ -100,15 +108,14 @@ export const useAccount = create<AccountState>()(
       ...DEFAULT_ACCOUNT,
       signedIn: async (res) => {
         await saveTokens(res.tokens);
-        // An edit made on another account is never sent to this one.
-        const pending = get().pendingCallsign;
-        set({ user: res.user, sessionEndedNotice: false, ...(pending && pending.userId !== res.user.id ? { pendingCallsign: null } : null) });
+        set({ user: res.user, sessionEndedNotice: false });
       },
       setUser: (user) => {
         set({ user });
         // Refresh the name on the phone's list, only for an account already in it: adding happens at sign-in.
         const phone = usePhoneAccounts.getState();
-        if (phone.accounts.some((a) => a.userId === user.id)) phone.remember(user);
+        // An unsent edit is the account's latest callsign: the server's older one doesn't replace it on the list.
+        if (phone.accounts.some((a) => a.userId === user.id)) phone.remember(user, { callsign: get().pendingCallsigns[user.id] });
       },
       signOut: async () => {
         // Forget the session on the phone first, so a hanging network or a killed app can't undo the sign-out.
@@ -123,7 +130,10 @@ export const useAccount = create<AccountState>()(
         set({ user: null, sessionEndedNotice: get().user !== null || get().sessionEndedNotice });
       },
       dismissSessionEnded: () => set({ sessionEndedNotice: false }),
-      setPendingCallsign: (pendingCallsign) => set({ pendingCallsign }),
+      setPendingCallsign: (userId, value) => {
+        const { [userId]: _, ...others } = get().pendingCallsigns;
+        set({ pendingCallsigns: value === null ? others : { ...others, [userId]: value } });
+      },
       initAccountsNote: (landingSeen) => {
         if (get().accountsNote === 'unset') set({ accountsNote: landingSeen ? 'show' : 'done' });
       },
@@ -137,7 +147,7 @@ export const useAccount = create<AccountState>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ user, pendingCallsign, accountsNote, sessionEndedNotice }) => ({ user, pendingCallsign, accountsNote, sessionEndedNotice }),
+      partialize: ({ user, pendingCallsigns, accountsNote, sessionEndedNotice }) => ({ user, pendingCallsigns, accountsNote, sessionEndedNotice }),
     },
   ),
 );

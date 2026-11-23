@@ -116,7 +116,7 @@ describe('ConfirmEmailScreen', () => {
     expect(await req.json()).toEqual({ code: '481234' });
     expect(useAccount.getState().user?.email_confirmed).toBe(true);
     expect((await loadTokens())?.access).toBe('access-2');
-    expect(reconcileCallsign).toHaveBeenCalledWith(CONFIRMED.user);
+    expect(reconcileCallsign).toHaveBeenCalledWith(CONFIRMED.user, { quiet: false });
     expect(mockRouter.dismiss).toHaveBeenCalledWith(1);
   });
 

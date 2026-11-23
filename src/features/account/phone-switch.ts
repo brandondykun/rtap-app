@@ -1,6 +1,7 @@
 import { logout } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { getOpenDatabaseFile, switchAppDatabase } from '@/lib/db/app-database';
+import { normalizeCallsign } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useDraft } from '@/stores/draft';
 import { useGpsAverage } from '@/stores/gps-average';
@@ -8,8 +9,9 @@ import { useInteraction } from '@/stores/interaction';
 import { useManualEntry } from '@/stores/manual-entry';
 import { useMeasure } from '@/stores/measure';
 import { useMenu } from '@/stores/menu';
-import { accountName, openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
+import { accountName, openAccount, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { usePlacing } from '@/stores/placing';
+import { useProfile } from '@/stores/profile';
 import { useQuickPlot } from '@/stores/quick-plot';
 
 type AuthResponse = components['schemas']['AuthResponse'];
@@ -37,6 +39,45 @@ export function clearMissionState(): void {
   useMenu.getState().closeMenu();
 }
 
+/** A callsign as the phone holds it: normalized, null for none (one the phone can't hold is compared as it is). */
+const asOnPhone = (raw: string): string | null => (raw.trim() === '' ? null : (normalizeCallsign(raw) ?? raw));
+
+/**
+ * The phone's callsign becomes the incoming account's, or none when it has none. The first-launch callsign card stays
+ * answered. A callsign the phone can't hold clears it rather than leave the outgoing account's showing.
+ */
+function showCallsignOf(account: PhoneAccount): void {
+  const profile = useProfile.getState();
+  if (profile.callsign === asOnPhone(account.callsign)) return;
+  if (!profile.setCallsign(account.callsign)) profile.setCallsign('');
+}
+
+let stopFollowing: (() => void) | null = null;
+
+/**
+ * Keeps the open account's entry on the phone's list in step with the phone's callsign: whenever it changes (an edit,
+ * the account's own callsign arriving, a switch), and once now. Starting again while it runs does nothing more; the
+ * returned function stops it. Called once at launch, after the stores have loaded.
+ */
+export function startCallsignFollowsAccount(): () => void {
+  if (stopFollowing) return stopFollowing;
+  const follow = (callsign: string | null) => {
+    const phone = usePhoneAccounts.getState();
+    const open = openAccount(phone);
+    if (open && asOnPhone(open.callsign) !== callsign) phone.setAccountCallsign(open.userId, callsign ?? '');
+  };
+  const unsubscribe = useProfile.subscribe((state, prev) => {
+    if (state.callsign !== prev.callsign) follow(state.callsign);
+  });
+  follow(useProfile.getState().callsign);
+  const stop = () => {
+    unsubscribe();
+    if (stopFollowing === stop) stopFollowing = null;
+  };
+  stopFollowing = stop;
+  return stop;
+}
+
 // Opens run one after the other (a double tap in the picker, the picker during a sign-in), so each compares against
 // the file the one before it left open.
 let queue: Promise<unknown> = Promise.resolve();
@@ -56,8 +97,12 @@ async function openNow(userId: string): Promise<{ switched: boolean }> {
   }
   clearMissionState();
   const previous = openAccount(usePhoneAccounts.getState());
+  // Open first, then the callsign: the open entry follows the phone's, so it is the incoming one that takes it.
   phone.setOpen(userId);
-  if (previous && previous.userId !== userId) phone.setSwitchNote({ shown: accountName(next), kept: accountName(previous) });
+  if (previous && previous.userId !== userId) {
+    showCallsignOf(next);
+    phone.setSwitchNote({ shown: accountName(next), kept: accountName(previous) });
+  }
   return { switched: true };
 }
 
@@ -70,9 +115,9 @@ function enqueue<T>(job: () => Promise<T>): Promise<T> {
 
 /**
  * Opens the missions file of an account on the phone's list. Already open: just marks it the open account. Otherwise
- * switches to its file, clears the map's in-memory state and leaves a note naming both accounts. A file that won't
- * open throws `AccountFileError` and changes nothing. An open that waited behind a sign-in as another account (a
- * picker tap made while signed out) does nothing: the signed-in account's missions stay open.
+ * switches to its file, clears the map's in-memory state, shows its callsign and leaves a note naming both accounts.
+ * A file that won't open throws `AccountFileError` and changes nothing. An open that waited behind a sign-in as another
+ * account (a picker tap made while signed out) does nothing: the signed-in account's missions stay open.
  */
 export function openAccountOnPhone(userId: string): Promise<{ switched: boolean }> {
   return enqueue(async () => {
@@ -89,7 +134,8 @@ export function openAccountOnPhone(userId: string): Promise<{ switched: boolean 
  * to end the new session and the error is rethrown, still signed out.
  */
 export function keepSignIn(res: AuthResponse): Promise<{ switched: boolean }> {
-  usePhoneAccounts.getState().remember(res.user);
+  // An unsent edit made on this account (signed out) is its latest callsign, newer than the server's.
+  usePhoneAccounts.getState().remember(res.user, { callsign: useAccount.getState().pendingCallsigns[res.user.id] });
   return enqueue(async () => {
     let result: { switched: boolean };
     try {

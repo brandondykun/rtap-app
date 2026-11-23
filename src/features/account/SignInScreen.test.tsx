@@ -116,7 +116,7 @@ describe('SignInScreen', () => {
     expect(await req.json()).toEqual({ email: 'viper1@ridgeline.team', password: 'correct horse', device_label: deviceLabel() });
     expect(useAccount.getState().user).toEqual(USER);
     expect((await loadTokens())?.access).toBe('access-1');
-    expect(reconcileCallsign).toHaveBeenCalledWith(USER);
+    expect(reconcileCallsign).toHaveBeenCalledWith(USER, { quiet: false });
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 
@@ -202,7 +202,7 @@ describe('SignInScreen', () => {
     await renderWithProviders(<SignInScreen from="welcome" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Continue without an account' }));
     expect(mockRouter.replace).toHaveBeenCalledWith('/');
-    expect(useAccount.getState()).toMatchObject({ user: null, pendingCallsign: null });
+    expect(useAccount.getState()).toMatchObject({ user: null, pendingCallsigns: {} });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

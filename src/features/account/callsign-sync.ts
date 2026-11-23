@@ -3,6 +3,7 @@ import { api } from '@/lib/api/client';
 import { normalizeCallsign } from '@/lib/identity/callsign';
 import type { components } from '@/lib/api/schema';
 import { useAccount } from '@/stores/account';
+import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
 
 import { request } from './request';
@@ -16,13 +17,9 @@ let flushing = false;
 let flushed = 0;
 export const callsignFlushCount = (): number => flushed;
 
-/** The pending edit, if it was made on this account; one made on another account is dropped, never sent. */
+/** This account's unsent edit, if it has one. Other accounts' edits wait for their own sign-ins. */
 function pendingFor(userId: string): string | null {
-  const { pendingCallsign, setPendingCallsign } = useAccount.getState();
-  if (pendingCallsign === null) return null;
-  if (pendingCallsign.userId === userId) return pendingCallsign.value;
-  setPendingCallsign(null);
-  return null;
+  return useAccount.getState().pendingCallsigns[userId] ?? null;
 }
 
 /**
@@ -53,8 +50,8 @@ export async function flushPendingCallsign(): Promise<void> {
         now.setUser(result.data);
       }
       if ('data' in result || rejected) {
-        if (now.pendingCallsign?.value === sent) {
-          now.setPendingCallsign(null);
+        if (pendingFor(user.id) === sent) {
+          now.setPendingCallsign(user.id, null);
           return;
         }
         continue; // a newer edit arrived while this one was out
@@ -69,11 +66,12 @@ export async function flushPendingCallsign(): Promise<void> {
 /**
  * Brings the phone's callsign and the account's into step after a sign-in, restore, reset, confirm or `me/` refresh.
  * A pending phone edit made on this account wins (it is the latest deliberate choice) and is sent; else the account's
- * callsign, if any, becomes the phone's (with a toast when that changed a callsign the person had); else the phone's
- * fills an empty account. Never touches anything but the callsign. The phone side is done when it returns; sending to
- * the account is only started, never waited for, so a slow network can't hold up a sign-in.
+ * callsign, if any, becomes the phone's (with a toast when that changed a callsign the person had, unless `quiet`:
+ * after a sign-in that switched accounts the switch note already says whose name is showing); else the phone's fills
+ * an empty account. Never touches anything but the callsign. The phone side is done when it returns; sending to the
+ * account is only started, never waited for, so a slow network can't hold up a sign-in.
  */
-export async function reconcileCallsign(user: User): Promise<void> {
+export async function reconcileCallsign(user: User, opts: { quiet?: boolean } = {}): Promise<void> {
   const account = useAccount.getState();
   if (pendingFor(user.id) !== null) {
     void flushPendingCallsign();
@@ -88,24 +86,26 @@ export async function reconcileCallsign(user: User): Promise<void> {
     // The first-launch card is skipped by setCallsign marking the callsign as answered. First launch: no toast either.
     const firstLaunch = profile.callsign === null && !profile.callsignPrompted;
     if (!profile.setCallsign(theirs)) return;
-    if (!firstLaunch) notifyInfo(`Callsign set to ${useProfile.getState().callsign} from your account`);
+    if (!firstLaunch && !opts.quiet) notifyInfo(`Callsign set to ${useProfile.getState().callsign} from your account`);
     return;
   }
   if (profile.callsign !== null) {
-    account.setPendingCallsign({ userId: user.id, value: profile.callsign });
+    account.setPendingCallsign(user.id, profile.callsign);
     void flushPendingCallsign();
   }
 }
 
 /**
  * Saves a callsign the person typed: the phone at once (normalized, empty clears it, false and nothing changed when
- * invalid). Signed in, it also goes to the account: sent now, or kept pending when offline.
+ * invalid). It is the open account's: signed in, it goes to the account (sent now, or kept pending when offline);
+ * signed out, it waits as that account's edit for its next sign-in. With no account on the phone it is the phone's only.
  */
 export function saveCallsign(raw: string): boolean {
   if (!useProfile.getState().setCallsign(raw)) return false;
   const account = useAccount.getState();
-  if (account.user) {
-    account.setPendingCallsign({ userId: account.user.id, value: useProfile.getState().callsign ?? '' });
+  const owner = account.user?.id ?? openAccount(usePhoneAccounts.getState())?.userId;
+  if (owner) {
+    account.setPendingCallsign(owner, useProfile.getState().callsign ?? '');
     void flushPendingCallsign();
   }
   return true;

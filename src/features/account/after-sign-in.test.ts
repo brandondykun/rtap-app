@@ -4,6 +4,7 @@ import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { useToast } from '@/stores/toast';
 
 import { afterSignIn } from './after-sign-in';
 
@@ -82,5 +83,16 @@ describe('afterSignIn', () => {
     expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
     expect(useAccount.getState().user?.id).toBe(RES.user.id);
+  });
+
+  it("a switch shows the incoming account's callsign with no toast", async () => {
+    useToast.setState({ toast: null });
+    const other = { ...RES.user, id: '0b9e2a77-1c4d-4f5e-8a6b-7c8d9e0f1a2b', email: 'ghost@ridgeline.team', preferred_callsign: 'VIPER 1' };
+    usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(other).userId);
+
+    await afterSignIn({ ...RES, user: { ...RES.user, preferred_callsign: 'GHOST 3' } }, 'menu');
+
+    expect(useProfile.getState().callsign).toBe('GHOST 3');
+    expect(useToast.getState().toast).toBeNull();
   });
 });

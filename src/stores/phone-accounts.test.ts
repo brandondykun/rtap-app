@@ -53,6 +53,25 @@ describe('phone accounts store', () => {
     expect(accountName({ ...a, callsign: '' })).toBe('v@example.com');
   });
 
+  it("sets one account's callsign, leaving the others", () => {
+    usePhoneAccounts.getState().remember(A);
+    usePhoneAccounts.getState().remember(B);
+    usePhoneAccounts.getState().setAccountCallsign('bbbb', 'EAGLE 2');
+    expect(usePhoneAccounts.getState().accounts.map((a) => a.callsign)).toEqual(['CALL aaaa', 'EAGLE 2']);
+    usePhoneAccounts.getState().setAccountCallsign('bbbb', '');
+    expect(usePhoneAccounts.getState().accounts.map((a) => a.callsign)).toEqual(['CALL aaaa', '']);
+    usePhoneAccounts.getState().setAccountCallsign('nobody', 'X');
+    expect(usePhoneAccounts.getState().accounts).toHaveLength(2);
+  });
+
+  it("remembering with a callsign (an unsent edit) uses it in place of the user's", () => {
+    usePhoneAccounts.getState().remember(A);
+    const again = usePhoneAccounts.getState().remember(userOf('aaaa', { email: 'new@example.com' }), { callsign: 'EAGLE 2' });
+    expect(again).toMatchObject({ callsign: 'EAGLE 2', email: 'new@example.com', file: 'rtap.db' });
+    expect(usePhoneAccounts.getState().remember(B, { callsign: '' }).callsign).toBe('');
+    expect(usePhoneAccounts.getState().remember(B, { callsign: undefined }).callsign).toBe('CALL bbbb');
+  });
+
   it("remembers a user without a callsign with an empty callsign", () => {
     expect(usePhoneAccounts.getState().remember(userOf('cccc', { preferred_callsign: undefined })).callsign).toBe('');
   });

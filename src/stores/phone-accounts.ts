@@ -21,8 +21,13 @@ type PhoneAccountsValues = {
 };
 
 type PhoneAccountsActions = {
-  /** Adds the account with a new file, or refreshes the name fields of an existing entry, keeping its file. */
-  remember: (user: User) => PhoneAccount;
+  /**
+   * Adds the account with a new file, or refreshes the name fields of an existing entry, keeping its file. `callsign`
+   * (the account's unsent edit, newer than the user's) is used in place of the user's when given.
+   */
+  remember: (user: User, opts?: { callsign?: string }) => PhoneAccount;
+  /** Sets the callsign of an account on the list (empty: none); the open account's follows the phone's. */
+  setAccountCallsign: (userId: string, callsign: string) => void;
   setOpen: (userId: string) => void;
   setSwitchNote: (note: PhoneAccountsValues['switchNote']) => void;
 };
@@ -71,18 +76,23 @@ export const usePhoneAccounts = create<PhoneAccountsState>()(
   persist(
     (set, get) => ({
       ...DEFAULT_PHONE_ACCOUNTS,
-      remember: (user) => {
+      remember: (user, opts) => {
         const { accounts } = get();
         const existing = accounts.find((a) => a.userId === user.id);
         const entry: PhoneAccount = {
           userId: user.id,
           publicId: user.public_id,
-          callsign: user.preferred_callsign ?? '',
+          callsign: opts?.callsign ?? user.preferred_callsign ?? '',
           email: user.email,
           file: existing?.file ?? (accounts.some((a) => a.file === FIRST_FILE) ? `rtap-${user.id}.db` : FIRST_FILE),
         };
         set({ accounts: existing ? accounts.map((a) => (a.userId === user.id ? entry : a)) : [...accounts, entry] });
         return entry;
+      },
+      setAccountCallsign: (userId, callsign) => {
+        const { accounts } = get();
+        if (!accounts.some((a) => a.userId === userId && a.callsign !== callsign)) return;
+        set({ accounts: accounts.map((a) => (a.userId === userId ? { ...a, callsign } : a)) });
       },
       setOpen: (openUserId) => set({ openUserId }),
       setSwitchNote: (switchNote) => set({ switchNote }),

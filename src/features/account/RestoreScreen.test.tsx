@@ -105,7 +105,7 @@ describe('RestoreScreen', () => {
     expect(req.url).toBe('http://api.test/api/v1/auth/restore/');
     expect(await req.json()).toEqual({ email: 'viper1@ridgeline.team', password: 'correct horse', device_label: deviceLabel() });
     expect(useAccount.getState().user).toEqual(USER);
-    expect(reconcileCallsign).toHaveBeenCalledWith(USER);
+    expect(reconcileCallsign).toHaveBeenCalledWith(USER, { quiet: false });
     // Sign in sits under Restore: both go.
     expect(mockRouter.dismiss).toHaveBeenCalledWith(1);
     expect(restorePassword()).toBeNull();

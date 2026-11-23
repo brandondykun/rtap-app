@@ -9,6 +9,7 @@ import { Platform, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
+import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { isLandscape } from '@/features/map/layout';
 import { useAppCommandContext } from '@/lib/db/app-command-context';
@@ -93,10 +94,12 @@ function RootLayout() {
 
   // Both stores hydrate synchronously from kv-store, so they're ready here. A landing screen already seen means an
   // install from before accounts, which gets the accounts note once. Someone signed in on an install from before the
-  // phone's list of accounts owns the file that is open (rtap.db).
+  // phone's list of accounts owns the file that is open (rtap.db). From then on the open account's callsign on that
+  // list follows the phone's.
   useEffect(() => {
     const account = useAccount.getState();
     adoptSignedIn(account.user);
+    startCallsignFollowsAccount();
     account.initAccountsNote(useProfile.getState().landingSeen);
     void account.forgetOrphanTokens();
   }, []);

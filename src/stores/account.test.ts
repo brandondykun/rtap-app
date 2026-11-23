@@ -38,7 +38,7 @@ beforeEach(() => {
 
 describe('account store', () => {
   it('starts signed out with the accounts note not yet decided', () => {
-    expect(useAccount.getState()).toMatchObject({ user: null, pendingCallsign: null, accountsNote: 'unset', sessionEndedNotice: false });
+    expect(useAccount.getState()).toMatchObject({ user: null, pendingCallsigns: {}, accountsNote: 'unset', sessionEndedNotice: false });
     expect(isSignedIn(useAccount.getState())).toBe(false);
   });
 
@@ -51,7 +51,7 @@ describe('account store', () => {
 
   it('never persists the tokens', async () => {
     await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
-    useAccount.getState().setPendingCallsign({ userId: USER.id, value: 'VIPER 6' });
+    useAccount.getState().setPendingCallsign(USER.id, 'VIPER 6');
     const raw = storedRaw();
     expect(raw).not.toContain('access');
     expect(raw).not.toContain('refresh');
@@ -148,10 +148,10 @@ describe('account store', () => {
 
   it('updates the user and the pending callsign', () => {
     useAccount.getState().setUser(USER);
-    useAccount.getState().setPendingCallsign({ userId: USER.id, value: 'VIPER 6' });
-    expect(stored()).toMatchObject({ user: USER, pendingCallsign: { userId: USER.id, value: 'VIPER 6' } });
-    useAccount.getState().setPendingCallsign(null);
-    expect(useAccount.getState().pendingCallsign).toBeNull();
+    useAccount.getState().setPendingCallsign(USER.id, 'VIPER 6');
+    expect(stored()).toMatchObject({ user: USER, pendingCallsigns: { [USER.id]: 'VIPER 6' } });
+    useAccount.getState().setPendingCallsign(USER.id, null);
+    expect(useAccount.getState().pendingCallsigns).toEqual({});
   });
 
   it('shows the accounts note to an existing install and not to a new one, deciding once', () => {
@@ -186,28 +186,44 @@ describe('account store', () => {
     expect(await loadTokens()).toEqual(TOKENS);
   });
 
-  it('keeps a pending callsign through a sign-in to the same account and drops it for another', async () => {
-    useAccount.setState({ pendingCallsign: { userId: USER.id, value: 'VIPER 6' } });
+  it("keeps each account's pending callsign; another account's sign-in leaves it", async () => {
+    const OTHER_ID = '0b7e2c11-58a4-4f0e-a3d2-9c1e7f6b5a40';
+    useAccount.getState().setPendingCallsign(USER.id, 'VIPER 6');
+    useAccount.getState().setPendingCallsign(OTHER_ID, 'GHOST 3');
     await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
-    expect(useAccount.getState().pendingCallsign).toEqual({ userId: USER.id, value: 'VIPER 6' });
-    await useAccount.getState().signedIn({ user: { ...USER, id: '0b7e2c11-58a4-4f0e-a3d2-9c1e7f6b5a40' }, tokens: TOKENS });
-    expect(useAccount.getState().pendingCallsign).toBeNull();
+    expect(useAccount.getState().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6', [OTHER_ID]: 'GHOST 3' });
+    await useAccount.getState().signedIn({ user: { ...USER, id: OTHER_ID }, tokens: TOKENS });
+    expect(useAccount.getState().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6', [OTHER_ID]: 'GHOST 3' });
+    useAccount.getState().setPendingCallsign(OTHER_ID, null);
+    expect(useAccount.getState().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6' });
+    expect(stored().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6' });
   });
 
-  it('reads back a stored pending callsign and refuses one with no account', async () => {
+  it('reads back stored pending callsigns, dropping invalid entries', async () => {
+    Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsigns: { [USER.id]: 'VIPER 6', other: 4 } }, version: 1 }));
+    await useAccount.persist.rehydrate();
+    expect(useAccount.getState().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6' });
+  });
+
+  it('migrates the old single pending callsign', async () => {
     Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsign: { userId: USER.id, value: 'VIPER 6' } }, version: 1 }));
     await useAccount.persist.rehydrate();
-    expect(useAccount.getState().pendingCallsign).toEqual({ userId: USER.id, value: 'VIPER 6' });
+    expect(useAccount.getState().pendingCallsigns).toEqual({ [USER.id]: 'VIPER 6' });
+    expect(useAccount.getState()).not.toHaveProperty('pendingCallsign');
+    // An old value with no account, or none at all, migrates to nothing pending.
     useAccount.setState(DEFAULT_ACCOUNT);
     Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsign: 'VIPER 6' }, version: 1 }));
     await useAccount.persist.rehydrate();
-    expect(useAccount.getState().pendingCallsign).toBeNull();
+    expect(useAccount.getState().pendingCallsigns).toEqual({});
+    Storage.setItemSync('account', JSON.stringify({ state: { user: USER, pendingCallsign: null }, version: 1 }));
+    await useAccount.persist.rehydrate();
+    expect(useAccount.getState().pendingCallsigns).toEqual({});
   });
 
   it('ignores invalid persisted values', async () => {
-    Storage.setItemSync('account', JSON.stringify({ state: { user: { id: 3 }, accountsNote: 'maybe', sessionEndedNotice: 'yes', pendingCallsign: 4 }, version: 1 }));
+    Storage.setItemSync('account', JSON.stringify({ state: { user: { id: 3 }, accountsNote: 'maybe', sessionEndedNotice: 'yes', pendingCallsigns: 4 }, version: 1 }));
     await useAccount.persist.rehydrate();
-    expect(useAccount.getState()).toMatchObject({ user: null, accountsNote: 'unset', sessionEndedNotice: false, pendingCallsign: null });
+    expect(useAccount.getState()).toMatchObject({ user: null, accountsNote: 'unset', sessionEndedNotice: false, pendingCallsigns: {} });
   });
 
   describe('with the API client', () => {
@@ -248,6 +264,13 @@ describe('account store and the phone accounts', () => {
     usePhoneAccounts.getState().remember(USER);
     useAccount.getState().setUser({ ...USER, preferred_callsign: 'RENAMED' });
     expect(usePhoneAccounts.getState().accounts).toMatchObject([{ userId: USER.id, callsign: 'RENAMED', file: 'rtap.db' }]);
+  });
+
+  it("setUser leaves the callsign of an account with an unsent edit: that edit is its latest", () => {
+    usePhoneAccounts.getState().remember({ ...USER, preferred_callsign: 'EAGLE 2' });
+    useAccount.getState().setPendingCallsign(USER.id, 'EAGLE 2');
+    useAccount.getState().setUser({ ...USER, preferred_callsign: 'RENAMED', email: 'new@example.com' });
+    expect(usePhoneAccounts.getState().accounts).toMatchObject([{ userId: USER.id, callsign: 'EAGLE 2', email: 'new@example.com' }]);
   });
 
   it('setUser never adds an account to the phone', () => {

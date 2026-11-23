@@ -6,8 +6,9 @@ import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
+import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 
-import { AccountFileError, keepSignIn, openAccountOnPhone } from './phone-switch';
+import { AccountFileError, keepSignIn, openAccountOnPhone, startCallsignFollowsAccount } from './phone-switch';
 
 // The open file, and files that won't open. Each switch takes a tick, as opening a real database would.
 const mockDb = { open: 'rtap.db', broken: new Set<string>() };
@@ -59,6 +60,7 @@ beforeEach(() => {
   useInteraction.setState(INITIAL_INTERACTION);
   useDraft.setState(INITIAL_DRAFT);
   useMenu.setState(INITIAL_MENU);
+  useProfile.setState({ ...DEFAULT_PROFILE, callsign: 'GHOST', callsignPrompted: true });
 });
 
 /** GHOST signed in first and then out: rtap.db is GHOST's and open. */
@@ -205,5 +207,76 @@ describe('openAccountOnPhone', () => {
   it('an account that is not on the phone is refused', async () => {
     await expect(openAccountOnPhone('nobody')).rejects.toThrow();
     expect(switchAppDatabase).not.toHaveBeenCalled();
+  });
+});
+
+describe("the phone's callsign is the open account's", () => {
+  const entry = (id: string) => usePhoneAccounts.getState().accounts.find((a) => a.userId === id);
+
+  it("switching sets the phone's callsign to the incoming account's", async () => {
+    await ghostOnPhone();
+    await keepSignIn(signIn(RABBIT));
+    expect(useProfile.getState().callsign).toBe('WHITE RABBIT');
+
+    // From the picker, signed out: at once, before any sign-in.
+    await useAccount.getState().signOut();
+    await openAccountOnPhone(GHOST.id);
+    expect(useProfile.getState().callsign).toBe('GHOST');
+  });
+
+  it("switching to an account with no callsign clears the phone's", async () => {
+    await ghostOnPhone();
+    await keepSignIn(signIn(NO_CALLSIGN));
+    // No callsign, and the first-launch callsign card stays answered.
+    expect(useProfile.getState()).toMatchObject({ callsign: null, callsignPrompted: true });
+  });
+
+  it("the first sign-in keeps the phone's callsign", async () => {
+    useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
+    expect(await keepSignIn(signIn(GHOST))).toEqual({ switched: false });
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
+
+    // Signing back in as the open account changes nothing either.
+    await useAccount.getState().signOut();
+    await keepSignIn(signIn(GHOST));
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
+  });
+
+  it("editing the callsign updates the open account's entry", async () => {
+    const stop = startCallsignFollowsAccount();
+    try {
+      // Starting twice is harmless.
+      const again = startCallsignFollowsAccount();
+      await ghostOnPhone();
+      usePhoneAccounts.getState().remember(RABBIT);
+
+      useProfile.getState().setCallsign('eagle 2');
+      expect(entry(GHOST.id)?.callsign).toBe('EAGLE 2');
+      expect(entry(RABBIT.id)?.callsign).toBe('WHITE RABBIT');
+
+      // A switch writes nothing into the account it left.
+      await openAccountOnPhone(RABBIT.id);
+      expect(useProfile.getState().callsign).toBe('WHITE RABBIT');
+      expect(entry(GHOST.id)?.callsign).toBe('EAGLE 2');
+      useProfile.getState().setCallsign('');
+      expect(entry(RABBIT.id)?.callsign).toBe('');
+      expect(entry(GHOST.id)?.callsign).toBe('EAGLE 2');
+
+      again();
+      useProfile.getState().setCallsign('hare');
+      expect(entry(RABBIT.id)?.callsign).toBe('');
+    } finally {
+      stop();
+    }
+  });
+
+  it('with no account on the phone, editing the callsign touches no list', () => {
+    const stop = startCallsignFollowsAccount();
+    try {
+      useProfile.getState().setCallsign('eagle 2');
+      expect(usePhoneAccounts.getState().accounts).toEqual([]);
+    } finally {
+      stop();
+    }
   });
 });

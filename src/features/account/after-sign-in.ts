@@ -23,8 +23,9 @@ export const signInFrom = (raw: unknown): SignInFrom => (raw === 'welcome' ? 'we
  */
 export async function afterSignIn(res: AuthResponse, from: SignInFrom, screens = 1): Promise<void> {
   const { switched } = await keepSignIn(res);
-  // Only the phone side is waited for: sending the callsign to the account goes on in the background.
-  await reconcileCallsign(res.user);
+  // Only the phone side is waited for: sending the callsign to the account goes on in the background. After a switch the
+  // note already says whose missions and name are showing: no callsign toast as well.
+  await reconcileCallsign(res.user, { quiet: switched });
   if (from === 'welcome') {
     // Sign in replaced the welcome, so it is the bottom screen: drop the ones over it and put the missions in its place.
     if (screens > 1) router.dismiss(screens - 1);
