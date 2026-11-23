@@ -113,6 +113,35 @@ describe.each([false, true])('MissionsAccountPanel (landscape: %p)', (landscape)
   });
 });
 
+describe('MissionsAccountPanel brand row (portrait)', () => {
+  // Tests don't lay anything out, so the row, RTAP and the pill get their sizes through layout events.
+  const layout = async (row: number, rtap: number, corner: number) => {
+    const size = (width: number) => ({ nativeEvent: { layout: { x: 0, y: 0, width, height: 44 } } });
+    await fireEvent(screen.getByTestId('missions-brand-row'), 'layout', size(row));
+    await fireEvent(screen.getByTestId('missions-brand'), 'layout', size(rtap));
+    await fireEvent(screen.getByTestId('missions-brand-corner'), 'layout', size(corner));
+  };
+
+  it('RTAP stays centred when the pill fits beside it', async () => {
+    await renderWithProviders(<MissionsAccountPanel landscape={false} />);
+    await layout(361, 48, 138);
+    expect(screen.getByTestId('missions-brand').props.className).toContain('self-center');
+  });
+
+  it('RTAP moves to the left when the pill would run into it (narrow screen or large text)', async () => {
+    await renderWithProviders(<MissionsAccountPanel landscape={false} />);
+    await layout(328, 48, 138);
+    expect(screen.getByTestId('missions-brand').props.className).toContain('self-start');
+  });
+
+  it('signed in, the same goes for Account', async () => {
+    useAccount.setState({ user: USER });
+    await renderWithProviders(<MissionsAccountPanel landscape={false} />);
+    await layout(288, 48, 120);
+    expect(screen.getByTestId('missions-brand').props.className).toContain('self-start');
+  });
+});
+
 describe('MissionsAccountPanel collapsed (portrait, signed out)', () => {
   it('hides the prompt and its buttons, leaving RTAP and the NOT SIGNED IN pill', async () => {
     await renderWithProviders(<MissionsAccountPanel landscape={false} collapsed />);

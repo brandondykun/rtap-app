@@ -23,6 +23,8 @@ const CALLSIGN_LANDSCAPE = 'text-[20px] leading-[26px] tracking-[1px]';
 const PROMPT_TITLE = 'Sign in to join your team';
 const PROMPT_PORTRAIT = 'Get a callsign and share missions with your team.';
 const PROMPT_LANDSCAPE = 'Get a callsign your team can see and share missions. Missions on this phone stay put.';
+/** Space kept between RTAP and the pill or Account beside it. */
+const BRAND_GAP = 12;
 /** How long the prompt takes to fold away or open again. */
 const COLLAPSE_MS = 220;
 // Opened from here, the account screens close back to the missions when done.
@@ -48,12 +50,7 @@ export function MissionsAccountPanel({ landscape, collapsed = false }: { landsca
   };
 
   const corner = !available || landscape ? null : user ? <AccountButton compact onPress={openAccount} /> : <NotSignedInPill onPress={signIn} />;
-  const brand = (
-    <View className="min-h-11 justify-center">
-      <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
-      {corner ? <View className="absolute right-0">{corner}</View> : null}
-    </View>
-  );
+  const brand = <BrandRow corner={corner} />;
   if (!available) return <View testID="missions-account">{brand}</View>;
 
   if (!user) {
@@ -100,6 +97,33 @@ export function MissionsAccountPanel({ landscape, collapsed = false }: { landsca
     <View testID="missions-account" className="gap-6">
       {brand}
       {profile}
+    </View>
+  );
+}
+
+/**
+ * RTAP centred, with the pill or Account on the right. When that would run into RTAP (a narrow phone or large text),
+ * RTAP moves to the left edge instead, so the row never grows taller.
+ */
+function BrandRow({ corner }: { corner: ReactNode }) {
+  const [row, setRow] = useState(0);
+  const [brand, setBrand] = useState(0);
+  const [side, setSide] = useState(0);
+  const centred = !corner || row / 2 + brand / 2 + BRAND_GAP <= row - side;
+  return (
+    <View testID="missions-brand-row" className="min-h-11 justify-center" onLayout={(e) => setRow(e.nativeEvent.layout.width)}>
+      <Text
+        testID="missions-brand"
+        onLayout={(e) => setBrand(e.nativeEvent.layout.width)}
+        className={`${centred ? 'self-center' : 'self-start'} font-mono-bold text-base tracking-[6px] text-text-muted`}
+      >
+        RTAP
+      </Text>
+      {corner ? (
+        <View testID="missions-brand-corner" className="absolute right-0" onLayout={(e) => setSide(e.nativeEvent.layout.width)}>
+          {corner}
+        </View>
+      ) : null}
     </View>
   );
 }
