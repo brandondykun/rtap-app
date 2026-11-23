@@ -41,6 +41,10 @@ export function PhoneAccountPicker({ className = '' }: { className?: string }) {
   const openLabel = open?.callsign ? `${open.callsign}, ${open.email}` : name;
   return (
     <View testID="phone-account-picker" className={`gap-2 ${className}`}>
+      {/* Named above the dropdown in tracked capitals, like the account screens' field labels. */}
+      <Text importantForAccessibility="no" accessibilityElementsHidden className="font-mono-bold text-xs tracking-[2px] text-text-muted">
+        MISSIONS OF
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Missions of ${openLabel}. Choose account`}
@@ -48,7 +52,6 @@ export function PhoneAccountPicker({ className = '' }: { className?: string }) {
         disabled={busy}
         onPress={() => setExpanded((v) => !v)}
         className="active:opacity-60 min-h-11 flex-row items-center gap-2.5 rounded-xl border border-border px-3">
-        <Text className="font-mono text-[11px] tracking-[2px] text-text-muted">MISSIONS OF</Text>
         <View className="flex-1 py-1.5">
           <Text numberOfLines={1} className="text-base font-bold text-text">
             {name}

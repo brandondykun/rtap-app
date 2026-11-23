@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 import type { components } from '@/lib/api/schema';
@@ -30,18 +30,22 @@ describe('PhoneAccountPicker', () => {
   it('hidden with one account', async () => {
     usePhoneAccounts.setState({ accounts: [A] });
     await renderWithProviders(<PhoneAccountPicker />);
-    expect(screen.queryByText('MISSIONS OF')).toBeNull();
+    expect(screen.queryByText('MISSIONS OF', { includeHiddenElements: true })).toBeNull();
   });
 
   it('hidden while signed in', async () => {
     useAccount.setState({ user: { id: 'a' } as components['schemas']['User'] });
     await renderWithProviders(<PhoneAccountPicker />);
-    expect(screen.queryByText('MISSIONS OF')).toBeNull();
+    expect(screen.queryByText('MISSIONS OF', { includeHiddenElements: true })).toBeNull();
   });
 
   it('signed out with two accounts: shows whose missions are open and switches to the other', async () => {
     await renderWithProviders(<PhoneAccountPicker />);
-    expect(screen.getByText('MISSIONS OF')).toBeTruthy();
+    // A label above the dropdown, not inside it.
+    const toggle = screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' });
+    // Hidden from screen readers: the button's own label already says whose missions they are.
+    expect(screen.getByText('MISSIONS OF', { includeHiddenElements: true })).toBeTruthy();
+    expect(within(toggle).queryByText('MISSIONS OF')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Missions of WHITE RABBIT, a@email.com. Choose account' }));
     expect(screen.queryByRole('button', { name: "Open missions of WHITE RABBIT, a@email.com" })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: "Open missions of BLUE FOX, b@email.com" }));
