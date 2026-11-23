@@ -1,7 +1,8 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -20,7 +21,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
+import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard } from './list/MissionCard';
+import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
 import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
@@ -29,13 +32,9 @@ import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, t
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
-/** Landscape side padding (points): the account column's sides, and the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
-const ACCOUNT_SIDE = 16;
+/** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
 const LIST_LEFT = 20;
 const LIST_RIGHT = 12;
-/** How far (points) the missions scroll before the sign-in prompt folds, and how much further they must be able to go. */
-const FOLD_AFTER = 24;
-const FOLD_ROOM = 160;
 
 export function MissionsScreen() {
   const ctx = useCommandContext();
@@ -118,21 +117,13 @@ export function MissionsScreen() {
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
   const listScroll = useScrolled();
-  // Portrait, signed out: the sign-in prompt folds away once the missions are scrolled (if the list has room to scroll on
-  // without it) and opens again back at the top.
-  const [accountFolded, setAccountFolded] = useState(false);
-  const onListScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    listScroll.onScroll(e);
-    const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    if (contentOffset.y <= 0) setAccountFolded(false);
-    else if (contentOffset.y > FOLD_AFTER && contentSize.height - layoutMeasurement.height > FOLD_ROOM) setAccountFolded(true);
-  };
-  const changeQuery = (next: string | null) => {
-    setQuery(next);
-    setAccountFolded(false);
-  };
   const accountColumnWidth = Math.round(width * ACCOUNT_COLUMN);
-  const backdropWidth = landscape ? insets.left + accountColumnWidth : width;
+  // Landscape: the account column folds to a rail, and the backdrop behind it narrows with it.
+  const accountProgress = useCollapseProgress(useAccountFolded());
+  const backdropStyle = useAnimatedStyle(
+    () => ({ width: landscape ? insets.left + columnWidth(accountColumnWidth, accountProgress.get()) : width }),
+    [landscape, insets.left, accountColumnWidth, width],
+  );
   const lastOpenedId = pinnedMission(all)?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => ({
@@ -151,7 +142,7 @@ export function MissionsScreen() {
       count={all.length}
       showControls={all.length > 0}
       query={query}
-      onQuery={changeQuery}
+      onQuery={setQuery}
       onNew={openCreate}
       extra={
         __DEV__ ? (
@@ -180,8 +171,7 @@ export function MissionsScreen() {
   const accountTop =
     landscape || query !== null ? null : (
       <View className="px-4">
-        <MissionsAccountPanel landscape={false} collapsed={accountFolded} />
-        <View testID="missions-divider" className="-mx-4 mt-7 h-px bg-border-subtle" />
+        <MissionsAccountPanel />
       </View>
     );
 
@@ -202,7 +192,7 @@ export function MissionsScreen() {
           data={missions === null ? [] : listed}
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
-          onScroll={onListScroll}
+          onScroll={listScroll.onScroll}
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={query === null && missions !== null ? <MissionsSortRow sort={sort} onSort={setSort} /> : null}
           ListEmptyComponent={
@@ -223,20 +213,12 @@ export function MissionsScreen() {
         The account screens' topographic backdrop (the safe-area padding doesn't move it): the whole screen in portrait,
         only the account column in landscape, as on the account screens, whose right side is plain.
       */}
-      <View testID="missions-backdrop" pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0 }}>
-        <Backdrop width={backdropWidth} height={height} />
-      </View>
+      <Animated.View testID="missions-backdrop" pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, height, overflow: 'hidden' }, backdropStyle]}>
+        <Backdrop width={landscape ? insets.left + accountColumnWidth : width} height={height} />
+      </Animated.View>
       {landscape ? (
         <View className="flex-1 flex-row">
-          {/* Who is signed in, in its own column; it scrolls when large text needs more room. */}
-          <ScrollView
-            testID="missions-account-column"
-            style={{ width: accountColumnWidth }}
-            className="flex-none border-r border-border-subtle"
-            contentContainerStyle={{ flexGrow: 1, paddingTop: 8, paddingHorizontal: ACCOUNT_SIDE, paddingBottom: insets.bottom + 16 }}
-            showsVerticalScrollIndicator={false}>
-            <MissionsAccountPanel landscape />
-          </ScrollView>
+          <MissionsAccountColumn width={accountColumnWidth} progress={accountProgress} bottomInset={insets.bottom} />
           <View className="flex-1">{missionsPart}</View>
         </View>
       ) : (

@@ -106,6 +106,13 @@ describe('settings store', () => {
     expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ minimalLandscapeGrids: true });
   });
 
+  it('sets and persists the missions account section collapsed (open by default)', () => {
+    expect(useSettings.getState().accountCollapsed).toBe(false);
+    useSettings.getState().setAccountCollapsed(true);
+    expect(useSettings.getState().accountCollapsed).toBe(true);
+    expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ accountCollapsed: true });
+  });
+
   it('sets and persists the center grid (shown by default)', () => {
     expect(useSettings.getState().showCenterGrid).toBe(true);
     useSettings.getState().setShowCenterGrid(false);

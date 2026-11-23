@@ -66,6 +66,8 @@ type SettingsValues = {
   labelSize: LabelSize;
   symbolSize: SymbolSize;
   missionSort: MissionSort;
+  /** The account section at the top of the missions (who is signed in, or the sign-in prompt) folded down to a chip or rail. */
+  accountCollapsed: boolean;
   panelBackground: PanelBackground;
 };
 
@@ -95,6 +97,7 @@ type SettingsActions = {
   setLabelSize: (size: LabelSize) => void;
   setSymbolSize: (size: SymbolSize) => void;
   setMissionSort: (sort: MissionSort) => void;
+  setAccountCollapsed: (collapsed: boolean) => void;
   setPanelBackground: (level: PanelBackground) => void;
   /** One-tap toggle used by the readout: grid ↔ magnetic (true north goes to grid). */
   toggleGridMagnetic: () => void;
@@ -130,6 +133,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   labelSize: 'medium',
   symbolSize: 'medium',
   missionSort: 'recent',
+  accountCollapsed: false,
   panelBackground: 'heavy',
 };
 
@@ -181,6 +185,7 @@ function mergePersisted(persisted: unknown, current: SettingsState): SettingsSta
     labelSize: pick(p.labelSize, ['small', 'medium', 'large'], current.labelSize),
     symbolSize: pick(p.symbolSize, ['small', 'medium', 'large'], current.symbolSize),
     missionSort: pick(p.missionSort, MISSION_SORTS, current.missionSort),
+    accountCollapsed: typeof p.accountCollapsed === 'boolean' ? p.accountCollapsed : current.accountCollapsed,
     panelBackground: pick(p.panelBackground, PANEL_BACKGROUNDS, current.panelBackground),
   };
 }
@@ -217,6 +222,7 @@ export const useSettings = create<SettingsState>()(
       setLabelSize: (labelSize) => set({ labelSize }),
       setSymbolSize: (symbolSize) => set({ symbolSize }),
       setMissionSort: (missionSort) => set({ missionSort }),
+      setAccountCollapsed: (accountCollapsed) => set({ accountCollapsed }),
       setPanelBackground: (panelBackground) => set({ panelBackground }),
       toggleGridMagnetic: () => set({ northRef: get().northRef === 'grid' ? 'magnetic' : 'grid' }),
       setDeclinationOverride: (deg) => {
@@ -230,7 +236,7 @@ export const useSettings = create<SettingsState>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, panelBackground }) => ({
+      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, accountCollapsed, panelBackground }) => ({
         coordinateFormat,
         angleUnit,
         northRef,
@@ -256,6 +262,7 @@ export const useSettings = create<SettingsState>()(
         labelSize,
         symbolSize,
         missionSort,
+        accountCollapsed,
         panelBackground,
       }),
     },

@@ -213,12 +213,12 @@ describe('MissionsScreen', () => {
     expect(style).toMatchObject({ paddingLeft: 20, paddingRight: 12 });
   });
 
-  it('landscape: the topographic backdrop covers only the account column', async () => {
+  it('landscape: the topographic backdrop is drawn as wide as the open account column, not across the missions', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<MissionsScreen />);
     await screen.findByText('No missions yet');
-    const width = (id: string) => screen.getByTestId(id).props.style.width;
-    expect(within(screen.getByTestId('missions-backdrop')).getByTestId('auth-grid').props.style.width).toBe(width('missions-account-column'));
+    // The clip around it narrows with the column as it folds (an animated width, which the test renderer doesn't run).
+    expect(within(screen.getByTestId('missions-backdrop')).getByTestId('auth-grid').props.style.width).toBe(Math.round(844 * 0.32));
   });
 
   it('landscape: the missions have a right edge for the header divider to meet; portrait has none', async () => {
@@ -229,36 +229,6 @@ describe('MissionsScreen', () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(screen.getByTestId('missions-part').props.className).toContain('border-r border-border-subtle');
-  });
-
-  describe('portrait, signed out: the sign-in prompt folds away while the missions are scrolled', () => {
-    const scrollTo = (y: number, content = 1500, view = 300) =>
-      fireEvent.scroll(screen.getByTestId('missions-scroll'), {
-        nativeEvent: { contentOffset: { x: 0, y }, contentSize: { width: 390, height: content }, layoutMeasurement: { width: 390, height: view } },
-      });
-    const promptShown = () => screen.queryByTestId('sign-in-prompt') !== null;
-
-    it('folds once scrolled down and opens again at the top, the pill staying', async () => {
-      const { ctx } = await threeMissions();
-      await renderWithProviders(<MissionsScreen />, ctx);
-      await screen.findByLabelText('Open Op Cobra');
-      expect(promptShown()).toBe(true);
-      await scrollTo(60);
-      expect(promptShown()).toBe(false);
-      expect(screen.getByRole('button', { name: 'Not signed in. Sign in' })).toBeTruthy();
-      await scrollTo(30);
-      expect(promptShown()).toBe(false);
-      await scrollTo(0);
-      expect(promptShown()).toBe(true);
-    });
-
-    it('stays open when the list is too short to scroll on without it', async () => {
-      const { ctx } = await threeMissions();
-      await renderWithProviders(<MissionsScreen />, ctx);
-      await screen.findByLabelText('Open Op Cobra');
-      await scrollTo(60, 400, 300);
-      expect(promptShown()).toBe(true);
-    });
   });
 
   it('no missions yet: the account section above the empty state, in both orientations', async () => {
