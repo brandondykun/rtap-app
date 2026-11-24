@@ -104,7 +104,7 @@ describe('AccountScreen', () => {
 
   it('shows Team and when the subscription ends', async () => {
     const expires = new Date(2099, 11, 7, 14, 5);
-    const withSub = { ...USER, subscription: { plan: 'team' as const, source: 'dev' as const, expires_at: expires.toISOString() } };
+    const withSub = { ...USER, subscription: { plan: 'team' as const, source: 'admin' as const, expires_at: expires.toISOString() } };
     useAccount.setState({ user: withSub });
     fetchMock.mockImplementation(async () => json(200, withSub));
     await renderWithProviders(<AccountScreen />);

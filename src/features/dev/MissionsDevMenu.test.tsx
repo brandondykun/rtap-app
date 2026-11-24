@@ -5,6 +5,7 @@ import { DevSettings } from 'react-native';
 import { refreshMe } from '@/features/account/refresh-me';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -30,6 +31,7 @@ const reload = jest.mocked(DevSettings.reload);
 beforeEach(() => {
   jest.clearAllMocks();
   useToast.setState({ toast: null });
+  useAccount.setState(DEFAULT_ACCOUNT);
 });
 
 async function choose(label: string) {
@@ -40,7 +42,7 @@ async function choose(label: string) {
 it('keeps the existing actions and adds the fixture ones', async () => {
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
-  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Start test subscription', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
+  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Test subscription: Off', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
     expect(screen.getByRole('button', { name })).toBeTruthy();
   }
 });
@@ -108,23 +110,63 @@ it.each([
   expect(useToast.getState().toast).toMatchObject(expected);
 });
 
-it('Start test subscription asks the server, refreshes the account and says until when', async () => {
-  const expires = new Date(2099, 0, 1, 14, 15);
-  const fetchMock = jest.fn(async () => new Response(JSON.stringify({ plan: 'team', source: 'dev', expires_at: expires.toISOString() }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+const answer = (status: number, body?: unknown) =>
+  jest.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
+
+function signedInWith(subscription: { source: 'admin' | 'dev' } | null) {
+  useAccount.setState({
+    user: {
+      id: 'u1',
+      email: 'viper1@ridgeline.team',
+      email_confirmed: true,
+      public_id: 'VPR123',
+      preferred_callsign: 'VIPER 1',
+      date_joined: '2026-11-01T00:00:00Z',
+      subscription: subscription && { plan: 'team', source: subscription.source, expires_at: new Date(Date.now() + 3600_000).toISOString() },
+    },
+  });
+}
+
+it('Test subscription: Off turns it on, refreshes the account and says so', async () => {
+  const fetchMock = answer(201, { plan: 'team', source: 'dev', expires_at: '2036-11-24T00:00:00Z' });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith(null);
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
-  await choose('Start test subscription');
-  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription active until 14:15.', emphasis: '14:15' }));
+  await choose('Test subscription: Off');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription on.' }));
   const req = fetchMock.mock.calls[0] as unknown as [Request];
   expect(req[0].method).toBe('POST');
   expect(req[0].url).toBe('http://api.test/api/v1/subscriptions/test/');
   expect(refreshMe).toHaveBeenCalledTimes(1);
 });
 
-it('Start test subscription says why when the server refuses', async () => {
-  globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ detail: 'Not found.' }), { status: 404, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch;
+it('Test subscription: On turns it off, refreshes the account and says syncing stops', async () => {
+  const fetchMock = answer(204);
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith({ source: 'dev' });
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
-  await choose('Start test subscription');
+  await choose('Test subscription: On');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription off. Syncing stops.' }));
+  const req = fetchMock.mock.calls[0] as unknown as [Request];
+  expect(req[0].method).toBe('DELETE');
+  expect(req[0].url).toBe('http://api.test/api/v1/subscriptions/test/');
+  expect(refreshMe).toHaveBeenCalledTimes(1);
+});
+
+it('an admin subscription shows Off (it is not the test one), and turning it on says one is already active', async () => {
+  globalThis.fetch = answer(200, { plan: 'team', source: 'admin', expires_at: '2036-11-24T00:00:00Z' }) as unknown as typeof fetch;
+  signedInWith({ source: 'admin' });
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Test subscription: Off');
+  await waitFor(() =>
+    expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'This account already has a subscription from the admin. No test one needed.' }),
+  );
+});
+
+it('Test subscription says why when the server refuses', async () => {
+  globalThis.fetch = answer(404, { detail: 'Not found.' }) as unknown as typeof fetch;
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Test subscription: Off');
   await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error' }));
   expect(refreshMe).not.toHaveBeenCalled();
 });

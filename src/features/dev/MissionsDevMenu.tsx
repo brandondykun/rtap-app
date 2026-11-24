@@ -10,6 +10,7 @@ import { AVERAGE_START_MESSAGE, AVERAGE_START_TITLE } from '@/features/location/
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
 
@@ -33,6 +34,9 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
   const ctx = useCommandContext();
   const router = useRouter();
   const busy = useRef(false);
+  const user = useAccount((s) => s.user);
+  // /me only gives an active subscription; turning the test one off ends it on the server, then refreshes /me.
+  const testOn = user?.subscription?.source === 'dev';
   const toast = (message: string, kind: 'info' | 'error' = 'info') => useToast.getState().show(message, kind);
 
   /** Runs one action at a time; a second tap while one runs does nothing. */
@@ -81,14 +85,18 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     toast(result.ok ? "Emptied this account's missions" : `Empty failed: ${result.message}`, result.ok ? 'info' : 'error');
   };
 
-  /** Asks the server for a short test subscription (only where it allows them), refreshes the account, and says until when. */
-  const testSubscription = async () => {
+  /** Turns the test subscription on or off (only where the server allows them), then refreshes the account. */
+  const toggleTestSubscription = async () => {
+    if (testOn) {
+      const result = await request(() => api.DELETE('/api/v1/subscriptions/test/'));
+      if ('failure' in result) return toast(failureMessage(result.failure), 'error');
+      await refreshMe();
+      return notifyInfo('Test subscription off. Syncing stops.');
+    }
     const result = await request(() => api.POST('/api/v1/subscriptions/test/'));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
     await refreshMe();
-    const until = new Date(result.data.expires_at);
-    const time = `${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}`;
-    notifyInfo(`Test subscription active until ${time}.`, { emphasis: time });
+    notifyInfo(result.data.source === 'dev' ? 'Test subscription on.' : 'This account already has a subscription from the admin. No test one needed.');
   };
 
   const fresh = async () => {
@@ -112,7 +120,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Shows the first-launch landing screen again (the missions route sends it there).
           { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
-          { label: 'Start test subscription', icon: 'star-outline', onPress: () => void once(testSubscription) },
+          { label: `Test subscription: ${testOn ? 'On' : 'Off'}`, icon: testOn ? 'star' : 'star-outline', onPress: () => void once(toggleTestSubscription) },
           { label: 'Copy fixtures', icon: 'content-copy', onPress: () => void copyFixtures() },
           {
             label: 'Reset to fixtures',

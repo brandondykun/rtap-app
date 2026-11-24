@@ -673,11 +673,15 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Grant a test subscription (development only)
-         * @description Development only: grants the signed-in user a short test subscription (SUBSCRIPTION_TEST_MINUTES, source `dev`) so sync can be tried without payment. Returns 201 with the new subscription, or 200 with the current one when one is already active. 404 when test grants are switched off.
+         * Turn the test subscription on (development only)
+         * @description Development only: grants the signed-in user a test subscription (source `dev`) that stays on until it is turned off, so sync can be tried without payment. Returns 201 with the new subscription, or 200 with the current one when one is already active. 404 when test grants are switched off.
          */
         post: operations["v1_subscriptions_test_create"];
-        delete?: never;
+        /**
+         * Turn the test subscription off (development only)
+         * @description Development only: ends the signed-in user's test subscriptions now. Other subscriptions stay. 204 whether or not one was on. 404 when test grants are switched off.
+         */
+        delete: operations["v1_subscriptions_test_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2904,6 +2908,48 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Subscription"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_test_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {

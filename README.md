@@ -337,11 +337,16 @@ Sync streams missions through PowerSync. To try it on a phone:
 2. Put your Mac's LAN address in two places: `EXPO_PUBLIC_API_URL=http://<lan-ip>:8080` in this repo's `.env`, and
    `POWERSYNC_URL=http://<lan-ip>:8090` in `../api/.env`. The API hands that second URL to the app. Restart Metro with
    `--clear` and the compose stack after changing them.
-3. Sign in, then start a subscription: Dev menu, "Start test subscription" (10 minutes, development API only), or grant
-   one in the API's admin (Subscriptions).
+3. Sign in, then turn on a subscription: Dev menu, "Test subscription: Off" turns it on (it stays on until you tap it
+   again; development API only), or grant one in the API's admin (Subscriptions).
 
 Sync needs a signed-in account with an active subscription. It is per account file: only the open account's file
-connects. When the subscription runs out, sync pauses and everything stays on the phone.
+connects. When the subscription ends, sync pauses and everything stays on the device. Turning the test subscription
+off stops this device at once; other devices stop within 5 minutes, when their sync pass runs out.
+
+To start over with the dev fixtures: in `../api`, `docker compose exec web python manage.py reset_dev_data` (synced
+devices empty too), then on one device Dev → Fresh install, Dev → Reset to fixtures while signed out, sign in and add
+the device's missions. With the test subscription on they upload, and other devices on the account download them.
 
 ### Crash reporting (Sentry)
 

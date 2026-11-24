@@ -18,9 +18,10 @@ export function formatDateTime(ts: number): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
-/** The Subscription row's words: "No subscription", or "Team" with when it ends. */
+/** The Subscription row's words: "No subscription", or "Team" with when it ends (a test one: until turned off). */
 export function subscriptionText(sub: Subscription | null, now: number): { title: string; detail: string | null } {
   const expires = sub ? Date.parse(sub.expires_at) : NaN;
   if (!sub || !(expires > now)) return { title: 'No subscription', detail: null };
+  if (sub.source === 'dev') return { title: 'Team', detail: 'Test subscription, on until you turn it off' };
   return { title: 'Team', detail: `Active until ${formatDateTime(expires)}` };
 }
