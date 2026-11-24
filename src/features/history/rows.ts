@@ -41,7 +41,7 @@ export type HistoryRow = {
 export function mergeEntries(server: HistoryEntry[], queue: HistoryEntry[], device: HistoryEntry[]): HistoryEntry[] {
   const deviceCreated = new Set(device.filter((e) => e.action === 'created').map((e) => e.subjectId));
   const keptServer = server.filter((e) => !(e.self && e.action === 'created' && deviceCreated.has(e.subjectId)));
-  const seen = new Set(server.map((e) => `${e.subjectId}|${e.action}|${e.at}`));
+  const seen = new Set(keptServer.map((e) => `${e.subjectId}|${e.action}|${e.at}`));
   const keptDevice = device.filter((e) => !seen.has(`${e.subjectId}|${e.action}|${e.at}`));
   return [...keptServer, ...queue, ...keptDevice].sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }

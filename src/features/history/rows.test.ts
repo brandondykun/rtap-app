@@ -128,6 +128,12 @@ describe('mergeEntries', () => {
     expect(mergeEntries(server, [], device).map((e) => e.key)).toEqual(['s']);
   });
 
+  it('keeps the device added entry when the hidden first-copy added shares its time', () => {
+    const server = [entry({ key: 's1', self: true, subjectId: 'a', action: 'created', at: 5 })];
+    const device = [entry({ key: 'd1', source: 'device', self: true, subjectId: 'a', action: 'created', at: 5 })];
+    expect(mergeEntries(server, [], device).map((e) => e.key)).toEqual(['d1']);
+  });
+
   it('sorts newest first, ties by key', () => {
     const q = [entry({ key: 'b', source: 'queue', subjectId: 'x', at: 5 }), entry({ key: 'a', source: 'queue', subjectId: 'y', at: 5 })];
     const s = [entry({ key: 'c', subjectId: 'z', at: 7 })];
