@@ -7,6 +7,7 @@ import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-s
 import { placePoint } from '@/features/map-items/commands';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
+import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
@@ -192,6 +193,25 @@ describe('MissionsScreen', () => {
     expect(screen.getAllByText('Last opened')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
     expect(screen.getByText('Never opened')).toBeTruthy();
+  });
+
+  it('marks each mission on a synced file: waiting until its changes upload, else synced', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const iron = await createMission(ctx, { name: 'Op Iron' });
+    const cobra = await createMission(ctx, { name: 'Op Cobra' });
+    if (!iron.ok || !cobra.ok) throw new Error('setup');
+    await emptyUploadQueue(ctx.db);
+    await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await waitFor(() => expect(within(screen.getByLabelText('Open Op Iron')).getByLabelText('Waiting to upload')).toBeTruthy());
+    expect(within(screen.getByLabelText('Open Op Cobra')).getByLabelText('Synced')).toBeTruthy();
+  });
+
+  it('marks nothing on a file that does not sync', async () => {
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
+    for (const text of ['Synced', 'Waiting to upload', 'Needs fixing']) expect(screen.queryByLabelText(text)).toBeNull();
   });
 
   it('Oldest reverses the opened missions and is remembered; the last opened keeps its highlight', async () => {

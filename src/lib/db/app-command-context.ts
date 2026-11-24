@@ -27,7 +27,7 @@ export function getAppCommandContext(): CommandContext {
   if (instance?.db !== db || instanceSynced !== synced) {
     const file = getOpenDatabaseFile();
     const actorId = synced ? () => syncedFileActor?.(file) ?? getDeviceId() : getDeviceId;
-    instance = { db, actorId, now: Date.now };
+    instance = { db, actorId, now: Date.now, synced };
     instanceSynced = synced;
   }
   return instance;

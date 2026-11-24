@@ -69,6 +69,22 @@ describe('MissionCard', () => {
   });
 });
 
+describe('MissionCard, sync mark', () => {
+  it.each([
+    ['synced', 'Synced'],
+    ['waiting', 'Waiting to upload'],
+    ['fixing', 'Needs fixing'],
+  ] as const)('%s shows "%s" beside the counts', async (mark, text) => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark={mark} {...handlers()} />);
+    expect(screen.getByLabelText(text)).toBeTruthy();
+  });
+
+  it('shows nothing without a mark (a file that does not sync)', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark={null} {...handlers()} />);
+    for (const text of ['Synced', 'Waiting to upload', 'Needs fixing']) expect(screen.queryByText(text)).toBeNull();
+  });
+});
+
 describe('MissionCard, last opened', () => {
   it('last opened: amber border, warm fill, LAST OPENED badge and amber chevron', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);

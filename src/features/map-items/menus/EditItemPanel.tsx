@@ -5,6 +5,7 @@ import { MenuHeader } from '@/components/menu/MenuHeader';
 import { PanelScrollContext } from '@/components/menu/panel-header-slot';
 import { notifyError, notifySuccess } from '@/features/feedback/feedback';
 import { ItemOverlaysSection } from '@/features/overlays/ItemOverlaysSection';
+import { ItemSyncStatus } from '@/features/sync/ui/ItemSyncStatus';
 import { itemCategory, type ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -147,6 +148,8 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   };
 
   const hidden = hiddenIds.includes(itemId);
+  // Its sync line, under its name in the view.
+  const sync = <ItemSyncStatus itemId={itemId} />;
 
   return (
     <View>
@@ -172,11 +175,11 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
       {ready ? locked ? item ? (
         <>
           {category === 'line' ? (
-            <LineView item={item} hidden={hidden} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <LineView item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
           ) : category === 'polygon' ? (
-            <PolygonView item={item} hidden={hidden} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <PolygonView item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
           ) : (
-            <ItemView category={category} item={item} hidden={hidden} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <ItemView category={category} item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
           )}
           <ItemOverlaysSection missionId={missionId} itemId={itemId} />
         </>

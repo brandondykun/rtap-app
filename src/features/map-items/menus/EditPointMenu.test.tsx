@@ -4,7 +4,10 @@ import { mgrsFieldsFor } from '@/components/menu/mgrs-fields';
 import { setElevationSource } from '@/features/map/terrain/elevation';
 import { MenuHost } from '@/features/menus/MenuHost';
 import { composeSidc } from '@/features/symbology/presets';
+import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
+import { recordProblems } from '@/lib/sync/problems';
+import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { useToast } from '@/stores/toast';
@@ -101,5 +104,45 @@ describe('EditPointMenu', () => {
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('point.edit', { itemId: r.value.id }));
     await waitFor(() => expect(useMenu.getState().stack).toEqual([{ id: 'unit.edit', params: { itemId: r.value.id } }]));
+  });
+});
+
+describe('EditPointMenu, sync', () => {
+  async function openSynced() {
+    const ctx = makeTestContext({ synced: true });
+    const mission = await createMission(ctx, { name: 'FTIG' });
+    if (!mission.ok) throw new Error('setup');
+    const r = await placePoint(ctx, { missionId: mission.value.id, coord: AT, sidc: 'GFGPDPO-------X', name: 'OP-1' });
+    if (!r.ok) throw new Error('setup');
+    return { ctx, missionId: mission.value.id, id: r.value.id };
+  }
+  async function open(ctx: ReturnType<typeof makeTestContext>, missionId: string, id: string) {
+    await renderWithProviders(<MenuHost landscape={false} missionId={missionId} />, ctx);
+    await act(async () => useMenu.getState().openMenu('point.edit', { itemId: id }));
+    await screen.findByLabelText('Edit');
+  }
+
+  it('shows Waiting to upload until its change uploads, then Synced', async () => {
+    const { ctx, missionId, id } = await openSynced();
+    await open(ctx, missionId, id);
+    expect(await screen.findByLabelText('Waiting to upload')).toBeTruthy();
+    await act(() => emptyUploadQueue(ctx.db));
+    expect(await screen.findByLabelText('Synced')).toBeTruthy();
+  });
+
+  it('shows Needs fixing with what happened and how to fix it', async () => {
+    const { ctx, missionId, id } = await openSynced();
+    await recordProblems(ctx.db, [{ rowId: id, table: 'map_items', missionId, code: 'invalid_json', field: 'geometry', detail: null, createdAt: 1 }]);
+    await open(ctx, missionId, id);
+    expect(await screen.findByLabelText('Needs fixing')).toBeTruthy();
+    expect(await screen.findByText('The point "OP-1" in "FTIG" has damaged geometry data.')).toBeTruthy();
+    expect(screen.getByText('Delete it and draw it again.')).toBeTruthy();
+  });
+
+  it('shows no mark on a file that does not sync', async () => {
+    await openEditor();
+    // Long enough for the item's sync state query to answer.
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(screen.queryByTestId('item-sync-status')).toBeNull();
   });
 });

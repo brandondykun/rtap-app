@@ -86,6 +86,11 @@ function hooks(d: SyncDeps) {
   };
 }
 
+/** The upload limits of the latest pass (null before one), for problem messages outside the controller. */
+export function syncLimits(): SyncLimits | null {
+  return limits;
+}
+
 const logError = (error: unknown) => console.error('[sync]', error);
 
 const toProblem = (p: RowProblem, createdAt: number): SyncProblem => ({ ...p, detail: null, createdAt });

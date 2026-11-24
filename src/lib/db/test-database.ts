@@ -14,5 +14,6 @@ export function createTestDatabase(options?: SqlTestDbOptions): AppDb {
 export function makeTestContext(dbOrOptions: AppDb | SqlTestDbOptions = {}): CommandContext {
   const db = 'execute' in dbOrOptions ? dbOrOptions : createTestDatabase(dbOrOptions);
   let t = 1_700_000_000_000;
-  return { db, actorId: () => 'device-test', now: () => (t += 1000) };
+  const synced = 'execute' in dbOrOptions ? false : (dbOrOptions.synced ?? false);
+  return { db, actorId: () => 'device-test', now: () => (t += 1000), synced };
 }
