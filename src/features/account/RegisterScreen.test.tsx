@@ -74,7 +74,8 @@ beforeEach(() => {
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   mockDb.open = 'rtap.db';
-  useProfile.setState(DEFAULT_PROFILE);
+  // Most tests: a device that already has a callsign, which Create account fills in.
+  useProfile.setState({ ...DEFAULT_PROFILE, callsign: 'VIPER 1', callsignPrompted: true });
   for (const fn of Object.values(mockRouter)) fn.mockClear();
   clearRestorePassword();
   Object.assign(mockDims, { width: 390, height: 844 });
@@ -177,13 +178,21 @@ describe('RegisterScreen', () => {
     expect((await loadTokens())?.access).toBe('access-1');
   });
 
-  it('sends an empty callsign when the phone has none, and carries "menu" on to Confirm email', async () => {
+  it('a device with no callsign: CREATE ACCOUNT stays off until one is typed, which becomes the device\'s; "menu" goes on to Confirm email', async () => {
     serve(() => json(201, AUTH));
+    useProfile.setState(DEFAULT_PROFILE);
     await renderWithProviders(<RegisterScreen from="menu" />);
+    expect(screen.getByLabelText('Callsign').props.value).toBe('');
     await fillIn({ e: ' viper1@ridgeline.team ' });
+    expect(create().props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(create());
+    expect(registerCalls()).toHaveLength(0);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'viper  2');
     await fireEvent.press(create());
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/account/confirm', params: { from: 'menu', screens: '2' } }));
-    expect(await registerCalls()[0].json()).toMatchObject({ email: 'viper1@ridgeline.team', preferred_callsign: '' });
+    expect(await registerCalls()[0].json()).toMatchObject({ email: 'viper1@ridgeline.team', preferred_callsign: 'VIPER 2' });
+    expect(useProfile.getState().callsign).toBe('VIPER 2');
+    expect(usePhoneAccounts.getState().accounts[0].callsign).toBe('VIPER 2');
   });
 
   describe('callsign', () => {
@@ -194,15 +203,39 @@ describe('RegisterScreen', () => {
     };
     const field = () => screen.getByLabelText('Callsign');
 
-    it("no account on the phone: no callsign field, the phone's callsign is sent", async () => {
+    it("no account on the device: the callsign field shows the device's callsign, and it is sent", async () => {
       serve(() => json(201, AUTH));
-      useProfile.setState({ callsign: 'VIPER 1' });
       await renderWithProviders(<RegisterScreen from="welcome" />);
-      expect(screen.queryByLabelText('Callsign')).toBeNull();
+      expect(field().props.value).toBe('VIPER 1');
       await fillIn();
       await fireEvent.press(create());
       await waitFor(() => expect(registerCalls()).toHaveLength(1));
       expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: 'VIPER 1' });
+    });
+
+    it('an edited callsign on the first account becomes the device\'s too', async () => {
+      serve(() => json(201, AUTH));
+      await renderWithProviders(<RegisterScreen from="welcome" />);
+      await fireEvent.changeText(field(), 'reaper 3');
+      await fillIn();
+      await fireEvent.press(create());
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+      expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: 'REAPER 3' });
+      expect(useProfile.getState().callsign).toBe('REAPER 3');
+      expect(usePhoneAccounts.getState().accounts[0]).toMatchObject({ userId: USER.id, callsign: 'REAPER 3' });
+    });
+
+    it('the fields stay the same when the new account is saved (no callsign field popping in)', async () => {
+      let answer!: (r: Response) => void;
+      serve(() => new Promise<Response>((resolve) => (answer = resolve)));
+      await renderWithProviders(<RegisterScreen from="welcome" />);
+      const labels = () => screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/).map((n) => n.props.children);
+      expect(labels()).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
+      await fillIn();
+      await fireEvent.press(create());
+      answer(json(201, AUTH));
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+      expect(labels()).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
     });
 
     it("an account already on the phone: a callsign field after Email, prefilled with the phone's, and the edited value is sent", async () => {
@@ -235,17 +268,15 @@ describe('RegisterScreen', () => {
       expect(screen.queryByText(CALLSIGN_RULE)).toBeNull();
     });
 
-    it('a cleared callsign sends an empty callsign: the new account has none and the phone has none after the switch', async () => {
+    it('a cleared callsign keeps CREATE ACCOUNT off and sends nothing', async () => {
       serve(() => json(201, AUTH));
       onPhone();
       await renderWithProviders(<RegisterScreen from="menu" />);
       await fillIn();
-      await fireEvent.changeText(field(), '');
+      await fireEvent.changeText(field(), '  ');
+      expect(create().props.accessibilityState.disabled).toBe(true);
       await fireEvent.press(create());
-      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-      expect(await registerCalls()[0].json()).toMatchObject({ preferred_callsign: '' });
-      expect(usePhoneAccounts.getState().accounts.find((a) => a.userId === USER.id)?.callsign).toBe('');
-      expect(useProfile.getState()).toMatchObject({ callsign: null, callsignPrompted: true });
+      expect(registerCalls()).toHaveLength(0);
     });
   });
 

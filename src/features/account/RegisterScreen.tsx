@@ -50,7 +50,8 @@ function useLegalDates(): { terms: string | null; privacy: string | null } {
 /**
  * Create account: email, password with the strength meter (its eye shows what was typed; no confirm field, the owner's
  * choice), the Terms and Privacy Policy checkbox, CREATE ACCOUNT. The account signs in unconfirmed and goes on to Confirm email. An account scheduled
- * for deletion opens Restore, which asks for that account's password. The phone's callsign, if any, goes with it.
+ * for deletion opens Restore, which asks for that account's password. A callsign is required: the field starts with the
+ * device's, and on the first account on the device what is sent becomes the device's callsign too.
  * Opened from Sign in, which stays under it: its "Sign in" link goes back to it.
  */
 export function RegisterScreen({ from }: { from: SignInFrom }) {
@@ -59,10 +60,11 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   const legal = useLegalDates();
   const passwordRef = useRef<TextInput>(null);
   const callsignRef = useRef<TextInput>(null);
-  // A phone that already has an account asks which callsign this one gets; the first account takes the phone's.
-  const asksCallsign = usePhoneAccounts((s) => s.accounts.length >= 1);
+  // Read once: saving the new account adds it to the list, and nothing on screen may change while it does.
+  const [firstOnDevice] = useState(() => usePhoneAccounts.getState().accounts.length === 0);
   const [callsign, setCallsign] = useState(() => useProfile.getState().callsign ?? '');
-  const callsignInvalid = asksCallsign && callsign.trim() !== '' && normalizeCallsign(callsign) === null;
+  const chosenCallsign = normalizeCallsign(callsign);
+  const callsignInvalid = callsign.trim() !== '' && chosenCallsign === null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
@@ -78,7 +80,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   // password brings it back.
   const refused = password === refusedPassword;
   const rated = password.length > 0 && !refused;
-  const ready = looksLikeEmail(address) && strength.allowed && !refused && agreed && !callsignInvalid;
+  const ready = looksLikeEmail(address) && strength.allowed && !refused && agreed && chosenCallsign !== null;
 
   const showFailure = (f: ApiFailure) => {
     if (f.kind === 'api' && (f.code === 'email_taken' || f.fields.email || f.fields.password)) {
@@ -90,7 +92,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
   };
 
   const submit = async () => {
-    if (busy || !ready) return;
+    if (busy || !ready || chosenCallsign === null) return;
     setFieldErrors({});
     setFormError(null);
     setBusy(true);
@@ -98,7 +100,7 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
       email: address,
       password,
       accepted_terms: true as const,
-      preferred_callsign: asksCallsign ? (normalizeCallsign(callsign) ?? '') : (useProfile.getState().callsign ?? ''),
+      preferred_callsign: chosenCallsign,
       device_label: deviceLabel(),
     };
     const result = await request(() => api.POST('/api/v1/auth/register/', { body }));
@@ -106,6 +108,8 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
       // Signed in, unconfirmed. Create account takes Sign in's place under Confirm email: two account screens open.
       // A new account on a phone that has another opens its own (empty) missions; Confirm email then ends on the list.
       await finish(async () => {
+        // The first account keeps the device's missions and callsign: the callsign chosen here is the device's from now.
+        if (firstOnDevice) useProfile.getState().setCallsign(chosenCallsign);
         const { switched } = await keepSignIn(result.data);
         router.replace({ pathname: '/account/confirm', params: { from, screens: '2', ...(switched ? { switched: '1' } : null) } });
       }, setFormError);
@@ -157,25 +161,23 @@ export function RegisterScreen({ from }: { from: SignInFrom }) {
         autoCorrect={false}
         returnKeyType="next"
         submitBehavior="submit"
-        onSubmitEditing={() => (asksCallsign ? callsignRef : passwordRef).current?.focus()}
+        onSubmitEditing={() => callsignRef.current?.focus()}
       />
-      {asksCallsign ? (
-        <AuthField
-          ref={callsignRef}
-          label="Callsign"
-          value={callsign}
-          onChangeText={setCallsign}
-          error={callsignInvalid ? CALLSIGN_RULE : null}
-          hint="What your team sees on this account."
-          placeholder="e.g. VIPER 6"
-          autoCapitalize="characters"
-          autoCorrect={false}
-          maxLength={CALLSIGN_MAX + 4}
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
-      ) : null}
+    <AuthField
+        ref={callsignRef}
+        label="Callsign"
+        value={callsign}
+        onChangeText={setCallsign}
+        error={callsignInvalid ? CALLSIGN_RULE : null}
+        hint="What your team sees on this account."
+        placeholder="e.g. VIPER 6"
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={CALLSIGN_MAX + 4}
+        returnKeyType="next"
+        submitBehavior="submit"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
       <View className="gap-2">
         <AuthField
           ref={passwordRef}
