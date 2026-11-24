@@ -215,14 +215,32 @@ describe('uploadData', () => {
     expect((await problems(db)).map((p) => p.id)).toEqual([ids[3]]);
   });
 
-  it('keeps a single operation too large to split queued', async () => {
+  it('refuses a single operation too large to split (413) as a problem, so it never blocks the queue', async () => {
     const db = await syncedFile();
     await insertRows(db, 'map_items', [item(ITEM, 'A')]);
-    const before = await queue(db);
     answer = () => refusal(413, 'batch_too_large');
+    const h = hooks();
 
-    await expect(upload(db)).rejects.toThrow();
-    expect(await queue(db)).toEqual(before);
+    await upload(db, createConnector(h));
+
+    expect(await queue(db)).toEqual([]);
+    expect(await problems(db)).toEqual([expect.objectContaining({ id: ITEM, table_name: 'map_items', mission_id: MISSION, code: 'operation_too_large' })]);
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining({ rowId: ITEM, code: 'operation_too_large' })]);
+  });
+
+  it('refuses the one operation of a split half too large to upload, and uploads the rest', async () => {
+    const db = await copiedFile();
+    const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const big = tx!.crud.find((e) => e.table === 'synced_map_items')!;
+    answer = (_path, operations) =>
+      operations.length > 1 || operations[0].id === big.id ? refusal(413, 'batch_too_large') : json(200, { set_aside: [] });
+
+    await upload(db);
+
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[big.id, 'operation_too_large']]);
+    // A PUT from the file's originals comes back under a new id.
+    expect((await restored(db)).map((r) => r.restored_from)).toEqual([big.id]);
+    expect(uploads.filter((ops) => ops.length === 1)).toHaveLength(tx!.crud.length);
   });
 
   it('records a refused (422) operation as a problem, restores the refused copy whole, and completes', async () => {

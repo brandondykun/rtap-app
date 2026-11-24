@@ -11,7 +11,7 @@ import { restoreOriginalsIn } from './first-copy';
 import { recordProblemsIn, type SyncProblem } from './problems';
 
 type SyncLimits = components['schemas']['SyncLimits'];
-type UploadRequest = components['schemas']['UploadRequest'];
+type OperationRequest = components['schemas']['OperationRequest'];
 
 export type ConnectorHooks = {
   /** The account has no subscription (403 `subscription_required`): stop syncing. */
@@ -35,6 +35,9 @@ const departureLogged = new Set<string>();
 
 const UPLOAD_PATH = '/api/v1/sync/upload/';
 
+/** The detail of a single change too large to upload (the server's 413 detail is about batches, not for the user). */
+const TOO_LARGE = 'This change is bigger than one upload can be.';
+
 /**
  * The PowerSync connector: a fresh sync pass from the API on every connect (a pass is never reused: the service
  * answers an expired one with a stream that just ends), and each local transaction uploaded as one batch.
@@ -46,14 +49,19 @@ const UPLOAD_PATH = '/api/v1/sync/upload/';
 export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnector {
   async function send(db: AppDb, entries: CrudEntry[], offset: number, outcome: Outcome): Promise<void> {
     const operations = entries.map(toOperation);
-    const { data, error, response } = await api.POST(UPLOAD_PATH, { body: { operations } as unknown as UploadRequest });
+    const { data, error, response } = await api.POST(UPLOAD_PATH, { body: { operations } });
     if (data) {
       for (const { index, reason } of data.set_aside) if (index >= 0 && index < entries.length) outcome.setAside.push({ index: offset + index, reason });
       return;
     }
     const failure = toFailure(error, response);
     const code = failure.kind === 'api' ? failure.code : failure.kind;
-    if (response.status === 413 && entries.length > 1) {
+    if (response.status === 413 && entries.length === 1) {
+      // One operation can't be split: refused like a 422, or it would block every upload after it.
+      outcome.refused.push({ start: offset, end: offset + 1, index: offset, code: 'operation_too_large', detail: TOO_LARGE });
+      return;
+    }
+    if (response.status === 413) {
       // Each half is applied on its own; a half still too large is halved again.
       const half = Math.ceil(entries.length / 2);
       await send(db, entries.slice(0, half), offset, outcome);
@@ -164,24 +172,21 @@ function indexOf(data: unknown, count: number): number | null {
 /** The device table name of a queued change (`synced_map_items` → `map_items`). */
 const tableOf = (entry: CrudEntry) => deviceTable(entry.table) ?? entry.table;
 
-type Operation = { op: UpdateType; type: string; id: string; data?: Record<string, unknown> };
-
-function toOperation(entry: CrudEntry): Operation {
-  const operation: Operation = { op: entry.op, type: tableOf(entry), id: entry.id };
-  if (entry.opData) operation.data = entry.opData;
-  return operation;
+/** A queued change as the upload sends it. The SDK types a row's columns loosely; the server checks each one. */
+function toOperation(entry: CrudEntry): OperationRequest {
+  return { op: entry.op, type: tableOf(entry), id: entry.id, ...(entry.opData ? { data: entry.opData } : {}) } as OperationRequest;
 }
 
-/** The mission an operation is about, from what it sends. */
-function missionOf(operation: Operation): string | null {
-  if (operation.type === Tables.missions) return operation.id;
-  const missionId = operation.data?.mission_id;
+/** The mission a queued change is about, from what it sends. */
+function missionOf(entry: CrudEntry): string | null {
+  if (tableOf(entry) === Tables.missions) return entry.id;
+  const missionId: unknown = entry.opData?.mission_id;
   return typeof missionId === 'string' ? missionId : null;
 }
 
 /** The mission a queued change belongs to: from what it sends, else the row, else the row's original ('' when gone). */
 async function missionIdIn(tx: AppDbTx, entry: CrudEntry): Promise<string> {
-  const sent = missionOf(toOperation(entry));
+  const sent = missionOf(entry);
   if (sent) return sent;
   const table = tableOf(entry);
   for (const from of [table, `inactive_local_${table}`]) {
