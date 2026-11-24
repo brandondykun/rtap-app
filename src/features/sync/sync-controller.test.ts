@@ -5,7 +5,7 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import * as mockSql from '@/lib/db/sql-test-db';
-import { seedFixtures } from '@/lib/sync/test-fixtures';
+import { emptyUploadQueue, seedFixtures } from '@/lib/sync/test-fixtures';
 import type { PhoneAccount } from '@/stores/phone-accounts';
 
 type User = components['schemas']['User'];
@@ -430,3 +430,82 @@ it('changes the server refused after upload: one toast naming the item and the f
 
   expect(toast(m)).toMatchObject({ kind: 'error', message: 'Your change to "Ridge" wasn\'t saved: someone deleted it.', detail: 'Add it again if you still need it.' });
 });
+
+describe('missions not copied yet are copied whether or not the file can sync now', () => {
+  it.each([
+    ['signed out', () => null],
+    ['subscription expired', () => user('a', subscription(NOW - 1))],
+  ])('%s: every mission of a file whose copy was cut short is visible', async (_, signedIn) => {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+    const rows = await seedFixtures(db(m));
+    // The app died right after the switch, then the account was signed out or its subscription ended.
+    await m.appDatabase.switchOpenFileToSynced('a.db');
+    expect(await count(db(m), 'SELECT id FROM missions')).toBe(0);
+    m.account.useAccount.setState({ user: signedIn() });
+
+    const { settle, deps } = start(m);
+    await settle();
+
+    expect(deps.connect).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
+    expect(await count(db(m), 'SELECT id FROM map_items')).toBe(rows.map_items.length);
+  });
+});
+
+it('the switch copies every mission before open screens are told to re-read', async () => {
+  const m = load();
+  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  const rows = await seedFixtures(db(m));
+  const seen: Promise<number>[] = [];
+  m.appDatabase.onAppDatabaseChange(() => seen.push(count(db(m), 'SELECT id FROM missions')));
+
+  const { settle } = start(m);
+  await settle();
+
+  expect(seen.length).toBeGreaterThan(0);
+  expect(await seen[0]).toBe(rows.missions.length);
+});
+
+it("a connector whose file's account is signed out neither asks for a pass nor uploads", async () => {
+  const m = load();
+  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
+  const { settle, connectors } = start(m);
+  await settle();
+  m.account.useAccount.setState({ user: null });
+  await settle();
+  fetchMock.mockClear();
+
+  expect(await connectors[0].fetchCredentials()).toBeNull();
+  await expect(connectors[0].uploadData(mockSql.sqlTestPowerSync(mockFiles.get('a.db')!))).rejects.toThrow();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('after a round of uploads, problems of rows gone since are dropped, so their originals can clear', async () => {
+  const m = load();
+  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  await seedFixtures(db(m));
+  const { settle, uploaded } = start(m);
+  await settle();
+  await emptyUploadQueue(mockFiles.get('a.db')!);
+  const [gone] = await db(m).getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+  await db(m).execute('INSERT INTO sync_problems (id, table_name, mission_id, code, field, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    gone.id,
+    'map_items',
+    gone.mission_id,
+    'row_deleted',
+    null,
+    1,
+  ]);
+  await db(m).execute('DELETE FROM map_items WHERE id = ?', [gone.id]);
+  await emptyUploadQueue(mockFiles.get('a.db')!);
+
+  uploaded[0]();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(await count(db(m), 'SELECT id FROM sync_problems')).toBe(0);
+  expect(await count(db(m), 'SELECT id FROM inactive_local_missions')).toBe(0);
+});
+

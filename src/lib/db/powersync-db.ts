@@ -1,5 +1,7 @@
+import { open } from '@op-engineering/op-sqlite';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncDatabase } from '@powersync/react-native';
+import { NativeModules } from 'react-native';
 
 import { type AppDb, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
@@ -14,4 +16,15 @@ export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; 
 export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean }): PowerSyncAppDb {
   const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file } });
   return { db: fromPowerSync(powerSync), powerSync, close: () => powerSync.close() };
+}
+
+/**
+ * Deletes a closed database file from the phone (Fresh install). Found where PowerSync opens it: op-sqlite's default
+ * place, or the older one its native helper names for files made before op-sqlite. SQLite removes the -wal and -shm
+ * files when the last connection closes cleanly.
+ */
+export function deletePowerSyncDbFile(file: string): void {
+  const helper = NativeModules.NativePowerSyncHelper as { resolveDefaultDatabaseLocation?: (name: string) => string | null } | undefined;
+  const location = helper?.resolveDefaultDatabaseLocation?.(file) ?? undefined;
+  open({ name: file, ...(location ? { location } : {}) }).delete();
 }

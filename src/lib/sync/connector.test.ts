@@ -7,8 +7,8 @@ import { insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector } from './connector';
-import { copyMissions, restoreOriginals } from './first-copy';
-import { recordProblems } from './problems';
+import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first-copy';
+import { pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
 
 type SyncToken = components['schemas']['SyncToken'];
@@ -34,7 +34,7 @@ const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
   return answer(path, operations);
 });
 
-const hooks = () => ({ onSubscriptionLost: jest.fn(), onUnavailable: jest.fn(), onProblems: jest.fn(), onLimits: jest.fn() });
+const hooks = () => ({ ownsFile: jest.fn(() => true), onSubscriptionLost: jest.fn(), onUnavailable: jest.fn(), onProblems: jest.fn(), onLimits: jest.fn() });
 
 const MISSION = '01111111-1111-4111-8111-111111111111';
 const ITEM = '11111111-1111-4111-8111-111111111111';
@@ -267,6 +267,41 @@ describe('uploadData', () => {
     expect(queuedIds).toContain(copies[0].id);
   });
 
+  it('a restored copy refused again is not restored again: one problem says it is kept, and the originals stay', async () => {
+    const db = await copiedFile();
+    const first = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const missionId = first!.crud[0].id;
+    answer = () => refusal(422, 'invalid_operation', 'Refused.', { index: 1 });
+    await upload(db);
+    const copy = (await db.getOptional<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'"))!.id;
+    const restoredBefore = await restored(db);
+    // Every other mission's copy uploads; the restored copy is next in the queue.
+    answer = () => json(200, { set_aside: [] });
+    for (let tx = await sqlTestPowerSync(db).getNextCrudTransaction(); tx && tx.crud[0].id !== copy; tx = await sqlTestPowerSync(db).getNextCrudTransaction())
+      await upload(db);
+    answer = () => refusal(422, 'invalid_operation', 'Refused again.', { index: 2 });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    // Not restored a second time.
+    expect(await restored(db)).toEqual(restoredBefore);
+    expect(await db.getAll("SELECT id FROM missions WHERE name LIKE '% (restored)%'")).toEqual([{ id: copy }]);
+    // One problem, on the restored mission, placed in the original mission.
+    const expected = { rowId: copy, table: 'missions', missionId, code: 'restore_refused', detail: 'Refused again.' };
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
+    // The next download takes the refused rows off the phone (as the sync service would, bypassing the upload queue).
+    for (const table of ['missions', 'map_items', 'overlays', 'map_item_overlays'])
+      await db.execute(`DELETE FROM ps_data__synced_${table} WHERE id IN (SELECT id FROM sync_restored_rows)`);
+    // Its row is gone, but its problem stays, and so do the originals, the only copy now.
+    await pruneProblems(db);
+    expect((await problems(db)).filter((p) => p.code === 'restore_refused').map((p) => p.id)).toEqual([copy]);
+    expect(await queue(db)).toEqual([]);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_missions WHERE id = ?', [missionId])).not.toBeNull();
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).not.toBeNull();
+  });
+
   it('restores a refused row only once, even when its transaction is refused again', async () => {
     const db = await copiedFile();
     const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
@@ -363,6 +398,21 @@ describe('uploadData', () => {
     await expect(upload(db, createConnector(h))).rejects.toThrow();
 
     expect(h.onSubscriptionLost).toHaveBeenCalledTimes(1);
+    expect(await queue(db)).toEqual(before);
+  });
+
+  it('neither asks for a pass nor uploads when the signed-in account no longer owns the file', async () => {
+    const db = await syncedFile();
+    await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+    const before = await queue(db);
+    answer = (path) => (path === '/api/v1/sync/token/' ? json(200, TOKEN) : json(200, { set_aside: [] }));
+    const h = { ...hooks(), ownsFile: jest.fn(() => false) };
+    const connector = createConnector(h);
+
+    expect(await connector.fetchCredentials()).toBeNull();
+    await expect(connector.uploadData(sqlTestPowerSync(db))).rejects.toThrow();
+
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(await queue(db)).toEqual(before);
   });
 

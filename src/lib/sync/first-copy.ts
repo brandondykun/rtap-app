@@ -28,26 +28,39 @@ function copyRows(tx: AppDbTx, table: SyncedTable, where: string, missionId: str
 
 /**
  * Copies every mission not copied yet from the local originals into the synced tables (queued for upload), each with
- * its overlays, items and links in one transaction. Safe to call on every open of a synced file. Returns how many
- * missions it copied.
+ * its overlays, items and links in one transaction. The most recently opened mission goes first: the open one, when a
+ * mission is open, is back on screen soonest. A mission whose copy fails is logged and left for the next call; the
+ * others are still copied. Local work only, so safe to call on every open of a synced file, signed in or not. Returns
+ * how many missions it copied.
  */
 export async function copyMissions(db: AppDb): Promise<number> {
   const pending = await db.getAll<{ id: string }>(
-    `SELECT id FROM ${original(Tables.missions)} WHERE id NOT IN (SELECT mission_id FROM ${Tables.syncCopiedMissions}) ORDER BY id`,
+    `SELECT m.id FROM ${original(Tables.missions)} m
+     LEFT JOIN (SELECT mission_id, MAX(last_opened_at) AS opened FROM ${Tables.missionViewState} GROUP BY mission_id) v ON v.mission_id = m.id
+     WHERE m.id NOT IN (SELECT mission_id FROM ${Tables.syncCopiedMissions}) ORDER BY v.opened IS NULL, v.opened DESC, m.id`,
   );
   let copied = 0;
   for (const { id } of pending) {
-    const done = await db.writeTransaction(async (tx) => {
-      // Another call may have copied it since the list was read.
-      if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncCopiedMissions} WHERE mission_id = ?`, [id])) return false;
-      await copyRows(tx, Tables.missions, 'id = ?', id);
-      for (const table of CHILDREN) await copyRows(tx, table, 'mission_id = ?', id);
-      await tx.execute(`INSERT INTO ${Tables.syncCopiedMissions} (id, mission_id, copied_at) VALUES (?, ?, ?)`, [id, id, Date.now()]);
-      return true;
-    });
-    if (done) copied++;
+    try {
+      if (await copyMission(db, id)) copied++;
+    } catch (error) {
+      // Its transaction rolled back: nothing of it was copied, and the next call tries it again.
+      console.error('[sync] could not copy mission', id, error);
+    }
   }
   return copied;
+}
+
+/** Copies one mission and its rows in one transaction; false when another call already copied it. */
+function copyMission(db: AppDb, id: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    // Another call may have copied it since the list was read.
+    if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncCopiedMissions} WHERE mission_id = ?`, [id])) return false;
+    await copyRows(tx, Tables.missions, 'id = ?', id);
+    for (const table of CHILDREN) await copyRows(tx, table, 'mission_id = ?', id);
+    await tx.execute(`INSERT INTO ${Tables.syncCopiedMissions} (id, mission_id, copied_at) VALUES (?, ?, ?)`, [id, id, Date.now()]);
+    return true;
+  });
 }
 
 /**

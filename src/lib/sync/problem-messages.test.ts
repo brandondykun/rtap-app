@@ -83,4 +83,38 @@ describe('problemMessage', () => {
       fix: 'Your change is kept on the server. Try the change again, or contact support if it keeps happening.',
     });
   });
+
+  it.each([
+    ['missions', 'name', { mission: 'Alpha', item: null, noun: 'mission' }, 'The mission "Alpha" has no name.', 'Name it to sync it.'],
+    ['overlays', 'name', { mission: 'Alpha', item: 'Overlay', noun: 'overlay' }, 'The overlay "Overlay" in "Alpha" has no name.', 'Name it to sync it.'],
+    ['map_items', 'kind', names, `${lead} has damaged kind data.`, 'Delete it and draw it again.'],
+    ['overlays', 'sort_order', { mission: 'Alpha', item: 'Fires', noun: 'overlay' }, 'The overlay "Fires" in "Alpha" has a damaged place in the overlay list.', 'Delete it and make it again.'],
+  ])('missing %s %s', (table, field, n, what, fix) => {
+    expect(problemMessage(p({ table, code: 'missing', field }), n)).toEqual({ what, fix });
+  });
+
+  it('out_of_range order', () => {
+    expect(problemMessage(p({ table: 'overlays', code: 'out_of_range', field: 'sort_order' }), { mission: 'Alpha', item: 'Fires', noun: 'overlay' })).toEqual({
+      what: 'The overlay "Fires" in "Alpha" has a damaged place in the overlay list.',
+      fix: 'Delete it and make it again.',
+    });
+  });
+
+  it.each([
+    ['map_items', 'created_at', names, `${lead} has a damaged date.`, 'Delete it and draw it again.'],
+    ['overlays', 'updated_at', { mission: 'Alpha', item: 'Fires', noun: 'overlay' }, 'The overlay "Fires" in "Alpha" has a damaged date.', 'Delete it and make it again.'],
+    ['map_item_overlays', 'created_at', names, `${lead} has a damaged date.`, 'Take it out of the overlay and add it again.'],
+    ['missions', 'updated_at', { mission: 'Alpha', item: null, noun: 'mission' }, 'The mission "Alpha" has a damaged date.', 'Rename it to sync it.'],
+    ['missions', 'created_at', { mission: 'Alpha', item: null, noun: 'mission' }, 'The mission "Alpha" has a damaged date.', 'Contact support to repair it.'],
+  ])('invalid_time on %s %s', (table, field, n, what, fix) => {
+    expect(problemMessage(p({ table, code: 'invalid_time', field }), n)).toEqual({ what, fix });
+  });
+
+  it('restore_refused says the mission is kept on this phone and what to do', () => {
+    expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
+      what: `${lead} couldn't sync, even restored. It's kept on this phone, out of sight.`,
+      fix: 'Keep this account on this phone and contact support to get it back.',
+    });
+  });
 });
+

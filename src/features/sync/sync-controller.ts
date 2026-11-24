@@ -2,12 +2,13 @@ import { refreshMe } from '@/features/account/refresh-me';
 import { activeSubscription } from '@/features/account/subscription';
 import { getApiUrl } from '@/lib/api/config';
 import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
 import { createConnector } from '@/lib/sync/connector';
 import { clearConfirmedOriginals, copyMissions } from '@/lib/sync/first-copy';
 import { checkRows, type RowProblem, type SyncLimits } from '@/lib/sync/limits';
-import { replaceProblems, type SyncProblem } from '@/lib/sync/problems';
+import { pruneProblems, replaceProblems, type SyncProblem } from '@/lib/sync/problems';
 import { connectOpenFile, disconnectSync } from '@/lib/sync/session';
 import { useAccount } from '@/stores/account';
 import { openAccount, type PhoneAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -65,8 +66,13 @@ async function disconnect(d: SyncDeps = deps): Promise<void> {
   await d.disconnect();
 }
 
-function hooks(d: SyncDeps) {
+/** The connector's hooks for `file`, open as `db`. */
+function hooks(d: SyncDeps, file: string, db: AppDb) {
   return {
+    ownsFile: () => {
+      const { user, openAccount: account } = d.state();
+      return user !== null && account?.userId === user.id && account.file === file && getOpenDatabaseFile() === file;
+    },
     onSubscriptionLost: () => {
       const { user, now } = d.state();
       held = { reason: 'lost', expiresAt: activeSubscription(user, now)?.expires_at ?? null };
@@ -78,8 +84,8 @@ function hooks(d: SyncDeps) {
       held = { reason: 'unavailable' };
       void disconnect(d).catch(logError);
     },
-    // The connector has already recorded them.
-    onProblems: (problems: SyncProblem[]) => void toastProblems(getAppDatabase(), problems, limits).catch(logError),
+    // The connector has already recorded them, in its own file (which may no longer be the open one).
+    onProblems: (problems: SyncProblem[]) => void toastProblems(db, problems, limits).catch(logError),
     onLimits: (next: SyncLimits) => {
       limits = next;
     },
@@ -95,16 +101,35 @@ const logError = (error: unknown) => console.error('[sync]', error);
 
 const toProblem = (p: RowProblem, createdAt: number): SyncProblem => ({ ...p, detail: null, createdAt });
 
+/** Copies whatever missions aren't copied yet: local work, so it runs whether or not the file can sync now. */
+async function copyRest(db: AppDb): Promise<void> {
+  try {
+    await copyMissions(db);
+  } catch (error) {
+    // The file closed meanwhile (a switch): the next run copies.
+    logError(error);
+  }
+}
+
+/** After a round of uploads: drops the problems of rows gone since, then clears originals confirmed uploaded. */
+async function tidy(db: AppDb): Promise<void> {
+  await pruneProblems(db);
+  await clearConfirmedOriginals(db);
+}
+
 /**
- * Connects the open file to sync when `shouldSync`, else disconnects. A file that doesn't sync yet first gets a pass
- * (for the upload limits) and has its rows checked: any row the server would refuse is recorded and shown, and the file
- * stays local until it's fixed. Otherwise it switches to the synced tables. Every connect first copies whatever
- * missions aren't copied yet (a copy cut short resumes), and originals confirmed uploaded are cleared after it and
- * after each round of uploads. Stops wherever it is once the account, the open file or the connection changes.
+ * Connects the open file to sync when `shouldSync`, else disconnects. A synced file first gets whatever missions aren't
+ * copied yet, synced or not: until they are, they're hidden. A file that doesn't sync yet first gets a pass (for the
+ * upload limits) and has its rows checked: any row the server would refuse is recorded and shown, and the file stays
+ * local until it's fixed. Otherwise it switches to the synced tables and copies every mission (the most recently opened
+ * first) before open screens are told. Problems of rows gone since are dropped and originals confirmed uploaded are
+ * cleared on connect and after each round of uploads. Stops wherever it is once the account, the open file or the
+ * connection changes.
  */
 export async function runSync(d: SyncDeps = deps): Promise<void> {
   const s = d.state();
   if (held?.reason === 'lost' && held.expiresAt !== (activeSubscription(s.user, s.now)?.expires_at ?? null)) held = null;
+  if (isOpenFileSynced()) await copyRest(getAppDatabase());
   const file = s.openAccount?.file ?? null;
   // Its account's file not open yet: the switch runs this again.
   if (held || getApiUrl() === null || !shouldSync(s) || file === null || getOpenDatabaseFile() !== file) {
@@ -115,8 +140,8 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
 
   const gen = generation;
   const stale = () => gen !== generation || getOpenDatabaseFile() !== file || !shouldSync(d.state());
-  const connector = createConnector(hooks(d));
   const db = getAppDatabase();
+  const connector = createConnector(hooks(d, file, db));
 
   if (!isOpenFileSynced()) {
     try {
@@ -140,7 +165,8 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
     shownPrecheck = null;
     if (stale()) return;
     try {
-      await switchOpenFileToSynced(file);
+      // The copy runs inside the switch, so it's done even if this run goes stale meanwhile.
+      await switchOpenFileToSynced(file, copyRest);
     } catch (error) {
       // Another file opened meanwhile (it runs this again), or the schema couldn't change.
       if (!stale()) logError(error);
@@ -149,16 +175,17 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
   }
 
   if (stale()) return;
-  await copyMissions(db);
+  // A copy cut short resumes before anything uploads.
+  await copyRest(db);
   if (stale()) return;
   // Set before connecting, with no step between: a disconnect from here on undoes it.
   connectedFile = file;
-  const connected = await d.connect(file, connector, () => void clearConfirmedOriginals(db).catch(logError));
+  const connected = await d.connect(file, connector, () => void tidy(db).catch(logError));
   if (!connected) {
     if (connectedFile === file) connectedFile = null;
     return;
   }
-  await clearConfirmedOriginals(db);
+  await tidy(db);
 }
 
 /** Runs `runSync`, one run at a time: a request made during a run runs it once more after. Resolves when idle. */

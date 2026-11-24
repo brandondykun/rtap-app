@@ -5,16 +5,33 @@ import { sharedColumns, Tables } from '@/lib/db/schema';
 
 export type SyncLimits = components['schemas']['SyncLimits'];
 
-/** The tables the server limits, in the order problems are listed. */
-const CHECKED_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays] as const;
+/** The tables the server checks, in the order problems are listed. */
+const CHECKED_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays] as const;
 
 export type RowProblem = {
   table: (typeof CHECKED_TABLES)[number];
   rowId: string;
   missionId: string;
   field: string;
-  code: 'too_long' | 'invalid_json';
+  code: 'too_long' | 'invalid_json' | 'missing' | 'invalid_time' | 'out_of_range';
 };
+
+/**
+ * What the upload serializers (api: missions/upload_serializers.py) require beyond lengths and JSON, per table: columns
+ * that can't be null, times (whole ms, 0 or more), and 32-bit whole numbers.
+ */
+const REQUIRED: Record<RowProblem['table'], { notNull: string[]; times: string[]; int32: string[] }> = {
+  [Tables.missions]: { notNull: ['name'], times: ['created_at', 'updated_at'], int32: [] },
+  [Tables.mapItems]: { notNull: ['kind'], times: ['created_at', 'updated_at'], int32: [] },
+  [Tables.overlays]: { notNull: ['name', 'sort_order'], times: ['created_at', 'updated_at'], int32: ['sort_order'] },
+  [Tables.mapItemOverlays]: { notNull: [], times: ['created_at'], int32: [] },
+};
+
+const INT32_MIN = -(2 ** 31);
+const INT32_MAX = 2 ** 31 - 1;
+
+const isTime = (v: SqlValue) => typeof v === 'number' && Number.isInteger(v) && v >= 0;
+const isInt32 = (v: SqlValue) => typeof v === 'number' && Number.isInteger(v) && v >= INT32_MIN && v <= INT32_MAX;
 
 /** Columns that must hold JSON, per table: `true` when a null is fine. */
 const JSON_COLUMNS: Partial<Record<RowProblem['table'], Record<string, boolean>>> = {
@@ -57,8 +74,10 @@ function largestField(row: Row): string {
 
 /**
  * Rows the server would refuse, found before anything is uploaded: a text column longer than `limits.fields` allows, a
- * geometry or style that isn't JSON (no style is fine), or a row bigger than one upload can carry (reported on its
- * largest field). Reads the tables the app sees, so before a file syncs, its local rows.
+ * geometry or style that isn't JSON (no style is fine), a required column that is empty (`missing`), a time that isn't
+ * whole ms of 0 or more (`invalid_time`), an overlay order outside 32 bits (`out_of_range`), or a row bigger than one
+ * upload can carry (reported on its largest field). Reads the tables the app sees, so before a file syncs, its local
+ * rows.
  */
 export async function checkRows(db: AppDb, limits: SyncLimits): Promise<RowProblem[]> {
   const problems: RowProblem[] = [];
@@ -76,6 +95,10 @@ export async function checkRows(db: AppDb, limits: SyncLimits): Promise<RowProbl
         const value = row[field];
         if (typeof value === 'string' && characters(value, max) > max) found(field, 'too_long');
       }
+      const { notNull, times, int32 } = REQUIRED[table];
+      for (const field of notNull) if (row[field] === null) found(field, 'missing');
+      for (const field of times) if (!isTime(row[field])) found(field, 'invalid_time');
+      for (const field of int32) if (row[field] !== null && !isInt32(row[field])) found(field, 'out_of_range');
       for (const [field, nullable] of Object.entries(jsonColumns)) if (!parses(row[field], nullable)) found(field, 'invalid_json');
       if (bytes(JSON.stringify(row)) > limits.max_upload_bytes) found(largestField(row), 'too_long');
     }

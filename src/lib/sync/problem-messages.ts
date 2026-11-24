@@ -7,6 +7,20 @@ export type ProblemMessage = { what: string; fix: string };
 
 const UNKNOWN_FIX = 'Your change is kept on the server. Try the change again, or contact support if it keeps happening.';
 
+/** How to replace a row whose stored values are damaged, by its table (a mission can't be drawn again). */
+function remake(p: SyncProblem): string {
+  switch (p.table) {
+    case 'missions':
+      // Renaming sets its edit time; nothing the app does sets its created time again.
+      return p.field === 'updated_at' ? 'Rename it to sync it.' : 'Contact support to repair it.';
+    case 'overlays':
+      return 'Delete it and make it again.';
+    case 'map_item_overlays':
+      return 'Take it out of the overlay and add it again.';
+  }
+  return 'Delete it and draw it again.';
+}
+
 /** What went wrong with a row and what the person can do about it. */
 export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMessage {
   const lead = names.item === null ? `The mission "${names.mission}"` : `The ${names.noun} "${names.item}" in "${names.mission}"`;
@@ -27,8 +41,20 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       break;
     case 'invalid_json':
       return { what: p.field ? `${lead} has damaged ${p.field} data.` : `${lead} has damaged data.`, fix: 'Delete it and draw it again.' };
+    case 'missing':
+      if (p.field === 'name') return { what: `${lead} has no name.`, fix: 'Name it to sync it.' };
+      if (p.field === 'sort_order') return { what: `${lead} has a damaged place in the overlay list.`, fix: remake(p) };
+      return { what: p.field ? `${lead} has damaged ${p.field} data.` : `${lead} has damaged data.`, fix: remake(p) };
+    case 'out_of_range':
+      return { what: `${lead} has a damaged place in the overlay list.`, fix: remake(p) };
+    case 'invalid_time':
+      return { what: `${lead} has a damaged date.`, fix: remake(p) };
+    case 'restore_refused':
+      // A row restored from a file's originals and refused again: its originals stay on the phone, hidden.
+      return { what: `${lead} couldn't sync, even restored. It's kept on this phone, out of sight.`, fix: 'Keep this account on this phone and contact support to get it back.' };
     case 'operation_too_large':
-      // Refused before the server stored anything: the change waits here until it fits.
+      // The server refused the change: it's dropped from the upload queue and its row is marked here until the person
+      // makes it smaller (a later change that fits uploads and clears the mark).
       return { what: `${lead} is too large to sync.`, fix: 'Make it smaller (fewer points or shorter notes), or split it.' };
     case 'row_deleted':
       return { what: `Your change to "${item}" wasn't saved: someone deleted it.`, fix: 'Add it again if you still need it.' };

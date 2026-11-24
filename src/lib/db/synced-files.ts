@@ -19,8 +19,14 @@ export function isFileSynced(file: string): boolean {
   return syncedFiles().includes(file);
 }
 
-/** Records that `file` now syncs, so it opens with the synced schema from now on. A file never goes back. */
+/** Records that `file` now syncs, so it opens with the synced schema from now on. A file never goes back (only Fresh install deletes it). */
 export function markFileSynced(file: string): void {
   const files = syncedFiles();
   if (!files.includes(file)) Storage.setItemSync(KEY, JSON.stringify([...files, file]));
+}
+
+/** Development only (Fresh install): forgets that `file` syncs, once the file itself is deleted. */
+export function forgetFileSynced(file: string): void {
+  const files = syncedFiles();
+  if (files.includes(file)) Storage.setItemSync(KEY, JSON.stringify(files.filter((f) => f !== file)));
 }

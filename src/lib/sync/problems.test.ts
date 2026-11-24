@@ -3,7 +3,9 @@
  */
 import { makeTestContext } from '@/lib/db/test-database';
 
-import { clearProblem, recordProblems, replaceProblems, type SyncProblem } from './problems';
+import { insertRows } from '@/lib/db/insert-rows';
+
+import { clearProblem, dismissProblem, pruneProblems, recordProblems, replaceProblems, RESTORE_REFUSED, type SyncProblem } from './problems';
 
 const problem = (changes: Partial<SyncProblem> = {}): SyncProblem => ({
   rowId: 'i1',
@@ -52,5 +54,40 @@ describe('sync problems', () => {
     const { db } = makeTestContext({ synced: true });
     await recordProblems(db, []);
     expect(await stored(db)).toEqual([]);
+  });
+
+  it('prunes the problems of rows that no longer exist, keeping those still there and any restore_refused', async () => {
+    const { db } = makeTestContext({ synced: true });
+    await insertRows(db, 'missions', [{ id: 'm1', name: 'One', created_at: 1, updated_at: 1 }]);
+    const item = (id: string) => ({ id, mission_id: 'm1', kind: 'point', geometry: '{}', created_at: 1, updated_at: 1 });
+    await insertRows(db, 'map_items', [item('i1'), item('i2')]);
+    await recordProblems(db, [
+      problem(),
+      problem({ rowId: 'm1', table: 'missions', field: null }),
+      problem({ rowId: 'gone-item' }),
+      problem({ rowId: 'gone-overlay', table: 'overlays' }),
+      // An overlay with an item's id: the table matters, not just the id.
+      problem({ rowId: 'i2', table: 'overlays' }),
+      problem({ rowId: 'restored-gone', code: RESTORE_REFUSED, field: null }),
+    ]);
+
+    await pruneProblems(db);
+
+    expect((await stored(db)).map((r) => [r.id, r.table_name])).toEqual([
+      ['i1', 'map_items'],
+      ['m1', 'missions'],
+      ['restored-gone', 'map_items'],
+    ]);
+  });
+
+  it('dismisses a problem, but never a restore_refused one', async () => {
+    const { db } = makeTestContext({ synced: true });
+    await recordProblems(db, [problem(), problem({ rowId: 'r1', code: RESTORE_REFUSED, field: null })]);
+
+    expect(await dismissProblem(db, 'i1')).toBe(true);
+    expect(await dismissProblem(db, 'r1')).toBe(false);
+    expect(await dismissProblem(db, 'nothing')).toBe(false);
+
+    expect((await stored(db)).map((r) => r.id)).toEqual(['r1']);
   });
 });

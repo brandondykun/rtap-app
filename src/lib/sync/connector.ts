@@ -8,12 +8,17 @@ import { Tables } from '@/lib/db/schema';
 import { deviceTable } from '@/lib/db/sync-config';
 
 import { restoreOriginalsIn } from './first-copy';
-import { recordProblemsIn, type SyncProblem } from './problems';
+import { recordProblemsIn, RESTORE_REFUSED, type SyncProblem } from './problems';
 
 type SyncLimits = components['schemas']['SyncLimits'];
 type OperationRequest = components['schemas']['OperationRequest'];
 
 export type ConnectorHooks = {
+  /**
+   * Whether the signed-in account owns the file this connector serves. Checked before every pass and upload, so one
+   * account's queue is never sent with another account's pass, whatever disconnects missed.
+   */
+  ownsFile(): boolean;
   /** The account has no subscription (403 `subscription_required`): stop syncing. */
   onSubscriptionLost(): void;
   /** The server has no sync service (503 `sync_unavailable`). */
@@ -88,6 +93,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
 
   return {
     async fetchCredentials() {
+      if (!hooks.ownsFile()) return null;
       // Throws when offline: the SDK asks again later.
       const { data, error, response } = await api.POST('/api/v1/sync/token/');
       if (data) {
@@ -109,6 +115,8 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
     },
 
     async uploadData(database: CommonPowerSyncDatabase) {
+      // Kept queued: it uploads once its own account is signed in again.
+      if (!hooks.ownsFile()) throw new Error('Upload kept: the signed-in account does not own this file');
       const transaction = await database.getNextCrudTransaction();
       if (!transaction) return;
       const { crud } = transaction;
@@ -120,7 +128,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       // transaction is sent again, refused again, and nothing is restored twice.
       const problems = await db.writeTransaction(async (tx) => {
         const notApplied = new Set<number>();
-        const marked: { index: number; code: string; detail: string | null }[] = [];
+        const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {
           notApplied.add(index);
           marked.push({ index, code: reason, detail: null });
@@ -133,11 +141,29 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         }
         for (const [i, entry] of crud.entries()) if (!notApplied.has(i)) await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [entry.id]);
 
+        // A refused row that was itself restored from the originals isn't restored again: its problem says the
+        // mission is kept on this phone, and keeps the originals. A restored mission refused with its rows is one problem.
+        const restoredRefused = new Map<number, string>();
+        for (const i of notApplied) {
+          const entry = crud[i];
+          if (entry.op !== UpdateType.PUT) continue;
+          const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${Tables.syncRestoredRows} WHERE id = ?`, [entry.id]);
+          if (row) restoredRefused.set(i, row.mission_id);
+        }
+        const refusedMissions = new Set([...restoredRefused.keys()].filter((i) => tableOf(crud[i]) === Tables.missions).map((i) => crud[i].id));
+        const toMark = marked.filter(({ index }) => !restoredRefused.has(index));
+        for (const [index, fromMission] of restoredRefused) {
+          const entry = crud[index];
+          if (tableOf(entry) !== Tables.missions && refusedMissions.has(missionOf(entry) ?? '')) continue;
+          const reason = marked.find((m) => m.index === index) ?? marked[0];
+          toMark.push({ index, code: RESTORE_REFUSED, detail: reason?.detail ?? null, missionId: fromMission });
+        }
+
         const createdAt = Date.now();
         const recorded: SyncProblem[] = [];
-        for (const { index, code, detail } of marked) {
+        for (const { index, code, detail, missionId } of toMark) {
           const entry = crud[index];
-          recorded.push({ rowId: entry.id, table: tableOf(entry), missionId: await missionIdIn(tx, entry), code, field: null, detail, createdAt });
+          recorded.push({ rowId: entry.id, table: tableOf(entry), missionId: missionId ?? (await missionIdIn(tx, entry)), code, field: null, detail, createdAt });
         }
         await recordProblemsIn(tx, recorded);
 
@@ -146,7 +172,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         const toRestore: string[] = [];
         for (const i of [...notApplied].sort((a, b) => a - b)) {
           const entry = crud[i];
-          if (entry.op !== UpdateType.PUT) continue;
+          if (entry.op !== UpdateType.PUT || restoredRefused.has(i)) continue;
           if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncRestoredRows} WHERE restored_from = ?`, [entry.id])) continue;
           toRestore.push(entry.id);
         }

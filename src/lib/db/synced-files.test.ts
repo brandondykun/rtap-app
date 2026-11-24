@@ -1,6 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
-import { isFileSynced, markFileSynced } from './synced-files';
+import { forgetFileSynced, isFileSynced, markFileSynced } from './synced-files';
 
 beforeEach(() => {
   Storage.removeItemSync('synced-files');
@@ -36,6 +36,15 @@ describe('synced files', () => {
     });
     expect(reloaded.isFileSynced('rtap.db')).toBe(true);
     expect(reloaded.isFileSynced('rtap-bbbb.db')).toBe(false);
+  });
+
+  it('forgets one file (Fresh install deleted it), keeping the others', () => {
+    markFileSynced('rtap.db');
+    markFileSynced('rtap-bbbb.db');
+    forgetFileSynced('rtap.db');
+    forgetFileSynced('never-marked.db');
+    expect(isFileSynced('rtap.db')).toBe(false);
+    expect(isFileSynced('rtap-bbbb.db')).toBe(true);
   });
 
   it('an unreadable value counts as nothing synced', () => {

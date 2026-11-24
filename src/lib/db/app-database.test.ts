@@ -18,6 +18,10 @@ jest.mock('./synced-files', () => ({
     mockLog.push(`mark ${file}`);
     mockSynced.add(file);
   },
+  forgetFileSynced: (file: string) => {
+    mockLog.push(`unmark ${file}`);
+    mockSynced.delete(file);
+  },
 }));
 
 jest.mock('./powersync-db', () => ({
@@ -48,6 +52,9 @@ jest.mock('./powersync-db', () => ({
     mockOpened.push({ file, synced, db, powerSync, close });
     return { db, powerSync, close };
   },
+  deletePowerSyncDbFile: (file: string) => {
+    mockLog.push(`delete ${file}`);
+  },
 }));
 
 type AppDatabaseModule = typeof import('./app-database');
@@ -63,6 +70,8 @@ function load(): { appDatabase: AppDatabaseModule; commandContext: CommandContex
   return modules;
 }
 
+/** The log without first queries answered (when they land depends on the test's awaits). */
+const withoutReady = (log: string[]) => log.filter((e) => !e.startsWith('ready '));
 const opened = (file: string) => mockOpened.filter((o) => o.file === file);
 /** Lets a macrotask run: the old file closes in one, after React has had the swap to re-render. */
 const nextMacrotask = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -378,6 +387,81 @@ it('switching the open file to synced tells the listeners, so open screens read 
   // Already synced: nothing changes, nobody is told.
   await appDatabase.switchOpenFileToSynced('rtap.db');
   expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it('switching to synced runs the copy before the listeners hear of it, so screens re-read only once it is done', async () => {
+  const { appDatabase } = load();
+  const db = appDatabase.getAppDatabase();
+  appDatabase.onAppDatabaseChange(() => mockLog.push('notify'));
+  mockLog.length = 0;
+  const copy = jest.fn(async (copied: AppDb) => {
+    expect(copied).toBe(db);
+    expect(appDatabase.isOpenFileSynced()).toBe(true);
+    mockLog.push('copy');
+  });
+
+  await appDatabase.switchOpenFileToSynced('rtap.db', copy);
+
+  expect(withoutReady(mockLog)).toEqual(['wait rtap.db', 'schema rtap.db missions', 'mark rtap.db', 'copy', 'notify']);
+});
+
+it('a copy that fails after the switch is logged, and the listeners still hear of the switch', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  const listener = jest.fn();
+  appDatabase.onAppDatabaseChange(listener);
+
+  await appDatabase.switchOpenFileToSynced('rtap.db', async () => {
+    throw new Error('copy failed');
+  });
+
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(console.error).toHaveBeenCalledWith('[db] copy after the switch failed', expect.any(Error));
+});
+
+describe('deleteDatabaseFile (Fresh install)', () => {
+  it('deletes a file that is not open, after it has closed, and forgets that it syncs', async () => {
+    const { appDatabase } = load();
+    mockSynced.add('rtap-u2.db');
+    appDatabase.setInitialDatabaseFile('rtap-u2.db');
+    appDatabase.getAppDatabase();
+    await appDatabase.switchAppDatabase('rtap.db');
+    mockLog.length = 0;
+
+    // Asked before the switched-from file has closed: it waits for that close.
+    await appDatabase.deleteDatabaseFile('rtap-u2.db');
+
+    expect(mockLog.filter((e) => e.endsWith('rtap-u2.db'))).toEqual(['close rtap-u2.db', 'delete rtap-u2.db', 'unmark rtap-u2.db']);
+    expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
+  });
+
+  it('deleting the open file closes it, deletes it, then opens rtap.db in its place and tells the listeners', async () => {
+    const { appDatabase } = load();
+    mockSynced.add('rtap-u2.db');
+    appDatabase.setInitialDatabaseFile('rtap-u2.db');
+    appDatabase.getAppDatabase();
+    const listener = jest.fn(() => mockLog.push('notify'));
+    appDatabase.onAppDatabaseChange(listener);
+    mockLog.length = 0;
+
+    await appDatabase.deleteDatabaseFile('rtap-u2.db');
+
+    expect(withoutReady(mockLog)).toEqual(['close rtap-u2.db', 'delete rtap-u2.db', 'unmark rtap-u2.db', 'open rtap.db', 'notify']);
+    expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
+    expect(appDatabase.isOpenFileSynced()).toBe(false);
+  });
+
+  it('deleting rtap.db while it is open opens a new, empty rtap.db that does not sync', async () => {
+    const { appDatabase } = load();
+    mockSynced.add('rtap.db');
+    appDatabase.getAppDatabase();
+    mockLog.length = 0;
+
+    await appDatabase.deleteDatabaseFile('rtap.db');
+
+    expect(withoutReady(mockLog)).toEqual(['close rtap.db', 'delete rtap.db', 'unmark rtap.db', 'open rtap.db']);
+    expect(opened('rtap.db').map((o) => o.synced)).toEqual([true, false]);
+  });
 });
 
 it('the actor is the device until the file syncs, then the account that owns the file', async () => {

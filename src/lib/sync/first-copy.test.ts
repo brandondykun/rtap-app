@@ -92,6 +92,47 @@ describe('copyMissions', () => {
     expect(await count(db, 'missions')).toBe(5);
   });
 
+  it('a mission whose copy fails is logged and skipped: the others are copied, and it is tried again next time', async () => {
+    const db = await switchedFile();
+    const { id } = richestMission();
+    const [blocker] = await db.getAll<Record<string, unknown>>('SELECT * FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [id]);
+    // A synced row already holds one of its item's ids, so its copy can't be written.
+    await db.execute('INSERT INTO map_items (id, mission_id, kind, geometry, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)', [
+      blocker.id as string,
+      'elsewhere',
+      'point',
+      '{}',
+    ]);
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    expect(await copyMissions(db)).toBe(4);
+
+    expect(error).toHaveBeenCalledWith('[sync] could not copy mission', id, expect.anything());
+    error.mockRestore();
+    expect(await db.getOptional('SELECT 1 FROM sync_copied_missions WHERE mission_id = ?', [id])).toBeNull();
+    expect(await db.getOptional('SELECT 1 FROM missions WHERE id = ?', [id])).toBeNull();
+    await db.execute('DELETE FROM map_items WHERE id = ?', [blocker.id as string]);
+    expect(await copyMissions(db)).toBe(1);
+    expect(await count(db, 'missions')).toBe(5);
+  });
+
+  it('copies the most recently opened mission first (the open one, when a mission is open)', async () => {
+    const db = await switchedFile();
+    const last = [...MISSIONS].map((m) => String(m.id)).sort().at(-1)!;
+    const first = [...MISSIONS].map((m) => String(m.id)).sort()[0];
+    const opened = (id: string, missionId: string, at: number) =>
+      db.execute('INSERT INTO mission_view_state (id, mission_id, last_opened_at, updated_at) VALUES (?, ?, ?, ?)', [id, missionId, at, at]);
+    await opened('v1', first, 100);
+    await opened('v2', last, 200);
+
+    await copyMissions(db);
+
+    const order = await db.getAll<{ mission: string }>(
+      "SELECT json_extract(data, '$.id') AS mission FROM ps_crud WHERE json_extract(data, '$.type') = 'synced_missions' ORDER BY ps_crud.id",
+    );
+    expect(order.map((r) => r.mission)).toEqual([last, first, ...[...MISSIONS].map((m) => String(m.id)).sort().slice(1, -1)]);
+  });
+
   it('never brings back a row deleted after the copy', async () => {
     const db = await switchedFile();
     await copyMissions(db);

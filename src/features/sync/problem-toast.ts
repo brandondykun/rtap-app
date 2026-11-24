@@ -21,22 +21,25 @@ async function lookup<T>(db: AppDb, sql: string, id: string): Promise<T | null> 
   }
 }
 
-/** A mission's or overlay's name: from the rows the app sees, else the file's originals. */
-async function nameIn(db: AppDb, table: string, id: string): Promise<string | null> {
+/**
+ * A row's values: from the rows the app sees, else the file's originals, else (a restored row gone since) the original
+ * it was restored from.
+ */
+async function rowIn<T>(db: AppDb, table: string, columns: string, id: string): Promise<T | null> {
   for (const from of [table, `inactive_local_${table}`]) {
-    const row = await lookup<{ name: string | null }>(db, `SELECT name FROM ${from} WHERE id = ?`, id);
-    if (row) return row.name;
-  }
-  return null;
-}
-
-async function itemIn(db: AppDb, id: string): Promise<ItemRow | null> {
-  for (const from of [Tables.mapItems, `inactive_local_${Tables.mapItems}`]) {
-    const row = await lookup<ItemRow>(db, `SELECT name, kind, sidc FROM ${from} WHERE id = ?`, id);
+    const row = await lookup<T>(db, `SELECT ${columns} FROM ${from} WHERE id = ?`, id);
     if (row) return row;
   }
-  return null;
+  const restored = await lookup<{ restored_from: string }>(db, `SELECT restored_from FROM ${Tables.syncRestoredRows} WHERE id = ?`, id);
+  return restored ? lookup<T>(db, `SELECT ${columns} FROM inactive_local_${table} WHERE id = ?`, restored.restored_from) : null;
 }
+
+/** A mission's or overlay's name. */
+async function nameIn(db: AppDb, table: string, id: string): Promise<string | null> {
+  return (await rowIn<{ name: string | null }>(db, table, 'name', id))?.name ?? null;
+}
+
+const itemIn = (db: AppDb, id: string) => rowIn<ItemRow>(db, Tables.mapItems, 'name, kind, sidc', id);
 
 function itemNames(item: ItemRow | null): Pick<ProblemNames, 'item' | 'noun'> {
   if (!item) return { item: null, noun: 'mission' };
