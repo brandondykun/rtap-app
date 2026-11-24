@@ -174,7 +174,13 @@ export function makeSchema(synced: boolean): Schema {
   const shared = Object.fromEntries(
     Object.entries(SHARED).flatMap(([name, def]) => [
       [name, localOnly(def, synced ? `inactive_local_${name}` : name)],
-      [`synced_${name}`, new Table(def.columns, { indexes: def.indexes, viewName: synced ? name : `inactive_synced_${name}` })],
+      [`synced_${name}`, new Table(def.columns, {
+          indexes: def.indexes,
+          viewName: synced ? name : `inactive_synced_${name}`,
+          // A queued DELETE has no mission_id of its own: keep the old one so sync state can place it in its mission.
+          trackPrevious: name === Tables.missions ? false : { columns: ['mission_id'] },
+        }),
+      ],
     ]),
   );
   return new Schema({

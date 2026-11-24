@@ -29,8 +29,10 @@ export type ActivityRow = {
  * Watch behaviour (verified in repository.test.ts): PowerSync's `db.watch` re-fires on `ps_crud` changes, including
  * the deletes when an upload completes, so no SDK upload-status fallback is needed.
  *
- * A queued PATCH or DELETE carries no mission_id, so a queued row finds its mission by joining the visible tables on
- * id. A queued DELETE no longer has a row to join: it counts for nothing.
+ * A queued PATCH carries no mission_id, so it finds its mission by joining the visible tables on id. A queued DELETE
+ * has no row left to join, so the synced tables track the previous mission_id (`trackPrevious`, in schema.ts) and it
+ * reads `$.old.mission_id`. A deleted item or overlay shows in the Activity waiting list as a row named '' (its name is
+ * gone) but does not count in `waitingByKind` (its kind is gone). A queued DELETE of a mission needs no mark.
  */
 
 type StateRow = {
@@ -40,6 +42,7 @@ type StateRow = {
   missionId: string | null;
   category: ItemCategory | 'overlay' | 'mission';
   name: string;
+  deleted?: boolean;
 };
 
 type WaitingRaw = {
@@ -76,7 +79,7 @@ const JOINS = (typeCol: string, idCol: string) => `
 
 const WAITING_SQL = `
   SELECT json_extract(c.data, '$.type') AS type, json_extract(c.data, '$.id') AS id, json_extract(c.data, '$.op') AS op,
-    COALESCE(json_extract(c.data, '$.data.mission_id'), mi.mission_id, ov.mission_id, lk.mission_id, ms.id) AS mission_id,
+    COALESCE(json_extract(c.data, '$.data.mission_id'), json_extract(c.data, '$.old.mission_id'), mi.mission_id, ov.mission_id, lk.mission_id, ms.id) AS mission_id,
     mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name
   FROM ps_crud c ${JOINS(`json_extract(c.data, '$.type')`, `json_extract(c.data, '$.id')`)}`;
 
@@ -102,10 +105,10 @@ function observeWaiting(db: AppDb): Observable<StateRow[]> {
       const out: StateRow[] = [];
       for (const r of rows) {
         const table = deviceTable(r.type);
-        // A delete has no row left to show or place in a mission.
-        if (!table || r.op === 'DELETE' || seen.has(r.id)) continue;
+        // A deleted mission is gone from the list; any other delete is placed by its old mission_id.
+        if (!table || (r.op === 'DELETE' && table === Tables.missions) || seen.has(r.id)) continue;
         seen.add(r.id);
-        out.push({ table, id: r.id, missionId: r.mission_id, category: categoryOf(table, r.kind, r.sidc), name: r.name ?? '' });
+        out.push({ table, id: r.id, missionId: r.mission_id, category: categoryOf(table, r.kind, r.sidc), name: r.name ?? '', deleted: r.op === 'DELETE' });
       }
       return out;
     }),
@@ -183,11 +186,10 @@ export function observeMissionActivity(
     map((state) => {
       const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem }));
       const fixingIds = new Set(fixing.map((r) => r.itemId));
-      const waiting = state.waiting
-        .filter((w) => w.missionId === missionId && !fixingIds.has(w.id))
-        .map((w): ActivityRow => ({ itemId: w.id, category: w.category, name: w.name, problem: null }));
+      const queued = state.waiting.filter((w) => w.missionId === missionId && !fixingIds.has(w.id));
+      const waiting = queued.map((w): ActivityRow => ({ itemId: w.id, category: w.category, name: w.name, problem: null }));
       const waitingByKind = EMPTY_KINDS();
-      for (const row of waiting) if (row.category !== 'overlay' && row.category !== 'mission') waitingByKind[row.category] += 1;
+      for (const row of queued) if (!row.deleted && row.category !== 'overlay' && row.category !== 'mission') waitingByKind[row.category] += 1;
       return { fixing, waiting, waitingByKind };
     }),
   );

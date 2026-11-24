@@ -130,4 +130,30 @@ describe('sync state', () => {
     expect(await until(observeMissionBadge(db, M1, false), (b) => b === 'fixing')).toBe('fixing');
     expect((await firstValueFrom(observeItemMark(db, 'i1', false))).mark).toBe('fixing');
   });
+
+  it('keeps a mission waiting while the delete of an item, overlay or link is queued', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('i1', M1)]);
+    await insertRows(db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'P', sort_order: 0, created_at: 1, updated_at: 1 }]);
+    await insertRows(db, 'map_item_overlays', [{ id: 'k1', mission_id: M1, map_item_id: 'i1', overlay_id: 'o1', created_at: 1 }]);
+    await emptyUploadQueue(db);
+    for (const [table, id] of [['map_item_overlays', 'k1'], ['overlays', 'o1'], ['map_items', 'i1']]) {
+      await db.execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
+    }
+    const activity = await until(observeMissionActivity(db, M1, true), (a) => a.waiting.length === 3);
+    expect(activity.waiting.map((r) => r.itemId).sort()).toEqual(['i1', 'k1', 'o1']);
+    expect(activity.waitingByKind).toEqual({ unit: 0, point: 0, line: 0, polygon: 0 });
+    expect((await firstValueFrom(observeMissionMarks(db, true))).get(M1)).toBe('waiting');
+    expect(await firstValueFrom(observeMissionBadge(db, M2, true))).toBe('synced');
+    await emptyUploadQueue(db);
+    expect(await until(observeMissionBadge(db, M1, true), (b) => b === 'synced')).toBe('synced');
+  });
+
+  it('needs no mark for a queued delete of a mission', async () => {
+    const db = await syncedFile();
+    await db.execute('DELETE FROM missions WHERE id = ?', [M2]);
+    const marks = await firstValueFrom(observeMissionMarks(db, true));
+    expect([...marks.keys()]).toEqual([M1]);
+    expect(marks.get(M1)).toBe('synced');
+  });
 });
