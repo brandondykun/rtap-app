@@ -140,12 +140,17 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** A local date and time like "7 Dec, 14:05". */
+export function shortDateTime(at: number): string {
+  const d = new Date(at);
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 /** "just now", "2 min ago", "3 h ago", then a local date like "7 Dec, 14:05". */
 export function timeAgo(at: number, now: number): string {
   const diff = now - at;
   if (diff < 60_000) return 'just now';
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} h ago`;
-  const d = new Date(at);
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return shortDateTime(at);
 }

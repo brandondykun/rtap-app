@@ -1,28 +1,48 @@
-import { Pressable, Text, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { memo, useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { from, map, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
+import { usePanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { pruneDeviceLog } from '@/features/history/device-log';
+import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
+import { HISTORY_PAGE, shortDateTime, timeAgo, type HistoryRow } from '@/features/history/rows';
 import { ITEM_COPY, openItemMenu } from '@/features/map-items/menus/item-menus';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import type { ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { Tables } from '@/lib/db/schema';
 import { problemMessage, type ProblemMessage } from '@/lib/sync/problem-messages';
 import { dismissProblem } from '@/lib/sync/problems';
+import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
+import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { problemNames } from '../problem-toast';
 import { observeMissionActivity, type ActivityRow, type DeletedKind } from '../repository';
-import { syncLimits } from '../sync-controller';
+import { shouldSync, syncLimits } from '../sync-controller';
+import { SyncMarkLabel } from '../ui/SyncMarkLabel';
 
 type FixingRow = ActivityRow & { message: ProblemMessage };
 type Activity = { loaded: boolean; fixing: FixingRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> };
 
 const NOT_LOADED: Activity = { loaded: false, fixing: [], waiting: [], waitingByKind: { unit: 0, point: 0, line: 0, polygon: 0 } };
+
+/** The mission's history read up to `limit` rows, with which of its items are still on the phone (only those rows open). */
+type Recent = History & { loaded: boolean; limit: number; present: ReadonlySet<string> };
+
+const NO_HISTORY: Recent = { loaded: false, limit: 0, rows: [], more: false, missionOlderThanWindow: false, present: new Set() };
+
+/** How often the rows' times ("2 min ago") are worked out again. */
+const CLOCK_TICK_MS = 60_000;
+
+const EXISTING_ITEMS_SQL = `SELECT id FROM ${Tables.mapItems} WHERE id IN (SELECT value FROM json_each(?))`;
 
 /** The toolbar's icon for each item kind (as on the Layers tabs); an overlay's and a mission's own. */
 const ROW_ICONS: Record<ActivityRow['category'], IconName> = {
@@ -55,15 +75,18 @@ function rowTitle(row: ActivityRow): string {
 
 /**
  * The open mission's sync activity: what the server refused (or a pre-check found it would), each with what happened
- * and how to fix it, then the changes still waiting to upload. Tapping an item opens it over Activity, whose Back
- * returns here. A refused or set-aside change can be dismissed (forgotten), except one that keeps the only copy of its
- * rows (a restored copy refused again). A file that doesn't sync lists only its problems (its pre-check's, fixed by editing).
+ * and how to fix it, then the changes still waiting to upload, then the mission's recent changes (who changed what,
+ * when), loading more as the list nears its end. Tapping an item opens it over Activity, whose Back returns here. A
+ * refused or set-aside change can be dismissed (forgotten), except one that keeps the only copy of its rows (a restored
+ * copy refused again). A file that doesn't sync lists only its problems (its pre-check's, fixed by editing) and its own
+ * device's changes. A file that syncs while its account doesn't says where the team's changes stop.
  */
 export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const ctx = useCommandContext();
   const back = useMenu((s) => s.back);
   const close = useMenu((s) => s.closeMenu);
   const drilled = useMenu((s) => s.stack.length > 1);
+  const panelListProps = usePanelListProps<HistoryRow>();
   const activity = useObservable<Activity>(
     () =>
       observeMissionActivity(ctx.db, missionId, ctx.synced).pipe(
@@ -80,7 +103,57 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const summary = waitingSummary(activity.waitingByKind);
   const empty = activity.loaded && activity.fixing.length === 0 && activity.waiting.length === 0;
 
-  return (
+  // The open account's own changes read "You", signed in or not.
+  const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
+  const user = useAccount((s) => s.user);
+  const phoneAccount = usePhoneAccounts((s) => openAccount(s));
+  // The times shown move on every minute; the history's window moves on when more is loaded.
+  const [clock, setClock] = useState(() => Date.now());
+  const [page, setPage] = useState(() => ({ limit: HISTORY_PAGE, now: Date.now() }));
+  useEffect(() => {
+    const timer = setInterval(() => setClock(Date.now()), CLOCK_TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    void pruneDeviceLog(ctx.db, Date.now()).catch((error: unknown) => console.error('[history] prune failed', error));
+  }, [ctx]);
+  const recent = useObservable<Recent>(
+    () =>
+      observeHistory(ctx.db, missionId, { limit: page.limit, selfPublicId, now: page.now }).pipe(
+        // Which of its items are still on the phone: a deleted one's rows have nothing to open.
+        switchMap((h) => {
+          const ids = [...new Set(h.rows.filter((r) => r.subject === 'map_item').map((r) => r.subjectId))];
+          return ctx.db
+            .watch<{ id: string }>(EXISTING_ITEMS_SQL, [JSON.stringify(ids)], [Tables.mapItems])
+            .pipe(map((rows): Recent => ({ ...h, loaded: true, limit: page.limit, present: new Set(rows.map((r) => r.id)) })));
+        }),
+      ),
+    NO_HISTORY,
+    [ctx, missionId, page, selfPublicId],
+  );
+  // One page at a time: nothing more until the page asked for has loaded.
+  const loadMore = useCallback(() => {
+    if (recent.more && recent.limit === page.limit) setPage((p) => ({ limit: p.limit + HISTORY_PAGE, now: Date.now() }));
+  }, [recent.more, recent.limit, page.limit]);
+
+  // A file that syncs, while its account doesn't: its team's changes stop where its last sync left them.
+  const notSyncing = ctx.synced && !shouldSync({ user, openAccount: phoneAccount, now: clock });
+  const [stoppedAt, setStoppedAt] = useState<{ at: number | null } | null>(null);
+  useEffect(() => {
+    if (!notSyncing) return;
+    let live = true;
+    lastSyncedAt(ctx.db)
+      .then((at) => live && setStoppedAt({ at }))
+      .catch((error: unknown) => {
+        console.error('[history] last sync time failed', error);
+        if (live) setStoppedAt({ at: null });
+      });
+    return () => {
+      live = false;
+    };
+  }, [ctx, notSyncing]);
+
+  const header = (
     <View className="pt-3">
       <MenuHeader
         title="Activity"
@@ -120,7 +193,51 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
           </View>
         </MenuSection>
       ) : null}
-      {/* The mission's history goes here, once it is shared. */}
+      {/* A section whose rows follow in the list: its last gap, above the first row, is a section's label gap. */}
+      <View testID="menu-section-Recent changes" className="gap-2 px-4 pb-2">
+        <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
+        {notSyncing && stoppedAt ? (
+          <Text className="text-sm text-text-muted">
+            {stoppedAt.at !== null
+              ? `Your team's changes stop at ${shortDateTime(stoppedAt.at)}, when syncing stopped. Turn your subscription back on to catch up.`
+              : "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up."}
+          </Text>
+        ) : null}
+        {recent.loaded && recent.rows.length === 0 && !recent.missionOlderThanWindow ? <Text className="text-sm text-text-muted">No changes yet.</Text> : null}
+      </View>
+    </View>
+  );
+
+  // Loading more while there is more; at the end, why an older mission's list stops where it does.
+  const footer = recent.more ? (
+    <View className="items-center py-3">
+      <ActivityIndicator testID="history-loading-more" size="small" />
+    </View>
+  ) : recent.loaded && recent.missionOlderThanWindow ? (
+    <View className="px-4 pt-3">
+      <Text className="text-sm text-text-muted">Changes older than 30 days aren&apos;t kept.</Text>
+    </View>
+  ) : null;
+
+  const renderItem = ({ item }: { item: HistoryRow }) => (
+    <HistoryListRow row={item} time={timeAgo(item.at, clock)} opens={item.subject === 'map_item' && recent.present.has(item.subjectId)} />
+  );
+
+  // Inside the panel (always, in the app) the list is its scroller; drawn alone (a test), it lays out every row.
+  return (
+    <View style={{ flex: 1 }}>
+      <FlashList
+        {...panelListProps}
+        data={recent.rows}
+        keyExtractor={(row) => row.key}
+        renderItem={renderItem}
+        // A row also redraws when its time moves on or its item comes or goes.
+        extraData={[clock, recent.present]}
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
+      />
     </View>
   );
 }
@@ -180,4 +297,56 @@ function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what
   );
 }
 
-export const activityMenu = defineMenu({ id: 'activity', family: 'app', title: 'Activity', icon: 'history', component: ActivityMenu });
+/**
+ * One change, in the same row as the sections above: its kind's icon, who did what on one line, when under it, and
+ * Waiting to upload while it is still only on this phone. An item still on the phone opens over Activity; a deleted
+ * one, an overlay, an overlay link or the mission has nothing to open.
+ */
+const HistoryListRow = memo(function HistoryListRow({ row, time, opens }: { row: HistoryRow; time: string; opens: boolean }) {
+  const { colors } = useTheme();
+  const sentence = `${row.actor} ${row.text}`;
+  const item = opens && isItem(row.category) ? row.category : null;
+  const hint = row.waiting ? `${time}. Waiting to upload.` : time;
+  const content = (
+    <>
+      <View className="w-7 items-center">
+        <Icon name={ROW_ICONS[row.category]} size={20} color={colors['text-muted']} />
+      </View>
+      <View className="flex-1 gap-0.5">
+        <Text numberOfLines={1} className="font-mono text-base text-text">
+          {sentence}
+        </Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="text-sm text-text-muted">{time}</Text>
+          {row.waiting ? (
+            <View testID="history-row-waiting" className="shrink">
+              <SyncMarkLabel mark="waiting" />
+            </View>
+          ) : null}
+        </View>
+      </View>
+      {item ? <Icon name="chevron-right" size={20} color={colors['text-muted']} /> : null}
+    </>
+  );
+  const className = 'flex-row items-center gap-3 py-2.5';
+  return (
+    <View className="mx-4 border-t border-border">
+      {item ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={sentence}
+          accessibilityHint={hint}
+          onPress={() => openItemMenu(row.subjectId, item, { drill: true })}
+          className={`active:opacity-60 ${className}`}>
+          {content}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={sentence} accessibilityHint={hint} className={className}>
+          {content}
+        </View>
+      )}
+    </View>
+  );
+});
+
+export const activityMenu = defineMenu({ id: 'activity', family: 'app', title: 'Activity', icon: 'history', component: ActivityMenu, ownScroll: true });

@@ -1,13 +1,18 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
+import * as historyRepository from '@/features/history/repository';
 import { MenuHost } from '@/features/menus/MenuHost';
+import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
 import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
 import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
 import { emptyUploadQueue, switchToSynced } from '@/lib/sync/test-fixtures';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -34,6 +39,8 @@ beforeEach(() => {
   useMenu.setState(INITIAL_MENU);
   useDraft.setState(INITIAL_DRAFT);
   useSettings.setState(DEFAULT_SETTINGS);
+  useAccount.setState(DEFAULT_ACCOUNT);
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
 });
 
 /** A file with mission One, everything in it uploaded. */
@@ -191,6 +198,182 @@ describe('ActivityMenu', () => {
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
     expect(screen.queryByText('This mission stays on this device. Subscribe to sync it.')).toBeNull();
+  });
+});
+
+const MIN = 60_000;
+const DAY = 86_400_000;
+
+type LogEntry = { subjectId: string; name: string; at: number; action?: string; fields?: string[]; subject?: string };
+
+/** Entries in this device's own log (a file that has never synced), as commands write them. */
+async function deviceLog(db: AppDb, entries: LogEntry[]) {
+  await insertRows(
+    db,
+    'activity_log',
+    entries.map((e, i) => ({
+      id: `log-${i}-${e.subjectId}`,
+      mission_id: M1,
+      subject: e.subject ?? 'map_item',
+      subject_id: e.subjectId,
+      action: e.action ?? 'updated',
+      changed_fields: JSON.stringify(e.fields ?? ['geometry']),
+      new_values: '{}',
+      subject_name: e.name,
+      item_kind: 'point',
+      sidc: null,
+      occurred_at: e.at,
+    })),
+  );
+}
+
+/** A file with mission One, created `createdAgo` ms ago. */
+async function recentFile(synced: boolean, createdAgo = DAY) {
+  const ctx = makeTestContext({ synced });
+  const created = Date.now() - createdAgo;
+  await insertRows(ctx.db, 'missions', [{ id: M1, name: 'One', created_at: created, updated_at: created }]);
+  if (synced) await emptyUploadQueue(ctx.db);
+  return ctx;
+}
+
+type User = components['schemas']['User'];
+const subscribed = (id: string): User => ({
+  id,
+  email: `${id}@test`,
+  email_confirmed: true,
+  public_id: `PUB-${id}`,
+  date_joined: '2026-01-01T00:00:00Z',
+  subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
+});
+
+const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up.";
+
+describe('Recent changes', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('shows Recent changes below Waiting to upload', async () => {
+    const ctx = await recentFile(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
+    await openActivity(ctx);
+    await screen.findByTestId('menu-section-Waiting to upload');
+    expect(await screen.findByText('You added Alpha')).toBeTruthy();
+    const sections = screen.getAllByTestId(/^menu-section-/).map((s) => s.props.testID);
+    expect(sections.slice(-2)).toEqual(['menu-section-Waiting to upload', 'menu-section-Recent changes']);
+  });
+
+  it('rows read "You moved Alpha Platoon (4×)" with "2 min ago"', async () => {
+    const ctx = await recentFile(false);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha Platoon')]);
+    const now = Date.now();
+    await deviceLog(ctx.db, [0, 1, 2, 3].map((i) => ({ subjectId: 'u1', name: 'Alpha Platoon', at: now - 150_000 - i * 10_000 })));
+    await openActivity(ctx);
+    expect(await screen.findByText('You moved Alpha Platoon (4×)')).toBeTruthy();
+    expect(screen.getByText('2 min ago')).toBeTruthy();
+    expect(screen.queryByTestId('history-row-waiting')).toBeNull();
+  });
+
+  it('a waiting row is marked Waiting to upload', async () => {
+    const ctx = await recentFile(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
+    await openActivity(ctx);
+    expect(await screen.findByText('You added Alpha')).toBeTruthy();
+    expect(within(screen.getByTestId('history-row-waiting')).getByText('Waiting to upload')).toBeTruthy();
+  });
+
+  it('tapping a row opens the item over Activity', async () => {
+    const ctx = await recentFile(false);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha Platoon')]);
+    await deviceLog(ctx.db, [{ subjectId: 'u1', name: 'Alpha Platoon', at: Date.now() - MIN }]);
+    await openActivity(ctx);
+    await fireEvent.press(await screen.findByRole('button', { name: 'You moved Alpha Platoon' }));
+    expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['activity', 'unit.edit']);
+  });
+
+  it("a deleted item's row is not tappable", async () => {
+    const ctx = await recentFile(false);
+    await deviceLog(ctx.db, [{ subjectId: 'gone', name: 'Bravo', action: 'deleted', fields: [], at: Date.now() - MIN }]);
+    await openActivity(ctx);
+    expect(await screen.findByLabelText('You deleted Bravo')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'You deleted Bravo' })).toBeNull();
+  });
+
+  it('loads 50 more near the end of the list', async () => {
+    const spy = jest.spyOn(historyRepository, 'observeHistory');
+    const ctx = await recentFile(false);
+    const now = Date.now();
+    await deviceLog(ctx.db, Array.from({ length: 60 }, (_, i) => ({ subjectId: `i${i}`, name: `Item ${i}`, at: now - MIN - i * 1000 })));
+    await openActivity(ctx);
+    expect(await screen.findByText('You moved Item 0')).toBeTruthy();
+    expect(spy).toHaveBeenLastCalledWith(ctx.db, M1, expect.objectContaining({ limit: 50 }));
+    await fireEvent.scroll(screen.getByTestId('menu-panel-scroll'), {
+      nativeEvent: { contentOffset: { x: 0, y: 60 * 100 }, contentSize: { width: 400, height: 61 * 100 }, layoutMeasurement: { width: 400, height: 900 } },
+    });
+    await waitFor(() => expect(spy).toHaveBeenLastCalledWith(ctx.db, M1, expect.objectContaining({ limit: 100 })));
+  });
+
+  it('says No changes yet. when the mission has no history', async () => {
+    await openActivity(await recentFile(true));
+    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(screen.getByText('Everything is synced.')).toBeTruthy();
+    expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
+  });
+
+  it("ends with Changes older than 30 days aren't kept. only for a mission created more than 30 days ago", async () => {
+    const old = await recentFile(false, 31 * DAY);
+    await deviceLog(old.db, [{ subjectId: 'u1', name: 'Alpha', at: Date.now() - MIN }]);
+    await openActivity(old);
+    expect(await screen.findByText("Changes older than 30 days aren't kept.")).toBeTruthy();
+    screen.unmount();
+
+    const recent = await recentFile(false, 2 * DAY);
+    await deviceLog(recent.db, [{ subjectId: 'u1', name: 'Alpha', at: Date.now() - MIN }]);
+    await openActivity(recent);
+    expect(await screen.findByText('You moved Alpha')).toBeTruthy();
+    expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
+  });
+
+  it("says when the team's changes stopped, on a synced file whose account isn't syncing", async () => {
+    const ctx = await recentFile(true);
+    const at = new Date(2026, 11, 7, 14, 5).getTime();
+    await ctx.db.execute('INSERT INTO ps_sync_state (priority, last_synced_at) VALUES (2147483647, ?)', [at * 1000]);
+    await openActivity(ctx);
+    expect(
+      await screen.findByText("Your team's changes stop at 7 Dec, 14:05, when syncing stopped. Turn your subscription back on to catch up."),
+    ).toBeTruthy();
+  });
+
+  it('without a last sync time, says only that syncing stopped', async () => {
+    await openActivity(await recentFile(true));
+    expect(await screen.findByText(NOT_SYNCING_FALLBACK)).toBeTruthy();
+  });
+
+  it('says nothing of syncing while the account syncs, or on a file that never synced', async () => {
+    useAccount.setState({ user: subscribed('a') });
+    usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
+    await openActivity(await recentFile(true));
+    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(screen.queryByText(/syncing stopped/)).toBeNull();
+    screen.unmount();
+
+    useAccount.setState(DEFAULT_ACCOUNT);
+    await openActivity(await recentFile(false));
+    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(screen.queryByText(/syncing stopped/)).toBeNull();
+  });
+
+  it("calls the open account's own synced changes You", async () => {
+    usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
+    const spy = jest.spyOn(historyRepository, 'observeHistory');
+    await openActivity(await recentFile(true));
+    await screen.findByText('No changes yet.');
+    expect(spy).toHaveBeenLastCalledWith(expect.anything(), M1, expect.objectContaining({ selfPublicId: 'PUB-a' }));
+  });
+
+  it('prunes the device log when the panel opens', async () => {
+    const ctx = await recentFile(false, 40 * DAY);
+    await deviceLog(ctx.db, [{ subjectId: 'u1', name: 'Alpha', at: Date.now() - 35 * DAY }]);
+    await openActivity(ctx);
+    await waitFor(async () => expect(await ctx.db.getAll('SELECT id FROM activity_log')).toEqual([]));
   });
 });
 

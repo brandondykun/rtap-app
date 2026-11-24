@@ -29,6 +29,7 @@ Jest runs with `maxWorkers: "40%"` (package.json). Each test database is a real 
 
 - `src/lib/sync` is the engine: connector, first copy, limits, problems and session. Besides `src/lib/db` it is the only place that imports `@powersync`.
 - `src/features/sync` is the rest: the controller (`use-sync`, `sync-controller`), the repository (marks and activity) and the UI (`SyncMarkLabel`, `ItemSyncStatus`, `ActivityMenu`). It never imports `@powersync`.
+- `src/features/history` is a mission's recent changes for Activity: the device log commands write while a file doesn't sync (`device-log`), rows from entries (`rows`) and the live merge of the server's event log, the upload queue and the device log (`repository`). Like `src/features/sync`, it never imports `@powersync`.
 - Sync is per account file: only the open account's file connects, and only while signed in and subscribed.
 
 ## Navigation & Routing
