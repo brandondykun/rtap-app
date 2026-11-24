@@ -1226,7 +1226,8 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
-            preferred_callsign?: string;
+            /** @description Required: what the person's team sees. Letters, digits, spaces or hyphens. */
+            preferred_callsign: string;
             device_label?: string;
             /** @description Must be true: the person agrees to the Terms and Privacy Policy. The server records the current versions of both; the app never sends a version. */
             accepted_terms: boolean;
