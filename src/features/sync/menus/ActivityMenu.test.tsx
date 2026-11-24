@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import { MenuHost } from '@/features/menus/MenuHost';
 import { insertRows } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
-import { recordProblems } from '@/lib/sync/problems';
+import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
@@ -113,6 +113,57 @@ describe('ActivityMenu', () => {
     expect(waiting.queryAllByRole('button')).toEqual([]);
     // Nothing of a known kind waits, so no count.
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
+  });
+
+  it("tells screen readers a problem's fix as well as what happened", async () => {
+    const ctx = await file(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
+    await recordProblems(ctx.db, [tooLong('u1'), { ...tooLong('m1', 'missions'), code: 'row_deleted', field: null }]);
+    await openActivity(ctx);
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+    expect(fixing.getByRole('button', { name: 'Alpha' }).props.accessibilityHint).toBe('The unit "Alpha" in "One" has a name that\'s too long. Shorten its name to sync it.');
+    expect(fixing.getByLabelText('One').props.accessibilityHint).toBe('Your change to "One" wasn\'t saved: someone deleted it. Add it again if you still need it.');
+  });
+
+  it('dismisses a refused change: its problem is forgotten', async () => {
+    const ctx = await file(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
+    await emptyUploadQueue(ctx.db);
+    await recordProblems(ctx.db, [{ ...tooLong('u1'), code: 'row_deleted', field: null }]);
+    await openActivity(ctx);
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+
+    await fireEvent.press(fixing.getByRole('button', { name: 'Dismiss Alpha' }));
+
+    await waitFor(() => expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull());
+    expect(await ctx.db.getAll('SELECT id FROM sync_problems')).toEqual([]);
+    expect(await screen.findByText('Everything is synced.')).toBeTruthy();
+  });
+
+  it('a problem whose item no longer exists has nothing to open, but can be dismissed', async () => {
+    const ctx = await file(true);
+    await recordProblems(ctx.db, [{ ...tooLong('gone'), code: 'row_deleted', field: null }]);
+    await openActivity(ctx);
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+    expect(fixing.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Dismiss Unit']);
+  });
+
+  it('a restored copy refused again, kept on this phone, cannot be dismissed', async () => {
+    const ctx = await file(true);
+    await recordProblems(ctx.db, [{ ...tooLong('r1', 'missions'), code: RESTORE_REFUSED, field: null }]);
+    await openActivity(ctx);
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+    expect(fixing.getByText("Keep this account on this phone and contact support to get it back.")).toBeTruthy();
+    expect(fixing.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('a file that does not sync yet offers no Dismiss: its problems are its pre-check, fixed by editing', async () => {
+    const ctx = await file(false);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
+    await recordProblems(ctx.db, [tooLong('u1')]);
+    await openActivity(ctx);
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+    expect(fixing.queryByRole('button', { name: 'Dismiss Alpha' })).toBeNull();
   });
 
   it('shows only the problems on a file that does not sync', async () => {

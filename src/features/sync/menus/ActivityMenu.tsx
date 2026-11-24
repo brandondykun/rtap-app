@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 import { from, map, switchMap } from 'rxjs';
 
+import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -10,6 +11,7 @@ import type { ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { problemMessage, type ProblemMessage } from '@/lib/sync/problem-messages';
+import { dismissProblem, RESTORE_REFUSED } from '@/lib/sync/problems';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -54,7 +56,8 @@ function rowTitle(row: ActivityRow): string {
 /**
  * The open mission's sync activity: what the server refused (or a pre-check found it would), each with what happened
  * and how to fix it, then the changes still waiting to upload. Tapping an item opens it over Activity, whose Back
- * returns here. A file that doesn't sync lists only its problems.
+ * returns here. A refused or set-aside change can be dismissed (forgotten), except a restored copy refused again, whose
+ * problem keeps the only copy. A file that doesn't sync lists only its problems (its pre-check's, fixed by editing).
  */
 export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const ctx = useCommandContext();
@@ -92,7 +95,13 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         <MenuSection label="Needs fixing">
           <View>
             {activity.fixing.map((row) => (
-              <ActivityListRow key={row.itemId} row={row} what={row.message.what} fix={row.message.fix} />
+              <ActivityListRow
+                key={row.itemId}
+                row={row}
+                what={row.message.what}
+                fix={row.message.fix}
+                onDismiss={ctx.synced && row.problem?.code !== RESTORE_REFUSED ? () => void dismissProblem(ctx.db, row.itemId).catch(logError) : undefined}
+              />
             ))}
           </View>
         </MenuSection>
@@ -116,15 +125,19 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   );
 }
 
+const logError = (error: unknown) => console.error('[sync] dismiss failed', error);
+
 /**
  * One row, with a thin line above it (like the Layers list): its kind's icon, its name, and for a problem what happened
- * and the fix. An item opens over Activity; a mission, an overlay or a deleted row has nothing to open.
+ * and the fix (both read out as its hint), with Dismiss when it can be dismissed. An item opens over Activity; a
+ * mission, an overlay, a deleted row or a problem's row no longer on the phone has nothing to open.
  */
-function ActivityListRow({ row, what, fix }: { row: ActivityRow; what?: string; fix?: string }) {
+function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what?: string; fix?: string; onDismiss?: () => void }) {
   const { colors } = useTheme();
   const title = rowTitle(row);
   const category = row.category;
-  const opens = !row.deleted && isItem(category);
+  const opens = !row.deleted && !row.gone && isItem(category);
+  const hint = [what, fix].filter(Boolean).join(' ') || undefined;
   const content = (
     <>
       <View className="w-7 items-center">
@@ -140,23 +153,30 @@ function ActivityListRow({ row, what, fix }: { row: ActivityRow; what?: string; 
       {opens ? <Icon name="chevron-right" size={20} color={colors['text-muted']} /> : null}
     </>
   );
-  const className = 'flex-row items-center gap-3 border-t border-border py-2.5';
-  if (!opens) {
-    return (
-      <View accessible accessibilityLabel={title} accessibilityHint={what} className={className}>
-        {content}
-      </View>
-    );
-  }
-  return (
+  const className = 'flex-row items-center gap-3 py-2.5';
+  const main = opens ? (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
-      accessibilityHint={what}
+      accessibilityHint={hint}
       onPress={() => openItemMenu(row.itemId, category, { drill: true })}
       className={`active:opacity-60 ${className}`}>
       {content}
     </Pressable>
+  ) : (
+    <View accessible accessibilityLabel={title} accessibilityHint={hint} className={className}>
+      {content}
+    </View>
+  );
+  return (
+    <View className="border-t border-border">
+      {main}
+      {onDismiss ? (
+        <View className="flex-row justify-end pb-2.5">
+          <MenuButton label={`Dismiss ${title}`} text="Dismiss" icon="close" compact onPress={onDismiss} />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

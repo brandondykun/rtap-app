@@ -115,8 +115,15 @@ describe('sync state', () => {
     await insertRows(db, 'map_items', [item('i1', M1, { name: 'Alpha' })]);
     await recordProblems(db, [problem('i1', 'map_items', M1)]);
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.fixing.length === 1);
-    expect(activity.fixing[0]).toMatchObject({ itemId: 'i1', category: 'unit', name: 'Alpha', deleted: null, problem: { code: 'too_long' } });
+    expect(activity.fixing[0]).toMatchObject({ itemId: 'i1', category: 'unit', name: 'Alpha', deleted: null, gone: false, problem: { code: 'too_long' } });
     expect(activity.waiting).toEqual([]);
+  });
+
+  it('marks a fixing row whose row is no longer on the phone as gone', async () => {
+    const db = await syncedFile();
+    await recordProblems(db, [problem('gone', 'map_items', M1)]);
+    const activity = await until(observeMissionActivity(db, M1, true), (a) => a.fixing.length === 1);
+    expect(activity.fixing[0]).toMatchObject({ itemId: 'gone', gone: true });
   });
 
   it('shows nothing on an unsynced file, except its problems', async () => {

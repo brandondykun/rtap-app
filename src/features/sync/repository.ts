@@ -20,6 +20,8 @@ export type ActivityRow = {
   problem: SyncProblem | null;
   /** A queued delete: what was deleted (its name and kind are gone), told by its table. Null for any other row. */
   deleted: DeletedKind | null;
+  /** A problem's row is no longer on the phone (deleted since, or refused and taken off): there is nothing to open. */
+  gone: boolean;
 };
 
 /** An item, an overlay, or an item's place in an overlay (`link`). */
@@ -51,6 +53,7 @@ type StateRow = {
   category: ItemCategory | 'overlay' | 'mission';
   name: string;
   deleted?: boolean;
+  gone?: boolean;
 };
 
 type WaitingRaw = {
@@ -74,6 +77,7 @@ type ProblemRaw = {
   kind: string | null;
   sidc: string | null;
   name: string | null;
+  present: number;
 };
 
 // The visible row of a queued or problem row, by its device table, and its display name (an overlay link shows as its
@@ -93,7 +97,8 @@ const WAITING_SQL = `
 
 const PROBLEMS_SQL = `
   SELECT p.id, p.table_name, p.mission_id, p.code, p.field, p.detail, p.created_at,
-    mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name
+    mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name,
+    COALESCE(ms.id, mi.id, ov.id, lk.id) IS NOT NULL AS present
   FROM sync_problems p ${JOINS('p.table_name', 'p.id')}`;
 
 const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
@@ -132,6 +137,7 @@ function observeProblems(db: AppDb): Observable<State['problems']> {
         missionId: r.mission_id,
         category: categoryOf(r.table_name, r.kind, r.sidc),
         name: r.name ?? '',
+        gone: !r.present,
         problem: {
           rowId: r.id,
           table: r.table_name,
@@ -147,7 +153,7 @@ function observeProblems(db: AppDb): Observable<State['problems']> {
 }
 
 const key = (state: State) =>
-  JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category]), state.missionIds]);
+  JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category, p.gone]), state.missionIds]);
 
 function observeState(db: AppDb, synced: boolean): Observable<State> {
   const missionIds = synced ? db.watch<{ id: string }>('SELECT id FROM missions', [], [Tables.missions]).pipe(map((rows) => rows.map((r) => r.id))) : of([]);
@@ -192,7 +198,7 @@ export function observeMissionActivity(
 ): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> }> {
   return observeState(db, synced).pipe(
     map((state) => {
-      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null }));
+      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null, gone: p.gone ?? false }));
       const fixingIds = new Set(fixing.map((r) => r.itemId));
       const queued = state.waiting.filter((w) => w.missionId === missionId && !fixingIds.has(w.id));
       const waiting = queued.map((w): ActivityRow => ({
@@ -201,6 +207,7 @@ export function observeMissionActivity(
         name: w.name,
         problem: null,
         deleted: w.deleted ? (DELETED_KIND[w.table] ?? null) : null,
+        gone: false,
       }));
       const waitingByKind = EMPTY_KINDS();
       for (const row of queued) if (!row.deleted && row.category !== 'overlay' && row.category !== 'mission') waitingByKind[row.category] += 1;
