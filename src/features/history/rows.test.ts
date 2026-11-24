@@ -51,9 +51,23 @@ describe('describe', () => {
     expect(text({ action: 'updated', fields: ['sidc'] })).toBe('changed Alpha Platoon');
   });
 
+  it('a renamed item reads its kind, not its name (every source stores the name after the change)', () => {
+    expect(text({ action: 'updated', subjectName: 'Bravo 2', fields: ['name'], values: { name: 'Bravo 2' } })).toBe('renamed a unit to Bravo 2');
+    expect(text({ action: 'updated', subjectName: 'PL Red', itemKind: 'line', sidc: null, fields: ['name'], values: { name: 'PL Red' } })).toBe(
+      'renamed a line to PL Red',
+    );
+  });
+
+  it('an item with no kind anywhere reads as an item, with the neutral category', () => {
+    const gone = { subjectName: '', itemKind: null, sidc: null };
+    expect(text({ ...gone, action: 'deleted' })).toBe('deleted an item');
+    expect(groupRows([entry({ ...gone, action: 'deleted' })])[0].category).toBe('item');
+    expect(text({ ...gone, subject: 'map_item_overlay', action: 'deleted' })).toBe('removed an item from an overlay');
+  });
+
   it('prefers position, then name, then notes', () => {
     expect(text({ action: 'updated', fields: ['name', 'geometry'] })).toBe('moved Alpha Platoon');
-    expect(text({ action: 'updated', fields: ['notes', 'name'], values: { name: 'X' } })).toBe('renamed Alpha Platoon to X');
+    expect(text({ action: 'updated', fields: ['notes', 'name'], values: { name: 'X' } })).toBe('renamed a unit to X');
     expect(text({ action: 'updated', fields: ['sidc', 'notes'] })).toBe('edited notes on Alpha Platoon');
   });
 
@@ -69,6 +83,13 @@ describe('describe', () => {
     expect(text({ ...l })).toBe('added Alpha Platoon to Fires');
     expect(text({ ...l, action: 'deleted' })).toBe('removed Alpha Platoon from Fires');
     expect(text({ subject: 'map_item_overlay', subjectName: ' → Fires', sidc: POINT_SIDC })).toBe('added a point to Fires');
+  });
+
+  it('a link with no overlay name reads "an overlay", with no trailing preposition', () => {
+    const l = { subject: 'map_item_overlay' as const, subjectName: '' };
+    expect(text({ ...l, action: 'deleted' })).toBe('removed a unit from an overlay');
+    expect(text({ ...l })).toBe('added a unit to an overlay');
+    expect(text({ ...l, subjectName: 'Alpha → ', action: 'deleted' })).toBe('removed Alpha from an overlay');
   });
 
   it('describes the mission', () => {
@@ -93,6 +114,11 @@ describe('groupRows', () => {
     const rows = groupRows([move(0), move(0, { key: 'x', at: move(0).at - 11 * 60_000 })]);
     expect(rows).toHaveLength(2);
     expect(rows.every((r) => r.count === 1)).toBe(true);
+  });
+
+  it('groups at exactly the window apart, not a millisecond more', () => {
+    expect(groupRows([move(0), move(0, { key: 'x', at: move(0).at - GROUP_WINDOW_MS })])).toHaveLength(1);
+    expect(groupRows([move(0), move(0, { key: 'x', at: move(0).at - GROUP_WINDOW_MS - 1 })])).toHaveLength(2);
   });
 
   it('does not group waiting with uploaded', () => {

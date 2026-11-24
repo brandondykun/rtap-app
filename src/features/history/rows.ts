@@ -34,7 +34,8 @@ export type HistoryRow = {
   waiting: boolean;
   subject: HistoryEntry['subject'];
   subjectId: string;
-  category: ItemCategory | 'overlay' | 'mission';
+  /** `item`: an item whose kind no source knows (a queued delete whose row and history are both gone). */
+  category: ItemCategory | 'item' | 'overlay' | 'mission';
 };
 
 /** Newest first (ties by key); a first copy's server "added" events and device duplicates of server entries are hidden. */
@@ -50,12 +51,20 @@ function actorOf(e: HistoryEntry): string {
   return e.self ? 'You' : e.callsign || 'Someone';
 }
 
-function itemCategoryOf(e: HistoryEntry): ItemCategory {
+/** The item's category; `item` when no source knows its kind or symbol. */
+function itemCategoryOf(e: HistoryEntry): ItemCategory | 'item' {
+  if (e.itemKind === null && e.sidc === null) return 'item';
   return itemCategory({ kind: e.itemKind ?? '', sidc: e.sidc });
 }
 
+/** "a unit", "a line"; "an item" when its kind is unknown. */
+function kindLabel(e: HistoryEntry): string {
+  const category = itemCategoryOf(e);
+  return category === 'item' ? 'an item' : `a ${ITEM_COPY[category].noun}`;
+}
+
 function itemLabel(name: string, e: HistoryEntry): string {
-  return name.trim() || `a ${ITEM_COPY[itemCategoryOf(e)].noun}`;
+  return name.trim() || kindLabel(e);
 }
 
 function newName(e: HistoryEntry): string {
@@ -81,7 +90,7 @@ function describeParts(e: HistoryEntry): Described {
   }
   if (e.subject === 'map_item_overlay') {
     const [itemPart, ...rest] = name.split(' → ');
-    const overlay = rest.join(' → ');
+    const overlay = rest.join(' → ').trim() || 'an overlay';
     const item = itemLabel(itemPart, e);
     if (e.action === 'deleted') return { verb: 'removed', text: `removed ${item} from ${overlay}` };
     if (e.action === 'created') return { verb: 'added', text: `added ${item} to ${overlay}` };
@@ -91,7 +100,8 @@ function describeParts(e: HistoryEntry): Described {
   if (e.action === 'created') return { verb: 'added', text: `added ${item}` };
   if (e.action === 'deleted') return { verb: 'deleted', text: `deleted ${item}` };
   if (e.fields.includes('geometry')) return { verb: 'moved', text: `moved ${item}` };
-  if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed ${item} to ${newName(e)}` };
+  // Every source stores an item's name after the change, so a rename names its kind: "renamed a unit to Bravo 2".
+  if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed ${kindLabel(e)} to ${newName(e)}` };
   if (e.fields.includes('notes')) return { verb: 'edited notes', text: `edited notes on ${item}` };
   return { verb: 'changed', text: `changed ${item}` };
 }

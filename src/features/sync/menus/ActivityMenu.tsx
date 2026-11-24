@@ -54,6 +54,9 @@ const ROW_ICONS: Record<ActivityRow['category'], IconName> = {
   mission: 'map-outline',
 };
 
+/** A history row's icons: an item whose kind no source knows (a queued delete) gets a neutral shape. */
+const HISTORY_ICONS: Record<HistoryRow['category'], IconName> = { ...ROW_ICONS, item: 'shape-outline' };
+
 const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', overlay: 'Deleted overlay', link: 'Removed from an overlay' };
 
 const KIND_ORDER: readonly ItemCategory[] = ['unit', 'point', 'line', 'polygon'];
@@ -83,6 +86,7 @@ function rowTitle(row: ActivityRow): string {
  */
 export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const ctx = useCommandContext();
+  const { colors } = useTheme();
   const back = useMenu((s) => s.back);
   const close = useMenu((s) => s.closeMenu);
   const drilled = useMenu((s) => s.stack.length > 1);
@@ -211,7 +215,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   // Loading more while there is more; at the end, why an older mission's list stops where it does.
   const footer = recent.more ? (
     <View className="items-center py-3">
-      <ActivityIndicator testID="history-loading-more" size="small" />
+      <ActivityIndicator testID="history-loading-more" size="small" color={colors['text-muted']} />
     </View>
   ) : recent.loaded && recent.missionOlderThanWindow ? (
     <View className="px-4 pt-3">
@@ -308,12 +312,12 @@ function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what
 const HistoryListRow = memo(function HistoryListRow({ row, time, opens }: { row: HistoryRow; time: string; opens: boolean }) {
   const { colors } = useTheme();
   const sentence = `${row.actor} ${row.text}`;
-  const item = opens && isItem(row.category) ? row.category : null;
+  const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
   const hint = row.waiting ? `${time}. Waiting to upload.` : time;
   const content = (
     <>
       <View className="w-7 items-center">
-        <Icon name={ROW_ICONS[row.category]} size={20} color={colors['text-muted']} />
+        <Icon name={HISTORY_ICONS[row.category]} size={20} color={colors['text-muted']} />
       </View>
       <View className="flex-1 gap-0.5">
         <Text numberOfLines={1} className="font-mono text-base text-text">

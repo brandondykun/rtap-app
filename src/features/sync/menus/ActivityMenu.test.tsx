@@ -15,6 +15,7 @@ import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
+import { themeColors } from '@/theme/tokens';
 
 import { waitingSummary } from './ActivityMenu';
 
@@ -309,6 +310,15 @@ describe('Recent changes', () => {
       nativeEvent: { contentOffset: { x: 0, y: 60 * 100 }, contentSize: { width: 400, height: 61 * 100 }, layoutMeasurement: { width: 400, height: 900 } },
     });
     await waitFor(() => expect(spy).toHaveBeenLastCalledWith(ctx.db, M1, expect.objectContaining({ limit: 100 })));
+  });
+
+  it('the loading-more spinner is in the muted text colour, like the other spinners', async () => {
+    const ctx = await recentFile(false);
+    const now = Date.now();
+    await deviceLog(ctx.db, Array.from({ length: 60 }, (_, i) => ({ subjectId: `i${i}`, name: `Item ${i}`, at: now - MIN - i * 1000 })));
+    await openActivity(ctx);
+    const spinner = await screen.findByTestId('history-loading-more');
+    expect(spinner.props.color).toBe(themeColors('dark')['text-muted']);
   });
 
   it('a new change at the top does not hold the rows in view (which would push the header up)', async () => {
