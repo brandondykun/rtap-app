@@ -320,7 +320,8 @@ const HistoryListRow = memo(function HistoryListRow({ row, time, opens }: { row:
         <Icon name={HISTORY_ICONS[row.category]} size={20} color={colors['text-muted']} />
       </View>
       <View className="flex-1 gap-0.5">
-        <Text numberOfLines={1} className="font-mono text-base text-text">
+        {/* Wraps: a long name or link would otherwise be cut off with no way to read it. */}
+        <Text className="font-mono text-base text-text">
           {sentence}
         </Text>
         <View className="flex-row items-center gap-2">

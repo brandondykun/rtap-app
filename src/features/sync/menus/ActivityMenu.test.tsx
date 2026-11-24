@@ -273,6 +273,16 @@ describe('Recent changes', () => {
     expect(screen.queryByTestId('history-row-waiting')).toBeNull();
   });
 
+  it('a long row wraps onto more lines instead of being cut off', async () => {
+    const ctx = await recentFile(false);
+    const long = 'Alpha Platoon Forward Observation Team North';
+    await insertRows(ctx.db, 'map_items', [item('u1', long)]);
+    await deviceLog(ctx.db, [{ subjectId: 'u1', name: long, at: Date.now() - 150_000 }]);
+    await openActivity(ctx);
+    const sentence = await screen.findByText(`You moved ${long}`);
+    expect(sentence.props.numberOfLines).toBeUndefined();
+  });
+
   it('a waiting row is marked Waiting to upload', async () => {
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
