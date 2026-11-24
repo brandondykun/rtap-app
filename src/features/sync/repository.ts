@@ -93,11 +93,20 @@ const JOINS = (typeCol: string, idCol: string) => `
   LEFT JOIN map_item_overlays lk ON ${typeCol} IN ('synced_map_item_overlays', 'map_item_overlays') AND lk.id = ${idCol}
   LEFT JOIN overlays lov ON lov.id = lk.overlay_id`;
 
+/**
+ * The upload queue (`ps_crud c`) with each queued row's visible row joined: `ms`, `mi`, `ov`, `lk` (and `lov`, a link's
+ * overlay). Select `QUEUED_MISSION_ID` from it for the mission a queued row belongs to.
+ */
+export const QUEUE_FROM = `ps_crud c ${JOINS(`json_extract(c.data, '$.type')`, `json_extract(c.data, '$.id')`)}`;
+
+/** A queued row's mission: its data's (a PUT), its old row's (a DELETE), or its visible row's (a PATCH). */
+export const QUEUED_MISSION_ID = `COALESCE(json_extract(c.data, '$.data.mission_id'), json_extract(c.data, '$.old.mission_id'), mi.mission_id, ov.mission_id, lk.mission_id, ms.id)`;
+
 const WAITING_SQL = `
   SELECT json_extract(c.data, '$.type') AS type, json_extract(c.data, '$.id') AS id, json_extract(c.data, '$.op') AS op,
-    COALESCE(json_extract(c.data, '$.data.mission_id'), json_extract(c.data, '$.old.mission_id'), mi.mission_id, ov.mission_id, lk.mission_id, ms.id) AS mission_id,
+    ${QUEUED_MISSION_ID} AS mission_id,
     mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name
-  FROM ps_crud c ${JOINS(`json_extract(c.data, '$.type')`, `json_extract(c.data, '$.id')`)}`;
+  FROM ${QUEUE_FROM}`;
 
 // Whether a problem keeps the only copy reads a synced file's originals, which a file not synced yet doesn't have.
 const PROBLEMS_SQL = (synced: boolean) => `
@@ -106,7 +115,7 @@ const PROBLEMS_SQL = (synced: boolean) => `
     COALESCE(ms.id, mi.id, ov.id, lk.id) IS NOT NULL AS present, ${synced ? PROTECTS_SQL : '0'} AS protects
   FROM sync_problems p ${JOINS('p.table_name', 'p.id')}`;
 
-const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
+export const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
 
 function categoryOf(table: string, kind: string | null, sidc: string | null): ItemCategory | 'overlay' | 'mission' {
   if (table === Tables.missions) return 'mission';

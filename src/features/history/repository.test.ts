@@ -1,0 +1,257 @@
+/**
+ * @jest-environment node
+ */
+import { firstValueFrom, type Observable, type Subscription } from 'rxjs';
+
+import type { AppDb } from '@/lib/db/app-db';
+import { insertRows, type SqlValue } from '@/lib/db/insert-rows';
+import { makeTestContext } from '@/lib/db/test-database';
+import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
+
+import { HISTORY_DAYS } from './device-log';
+import { lastSyncedAt, observeHistory } from './repository';
+import type { HistoryRow } from './rows';
+
+const DAY = 86_400_000;
+const NOW = 1_800_000_000_000;
+const M1 = 'm1';
+const M2 = 'm2';
+const ME = 'ME0000001';
+
+const item = (id: string, mission: string, over: Record<string, SqlValue> = {}) => ({
+  id,
+  mission_id: mission,
+  kind: 'point',
+  geometry: '{"type":"Point","coordinates":[0,0]}',
+  sidc: null,
+  name: id,
+  created_at: NOW - 60_000,
+  updated_at: NOW - 60_000,
+  ...over,
+});
+
+/** Latest value of an observable, once `predicate` accepts it (rejects after 3 s). */
+function until<T>(obs: Observable<T>, predicate: (value: T) => boolean): Promise<T> {
+  return new Promise((resolve, reject) => {
+    let sub: Subscription | undefined;
+    let last: T | undefined;
+    const timer = setTimeout(() => {
+      sub?.unsubscribe();
+      reject(new Error(`Timed out waiting for the observable; last value: ${JSON.stringify(last)}`));
+    }, 3000);
+    sub = obs.subscribe({
+      next: (value) => {
+        last = value;
+        if (!predicate(value)) return;
+        clearTimeout(timer);
+        setTimeout(() => sub?.unsubscribe());
+        resolve(value);
+      },
+      error: reject,
+    });
+  });
+}
+
+type ServerEvent = {
+  id: string;
+  mission_id?: string;
+  actor_public_id?: string;
+  actor_callsign?: string;
+  occurred_at: number;
+  subject?: string;
+  subject_id: string;
+  action?: string;
+  changed_fields?: string;
+  new_values?: string;
+  subject_name?: string;
+  item_kind?: string;
+  sidc?: string | null;
+};
+
+/** Writes events as the sync service does: straight into the synced table's storage, bypassing the upload queue. */
+async function serverEvents(db: AppDb, events: ServerEvent[]): Promise<void> {
+  for (const e of events) {
+    const data = {
+      mission_id: M1,
+      actor_public_id: 'OTHER0001',
+      actor_callsign: 'BRAVO',
+      subject: 'map_item',
+      action: 'created',
+      changed_fields: '[]',
+      new_values: '{}',
+      subject_name: '',
+      item_kind: 'point',
+      sidc: null,
+      ...e,
+    };
+    const { id, ...rest } = data;
+    await db.execute('INSERT INTO ps_data__synced_mission_events (id, data) VALUES (?, ?)', [id, JSON.stringify(rest)]);
+  }
+}
+
+const deviceEntry = (id: string, over: Record<string, SqlValue> = {}) => ({
+  id,
+  mission_id: M1,
+  subject: 'map_item',
+  subject_id: `item-${id}`,
+  action: 'created',
+  changed_fields: '[]',
+  new_values: '{}',
+  subject_name: `Dev ${id}`,
+  item_kind: 'point',
+  sidc: null,
+  occurred_at: NOW - 1000,
+  ...over,
+});
+
+async function syncedFile(m1CreatedAt = NOW - DAY, m2CreatedAt = NOW - DAY): Promise<AppDb> {
+  const { db } = makeTestContext({ synced: true });
+  await insertRows(db, 'missions', [
+    { id: M1, name: 'One', created_at: m1CreatedAt, updated_at: m1CreatedAt },
+    { id: M2, name: 'Two', created_at: m2CreatedAt, updated_at: m2CreatedAt },
+  ]);
+  await emptyUploadQueue(db);
+  return db;
+}
+
+const opts = (over: Partial<{ limit: number; selfPublicId: string | null; now: number }> = {}) => ({ limit: 50, selfPublicId: ME, now: NOW, ...over });
+const texts = (rows: HistoryRow[]) => rows.map((r) => `${r.actor} ${r.text}${r.waiting ? ' [waiting]' : ''}`);
+
+describe('observeHistory', () => {
+  it('merges server, queue and device entries newest first', async () => {
+    const db = await syncedFile();
+    await serverEvents(db, [
+      { id: '1', occurred_at: NOW - 5000, subject_id: 's1', subject_name: 'Alpha' },
+      { id: '2', occurred_at: NOW - 4000, subject_id: 's2', subject_name: 'Mine', actor_public_id: ME, actor_callsign: 'ME' },
+    ]);
+    await insertRows(db, 'map_items', [item('q1', M1, { name: 'Queued', created_at: NOW - 3000, updated_at: NOW - 3000 })]);
+    await insertRows(db, 'activity_log', [deviceEntry('d1', { occurred_at: NOW - 2000 })]);
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 4);
+
+    expect(texts(history.rows)).toEqual(['You added Dev d1', 'You added Queued [waiting]', 'You added Mine', 'BRAVO added Alpha']);
+    expect(history.rows.map((r) => r.key)).toEqual(['d:d1', expect.stringMatching(/^q:\d+$/), 's:2', 's:1']);
+    expect(history.more).toBe(false);
+    expect(history.missionOlderThanWindow).toBe(false);
+  });
+
+  it('queue rows are scoped to the mission', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('a', M1, { name: 'InOne' }), item('b', M2, { name: 'InTwo' })]);
+    await db.execute('DELETE FROM missions WHERE id = ?', [M2]);
+
+    const one = await firstValueFrom(observeHistory(db, M1, opts()));
+    expect(texts(one.rows)).toEqual(['You added InOne [waiting]']);
+    const two = await firstValueFrom(observeHistory(db, M2, opts()));
+    // The queued mission DELETE is not a row; the item's PUT still is.
+    expect(texts(two.rows)).toEqual(['You added InTwo [waiting]']);
+  });
+
+  it('a queued change reads its fields from its data and its names from the current rows', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('i1', M1, { name: 'Alpha' })]);
+    await insertRows(db, 'overlays', [
+      { id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: NOW - 60_000, updated_at: NOW - 60_000 },
+      { id: 'o2', mission_id: M1, name: 'Gone', sort_order: 1, created_at: NOW - 60_000, updated_at: NOW - 60_000 },
+    ]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET notes = ?, updated_at = ? WHERE id = ?', ['hi', NOW - 3000, 'i1']);
+    await insertRows(db, 'map_item_overlays', [{ id: 'k1', mission_id: M1, map_item_id: 'i1', overlay_id: 'o1', created_at: NOW - 2000 }]);
+    await db.execute('DELETE FROM overlays WHERE id = ?', ['o2']);
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 3);
+
+    expect(texts(history.rows.slice(1))).toEqual(['You added Alpha to Phase 1 [waiting]', 'You edited notes on Alpha [waiting]']);
+    // The deleted overlay's name is gone with its row.
+    expect(history.rows[0]).toMatchObject({ actor: 'You', subject: 'overlay', subjectId: 'o2', waiting: true, at: NOW });
+  });
+
+  it('reads at most limit rows per source', async () => {
+    const db = await syncedFile();
+    await db.execute(
+      `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000)
+       INSERT INTO ps_data__synced_mission_events (id, data)
+       SELECT CAST(i AS TEXT), json_object('mission_id', ?, 'actor_public_id', 'OTHER0001', 'actor_callsign', 'BRAVO',
+         'occurred_at', ? - i * 1000, 'subject', 'map_item', 'subject_id', 'x' || i, 'action', 'created',
+         'changed_fields', '[]', 'new_values', '{}', 'subject_name', 'N' || i, 'item_kind', 'point') FROM n`,
+      [M1, NOW],
+    );
+    const watched: { sql: string; params: readonly unknown[] }[] = [];
+    const spy: AppDb = { ...db, watch: (sql, params, tables) => (watched.push({ sql, params }), db.watch(sql, params, tables)) };
+
+    const history = await firstValueFrom(observeHistory(spy, M1, opts({ limit: 50 })));
+
+    expect(history.more).toBe(true);
+    expect(history.rows).toHaveLength(50);
+    expect(history.rows[0].text).toBe('added N1');
+    const sources = watched.filter((w) => /mission_events|ps_crud|activity_log/.test(w.sql));
+    expect(sources).toHaveLength(3);
+    for (const w of sources) {
+      expect(w.sql).toMatch(/LIMIT \?/);
+      expect(w.params).toContain(51);
+    }
+  });
+
+  it('reports more when the queue or the device log has more than limit', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('a', M1), item('b', M1), item('c', M1)]);
+    expect((await firstValueFrom(observeHistory(db, M1, opts({ limit: 2 })))).more).toBe(true);
+    await emptyUploadQueue(db);
+    await insertRows(db, 'activity_log', [deviceEntry('d1'), deviceEntry('d2'), deviceEntry('d3')]);
+    const history = await firstValueFrom(observeHistory(db, M1, opts({ limit: 2 })));
+    expect(history.more).toBe(true);
+    expect(history.rows.length).toBeLessThanOrEqual(2);
+  });
+
+  it('entries older than 30 days are left out', async () => {
+    const db = await syncedFile();
+    const old = NOW - HISTORY_DAYS * DAY - 1000;
+    const recent = NOW - (HISTORY_DAYS - 1) * DAY;
+    await serverEvents(db, [
+      { id: '1', occurred_at: old, subject_id: 's1', subject_name: 'OldServer' },
+      { id: '2', occurred_at: recent, subject_id: 's2', subject_name: 'NewServer' },
+    ]);
+    await insertRows(db, 'activity_log', [
+      deviceEntry('d1', { occurred_at: old, subject_name: 'OldDevice' }),
+      deviceEntry('d2', { occurred_at: recent, subject_name: 'NewDevice' }),
+    ]);
+    await insertRows(db, 'map_items', [
+      item('q1', M1, { name: 'OldQueue', created_at: old, updated_at: old }),
+      item('q2', M1, { name: 'NewQueue', created_at: recent, updated_at: recent + 1 }),
+    ]);
+
+    const history = await firstValueFrom(observeHistory(db, M1, opts()));
+
+    expect(texts(history.rows)).toEqual(['You added NewQueue [waiting]', 'You added NewDevice', 'BRAVO added NewServer']);
+  });
+
+  it('missionOlderThanWindow is true only for a mission created more than 30 days ago', async () => {
+    const db = await syncedFile(NOW - HISTORY_DAYS * DAY - 1000, NOW - (HISTORY_DAYS - 1) * DAY);
+    expect((await firstValueFrom(observeHistory(db, M1, opts()))).missionOlderThanWindow).toBe(true);
+    expect((await firstValueFrom(observeHistory(db, M2, opts()))).missionOlderThanWindow).toBe(false);
+    expect((await firstValueFrom(observeHistory(db, 'gone', opts()))).missionOlderThanWindow).toBe(false);
+  });
+
+  it('re-emits when a synced event arrives', async () => {
+    const db = await syncedFile();
+    const emitted: number[] = [];
+    const sub = observeHistory(db, M1, opts()).subscribe((h) => emitted.push(h.rows.length));
+    await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 0);
+    await serverEvents(db, [{ id: '9', occurred_at: NOW - 1000, subject_id: 's9', subject_name: 'Late' }]);
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 1);
+    expect(texts(history.rows)).toEqual(['BRAVO added Late']);
+    await until(observeHistory(db, M1, opts()), () => emitted.includes(1));
+    sub.unsubscribe();
+    expect(emitted[0]).toBe(0);
+  });
+});
+
+describe('lastSyncedAt', () => {
+  it('is null before a first sync, then the full sync time PowerSync keeps, in ms', async () => {
+    const db = await syncedFile();
+    expect(await lastSyncedAt(db)).toBeNull();
+    // The core stores microseconds per priority; the full sync is the highest priority value.
+    await db.execute('INSERT INTO ps_sync_state (priority, last_synced_at) VALUES (1, ?), (2147483647, ?)', [(NOW + 5000) * 1000, NOW * 1000]);
+    expect(await lastSyncedAt(db)).toBe(NOW);
+  });
+});
