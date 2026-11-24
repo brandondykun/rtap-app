@@ -1,0 +1,37 @@
+import type { SyncProblem } from './problems';
+
+/** What the caller knows about the row: `noun` is unit, point, line, polygon, overlay or mission; `max` the field limit. */
+export type ProblemNames = { mission: string; item: string | null; noun: string; max?: number };
+
+export type ProblemMessage = { what: string; fix: string };
+
+const UNKNOWN_FIX = 'Your change is kept on the server. Try the change again, or contact support if it keeps happening.';
+
+/** What went wrong with a row and what the person can do about it. */
+export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMessage {
+  const lead = names.item === null ? `The mission "${names.mission}"` : `The ${names.noun} "${names.item}" in "${names.mission}"`;
+  const item = names.item ?? names.mission;
+  switch (p.code) {
+    case 'too_long':
+      switch (p.field) {
+        case 'name':
+          return { what: `${lead} has a name over ${names.max} characters.`, fix: 'Shorten its name to sync it.' };
+        case 'notes':
+          return { what: `${lead} has notes over ${names.max} characters.`, fix: 'Shorten its notes to sync it.' };
+        case 'geometry':
+          return { what: `${lead} has too many points to sync.`, fix: 'Simplify its shape, or split it into smaller ones.' };
+        case 'style':
+          return { what: `${lead} has a style too large to sync.`, fix: 'Reset its style to sync it.' };
+      }
+      break;
+    case 'invalid_json':
+      return { what: `${lead} has damaged ${p.field} data.`, fix: 'Delete it and draw it again.' };
+    case 'row_deleted':
+      return { what: `Your change to "${item}" wasn't saved: someone deleted it.`, fix: 'Add it again if you still need it.' };
+    case 'mission_deleted':
+      return { what: `Your change wasn't saved: "${names.mission}" was deleted.`, fix: 'Your copy is kept on this phone.' };
+    case 'linked_row_deleted':
+      return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
+  }
+  return { what: p.detail ?? `${lead} couldn't sync.`, fix: UNKNOWN_FIX };
+}

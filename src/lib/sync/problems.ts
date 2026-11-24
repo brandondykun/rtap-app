@@ -1,0 +1,37 @@
+import type { AppDb } from '@/lib/db/app-db';
+import { Tables } from '@/lib/db/schema';
+
+/**
+ * A change the server refused, or a row it would refuse, kept on the device (`sync_problems`, never synced) until the
+ * person fixes it. One per row: `rowId` is the table's primary key.
+ */
+export type SyncProblem = {
+  rowId: string;
+  /** The device table name (missions, map_items, overlays, map_item_overlays). */
+  table: string;
+  missionId: string;
+  /** `too_long`, `invalid_json`, `row_deleted`, `mission_deleted`, `linked_row_deleted`, or any other server code. */
+  code: string;
+  field: string | null;
+  /** The server's own message, shown for a code the app has no copy for. */
+  detail: string | null;
+  createdAt: number;
+};
+
+/** Records these problems; a newer problem for a row replaces the older one. */
+export async function recordProblems(db: AppDb, problems: SyncProblem[]): Promise<void> {
+  if (problems.length === 0) return;
+  await db.writeTransaction(async (tx) => {
+    for (const p of problems) {
+      await tx.execute(
+        `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt],
+      );
+    }
+  });
+}
+
+/** Forgets the problem of one row, once it's fixed or gone. */
+export async function clearProblem(db: AppDb, rowId: string): Promise<void> {
+  await db.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [rowId]);
+}
