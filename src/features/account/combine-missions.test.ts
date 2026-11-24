@@ -32,12 +32,12 @@ describe('missionsJoiningAccount', () => {
 describe('combineMessage', () => {
   it('names the count and the account, says the lists combine, and how to keep them apart', () => {
     expect(combineMessage(3, 'viper1@ridgeline.team')).toBe(
-      'This phone has 3 missions. Signing in adds them to viper1@ridgeline.team. If the account has missions on another ' +
-        'phone, the two lists combine.\n\nTo keep them separate, cancel and create a new account instead.',
+      'This device has 3 missions. Signing in adds them to viper1@ridgeline.team. If the account has synced missions ' +
+        'from another device, the two lists will combine.\n\nTo keep them separate, cancel and create a new account instead.',
     );
   });
 
   it('says "1 mission" for one', () => {
-    expect(combineMessage(1, 'a@example.com')).toMatch(/^This phone has 1 mission\. Signing in adds it to a@example\.com\./);
+    expect(combineMessage(1, 'a@example.com')).toMatch(/^This device has 1 mission\. Signing in adds it to a@example\.com\./);
   });
 });

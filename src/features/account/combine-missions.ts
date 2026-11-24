@@ -1,7 +1,7 @@
 import type { AppDb } from '@/lib/db/app-db';
 import { takesPhoneMissions, usePhoneAccounts } from '@/stores/phone-accounts';
 
-export const COMBINE_TITLE = "Add this phone's missions to your account?";
+export const COMBINE_TITLE = "Add this device's missions to your account?";
 export const COMBINE_CONFIRM = 'Add and sign in';
 
 /**
@@ -18,7 +18,7 @@ export async function missionsJoiningAccount(db: AppDb, userId: string): Promise
 export function combineMessage(count: number, email: string): string {
   const what = count === 1 ? '1 mission. Signing in adds it' : `${count} missions. Signing in adds them`;
   return (
-    `This phone has ${what} to ${email}. If the account has missions on another phone, the two lists combine.\n\n` +
+    `This device has ${what} to ${email}. If the account has synced missions from another device, the two lists will combine.\n\n` +
     'To keep them separate, cancel and create a new account instead.'
   );
 }

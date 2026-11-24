@@ -134,15 +134,15 @@ describe('SignInScreen', () => {
       await renderWithProviders(<SignInScreen from="welcome" />, ctx);
       await fillIn();
       await signIn();
-      return screen.findByRole('header', { name: "Add this phone's missions to your account?" });
+      return screen.findByRole('header', { name: "Add this device's missions to your account?" });
     }
 
     it("asks before the phone's missions join the account, naming how many and the account", async () => {
       await withMissions();
       expect(
         screen.getByText(
-          'This phone has 2 missions. Signing in adds them to viper1@ridgeline.team. If the account has missions on ' +
-            'another phone, the two lists combine.\n\nTo keep them separate, cancel and create a new account instead.',
+          'This device has 2 missions. Signing in adds them to viper1@ridgeline.team. If the account has synced ' +
+            'missions from another device, the two lists will combine.\n\nTo keep them separate, cancel and create a new account instead.',
         ),
       ).toBeTruthy();
       expect(useAccount.getState().user).toBeNull();
