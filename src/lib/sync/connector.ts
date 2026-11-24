@@ -1,0 +1,192 @@
+import { type CommonPowerSyncDatabase, type CrudEntry, type PowerSyncBackendConnector, UpdateType } from '@powersync/common';
+
+import { api } from '@/lib/api/client';
+import { toFailure } from '@/lib/api/errors';
+import type { components } from '@/lib/api/schema';
+import { type AppDb, type AppDbTx, fromPowerSync } from '@/lib/db/app-db';
+import { Tables } from '@/lib/db/schema';
+import { deviceTable } from '@/lib/db/sync-config';
+
+import { restoreOriginalsIn } from './first-copy';
+import { recordProblemsIn, type SyncProblem } from './problems';
+
+type SyncLimits = components['schemas']['SyncLimits'];
+type UploadRequest = components['schemas']['UploadRequest'];
+
+export type ConnectorHooks = {
+  /** The account has no subscription (403 `subscription_required`): stop syncing. */
+  onSubscriptionLost(): void;
+  /** The server has no sync service (503 `sync_unavailable`). */
+  onUnavailable(): void;
+  /** Changes the server refused or set aside, as recorded in `sync_problems`. */
+  onProblems(problems: SyncProblem[]): void;
+  /** The upload limits that came with a new pass. */
+  onLimits(limits: SyncLimits): void;
+};
+
+/** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
+type Outcome = {
+  setAside: { index: number; reason: string }[];
+  refused: { start: number; end: number; index: number | null; code: string; detail: string }[];
+};
+
+/** Missions whose departure was already logged this session. */
+const departureLogged = new Set<string>();
+
+const UPLOAD_PATH = '/api/v1/sync/upload/';
+
+/**
+ * The PowerSync connector: a fresh sync pass from the API on every connect (a pass is never reused: the service
+ * answers an expired one with a stream that just ends), and each local transaction uploaded as one batch.
+ *
+ * An upload the server refused (422) or set aside is not retried: its rows are recorded as problems, rows it created
+ * from a file's originals are restored under new ids, and the transaction is completed. Anything else that fails
+ * (offline, 5xx, no subscription, a mission being left) throws, keeping the transaction queued for the SDK to retry.
+ */
+export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnector {
+  async function send(db: AppDb, entries: CrudEntry[], offset: number, outcome: Outcome): Promise<void> {
+    const operations = entries.map(toOperation);
+    const { data, error, response } = await api.POST(UPLOAD_PATH, { body: { operations } as unknown as UploadRequest });
+    if (data) {
+      for (const { index, reason } of data.set_aside) if (index >= 0 && index < entries.length) outcome.setAside.push({ index: offset + index, reason });
+      return;
+    }
+    const failure = toFailure(error, response);
+    const code = failure.kind === 'api' ? failure.code : failure.kind;
+    if (response.status === 413 && entries.length > 1) {
+      // Each half is applied on its own; a half still too large is halved again.
+      const half = Math.ceil(entries.length / 2);
+      await send(db, entries.slice(0, half), offset, outcome);
+      await send(db, entries.slice(half), offset + half, outcome);
+      return;
+    }
+    const index = failure.kind === 'api' ? indexOf(failure.data, entries.length) : null;
+    if (response.status === 422 && code === 'mission_departing') {
+      const mission = index === null ? '' : await missionIdIn(db, entries[index]);
+      if (!departureLogged.has(mission)) {
+        departureLogged.add(mission);
+        console.warn('[sync] upload kept: leaving mission', mission);
+      }
+      throw new Error('Upload kept: the mission is being left');
+    }
+    if (response.status === 422) {
+      const detail = failure.kind === 'api' ? failure.detail : '';
+      outcome.refused.push({ start: offset, end: offset + entries.length, index: index === null ? null : offset + index, code, detail });
+      return;
+    }
+    if (response.status === 403 && code === 'subscription_required') hooks.onSubscriptionLost();
+    throw new Error(`Upload failed: ${response.status} ${code}`);
+  }
+
+  return {
+    async fetchCredentials() {
+      // Throws when offline: the SDK asks again later.
+      const { data, error, response } = await api.POST('/api/v1/sync/token/');
+      if (data) {
+        hooks.onLimits(data.limits);
+        return { endpoint: data.endpoint, token: data.token, expiresAt: new Date(data.expires_at) };
+      }
+      const failure = toFailure(error, response);
+      const code = failure.kind === 'api' ? failure.code : failure.kind;
+      if (response.status === 401) return null;
+      if (response.status === 403 && code === 'subscription_required') {
+        hooks.onSubscriptionLost();
+        return null;
+      }
+      if (response.status === 503 && code === 'sync_unavailable') {
+        hooks.onUnavailable();
+        return null;
+      }
+      throw new Error(`Sync pass failed: ${response.status} ${code}`);
+    },
+
+    async uploadData(database: CommonPowerSyncDatabase) {
+      const transaction = await database.getNextCrudTransaction();
+      if (!transaction) return;
+      const { crud } = transaction;
+      const db = fromPowerSync(database);
+      const outcome: Outcome = { setAside: [], refused: [] };
+      await send(db, crud, 0, outcome);
+
+      // Problems and restores land together, before the transaction completes: if the app dies in between, the
+      // transaction is sent again, refused again, and nothing is restored twice.
+      const problems = await db.writeTransaction(async (tx) => {
+        const notApplied = new Set<number>();
+        const marked: { index: number; code: string; detail: string | null }[] = [];
+        for (const { index, reason } of outcome.setAside) {
+          notApplied.add(index);
+          marked.push({ index, code: reason, detail: null });
+        }
+        for (const { start, end, index, code, detail } of outcome.refused) {
+          for (let i = start; i < end; i++) notApplied.add(i);
+          // A refusal that names no operation is marked on every one it refused.
+          const targets = index === null ? range(start, end) : [index];
+          for (const i of targets) marked.push({ index: i, code, detail });
+        }
+        for (const [i, entry] of crud.entries()) if (!notApplied.has(i)) await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [entry.id]);
+
+        const createdAt = Date.now();
+        const recorded: SyncProblem[] = [];
+        for (const { index, code, detail } of marked) {
+          const entry = crud[index];
+          recorded.push({ rowId: entry.id, table: tableOf(entry), missionId: await missionIdIn(tx, entry), code, field: null, detail, createdAt });
+        }
+        await recordProblemsIn(tx, recorded);
+
+        // Only rows this transaction created can come back from the originals: a PATCH or DELETE edits a row the
+        // server has. A mission among them comes back whole (restoreOriginals restores its rows with it).
+        const toRestore: string[] = [];
+        for (const i of [...notApplied].sort((a, b) => a - b)) {
+          const entry = crud[i];
+          if (entry.op !== UpdateType.PUT) continue;
+          if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncRestoredRows} WHERE restored_from = ?`, [entry.id])) continue;
+          toRestore.push(entry.id);
+        }
+        await restoreOriginalsIn(tx, toRestore);
+        return recorded;
+      });
+      await transaction.complete();
+      if (problems.length > 0) hooks.onProblems(problems);
+    },
+  };
+}
+
+const range = (start: number, end: number) => Array.from({ length: end - start }, (_, i) => start + i);
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** The refused operation's index from an error's `data`, when the server names one of the `count` sent. */
+function indexOf(data: unknown, count: number): number | null {
+  const index = isRecord(data) ? data.index : undefined;
+  return Number.isInteger(index) && (index as number) >= 0 && (index as number) < count ? (index as number) : null;
+}
+
+/** The device table name of a queued change (`synced_map_items` → `map_items`). */
+const tableOf = (entry: CrudEntry) => deviceTable(entry.table) ?? entry.table;
+
+type Operation = { op: UpdateType; type: string; id: string; data?: Record<string, unknown> };
+
+function toOperation(entry: CrudEntry): Operation {
+  const operation: Operation = { op: entry.op, type: tableOf(entry), id: entry.id };
+  if (entry.opData) operation.data = entry.opData;
+  return operation;
+}
+
+/** The mission an operation is about, from what it sends. */
+function missionOf(operation: Operation): string | null {
+  if (operation.type === Tables.missions) return operation.id;
+  const missionId = operation.data?.mission_id;
+  return typeof missionId === 'string' ? missionId : null;
+}
+
+/** The mission a queued change belongs to: from what it sends, else the row, else the row's original ('' when gone). */
+async function missionIdIn(tx: AppDbTx, entry: CrudEntry): Promise<string> {
+  const sent = missionOf(toOperation(entry));
+  if (sent) return sent;
+  const table = tableOf(entry);
+  for (const from of [table, `inactive_local_${table}`]) {
+    const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${from} WHERE id = ?`, [entry.id]);
+    if (row) return row.mission_id;
+  }
+  return '';
+}

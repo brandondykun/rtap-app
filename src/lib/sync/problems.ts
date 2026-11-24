@@ -1,4 +1,4 @@
-import type { AppDb } from '@/lib/db/app-db';
+import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 
 /**
@@ -21,14 +21,17 @@ export type SyncProblem = {
 /** Records these problems; a newer problem for a row replaces the older one. */
 export async function recordProblems(db: AppDb, problems: SyncProblem[]): Promise<void> {
   if (problems.length === 0) return;
-  await db.writeTransaction(async (tx) => {
-    for (const p of problems) {
-      await tx.execute(
-        `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt],
-      );
-    }
-  });
+  await db.writeTransaction((tx) => recordProblemsIn(tx, problems));
+}
+
+/** `recordProblems` inside a write transaction the caller holds. */
+export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Promise<void> {
+  for (const p of problems) {
+    await tx.execute(
+      `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt],
+    );
+  }
 }
 
 /** Forgets the problem of one row, once it's fixed or gone. */

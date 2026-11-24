@@ -1,0 +1,364 @@
+/**
+ * @jest-environment node
+ */
+import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
+import { insertRows } from '@/lib/db/insert-rows';
+import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
+
+import { createConnector } from './connector';
+import { copyMissions, restoreOriginals } from './first-copy';
+import { recordProblems } from './problems';
+import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
+
+type SyncToken = components['schemas']['SyncToken'];
+type Operation = { op: string; type: string; id: string; data?: Record<string, unknown> };
+
+const LIMITS: SyncToken['limits'] = { max_upload_bytes: 1_000_000, max_upload_operations: 1000, fields: { missions: { name: 256 } } };
+const TOKEN: SyncToken = { token: 'pass', expires_at: '2026-11-24T12:05:00Z', endpoint: 'https://sync.test', limits: LIMITS };
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const refusal = (status: number, code: string, detail = 'Refused.', data?: unknown) => json(status, { code, detail, ...(data ? { data } : {}) });
+
+/** Answers each request; records every upload's operations. */
+let answer: (path: string, operations: Operation[]) => Response | Promise<Response>;
+let uploads: Operation[][];
+const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
+  const req = input as Request;
+  const path = new URL(req.url).pathname;
+  let operations: Operation[] = [];
+  if (path === '/api/v1/sync/upload/') {
+    operations = ((await req.json()) as { operations: Operation[] }).operations;
+    uploads.push(operations);
+  }
+  return answer(path, operations);
+});
+
+const hooks = () => ({ onSubscriptionLost: jest.fn(), onUnavailable: jest.fn(), onProblems: jest.fn(), onLimits: jest.fn() });
+
+const MISSION = '01111111-1111-4111-8111-111111111111';
+const ITEM = '11111111-1111-4111-8111-111111111111';
+const item = (id: string, name: string) => ({
+  id,
+  mission_id: MISSION,
+  kind: 'point',
+  geometry: '{"type":"Point","coordinates":[0,0]}',
+  name,
+  created_at: 1,
+  updated_at: 1,
+});
+
+/** A synced file with one mission, everything uploaded. */
+async function syncedFile(): Promise<AppDb> {
+  const db = createSqlTestDb({ synced: true });
+  await insertRows(db, 'missions', [{ id: MISSION, name: 'Mission 1', created_at: 1, updated_at: 1 }]);
+  await emptyUploadQueue(db);
+  return db;
+}
+
+/** A file that switched to synced with its fixtures copied: each mission's copy is one queued transaction. */
+async function copiedFile(): Promise<AppDb> {
+  const db = createSqlTestDb();
+  await seedFixtures(db);
+  await switchToSynced(db);
+  await copyMissions(db);
+  return db;
+}
+
+const queue = (db: AppDb) => db.getAll<{ id: number; tx_id: number; data: string }>('SELECT id, tx_id, data FROM ps_crud ORDER BY id');
+const upload = (db: AppDb, connector = createConnector(hooks())) => connector.uploadData(sqlTestPowerSync(db));
+const problems = (db: AppDb) => db.getAll<Record<string, unknown>>('SELECT * FROM sync_problems ORDER BY id');
+const restored = (db: AppDb) => db.getAll<{ id: string; restored_from: string }>('SELECT id, restored_from FROM sync_restored_rows ORDER BY restored_from');
+
+beforeEach(() => {
+  uploads = [];
+  fetchMock.mockClear();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+});
+
+describe('fetchCredentials', () => {
+  it('asks for a fresh pass each time and passes on its limits', async () => {
+    answer = () => json(200, TOKEN);
+    const h = hooks();
+    const connector = createConnector(h);
+
+    expect(await connector.fetchCredentials()).toEqual({ endpoint: 'https://sync.test', token: 'pass', expiresAt: new Date('2026-11-24T12:05:00Z') });
+    await connector.fetchCredentials();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const req = fetchMock.mock.calls[0][0] as Request;
+    expect([req.method, new URL(req.url).pathname]).toEqual(['POST', '/api/v1/sync/token/']);
+    expect(h.onLimits).toHaveBeenCalledWith(LIMITS);
+  });
+
+  it('returns null and says the subscription is gone on 403 subscription_required', async () => {
+    answer = () => refusal(403, 'subscription_required');
+    const h = hooks();
+    expect(await createConnector(h).fetchCredentials()).toBeNull();
+    expect(h.onSubscriptionLost).toHaveBeenCalledTimes(1);
+    expect(h.onLimits).not.toHaveBeenCalled();
+  });
+
+  it('returns null and says sync is unavailable once on 503 sync_unavailable, with no problems', async () => {
+    answer = () => refusal(503, 'sync_unavailable');
+    const h = hooks();
+    expect(await createConnector(h).fetchCredentials()).toBeNull();
+    expect(h.onUnavailable).toHaveBeenCalledTimes(1);
+    expect(h.onProblems).not.toHaveBeenCalled();
+    expect(h.onSubscriptionLost).not.toHaveBeenCalled();
+  });
+
+  it('returns null when signed out (401)', async () => {
+    answer = () => refusal(401, 'not_authenticated');
+    expect(await createConnector(hooks()).fetchCredentials()).toBeNull();
+  });
+
+  it('throws when offline or the server fails, so the SDK retries', async () => {
+    answer = () => refusal(500, 'server_error');
+    await expect(createConnector(hooks()).fetchCredentials()).rejects.toThrow();
+    answer = () => Promise.reject(new TypeError('Network request failed'));
+    await expect(createConnector(hooks()).fetchCredentials()).rejects.toThrow();
+  });
+});
+
+describe('uploadData', () => {
+  it('does nothing with nothing queued', async () => {
+    const db = await syncedFile();
+    await upload(db);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends a transaction under the device table names and completes it on 200', async () => {
+    const db = await syncedFile();
+    await db.writeTransaction(async (tx) => {
+      await insertRows(tx, 'map_items', [item(ITEM, 'A')]);
+      await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+    });
+    answer = () => json(200, { set_aside: [] });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0]).toEqual([
+      { op: 'PUT', type: 'map_items', id: ITEM, data: expect.objectContaining({ name: 'A', mission_id: MISSION }) },
+      { op: 'PATCH', type: 'missions', id: MISSION, data: { name: 'Renamed' } },
+    ]);
+    expect(await queue(db)).toEqual([]);
+    expect(h.onProblems).not.toHaveBeenCalled();
+  });
+
+  it('clears the problem of a row once it uploads', async () => {
+    const db = await syncedFile();
+    await recordProblems(db, [{ rowId: MISSION, table: 'missions', missionId: MISSION, code: 'too_long', field: 'name', detail: null, createdAt: 1 }]);
+    await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Short', MISSION]);
+    answer = () => json(200, { set_aside: [] });
+
+    await upload(db);
+
+    expect(await problems(db)).toEqual([]);
+  });
+
+  it('records each set-aside operation as a problem and completes the transaction', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.writeTransaction(async (tx) => {
+      await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+      await tx.execute('UPDATE map_items SET name = ? WHERE id = ?', ['B', ITEM]);
+    });
+    answer = () => json(200, { set_aside: [{ index: 1, reason: 'row_deleted' }] });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    const expected = { rowId: ITEM, table: 'map_items', missionId: MISSION, code: 'row_deleted', field: null, detail: null };
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
+    expect(await problems(db)).toEqual([expect.objectContaining({ id: ITEM, table_name: 'map_items', mission_id: MISSION, code: 'row_deleted' })]);
+    expect(await queue(db)).toEqual([]);
+    expect(await restored(db)).toEqual([]);
+  });
+
+  it('restores a set-aside PUT that still has its original', async () => {
+    const db = await copiedFile();
+    const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const index = tx!.crud.findIndex((e) => e.table === 'synced_map_items');
+    const id = tx!.crud[index].id;
+    answer = () => json(200, { set_aside: [{ index, reason: 'mission_deleted' }] });
+
+    await upload(db);
+
+    expect((await restored(db)).map((r) => r.restored_from)).toEqual([id]);
+  });
+
+  it('splits a transaction too large for one upload into halves (413), then completes it', async () => {
+    const db = await syncedFile();
+    await db.writeTransaction((tx) => insertRows(tx, 'map_items', ['1', '2', '3', '4'].map((n) => item(`${n}1111111-1111-4111-8111-111111111111`, n))));
+    answer = (_path, operations) => (operations.length > 2 ? refusal(413, 'batch_too_large') : json(200, { set_aside: [] }));
+
+    await upload(db);
+
+    expect(uploads.map((ops) => ops.length)).toEqual([4, 2, 2]);
+    expect(uploads[1].concat(uploads[2])).toEqual(uploads[0]);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('numbers set-aside operations of a split upload across the whole transaction', async () => {
+    const db = await syncedFile();
+    const ids = ['1', '2', '3', '4'].map((n) => `${n}1111111-1111-4111-8111-111111111111`);
+    await db.writeTransaction((tx) => insertRows(tx, 'map_items', ids.map((id) => item(id, 'x'))));
+    answer = (_path, operations) =>
+      operations.length > 2 ? refusal(413, 'batch_too_large') : json(200, { set_aside: operations[0].id === ids[2] ? [{ index: 1, reason: 'mission_deleted' }] : [] });
+
+    await upload(db);
+
+    expect((await problems(db)).map((p) => p.id)).toEqual([ids[3]]);
+  });
+
+  it('keeps a single operation too large to split queued', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    const before = await queue(db);
+    answer = () => refusal(413, 'batch_too_large');
+
+    await expect(upload(db)).rejects.toThrow();
+    expect(await queue(db)).toEqual(before);
+  });
+
+  it('records a refused (422) operation as a problem, restores the refused copy whole, and completes', async () => {
+    const db = await copiedFile();
+    const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const missionId = tx!.crud[0].id;
+    const index = tx!.crud.findIndex((e) => e.table === 'synced_map_items');
+    const refusedRow = tx!.crud[index];
+    answer = () => refusal(422, 'invalid_operation', 'Operation is malformed.', { index });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    const expected = { rowId: refusedRow.id, table: 'map_items', missionId, code: 'invalid_operation', detail: 'Operation is malformed.' };
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
+    expect(await problems(db)).toEqual([expect.objectContaining({ id: refusedRow.id, code: 'invalid_operation' })]);
+    // The mission came back whole, as one restored copy.
+    const copies = await db.getAll<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'");
+    expect(copies).toHaveLength(1);
+    expect((await restored(db)).map((r) => r.restored_from)).toContain(missionId);
+    // The refused transaction is gone; what's queued now is other missions' copies and the restored rows.
+    const queuedIds = (await queue(db)).map((r) => JSON.parse(r.data).id as string);
+    expect(queuedIds).not.toContain(missionId);
+    expect(queuedIds).toContain(copies[0].id);
+  });
+
+  it('restores a refused row only once, even when its transaction is refused again', async () => {
+    const db = await copiedFile();
+    const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const missionId = tx!.crud[0].id;
+    // As if the earlier refusal restored it, then the app was killed before the transaction completed.
+    await restoreOriginals(db, [missionId]);
+    const before = await restored(db);
+    answer = () => refusal(422, 'invalid_operation', 'Refused.', { index: 0 });
+
+    await upload(db);
+
+    expect(await restored(db)).toEqual(before);
+  });
+
+  it('restores a refused item whose mission is not in the transaction on its own', async () => {
+    const db = await copiedFile();
+    await emptyUploadQueue(db);
+    const [row] = await db.getAll<Record<string, string | number | null> & { id: string }>('SELECT * FROM map_items ORDER BY id LIMIT 1');
+    await db.execute('DELETE FROM map_items WHERE id = ?', [row.id]);
+    await emptyUploadQueue(db);
+    await insertRows(db, 'map_items', [row]);
+    answer = () => refusal(422, 'invalid_operation', 'Refused.', { index: 0 });
+
+    await upload(db);
+
+    expect((await restored(db)).map((r) => r.restored_from)).toEqual([row.id]);
+    expect(await db.getAll("SELECT id FROM missions WHERE name LIKE '% (restored)'")).toEqual([]);
+  });
+
+  it('never restores for a refused PATCH or DELETE', async () => {
+    const db = await copiedFile();
+    await emptyUploadQueue(db);
+    const [row] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await db.writeTransaction(async (tx) => {
+      await tx.execute('UPDATE map_items SET name = ? WHERE id = ?', ['x', row.id]);
+      await tx.execute('DELETE FROM map_items WHERE id = ?', [row.id]);
+    });
+    answer = () => refusal(422, 'forbidden_operation', "You can't make this change.", { index: 1 });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    expect(await restored(db)).toEqual([]);
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining({ rowId: row.id, missionId: row.mission_id, code: 'forbidden_operation' })]);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('marks every operation of a refusal that names none', async () => {
+    const db = await syncedFile();
+    await db.writeTransaction((tx) => insertRows(tx, 'map_items', [item(ITEM, 'A'), item('21111111-1111-4111-8111-111111111111', 'B')]));
+    answer = () => refusal(422, 'invalid_operation', "The upload isn't valid JSON.");
+
+    await upload(db);
+
+    expect((await problems(db)).map((p) => p.id)).toEqual([ITEM, '21111111-1111-4111-8111-111111111111']);
+  });
+
+  it('treats a refusal naming an operation it was not sent as naming none', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    answer = () => refusal(422, 'invalid_operation', 'Refused.', { index: 7 });
+
+    await upload(db);
+
+    expect((await problems(db)).map((p) => p.id)).toEqual([ITEM]);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('keeps a transaction for a departing mission queued, and logs it once', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const db = await syncedFile();
+    await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+    const before = await queue(db);
+    answer = () => refusal(422, 'mission_departing', 'You are no longer a member.', { index: 0 });
+    const h = hooks();
+    const connector = createConnector(h);
+
+    await expect(upload(db, connector)).rejects.toThrow();
+    await expect(upload(db, connector)).rejects.toThrow();
+
+    expect(await queue(db)).toEqual(before);
+    expect(h.onProblems).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('keeps the transaction queued and says the subscription is gone on 403', async () => {
+    const db = await syncedFile();
+    await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+    const before = await queue(db);
+    answer = () => refusal(403, 'subscription_required');
+    const h = hooks();
+
+    await expect(upload(db, createConnector(h))).rejects.toThrow();
+
+    expect(h.onSubscriptionLost).toHaveBeenCalledTimes(1);
+    expect(await queue(db)).toEqual(before);
+  });
+
+  it('keeps the transaction queued on any other failure', async () => {
+    const db = await syncedFile();
+    await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
+    const before = await queue(db);
+
+    answer = () => refusal(500, 'server_error');
+    await expect(upload(db)).rejects.toThrow();
+    answer = () => Promise.reject(new TypeError('Network request failed'));
+    await expect(upload(db)).rejects.toThrow();
+
+    expect(await queue(db)).toEqual(before);
+  });
+});
+

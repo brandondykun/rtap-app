@@ -20,7 +20,7 @@ const UPPER_LAYERS = [
 
 const msg = {
   geo: 'Geodesy libraries are wrapped by src/lib/geo. Import from @/lib/geo/... instead.',
-  db: 'Only src/lib/db and feature repository.ts/commands.ts may use PowerSync (@powersync/*, op-sqlite).',
+  db: 'Only src/lib/db, src/lib/sync and feature repository.ts/commands.ts may use PowerSync (@powersync/*, op-sqlite).',
   mapbox: 'Only src/features/map may import @rnmapbox/maps.',
   upper: 'src/lib must not depend on features, stores, components or routes.',
   react: 'src/lib/geo must stay framework-free (no react / react-native).',
@@ -58,7 +58,7 @@ module.exports = defineConfig([
   { files: ['src/**/*.{ts,tsx}'], rules: restrict({}) },
   { files: ['src/lib/**/*.{ts,tsx}'], rules: restrict({ upper: true }) },
   { files: ['src/lib/geo/**/*.{ts,tsx}'], rules: restrict({ geo: false, upper: true, react: true }) },
-  { files: ['src/lib/db/**/*.{ts,tsx}'], rules: restrict({ db: false, upper: true }) },
+  { files: ['src/lib/db/**/*.{ts,tsx}', 'src/lib/sync/**/*.{ts,tsx}'], rules: restrict({ db: false, upper: true }) },
   { files: ['src/features/map/**/*.{ts,tsx}'], rules: restrict({ mapbox: false }) },
   {
     files: ['src/features/*/repository.ts', 'src/features/*/commands.ts', 'src/features/*/*.test.{ts,tsx}'],

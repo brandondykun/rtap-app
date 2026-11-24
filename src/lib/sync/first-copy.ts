@@ -102,43 +102,46 @@ const readOriginal = (tx: AppDbTx, table: SyncedTable, where: string, value: str
  * mission it came from, whose originals are then kept until it's uploaded. Ids with no original are skipped.
  */
 export async function restoreOriginals(db: AppDb, rowIds: string[]): Promise<void> {
-  await db.writeTransaction(async (tx) => {
-    // Every row restored in this call, old id to new: links name the restored items and overlays.
-    const newIds = new Map<SqlValue, string>();
-    const renamed = (id: SqlValue) => newIds.get(id) ?? id;
-    const restoredAt = Date.now();
-    const restore = async (table: SyncedTable, row: Row, changes: Record<string, SqlValue>, fromMission: string): Promise<string> => {
-      const id = newId();
-      newIds.set(row.id, id);
-      if (table === Tables.mapItemOverlays) Object.assign(changes, { map_item_id: renamed(row.map_item_id), overlay_id: renamed(row.overlay_id) });
-      await insertRows(tx, table, [{ ...row, ...changes, id }]);
-      await tx.execute(`INSERT INTO ${Tables.syncRestoredRows} (id, table_name, restored_from, mission_id, restored_at) VALUES (?, ?, ?, ?, ?)`, [
-        id,
-        table,
-        row.id,
-        fromMission,
-        restoredAt,
-      ]);
-      return id;
-    };
+  await db.writeTransaction((tx) => restoreOriginalsIn(tx, rowIds));
+}
 
-    const missions: Row[] = [];
-    for (const id of rowIds) missions.push(...(await readOriginal(tx, Tables.missions, 'id', id)));
-    const restoredWhole = new Set(missions.map((m) => m.id));
-    for (const mission of missions) {
-      const missionId = await restore(Tables.missions, mission, { name: `${mission.name} (restored)` }, mission.id);
-      // CHILDREN order: items and overlays before the links that name them.
-      for (const table of CHILDREN)
-        for (const row of await readOriginal(tx, table, 'mission_id', mission.id)) await restore(table, row, { mission_id: missionId }, mission.id);
-    }
-    for (const table of CHILDREN) {
-      for (const id of rowIds) {
-        for (const row of await readOriginal(tx, table, 'id', id)) {
-          // Already back with its mission.
-          if (restoredWhole.has(String(row.mission_id))) continue;
-          await restore(table, row, {}, String(row.mission_id));
-        }
+/** `restoreOriginals` inside a write transaction the caller holds. */
+export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise<void> {
+  // Every row restored in this call, old id to new: links name the restored items and overlays.
+  const newIds = new Map<SqlValue, string>();
+  const renamed = (id: SqlValue) => newIds.get(id) ?? id;
+  const restoredAt = Date.now();
+  const restore = async (table: SyncedTable, row: Row, changes: Record<string, SqlValue>, fromMission: string): Promise<string> => {
+    const id = newId();
+    newIds.set(row.id, id);
+    if (table === Tables.mapItemOverlays) Object.assign(changes, { map_item_id: renamed(row.map_item_id), overlay_id: renamed(row.overlay_id) });
+    await insertRows(tx, table, [{ ...row, ...changes, id }]);
+    await tx.execute(`INSERT INTO ${Tables.syncRestoredRows} (id, table_name, restored_from, mission_id, restored_at) VALUES (?, ?, ?, ?, ?)`, [
+      id,
+      table,
+      row.id,
+      fromMission,
+      restoredAt,
+    ]);
+    return id;
+  };
+
+  const missions: Row[] = [];
+  for (const id of rowIds) missions.push(...(await readOriginal(tx, Tables.missions, 'id', id)));
+  const restoredWhole = new Set(missions.map((m) => m.id));
+  for (const mission of missions) {
+    const missionId = await restore(Tables.missions, mission, { name: `${mission.name} (restored)` }, mission.id);
+    // CHILDREN order: items and overlays before the links that name them.
+    for (const table of CHILDREN)
+      for (const row of await readOriginal(tx, table, 'mission_id', mission.id)) await restore(table, row, { mission_id: missionId }, mission.id);
+  }
+  for (const table of CHILDREN) {
+    for (const id of rowIds) {
+      for (const row of await readOriginal(tx, table, 'id', id)) {
+        // Already back with its mission.
+        if (restoredWhole.has(String(row.mission_id))) continue;
+        await restore(table, row, {}, String(row.mission_id));
       }
     }
-  });
+  }
 }
