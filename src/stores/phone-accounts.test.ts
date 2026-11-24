@@ -13,6 +13,7 @@ const userOf = (id: string, over: Partial<User> = {}): User => ({
   public_id: `PUB-${id}`,
   preferred_callsign: `CALL ${id}`,
   date_joined: '2026-11-01T00:00:00Z',
+  subscription: null,
   ...over,
 });
 const A = userOf('aaaa');

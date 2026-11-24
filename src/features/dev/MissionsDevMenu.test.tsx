@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react-nativ
 import * as Clipboard from 'expo-clipboard';
 import { DevSettings } from 'react-native';
 
+import { refreshMe } from '@/features/account/refresh-me';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 import { useToast } from '@/stores/toast';
@@ -20,6 +21,7 @@ jest.mock('./commands', () => ({
   resetToFixtures: jest.fn(async () => ({ ok: true, value: { missions: 0, mapItems: 0 } })),
   emptyMissions: jest.fn(async () => ({ ok: true, value: { missions: 0, mapItems: 0 } })),
 }));
+jest.mock('@/features/account/refresh-me', () => ({ refreshMe: jest.fn(async () => {}) }));
 jest.mock('./fresh-install', () => ({ freshInstall: jest.fn(async () => ({ failed: [] })) }));
 
 jest.mock('react-native/Libraries/Utilities/DevSettings', () => ({ __esModule: true, default: { reload: jest.fn(), addMenuItem: jest.fn() } }));
@@ -38,7 +40,7 @@ async function choose(label: string) {
 it('keeps the existing actions and adds the fixture ones', async () => {
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
-  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
+  for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Start test subscription', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
     expect(screen.getByRole('button', { name })).toBeTruthy();
   }
 });
@@ -95,4 +97,25 @@ it.each([
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await choose(label);
   expect(useToast.getState().toast).toMatchObject(expected);
+});
+
+it('Start test subscription asks the server, refreshes the account and says until when', async () => {
+  const expires = new Date(2099, 0, 1, 14, 15);
+  const fetchMock = jest.fn(async () => new Response(JSON.stringify({ plan: 'team', source: 'dev', expires_at: expires.toISOString() }), { status: 201, headers: { 'Content-Type': 'application/json' } }));
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Start test subscription');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription active until 14:15.', emphasis: '14:15' }));
+  const req = fetchMock.mock.calls[0] as unknown as [Request];
+  expect(req[0].method).toBe('POST');
+  expect(req[0].url).toBe('http://api.test/api/v1/subscriptions/test/');
+  expect(refreshMe).toHaveBeenCalledTimes(1);
+});
+
+it('Start test subscription says why when the server refuses', async () => {
+  globalThis.fetch = jest.fn(async () => new Response(JSON.stringify({ detail: 'Not found.' }), { status: 404, headers: { 'Content-Type': 'application/json' } })) as unknown as typeof fetch;
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Start test subscription');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error' }));
+  expect(refreshMe).not.toHaveBeenCalled();
 });

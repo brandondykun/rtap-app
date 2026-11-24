@@ -14,6 +14,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 6',
   date_joined: '2026-11-01T00:00:00Z',
+  subscription: null,
 };
 
 const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();

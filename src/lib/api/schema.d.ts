@@ -613,6 +613,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/token/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a sync pass
+         * @description A short-lived pass (a few minutes, never past the end of the subscription) for connecting to PowerSync at `endpoint`, with the upload `limits` to check edits against before queueing them. Ask again when it expires.
+         *
+         *     - **403 `subscription_required`:** no active subscription; sync is off.
+         *     - **503 `sync_unavailable`:** this server doesn't offer sync.
+         */
+        post: operations["v1_sync_token_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/upload/": {
         parameters: {
             query?: never;
@@ -626,12 +649,34 @@ export interface paths {
          * Upload offline changes
          * @description Apply one batch of the app's local changes (PUT, PATCH and DELETE operations on missions, map items, overlays and their links), all or nothing. Ids are the device's own UUIDs. When two people edit the same field, the later edit wins, field by field.
          *
+         *     Needs an active subscription (403 `subscription_required`, nothing stored).
+         *
          *     - **200:** applied. Operations that couldn't apply because of someone else's change (for example the row was deleted) are listed in `set_aside`; they are stored on the server, and the app should tell the user.
          *     - **413 `batch_too_large`:** nothing applied; resend the same operations in smaller batches.
          *     - **422:** nothing applied; the batch is refused and stored on the server. `data.index` is the refused operation when known. Show the user `detail`.
          *     - **422 `mission_departing`:** the user has lost access to the mission. Copy the mission locally first, then drop the batch and acknowledge the departure.
          */
         post: operations["v1_sync_upload_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/test/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grant a test subscription (development only)
+         * @description Development only: grants the signed-in user a short test subscription (SUBSCRIPTION_TEST_MINUTES, source `dev`) so sync can be tried without payment. Returns 201 with the new subscription, or 200 with the current one when one is already active. 404 when test grants are switched off.
+         */
+        post: operations["v1_subscriptions_test_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -702,6 +747,7 @@ export interface components {
          *     * `permission_denied` - permission_denied
          *     * `sharing_disabled` - sharing_disabled
          *     * `not_mission_owner` - not_mission_owner
+         *     * `subscription_required` - subscription_required
          *     * `invalid_code` - invalid_code
          *     * `code_expired` - code_expired
          *     * `too_many_attempts` - too_many_attempts
@@ -720,6 +766,7 @@ export interface components {
          *     * `forbidden_operation` - forbidden_operation
          *     * `operation_too_large` - operation_too_large
          *     * `mission_departing` - mission_departing
+         *     * `sync_unavailable` - sync_unavailable
          *     * `not_found` - not_found
          *     * `method_not_allowed` - method_not_allowed
          *     * `not_acceptable` - not_acceptable
@@ -728,7 +775,7 @@ export interface components {
          *     * `throttled` - throttled
          * @enum {string}
          */
-        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "owner_cannot_leave" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
+        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "subscription_required" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "owner_cannot_leave" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "sync_unavailable" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
         ErrorData: {
             /**
              * Format: date-time
@@ -1159,6 +1206,11 @@ export interface components {
         PatchedUserRequest: {
             preferred_callsign?: string;
         };
+        /**
+         * @description * `team` - Team
+         * @enum {string}
+         */
+        PlanEnum: "team";
         PublicUser: {
             readonly public_id: string;
             readonly preferred_callsign: string;
@@ -1214,6 +1266,46 @@ export interface components {
          * @enum {string}
          */
         SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted";
+        /**
+         * @description * `admin` - Admin
+         *     * `dev` - Dev test grant
+         * @enum {string}
+         */
+        SourceEnum: "admin" | "dev";
+        Subscription: {
+            readonly plan: components["schemas"]["PlanEnum"];
+            readonly source: components["schemas"]["SourceEnum"];
+            /** Format: date-time */
+            readonly expires_at: string;
+        };
+        SyncLimits: {
+            /** @description Most bytes one upload may carry. */
+            max_upload_bytes: number;
+            /** @description Most operations one upload may carry. */
+            max_upload_operations: number;
+            /** @description Per table, each text column's maximum length (characters). */
+            fields: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+        };
+        SyncToken: {
+            /** @description The sync pass: a JWT only PowerSync accepts. */
+            token: string;
+            /**
+             * Format: date-time
+             * @description When the pass expires (never after the subscription ends).
+             */
+            expires_at: string;
+            /**
+             * Format: uri
+             * @description The PowerSync service to connect to.
+             */
+            endpoint: string;
+            /** @description What one upload may hold; check before queueing. */
+            limits: components["schemas"]["SyncLimits"];
+        };
         TokenPair: {
             access: string;
             refresh: string;
@@ -1275,6 +1367,7 @@ export interface components {
             preferred_callsign?: string;
             /** Format: date-time */
             readonly date_joined: string;
+            readonly subscription: components["schemas"]["Subscription"] | null;
         };
     };
     responses: never;
@@ -2681,6 +2774,49 @@ export interface operations {
             };
         };
     };
+    v1_sync_token_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncToken"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     v1_sync_upload_create: {
         parameters: {
             query?: never;
@@ -2735,6 +2871,57 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_test_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

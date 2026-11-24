@@ -32,6 +32,7 @@ const RES: components['schemas']['AuthResponse'] = {
     public_id: 'VPR123',
     preferred_callsign: '',
     date_joined: '2026-11-19T00:00:00Z',
+    subscription: null,
   },
   tokens: {
     access: 'access-1',

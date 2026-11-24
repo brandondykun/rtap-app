@@ -3,7 +3,12 @@ import { useRouter } from 'expo-router';
 import { useRef } from 'react';
 import { DevSettings } from 'react-native';
 
+import { refreshMe } from '@/features/account/refresh-me';
+import { request } from '@/features/account/request';
+import { notifyInfo } from '@/features/feedback/feedback';
 import { AVERAGE_START_MESSAGE, AVERAGE_START_TITLE } from '@/features/location/average-actions';
+import { api } from '@/lib/api/client';
+import { failureMessage } from '@/lib/api/errors';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
@@ -66,6 +71,16 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     toast(result.ok ? "Emptied this account's missions" : `Empty failed: ${result.message}`, result.ok ? 'info' : 'error');
   };
 
+  /** Asks the server for a short test subscription (only where it allows them), refreshes the account, and says until when. */
+  const testSubscription = async () => {
+    const result = await request(() => api.POST('/api/v1/subscriptions/test/'));
+    if ('failure' in result) return toast(failureMessage(result.failure), 'error');
+    await refreshMe();
+    const until = new Date(result.data.expires_at);
+    const time = `${String(until.getHours()).padStart(2, '0')}:${String(until.getMinutes()).padStart(2, '0')}`;
+    notifyInfo(`Test subscription active until ${time}.`, { emphasis: time });
+  };
+
   const fresh = async () => {
     const { failed } = await freshInstall();
     if (failed.length > 0) console.error(`[dev] fresh install skipped ${failed.join(', ')}`);
@@ -87,6 +102,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Shows the first-launch landing screen again (the missions route sends it there).
           { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
+          { label: 'Start test subscription', icon: 'star-outline', onPress: () => void once(testSubscription) },
           { label: 'Copy fixtures', icon: 'content-copy', onPress: () => void copyFixtures() },
           {
             label: 'Reset to fixtures',
