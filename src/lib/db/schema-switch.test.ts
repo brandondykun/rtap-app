@@ -150,6 +150,42 @@ describe('switching a file to the synced tables', () => {
   });
 });
 
+describe('history tables', () => {
+  const localOnlyViews = (synced: boolean) => {
+    const schema = makeSchema(synced);
+    return Object.fromEntries(
+      schema.tables.filter((t) => t.localOnly).map((t) => [t.name, t.viewName]),
+    );
+  };
+
+  it('existing local-only keys are unchanged', () => {
+    const before = {
+      item_view_state: 'item_view_state',
+      mission_view_state: 'mission_view_state',
+      overlay_view_state: 'overlay_view_state',
+      sync_problems: 'sync_problems',
+      sync_copied_missions: 'sync_copied_missions',
+      sync_restored_rows: 'sync_restored_rows',
+      missions: 'missions',
+      map_items: 'map_items',
+      overlays: 'overlays',
+      map_item_overlays: 'map_item_overlays',
+    };
+    const after = localOnlyViews(false);
+    for (const [key, view] of Object.entries(before)) expect(after[key]).toBe(view);
+    expect(after.activity_log).toBe('activity_log');
+  });
+
+  it('mission_events reads the same in both schemas', async () => {
+    for (const synced of [false, true]) {
+      const db = createSqlTestDb({ synced });
+      expect(await db.getAll('SELECT id FROM mission_events')).toEqual([]);
+      const view = makeSchema(synced).tables.find((t) => t.name === 'synced_mission_events');
+      expect(view?.viewName).toBe('mission_events');
+    }
+  });
+});
+
 async function waitUntil(check: () => boolean, timeoutMs = 5000): Promise<void> {
   const start = Date.now();
   while (!check()) {

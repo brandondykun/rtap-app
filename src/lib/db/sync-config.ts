@@ -13,7 +13,11 @@ export const LOCAL_ONLY_TABLES = [
   Tables.syncProblems,
   Tables.syncCopiedMissions,
   Tables.syncRestoredRows,
+  Tables.activityLog,
 ] as const;
+
+/** Tables the server sends and the app never writes, keyed by their synced name (they read as `mission_events`). */
+export const READ_ONLY_SYNCED_TABLES = [`synced_${Tables.missionEvents}`] as const;
 
 /** Each shared table's synced table: the name the server sends rows under and uploads are queued under. */
 export const SYNCED_TABLE_NAMES: Record<SyncedTable, string> = {

@@ -1,6 +1,6 @@
 import { newId } from './new-id';
 import { appSchema, makeSchema, Tables } from './schema';
-import { deviceTable, LOCAL_ONLY_TABLES, SYNCED_TABLE_NAMES, SYNCED_TABLES } from './sync-config';
+import { deviceTable, LOCAL_ONLY_TABLES, READ_ONLY_SYNCED_TABLES, SYNCED_TABLE_NAMES, SYNCED_TABLES } from './sync-config';
 import { createTestDatabase } from './test-database';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -54,7 +54,7 @@ describe('database', () => {
   it('classifies every table: each shared table has a local-only and a synced table, the rest are local-only', () => {
     for (const synced of [false, true]) {
       const tables = makeSchema(synced).tables.map((t) => t.name).sort();
-      expect([...SYNCED_TABLES, ...Object.values(SYNCED_TABLE_NAMES), ...LOCAL_ONLY_TABLES].sort()).toEqual(tables);
+      expect([...SYNCED_TABLES, ...Object.values(SYNCED_TABLE_NAMES), ...READ_ONLY_SYNCED_TABLES, ...LOCAL_ONLY_TABLES].sort()).toEqual(tables);
     }
   });
 

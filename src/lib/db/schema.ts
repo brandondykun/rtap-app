@@ -11,6 +11,8 @@ export const Tables = {
   syncProblems: 'sync_problems',
   syncCopiedMissions: 'sync_copied_missions',
   syncRestoredRows: 'sync_restored_rows',
+  missionEvents: 'mission_events',
+  activityLog: 'activity_log',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -141,6 +143,46 @@ const syncRestoredRows: TableDef = {
   indexes: { mission: ['mission_id'] },
 };
 
+/**
+ * A mission's event log as the server keeps it: who changed what, when. Synced down only (the app never writes it);
+ * the table is keyed `synced_mission_events` and reads as `mission_events` in both schemas. `changed_fields` and
+ * `new_values` are JSON text.
+ */
+const missionEvents: TableDef = {
+  columns: {
+    mission_id: column.text,
+    actor_public_id: column.text,
+    actor_callsign: column.text,
+    occurred_at: column.integer,
+    subject: column.text,
+    subject_id: column.text,
+    action: column.text,
+    changed_fields: column.text,
+    new_values: column.text,
+    subject_name: column.text,
+    item_kind: column.text,
+    sidc: column.text,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/** This device's own change log for a file that doesn't sync, in the shape of mission_events. Never synced. */
+const activityLog: TableDef = {
+  columns: {
+    mission_id: column.text,
+    subject: column.text,
+    subject_id: column.text,
+    action: column.text,
+    changed_fields: column.text,
+    new_values: column.text,
+    subject_name: column.text,
+    item_kind: column.text,
+    sidc: column.text,
+    occurred_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -191,6 +233,13 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.syncProblems]: localOnly(syncProblems),
     [Tables.syncCopiedMissions]: localOnly(syncCopiedMissions),
     [Tables.syncRestoredRows]: localOnly(syncRestoredRows),
+    [Tables.activityLog]: localOnly(activityLog),
+    // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
+    [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
+      indexes: missionEvents.indexes,
+      viewName: Tables.missionEvents,
+      trackPrevious: false,
+    }),
   });
 }
 

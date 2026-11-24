@@ -562,7 +562,7 @@ export interface paths {
         };
         /**
          * Mission event log
-         * @description Everything that has happened in the mission, newest first: map items, overlays and their links created, changed or deleted (with which fields changed), the mission renamed, and members and invites coming and going. Each event names who did it. Active members only. Cursor paginated (`next`/`previous` links, 100 per page by default). To catch up, send the newest event id you have seen as `after_id`.
+         * @description Everything that has happened in the mission, newest first: map items, overlays and their links created, changed or deleted (with which fields changed), the mission renamed, and members and invites coming and going. Each event names who did it. Active members only. Without a subscription, only events received before the subscription last ended are returned (none if there never was one). Cursor paginated (`next`/`previous` links, 100 per page by default). To catch up, send the newest event id you have seen as `after_id`.
          */
         get: operations["v1_missions_events_list"];
         put?: never;
@@ -794,6 +794,8 @@ export interface components {
         Event: {
             readonly id: number;
             readonly actor_public_id: string;
+            /** @description The actor's callsign when the event was recorded. */
+            readonly actor_callsign: string;
             /** @description The edit time, ms. */
             readonly occurred_at: number;
             /** Format: date-time */
