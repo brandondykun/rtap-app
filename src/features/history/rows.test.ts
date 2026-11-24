@@ -110,6 +110,16 @@ describe('groupRows', () => {
     expect(rows[0]).toMatchObject({ count: 4, text: 'moved Alpha Platoon (4×)', actor: 'VIPER 1', at: move(0).at, key: 'm0', waiting: false, category: 'unit' });
   });
 
+  it('keeps each rename as its own row, so every name it had shows', () => {
+    const rename = (n: number, name: string) =>
+      entry({ key: `r${n}`, subject: 'overlay', subjectId: 'o1', subjectName: name, action: 'updated', fields: ['name'], values: { name }, at: 10_000_000 - n * 60_000 });
+    const rows = groupRows([rename(0, 'Friendlyy overlay'), rename(1, 'Friendly overlay')]);
+    expect(rows.map((r) => [r.text, r.count])).toEqual([
+      ['renamed the overlay to Friendlyy overlay', 1],
+      ['renamed the overlay to Friendly overlay', 1],
+    ]);
+  });
+
   it('splits when more than the window apart', () => {
     const rows = groupRows([move(0), move(0, { key: 'x', at: move(0).at - 11 * 60_000 })]);
     expect(rows).toHaveLength(2);

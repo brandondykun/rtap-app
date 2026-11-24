@@ -117,7 +117,7 @@ function categoryOf(e: HistoryEntry): HistoryRow['category'] {
   return itemCategoryOf(e);
 }
 
-/** Entries must be newest first. */
+/** Entries must be newest first. Renames never group: each one shows the name it gave. */
 export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
   const rows: HistoryRow[] = [];
   let last: { entry: HistoryEntry; verb: string } | null = null;
@@ -132,6 +132,7 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
       prev.actor === actor &&
       prev.subjectId === e.subjectId &&
       last.verb === parts.verb &&
+      parts.verb !== 'renamed' &&
       prev.waiting === (e.source === 'queue') &&
       last.entry.at - e.at <= GROUP_WINDOW_MS
     ) {
