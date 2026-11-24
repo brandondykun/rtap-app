@@ -130,12 +130,19 @@ const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
 /** The tables shared with a mission's members once a file syncs, by their plain (device) name. */
-const SHARED: Record<string, TableDef> = {
+const SHARED = {
   [Tables.missions]: missions,
   [Tables.mapItems]: mapItems,
   [Tables.overlays]: overlays,
   [Tables.mapItemOverlays]: mapItemOverlays,
-};
+} satisfies Record<string, TableDef>;
+
+type SharedTable = keyof typeof SHARED;
+
+/** A shared table's columns, `id` first: the one list for code that copies its rows between tables. */
+export function sharedColumns(table: SharedTable): string[] {
+  return ['id', ...Object.keys(SHARED[table].columns)];
+}
 
 /**
  * The database's tables, for a file that syncs or one that doesn't. Each shared table exists twice:
