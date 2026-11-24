@@ -3,7 +3,7 @@
  */
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
-import { insertRows } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector } from './connector';
@@ -146,6 +146,30 @@ describe('uploadData', () => {
     ]);
     expect(await queue(db)).toEqual([]);
     expect(h.onProblems).not.toHaveBeenCalled();
+  });
+
+  it("sends a DELETE's edit time from its metadata as data.updated_at, and no data without usable metadata", async () => {
+    const db = await syncedFile();
+    const ids = ['21111111-1111-4111-8111-111111111111', '31111111-1111-4111-8111-111111111111', '41111111-1111-4111-8111-111111111111', '51111111-1111-4111-8111-111111111111'];
+    await insertRows(db, 'map_items', ids.map((id) => item(id, id)));
+    await emptyUploadQueue(db);
+    await db.writeTransaction(async (tx) => {
+      await deleteRows(tx, true, 'map_items', 'id = ?', [ids[0]], 5_000);
+      await tx.execute('DELETE FROM map_items WHERE id = ?', [ids[1]]);
+      await tx.execute(`UPDATE map_items SET _deleted = TRUE, _metadata = 'not json' WHERE id = ?`, [ids[2]]);
+      await tx.execute(`UPDATE map_items SET _deleted = TRUE, _metadata = '{"updated_at":1.5}' WHERE id = ?`, [ids[3]]);
+    });
+    answer = () => json(200, { set_aside: [] });
+
+    await upload(db);
+
+    expect(uploads[0]).toEqual([
+      { op: 'DELETE', type: 'map_items', id: ids[0], data: { updated_at: 5_000 } },
+      { op: 'DELETE', type: 'map_items', id: ids[1] },
+      { op: 'DELETE', type: 'map_items', id: ids[2] },
+      { op: 'DELETE', type: 'map_items', id: ids[3] },
+    ]);
+    expect(await queue(db)).toEqual([]);
   });
 
   it('clears the problem of a row once it uploads', async () => {

@@ -2,9 +2,10 @@ import { waitFor } from '@testing-library/react-native';
 import { firstValueFrom } from 'rxjs';
 
 import { placeLine, placePoint, placePolygon, setItemHidden } from '@/features/map-items/commands';
+import { createOverlay, setItemInOverlay } from '@/features/overlays/commands';
 import { findItemViewState, observeMissionItems } from '@/features/map-items/repository';
 import type { AppDb } from '@/lib/db/app-db';
-import { createTestDatabase, makeTestContext } from '@/lib/db/test-database';
+import { createTestDatabase, makeTestContext, queuedDeletes } from '@/lib/db/test-database';
 
 import { createMission, deleteMission, markMissionOpened, setBaseHidden, renameMission, saveMissionCamera } from './commands';
 import {
@@ -268,5 +269,46 @@ describe('device log', () => {
     await renameMission(ctx, m.value.id, { name: 'Op Steel' });
     await deleteMission(ctx, m.value.id);
     expect(await log(ctx)).toEqual([]);
+  });
+});
+
+describe('deleting on a synced file', () => {
+  const DELETED_AT = 1_700_000_500_000;
+
+  it('queues each row of the mission as a DELETE carrying the delete time, and its observers see it go', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const missionId = m.value.id;
+    const p = await placePoint(ctx, { missionId, coord: { lat: 1, lon: 2 }, sidc: 'SHGPUCI--------', name: 'A' });
+    const o = await createOverlay(ctx, { missionId, name: 'Fires' });
+    if (!p.ok || !o.ok) throw new Error('setup');
+    await setItemInOverlay(ctx, { missionId, itemId: p.value.id, overlayId: o.value.id, inOverlay: true });
+    const link = await ctx.db.getOptional<{ id: string }>('SELECT id FROM map_item_overlays');
+    const seen: string[][] = [];
+    const sub = observeMissionSummaries(ctx.db).subscribe((ms) => seen.push(ms.map((x) => x.name)));
+    await waitFor(() => expect(seen.at(-1)).toEqual(['Op Iron']));
+
+    expect(await deleteMission({ ...ctx, now: () => DELETED_AT }, missionId)).toEqual({ ok: true, value: undefined });
+
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    sub.unsubscribe();
+    const metadata = JSON.stringify({ updated_at: DELETED_AT });
+    expect(await queuedDeletes(ctx.db)).toEqual([
+      { type: 'synced_map_item_overlays', id: link?.id, metadata },
+      { type: 'synced_overlays', id: o.value.id, metadata },
+      { type: 'synced_map_items', id: p.value.id, metadata },
+      { type: 'synced_missions', id: missionId, metadata },
+    ]);
+    expect(await findMission(ctx.db, missionId)).toBeNull();
+  });
+
+  it('a file that does not sync queues nothing', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    await deleteMission(ctx, m.value.id);
+    expect(await findMission(ctx.db, m.value.id)).toBeNull();
+    expect(await ctx.db.getAll('SELECT id FROM ps_crud')).toEqual([]);
   });
 });

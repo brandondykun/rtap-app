@@ -9,7 +9,17 @@ import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first
 import { dismissProblem } from './problems';
 import { emptyUploadQueue, fixtureRows, seedFixtures, switchToSynced } from './test-fixtures';
 
-const all = (db: AppDb, table: string) => db.getAll<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
+/** Rows without a synced table's write-only `_deleted` and `_metadata` columns (always null when read). */
+function plain<T extends Record<string, unknown>>(rows: T[]): T[] {
+  return rows.map((row) => {
+    const copy: Record<string, unknown> = { ...row };
+    delete copy._deleted;
+    delete copy._metadata;
+    return copy as T;
+  });
+}
+
+const all = async (db: AppDb, table: string) => plain(await db.getAll<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`));
 const count = async (db: AppDb, table: string) => (await db.getOptional<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
 const queued = (db: AppDb) => count(db, 'ps_crud');
 const addProblem = (db: AppDb, rowId: string, missionId: string) =>
@@ -264,9 +274,11 @@ describe('restoreOriginals', () => {
 
     await restoreOriginals(db, [original.id as string]);
 
-    const restored = await db.getAll<Record<string, unknown>>('SELECT * FROM map_items WHERE mission_id = ? AND id NOT IN (SELECT id FROM inactive_local_map_items)', [
-      original.mission_id as string,
-    ]);
+    const restored = plain(
+      await db.getAll<Record<string, unknown>>('SELECT * FROM map_items WHERE mission_id = ? AND id NOT IN (SELECT id FROM inactive_local_map_items)', [
+        original.mission_id as string,
+      ]),
+    );
     expect(restored).toHaveLength(1);
     expect(restored[0].id).not.toBe(original.id);
     expect({ ...restored[0], id: original.id }).toEqual(original);
@@ -283,7 +295,7 @@ describe('restoreOriginals', () => {
     const restored = await db.getOptional<{ id: string; name: string }>('SELECT id, name FROM missions WHERE name = ?', [`${name} (restored)`]);
     expect(restored).not.toBeNull();
     expect(restored!.id).not.toBe(id);
-    const children = async (table: string) => db.getAll<Record<string, string>>(`SELECT * FROM ${table} WHERE mission_id = ?`, [restored!.id]);
+    const children = async (table: string) => plain(await db.getAll<Record<string, string>>(`SELECT * FROM ${table} WHERE mission_id = ?`, [restored!.id]));
     const newItems = await children('map_items');
     const newOverlays = await children('overlays');
     const newLinks = await children('map_item_overlays');
@@ -313,8 +325,8 @@ describe('restoreOriginals', () => {
     await restoreOriginals(db, [link.id, link.map_item_id]);
 
     const [item] = await db.getAll<{ id: string }>('SELECT id FROM map_items WHERE id NOT IN (SELECT id FROM inactive_local_map_items)');
-    const [restoredLink] = await db.getAll<Record<string, string>>(
-      'SELECT * FROM map_item_overlays WHERE id NOT IN (SELECT id FROM inactive_local_map_item_overlays)',
+    const [restoredLink] = plain(
+      await db.getAll<Record<string, string>>('SELECT * FROM map_item_overlays WHERE id NOT IN (SELECT id FROM inactive_local_map_item_overlays)'),
     );
     expect(restoredLink).toEqual({ ...link, id: restoredLink.id, map_item_id: item.id });
     expect(restoredLink.id).not.toBe(link.id);

@@ -4,7 +4,7 @@
 import { firstValueFrom, type Observable, type Subscription } from 'rxjs';
 
 import type { AppDb } from '@/lib/db/app-db';
-import { insertRows, type SqlValue } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows, type SqlValue } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
@@ -280,6 +280,18 @@ describe('observeHistory', () => {
       ['l1', 'You deleted PL Red', 'line'],
       ['p1', 'You deleted Bridge', 'point'],
     ]);
+  });
+
+  it('a queued delete shows at the time it was made, not now', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('p1', M1, { name: 'Bridge' })]);
+    await emptyUploadQueue(db);
+    const deletedAt = NOW - 3 * 3_600_000;
+    await db.writeTransaction((tx) => deleteRows(tx, true, 'map_items', 'id = ?', ['p1'], deletedAt));
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.some((r) => r.waiting));
+
+    expect(history.rows.filter((r) => r.waiting).map((r) => [r.subjectId, r.text, r.at])).toEqual([['p1', 'deleted an item', deletedAt]]);
   });
 
   it('a malformed synced row does not break the history', async () => {

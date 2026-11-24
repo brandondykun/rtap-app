@@ -5,7 +5,7 @@ import { createMission } from '@/features/missions/commands';
 import { createOverlay, setItemInOverlay } from '@/features/overlays/commands';
 import { composeSidc } from '@/features/symbology/presets';
 import type { AppDb, SqlParams } from '@/lib/db/app-db';
-import { createTestDatabase, makeTestContext } from '@/lib/db/test-database';
+import { createTestDatabase, makeTestContext, queuedDeletes } from '@/lib/db/test-database';
 
 import {
   deleteItem,
@@ -678,5 +678,43 @@ describe('device log', () => {
     await setItemShowRing(ctx, r.value.id, true);
     await toggleItemVisibility(ctx, r.value.id);
     expect(await entries()).toHaveLength(1);
+  });
+});
+
+describe('deleting on a synced file', () => {
+  const DELETED_AT = 1_700_000_500_000;
+
+  it('queues the item and its links as DELETEs carrying the delete time, and its observers see it go', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const missionId = m.value.id;
+    const p = await placePoint(ctx, { missionId, coord: at, sidc: HOSTILE_INF, name: 'A' });
+    const o = await createOverlay(ctx, { missionId, name: 'Fires' });
+    if (!p.ok || !o.ok) throw new Error('setup');
+    await setItemInOverlay(ctx, { missionId, itemId: p.value.id, overlayId: o.value.id, inOverlay: true });
+    const link = await ctx.db.getOptional<{ id: string }>('SELECT id FROM map_item_overlays');
+    const seen: string[][] = [];
+    const sub = observeMissionItems(ctx.db, missionId).subscribe((items) => seen.push(items.map((i) => i.name)));
+    await waitFor(() => expect(seen.at(-1)).toEqual(['A']));
+
+    expect(await deleteItem({ ...ctx, now: () => DELETED_AT }, p.value.id)).toEqual({ ok: true, value: undefined });
+
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    sub.unsubscribe();
+    const metadata = JSON.stringify({ updated_at: DELETED_AT });
+    expect(await queuedDeletes(ctx.db)).toEqual([
+      { type: 'synced_map_items', id: p.value.id, metadata },
+      { type: 'synced_map_item_overlays', id: link?.id, metadata },
+    ]);
+  });
+
+  it('a file that does not sync queues nothing', async () => {
+    const ctx = makeTestContext();
+    const p = await placePoint(ctx, { missionId: 'm1', coord: at, sidc: HOSTILE_INF, name: 'A' });
+    if (!p.ok) throw new Error('setup');
+    await deleteItem(ctx, p.value.id);
+    expect(await findItem(ctx.db, p.value.id)).toBeNull();
+    expect(await ctx.db.getAll('SELECT id FROM ps_crud')).toEqual([]);
   });
 });

@@ -3,7 +3,7 @@ import { recordLink, selectLinks, type LinkRow } from '@/features/history/link-c
 import { writeViewState } from '@/features/missions/commands';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
-import { insertRows, updateRow } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows, updateRow } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import { err, ok, type Result } from '@/lib/result';
@@ -94,15 +94,15 @@ export async function deleteOverlay(ctx: CommandContext, id: string): Promise<Re
   try {
     await ctx.db.writeTransaction(async (tx) => {
       const overlay = await tx.getOptional<{ mission_id: string; name: string }>('SELECT mission_id, name FROM overlays WHERE id = ?', [id]);
+      const now = ctx.now();
       if (overlay) {
         // Logged before the delete, while the names can still be read: its links, then the overlay.
-        const now = ctx.now();
         for (const link of await selectLinks(tx, 'l.overlay_id = ?', [id])) await recordLink(tx, ctx, link, 'deleted', now);
         await recordChange(tx, ctx, { missionId: overlay.mission_id, subject: 'overlay', subjectId: id, action: 'deleted', subjectName: overlay.name, at: now });
       }
-      await tx.execute('DELETE FROM map_item_overlays WHERE overlay_id = ?', [id]);
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'overlay_id = ?', [id], now);
       await tx.execute('DELETE FROM overlay_view_state WHERE overlay_id = ?', [id]);
-      await tx.execute('DELETE FROM overlays WHERE id = ?', [id]);
+      await deleteRows(tx, ctx.synced, Tables.overlays, 'id = ?', [id], now);
     });
     return ok(undefined);
   } catch (e) {
@@ -130,8 +130,9 @@ export async function setItemInOverlay(
         await insertRows(tx, Tables.mapItemOverlays, [{ id, mission_id: input.missionId, map_item_id: input.itemId, overlay_id: input.overlayId, created_at: now }]);
         await logLinks(tx, ctx, [id], 'created', now);
       } else if (!input.inOverlay && link) {
-        await logLinks(tx, ctx, [link.id], 'deleted', ctx.now());
-        await tx.execute('DELETE FROM map_item_overlays WHERE id = ?', [link.id]);
+        const now = ctx.now();
+        await logLinks(tx, ctx, [link.id], 'deleted', now);
+        await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'id = ?', [link.id], now);
       }
     });
     return ok(undefined);
@@ -166,7 +167,7 @@ export async function moveItemToBase(ctx: CommandContext, itemId: string): Promi
       const links = await selectLinks(tx, 'l.map_item_id = ?', [itemId]);
       const now = ctx.now();
       for (const link of links) await recordLink(tx, ctx, link, 'deleted', now);
-      await tx.execute('DELETE FROM map_item_overlays WHERE map_item_id = ?', [itemId]);
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'map_item_id = ?', [itemId], now);
     });
     return ok(undefined);
   } catch (e) {

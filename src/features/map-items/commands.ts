@@ -5,7 +5,7 @@ import { lineStyle, type LineType } from '@/features/symbology/line-types';
 import { DEFAULT_POLYGON_FILL, MAX_RADIUS_M, polygonStyle, polygonStyleOf, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
-import { insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import type { LatLon } from '@/lib/geo/types';
@@ -196,9 +196,9 @@ export async function deleteItem(ctx: CommandContext, id: string): Promise<Resul
       // Logged before the delete, while the names can still be read; the links go with the item, as on the server.
       for (const link of await selectLinks(tx, 'l.map_item_id = ?', [id])) await recordLink(tx, ctx, link, 'deleted', now);
       await recordChange(tx, ctx, { missionId: item.missionId, subject: 'map_item', subjectId: id, action: 'deleted', subjectName: item.name, itemKind: item.kind, sidc: item.sidc, at: now });
-      await tx.execute('DELETE FROM map_items WHERE id = ?', [id]);
+      await deleteRows(tx, ctx.synced, Tables.mapItems, 'id = ?', [id], now);
       await tx.execute('DELETE FROM item_view_state WHERE map_item_id = ?', [id]);
-      await tx.execute('DELETE FROM map_item_overlays WHERE map_item_id = ?', [id]);
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'map_item_id = ?', [id], now);
       // A deleted item leaves no time of its own: the mission's records the change (its "Saved" time).
       await tx.execute('UPDATE missions SET updated_at = ? WHERE id = ?', [now, item.missionId]);
     });

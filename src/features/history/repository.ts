@@ -67,10 +67,14 @@ const LAST_KNOWN = (column: string) => `(
     SELECT ${column}, occurred_at FROM ${Tables.activityLog} WHERE mission_id = q.mission_id AND subject_id = q.row_id
   ) ORDER BY occurred_at DESC LIMIT 1)`;
 
+// A queued DELETE's edit time: its metadata's integer `updated_at` (the metadata is JSON text inside the queued JSON).
+const DELETED_AT = `(SELECT CASE WHEN json_valid(m) AND json_type(m, '$.updated_at') = 'integer' THEN json_extract(m, '$.updated_at') END
+  FROM (SELECT json_extract(c.data, '$.metadata') AS m))`;
+
 // A queued change placed in its mission as the Activity panel's waiting list places it (`QUEUE_FROM`), with the names
 // of its current rows (a link's item and overlay by its row's ids or, once that row is gone, by its data's), and, for
-// one whose row is gone, the name and kind its history last had. A queued change has no time of its own: its data's
-// `updated_at` (`created_at` for a link), else its row's; null (now) when both are gone. The queue is in the order the
+// one whose row is gone, the name and kind its history last had. A queued change's time: its data's `updated_at`
+// (`created_at` for a link), a DELETE's from its metadata, else its row's; null (now) when all are gone. The queue is in the order the
 // changes were made, so its id orders it newest first. Rows with no history row (a queued mission DELETE, an unknown
 // table) and a first copy's PUTs are left out here, so they don't count toward the page.
 const QUEUE_SQL = `
@@ -80,8 +84,8 @@ const QUEUE_SQL = `
     SELECT * FROM (
       SELECT c.id AS crud_id, json_extract(c.data, '$.type') AS type, json_extract(c.data, '$.id') AS row_id,
         json_extract(c.data, '$.op') AS op, json_extract(c.data, '$.data') AS data, ${QUEUED_MISSION_ID} AS mission_id,
-        COALESCE(json_extract(c.data, '$.data.updated_at'), json_extract(c.data, '$.data.created_at'), mi.updated_at,
-          ov.updated_at, lk.created_at, ms.updated_at) AS at,
+        COALESCE(json_extract(c.data, '$.data.updated_at'), json_extract(c.data, '$.data.created_at'), ${DELETED_AT},
+          mi.updated_at, ov.updated_at, lk.created_at, ms.updated_at) AS at,
         COALESCE(mi.name, ov.name, ms.name) AS name, COALESCE(mi.kind, li.kind) AS kind, COALESCE(mi.sidc, li.sidc) AS sidc,
         li.name AS link_item, lo.name AS link_overlay
       FROM ${QUEUE_FROM}

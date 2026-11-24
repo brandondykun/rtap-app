@@ -1,8 +1,9 @@
+import { waitFor } from '@testing-library/react-native';
 import { firstValueFrom } from 'rxjs';
 
 import { deleteItem, placePoint, setItemHidden } from '@/features/map-items/commands';
 import { createMission, deleteMission, setBaseHidden } from '@/features/missions/commands';
-import { makeTestContext } from '@/lib/db/test-database';
+import { makeTestContext, queuedDeletes } from '@/lib/db/test-database';
 
 import { addItemToOverlays, createOverlay, deleteOverlay, MAX_OVERLAY_NAME, moveItemToBase, renameOverlay, setAllOverlaysHidden, setItemInOverlay, setOverlayHidden } from './commands';
 import { observeBaseHidden, observeItemOverlayIds, observeMapHiddenItemIds, observeMissionOverlays, observeOverlayHiddenItemIds } from './repository';
@@ -10,8 +11,8 @@ import { observeBaseHidden, observeItemOverlayIds, observeMapHiddenItemIds, obse
 const at = { lat: 38.9, lon: -77 };
 const HOS = 'SHGPUCI--------';
 
-async function setup() {
-  const ctx = makeTestContext();
+async function setup(options: { synced?: boolean } = {}) {
+  const ctx = makeTestContext(options);
   const m = await createMission(ctx, { name: 'Op Iron' });
   if (!m.ok) throw new Error('setup');
   const missionId = m.value.id;
@@ -276,5 +277,71 @@ describe('device log', () => {
     await renameOverlay(synced, s.value.id, 'F2');
     await deleteOverlay(synced, s.value.id);
     expect(await entries(synced)).toEqual([]);
+  });
+});
+
+describe('deleting on a synced file', () => {
+  const DELETED_AT = 1_700_000_500_000;
+  const metadata = JSON.stringify({ updated_at: DELETED_AT });
+  const linkIds = (s: Awaited<ReturnType<typeof setup>>) => s.ctx.db.getAll<{ id: string }>('SELECT id FROM map_item_overlays ORDER BY id');
+
+  it('deleting an overlay queues it and its links as DELETEs carrying the delete time, and its observers see it go', async () => {
+    const s = await setup({ synced: true });
+    const a = await s.item('A');
+    const fires = await s.overlay('Fires');
+    await s.link(a, fires);
+    const [link] = await linkIds(s);
+    const seen: string[][] = [];
+    const sub = observeMissionOverlays(s.ctx.db, s.missionId).subscribe((list) => seen.push(list.map((o) => o.name)));
+    await waitFor(() => expect(seen.at(-1)).toEqual(['Fires']));
+
+    await deleteOverlay({ ...s.ctx, now: () => DELETED_AT }, fires);
+
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    sub.unsubscribe();
+    expect(await queuedDeletes(s.ctx.db)).toEqual([
+      { type: 'synced_map_item_overlays', id: link.id, metadata },
+      { type: 'synced_overlays', id: fires, metadata },
+    ]);
+  });
+
+  it('taking an item out of an overlay, or out of every one, queues each link as a DELETE carrying the delete time', async () => {
+    const s = await setup({ synced: true });
+    const a = await s.item('A');
+    const fires = await s.overlay('Fires');
+    const recon = await s.overlay('Recon');
+    await s.link(a, fires);
+    const [first] = await linkIds(s);
+    const seen: string[][] = [];
+    const sub = observeItemOverlayIds(s.ctx.db, a).subscribe((ids) => seen.push(ids));
+    await waitFor(() => expect(seen.at(-1)).toEqual([fires]));
+
+    await setItemInOverlay({ ...s.ctx, now: () => DELETED_AT }, { missionId: s.missionId, itemId: a, overlayId: fires, inOverlay: false });
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    await s.link(a, recon);
+    const [second] = await linkIds(s);
+    await waitFor(() => expect(seen.at(-1)).toEqual([recon]));
+    await moveItemToBase({ ...s.ctx, now: () => DELETED_AT + 1000 }, a);
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    sub.unsubscribe();
+
+    expect(await queuedDeletes(s.ctx.db)).toEqual([
+      { type: 'synced_map_item_overlays', id: first.id, metadata },
+      { type: 'synced_map_item_overlays', id: second.id, metadata: JSON.stringify({ updated_at: DELETED_AT + 1000 }) },
+    ]);
+  });
+
+  it('a file that does not sync queues nothing', async () => {
+    const s = await setup();
+    const a = await s.item('A');
+    const fires = await s.overlay('Fires');
+    await s.link(a, fires);
+    await s.link(a, fires, false);
+    await s.link(a, fires);
+    await moveItemToBase(s.ctx, a);
+    await deleteOverlay(s.ctx, fires);
+    expect(await linkIds(s)).toEqual([]);
+    expect(await firstValueFrom(observeMissionOverlays(s.ctx.db, s.missionId))).toEqual([]);
+    expect(await s.ctx.db.getAll('SELECT id FROM ps_crud')).toEqual([]);
   });
 });

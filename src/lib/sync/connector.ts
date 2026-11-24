@@ -198,9 +198,26 @@ function indexOf(data: unknown, count: number): number | null {
 /** The device table name of a queued change (`synced_map_items` → `map_items`). */
 const tableOf = (entry: CrudEntry) => deviceTable(entry.table) ?? entry.table;
 
-/** A queued change as the upload sends it. The SDK types a row's columns loosely; the server checks each one. */
+/**
+ * A queued change as the upload sends it. The SDK types a row's columns loosely; the server checks each one. A DELETE
+ * sends its edit time, queued in its metadata (`deleteRows`), as `updated_at`; without one the server uses its clock.
+ */
 function toOperation(entry: CrudEntry): OperationRequest {
-  return { op: entry.op, type: tableOf(entry), id: entry.id, ...(entry.opData ? { data: entry.opData } : {}) } as OperationRequest;
+  const deletedAt = entry.op === UpdateType.DELETE ? editTimeOf(entry.metadata) : null;
+  const data = deletedAt !== null ? { updated_at: deletedAt } : entry.opData;
+  return { op: entry.op, type: tableOf(entry), id: entry.id, ...(data ? { data } : {}) } as OperationRequest;
+}
+
+/** The integer `updated_at` of a queued change's metadata (JSON text); null when absent or malformed. */
+function editTimeOf(metadata: string | undefined): number | null {
+  if (!metadata) return null;
+  try {
+    const value: unknown = JSON.parse(metadata);
+    const at = isRecord(value) ? value.updated_at : undefined;
+    return Number.isInteger(at) ? (at as number) : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The mission a queued change is about, from what it sends. */
