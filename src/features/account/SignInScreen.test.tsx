@@ -6,6 +6,9 @@ import { loadTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { createMission } from '@/features/missions/commands';
+import { makeTestContext } from '@/lib/db/test-database';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { reconcileCallsign } from './callsign-sync';
@@ -119,6 +122,52 @@ describe('SignInScreen', () => {
     expect((await loadTokens())?.access).toBe('access-1');
     expect(reconcileCallsign).toHaveBeenCalledWith(USER, { quiet: false });
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
+  });
+
+  describe("the first account on a phone that has missions", () => {
+    async function withMissions() {
+      usePhoneAccounts.setState({ accounts: [], openUserId: null });
+      fetchMock.mockImplementation(async () => json(200, AUTH));
+      const ctx = makeTestContext();
+      await createMission(ctx, { name: 'Op Iron' });
+      await createMission(ctx, { name: 'Op Steel' });
+      await renderWithProviders(<SignInScreen from="welcome" />, ctx);
+      await fillIn();
+      await signIn();
+      return screen.findByRole('header', { name: "Add this phone's missions to your account?" });
+    }
+
+    it("asks before the phone's missions join the account, naming how many and the account", async () => {
+      await withMissions();
+      expect(
+        screen.getByText(
+          'This phone has 2 missions. Signing in adds them to viper1@ridgeline.team. If the account has missions on ' +
+            'another phone, the two lists combine.\n\nTo keep them separate, cancel and create a new account instead.',
+        ),
+      ).toBeTruthy();
+      expect(useAccount.getState().user).toBeNull();
+      expect(usePhoneAccounts.getState().accounts).toEqual([]);
+    });
+
+    it('Add and sign in finishes the sign-in with the missions', async () => {
+      await withMissions();
+      await fireEvent.press(screen.getByRole('button', { name: 'Add and sign in' }));
+      await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+      expect(useAccount.getState().user).toEqual(USER);
+      expect(usePhoneAccounts.getState().accounts.map((a) => a.file)).toEqual(['rtap.db']);
+    });
+
+    it('Cancel ends the new session and stays signed out on Sign in, the missions not tied to any account', async () => {
+      await withMissions();
+      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+      expect((fetchMock.mock.calls[1][0] as Request).url).toBe('http://api.test/api/v1/auth/logout/');
+      expect(useAccount.getState().user).toBeNull();
+      expect(await loadTokens()).toBeNull();
+      expect(usePhoneAccounts.getState().accounts).toEqual([]);
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    });
   });
 
   it('opened from the menu, a sign-in closes the menu and returns to the map', async () => {

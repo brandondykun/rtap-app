@@ -2,7 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 
 import type { components } from '@/lib/api/schema';
 
-import { accountName, adoptSignedIn, fileOnLaunch, openAccount, usePhoneAccounts, type PhoneAccount } from './phone-accounts';
+import { accountName, adoptSignedIn, fileOnLaunch, openAccount, takesPhoneMissions, usePhoneAccounts, type PhoneAccount } from './phone-accounts';
 
 type User = components['schemas']['User'];
 
@@ -28,6 +28,13 @@ describe('phone accounts store', () => {
     expect(usePhoneAccounts.getState().remember(A).file).toBe('rtap.db');
     expect(usePhoneAccounts.getState().remember(B).file).toBe('rtap-bbbb.db');
     expect(usePhoneAccounts.getState().accounts).toHaveLength(2);
+  });
+
+  it('only an account new to the phone, while no account has rtap.db, takes over the missions already on it', () => {
+    expect(takesPhoneMissions(usePhoneAccounts.getState(), 'aaaa')).toBe(true);
+    usePhoneAccounts.getState().remember(A);
+    expect(takesPhoneMissions(usePhoneAccounts.getState(), 'aaaa')).toBe(false);
+    expect(takesPhoneMissions(usePhoneAccounts.getState(), 'bbbb')).toBe(false);
   });
 
   it('remembering an account again refreshes its name and keeps its file', () => {

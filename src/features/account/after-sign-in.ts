@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 
+import { logout } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { useMenu } from '@/stores/menu';
 
@@ -20,8 +21,25 @@ export const signInFrom = (raw: unknown): SignInFrom => (raw === 'welcome' ? 'we
  * nothing to go back to; from the menu it returns to where it was with the menu closed, or to the missions list when
  * another account's missions were open (the mission under the account screens isn't in this account's file).
  * `screens` is how many account screens are open (Sign in alone is 1, Restore over it 2). Signing in never starts sync.
+ * `confirm`, when given, is asked first (whether the phone's missions may join the account): declined, or failing, the
+ * new session is ended on the server and the phone stays signed out on the same screen.
  */
-export async function afterSignIn(res: AuthResponse, from: SignInFrom, screens = 1): Promise<void> {
+export async function afterSignIn(
+  res: AuthResponse,
+  from: SignInFrom,
+  screens = 1,
+  confirm?: (res: AuthResponse) => Promise<boolean>,
+): Promise<void> {
+  if (confirm) {
+    let yes = false;
+    try {
+      yes = await confirm(res);
+    } finally {
+      // Best effort and not waited for, as when the account's file won't open.
+      if (!yes) logout(res.tokens.access);
+    }
+    if (!yes) return;
+  }
   const { switched } = await keepSignIn(res);
   // Only the phone side is waited for: sending the callsign to the account goes on in the background. After a switch the
   // note already says whose missions and name are showing: no callsign toast as well.

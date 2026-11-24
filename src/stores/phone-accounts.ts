@@ -39,6 +39,13 @@ export const openAccount = (state: Pick<PhoneAccountsValues, 'accounts' | 'openU
 
 export const fileOnLaunch = (state: Pick<PhoneAccountsValues, 'accounts' | 'openUserId'>): string => openAccount(state)?.file ?? FIRST_FILE;
 
+/**
+ * Whether this account, signing in now, would take over the missions already on the phone: it isn't on the list yet
+ * and no account has the first file. Every account after the first gets a new, empty file.
+ */
+export const takesPhoneMissions = (state: Pick<PhoneAccountsValues, 'accounts'>, userId: string): boolean =>
+  !state.accounts.some((a) => a.userId === userId || a.file === FIRST_FILE);
+
 export const accountName = (a: PhoneAccount): string => a.callsign || a.email;
 
 const syncStorage: StateStorage = {

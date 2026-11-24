@@ -9,10 +9,13 @@ type Props = {
   onCancel: () => void;
   /** Shown under the message when the action failed; the dialog stays open to retry. */
   error?: string | null;
+  /** Danger (default): a red confirm for destructive actions. Accent: an amber confirm for a choice that isn't one. */
+  tone?: 'danger' | 'accent';
 };
 
-/** A centered confirmation for destructive actions: red confirm, outlined Cancel. Tapping outside cancels. */
-export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, error }: Props) {
+/** A centered confirmation: red confirm (amber with `tone="accent"`), outlined Cancel. Tapping outside cancels. */
+export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, error, tone = 'danger' }: Props) {
+  const accent = tone === 'accent';
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} supportedOrientations={['portrait', 'landscape']}>
       <View className="flex-1 items-center justify-center px-6">
@@ -35,8 +38,8 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
               accessibilityRole="button"
               accessibilityLabel={confirmLabel}
               onPress={onConfirm}
-              className="flex-1 items-center rounded-xl bg-danger px-4 py-3 active:opacity-60">
-              <Text className="font-bold text-text">{confirmLabel}</Text>
+              className={`flex-1 items-center rounded-xl px-4 py-3 active:opacity-60 ${accent ? 'bg-accent' : 'bg-danger'}`}>
+              <Text className={`font-bold ${accent ? 'text-on-accent' : 'text-text'}`}>{confirmLabel}</Text>
             </Pressable>
           </View>
         </View>
