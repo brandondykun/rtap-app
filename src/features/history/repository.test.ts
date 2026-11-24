@@ -294,6 +294,35 @@ describe('observeHistory', () => {
     expect(history.rows.filter((r) => r.waiting).map((r) => [r.subjectId, r.text, r.at])).toEqual([['p1', 'deleted an item', deletedAt]]);
   });
 
+  it("a queue over the limit ends its page at its oldest kept change, whatever the queue's order", async () => {
+    const db = await syncedFile();
+    await serverEvents(db, [
+      { id: '1', occurred_at: NOW - 20_000, subject_id: 's1', subject_name: 'S1' },
+      { id: '2', occurred_at: NOW - 30_000, subject_id: 's2', subject_name: 'S2' },
+      // Older than every queued change kept on the page: the next page's.
+      { id: '3', occurred_at: NOW - 600_000, subject_id: 's3', subject_name: 'S3' },
+    ]);
+    await insertRows(db, 'map_items', [item('x1', M1, { name: 'Gone' }), item('x2', M1, { name: 'Old' })]);
+    await emptyUploadQueue(db);
+    // In queue order: an edit 9 minutes ago (over the limit of 3), a delete with no time of its own (read as now), then
+    // changes 1 minute and 5 s ago. Newest first by queue order, the third kept is the delete.
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['Old edit', NOW - 540_000, 'x2']);
+    await db.execute('DELETE FROM map_items WHERE id = ?', ['x1']);
+    await insertRows(db, 'map_items', [item('n1', M1, { name: 'New', created_at: NOW - 60_000, updated_at: NOW - 60_000 })]);
+    await insertRows(db, 'map_items', [item('n2', M1, { name: 'Newest', created_at: NOW - 5_000, updated_at: NOW - 5_000 })]);
+
+    const page = await firstValueFrom(observeHistory(db, M1, opts({ limit: 3 })));
+
+    expect(page.more).toBe(true);
+    expect(texts(page.rows)).toEqual([
+      'You deleted an item [waiting]',
+      'You added Newest [waiting]',
+      'BRAVO added S1',
+      'BRAVO added S2',
+      'You added New [waiting]',
+    ]);
+  });
+
   it('a malformed synced row does not break the history', async () => {
     const db = await syncedFile();
     await serverEvents(db, [

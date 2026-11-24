@@ -240,9 +240,12 @@ function queueEntry(r: QueueRaw, missionId: string, now: number): HistoryEntry |
 
 export type History = { rows: HistoryRow[]; more: boolean; missionOlderThanWindow: boolean };
 
-/** The time of a source's oldest row kept on the page, when it has more than `limit` (rows newest first); else none. */
+/**
+ * The time of a source's oldest row kept on the page (its first `limit`), when it has more than `limit`; else none. The
+ * minimum, not the last: the queue is in the order changes were made, which is not always their times' order.
+ */
 function pageEnd(times: number[], limit: number): number {
-  return times.length > limit ? times[limit - 1] : -Infinity;
+  return times.length > limit ? Math.min(...times.slice(0, limit)) : -Infinity;
 }
 
 /**
