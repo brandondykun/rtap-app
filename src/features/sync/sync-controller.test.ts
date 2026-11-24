@@ -509,3 +509,19 @@ it('after a round of uploads, problems of rows gone since are dropped, so their 
   expect(await count(db(m), 'SELECT id FROM inactive_local_missions')).toBe(0);
 });
 
+it('stopped for Fresh install: disconnects, and nothing connects again until the app reloads', async () => {
+  const m = load();
+  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  const { settle, deps } = start(m);
+  await settle();
+  expect(deps.connect).toHaveBeenCalledTimes(1);
+
+  await m.controller.stopSyncUntilReload();
+  expect(mockLog.at(-1)).toBe('disconnect');
+  m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
+  await settle();
+  await m.controller.syncOnForeground();
+
+  expect(deps.connect).toHaveBeenCalledTimes(1);
+});
+

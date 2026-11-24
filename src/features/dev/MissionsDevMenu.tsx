@@ -20,6 +20,8 @@ import fixtureFile from './fixtures/missions.json';
 import { freshInstall } from './fresh-install';
 import { readFixtureTables } from './repository';
 
+const NOT_WHILE_SYNCED = 'Not available while this account syncs.';
+
 /** How long the example toasts show: long enough to look them over. */
 const EXAMPLE_TOAST_MS = 10_000;
 
@@ -59,7 +61,14 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
       toast(`Copied fixtures: ${fixtureSummary(fixture)}`);
     });
 
+  /** Empty and Reset delete every row through the open file: on a file that syncs, those deletes would reach the server. */
+  const refusedWhileSynced = () => {
+    if (ctx.synced) toast(NOT_WHILE_SYNCED);
+    return ctx.synced;
+  };
+
   const reset = async () => {
+    if (refusedWhileSynced()) return;
     const fixture = parseFixture(fixtureFile);
     if (!fixture) return toast('fixtures/missions.json is not a fixture file', 'error');
     const result = await resetToFixtures(ctx, fixture);
@@ -67,6 +76,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
   };
 
   const empty = async () => {
+    if (refusedWhileSynced()) return;
     const result = await emptyMissions(ctx);
     toast(result.ok ? "Emptied this account's missions" : `Empty failed: ${result.message}`, result.ok ? 'info' : 'error');
   };

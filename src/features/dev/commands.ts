@@ -74,7 +74,10 @@ async function deleteAll(tx: AppDbTx): Promise<void> {
   for (const table of ALL_TABLES) await tx.execute(`DELETE FROM ${table}`);
 }
 
-/** Development only: empties every table of a database (Fresh install, for each account's file). */
+/**
+ * Development only: empties every table of a database (Fresh install, for each account's file that doesn't sync). Never
+ * on a file that syncs: its deletes would be uploaded, deleting the missions on the server and every phone.
+ */
 export function clearMissionData(db: AppDb): Promise<void> {
   return db.writeTransaction(deleteAll);
 }

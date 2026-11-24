@@ -48,10 +48,11 @@ let generation = 0;
 /** The file connected to sync, null when none. */
 let connectedFile: string | null = null;
 /**
- * Why the controller waits instead of running: the service has no sync (until the next foreground), or the server
- * refused a pass for lack of a subscription (until the next foreground, or the subscription the phone knows changes).
+ * Why the controller waits instead of running: the service has no sync (until the next foreground), the server
+ * refused a pass for lack of a subscription (until the next foreground, or the subscription the phone knows changes),
+ * or Fresh install stopped it (until the app reloads).
  */
-let held: { reason: 'unavailable' } | { reason: 'lost'; expiresAt: string | null } | null = null;
+let held: { reason: 'unavailable' } | { reason: 'lost'; expiresAt: string | null } | { reason: 'stopped' } | null = null;
 /** The upload limits of the latest pass, for problem messages. */
 let limits: SyncLimits | null = null;
 /** The pre-check problems last shown, so a run repeated for the same file doesn't show them again until foreground. */
@@ -127,6 +128,10 @@ async function tidy(db: AppDb): Promise<void> {
  * connection changes.
  */
 export async function runSync(d: SyncDeps = deps): Promise<void> {
+  if (held?.reason === 'stopped') {
+    await disconnect(d);
+    return;
+  }
   const s = d.state();
   if (held?.reason === 'lost' && held.expiresAt !== (activeSubscription(s.user, s.now)?.expires_at ?? null)) held = null;
   if (isOpenFileSynced()) await copyRest(getAppDatabase());
@@ -210,9 +215,18 @@ export function requestSync(): Promise<void> {
 
 /** The app came to the foreground: a held controller tries again, and pre-check problems are shown again. */
 export function syncOnForeground(): Promise<void> {
-  held = null;
+  if (held?.reason !== 'stopped') held = null;
   shownPrecheck = null;
   return requestSync();
+}
+
+/**
+ * Development only (Fresh install): disconnects and stops syncing until the app reloads, so nothing uploads while the
+ * files are deleted and the accounts forgotten. Resolves once disconnected.
+ */
+export async function stopSyncUntilReload(): Promise<void> {
+  held = { reason: 'stopped' };
+  await disconnect();
 }
 
 let expiryTimer: ReturnType<typeof setTimeout> | null = null;

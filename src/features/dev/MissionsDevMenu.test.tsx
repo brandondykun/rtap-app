@@ -77,6 +77,15 @@ it('Empty asks first; Cancel does nothing', async () => {
   expect(emptyMissions).toHaveBeenCalledTimes(1);
 });
 
+it.each(['Reset to fixtures', 'Empty'])('%s on a file that syncs is refused: its deletes would reach the server', async (label) => {
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />, makeTestContext({ synced: true }));
+  await choose(label);
+  await fireEvent.press(screen.getByRole('button', { name: label === 'Empty' ? 'Empty' : 'Reset' }));
+  expect(resetToFixtures).not.toHaveBeenCalled();
+  expect(emptyMissions).not.toHaveBeenCalled();
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Not available while this account syncs.' }));
+});
+
 it('Fresh install asks first, then clears everything and reloads', async () => {
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await choose('Fresh install');
