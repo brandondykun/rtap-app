@@ -24,6 +24,25 @@ describe('problemMessage', () => {
     expect(problemMessage(p({ field }), names)).toEqual({ what, fix });
   });
 
+  it.each([
+    ['name', `${lead} has a name that's too long.`, 'Shorten its name to sync it.'],
+    ['notes', `${lead} has notes that are too long.`, 'Shorten its notes to sync it.'],
+  ])('too_long %s with no known limit', (field, what, fix) => {
+    const { max: _max, ...noMax } = names;
+    expect(problemMessage(p({ field }), noMax)).toEqual({ what, fix });
+  });
+
+  it('invalid_json with no field', () => {
+    expect(problemMessage(p({ code: 'invalid_json', field: null }), names)).toEqual({ what: `${lead} has damaged data.`, fix: 'Delete it and draw it again.' });
+  });
+
+  it('operation_too_large says how to make it fit, not that the server kept it', () => {
+    expect(problemMessage(p({ code: 'operation_too_large', field: null, detail: 'too big' }), names)).toEqual({
+      what: `${lead} is too large to sync.`,
+      fix: 'Make it smaller (fewer points or shorter notes), or split it.',
+    });
+  });
+
   it('invalid_json names the field', () => {
     expect(problemMessage(p({ code: 'invalid_json', field: 'geometry' }), names)).toEqual({
       what: `${lead} has damaged geometry data.`,

@@ -13,7 +13,9 @@ const MARKS: Record<SyncMark, { icon: IconName; text: string; color: SemanticTok
   fixing: { icon: 'alert-circle-outline', text: 'Needs fixing', color: 'danger', className: 'text-danger' },
 };
 
-const SIZES = { sm: { icon: 16, text: 'text-sm' }, md: { icon: 18, text: 'text-base' } } as const;
+// sm is CountsRow's type (16 pt icons, semibold text at the default size), so it reads as part of the counts line; md the
+// item view's subtitle size.
+const SIZES = { sm: { icon: 16, text: '' }, md: { icon: 18, text: 'text-base' } } as const;
 
 /** A row's sync mark: icon and text, read out as the text. `sm` for a list card's meta line, `md` for the item view. */
 export function SyncMarkLabel({ mark, size = 'sm' }: { mark: SyncMark; size?: keyof typeof SIZES }) {
@@ -23,7 +25,7 @@ export function SyncMarkLabel({ mark, size = 'sm' }: { mark: SyncMark; size?: ke
   return (
     <View testID="sync-mark" accessible accessibilityLabel={m.text} className="shrink flex-row items-center gap-1">
       <Icon name={m.icon} size={s.icon} color={colors[m.color]} />
-      <Text numberOfLines={1} className={`shrink font-semibold ${s.text} ${m.className}`}>
+      <Text numberOfLines={1} className={`shrink font-semibold ${m.className} ${s.text}`.trim()}>
         {m.text}
       </Text>
     </View>

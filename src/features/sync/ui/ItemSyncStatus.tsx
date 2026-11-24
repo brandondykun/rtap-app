@@ -23,9 +23,11 @@ export function ItemSyncStatus({ itemId }: { itemId: string }) {
   const status = useObservable<Status>(
     () =>
       observeItemMark(ctx.db, itemId, ctx.synced).pipe(
-        switchMap(({ mark, problem }) =>
-          problem ? from(problemNames(ctx.db, problem, syncLimits())).pipe(map((names) => ({ mark, message: problemMessage(problem, names) }))) : of({ mark, message: null }),
-        ),
+        switchMap(({ mark, problem }) => {
+          if (problem) return from(problemNames(ctx.db, problem, syncLimits())).pipe(map((names) => ({ mark, message: problemMessage(problem, names) })));
+          // The same NONE as the start, so a file that doesn't sync never re-renders.
+          return of(mark ? { mark, message: null } : NONE);
+        }),
       ),
     NONE,
     [ctx, itemId],

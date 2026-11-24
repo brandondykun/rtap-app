@@ -4,6 +4,7 @@ import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-nati
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { map } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Reveal } from '@/components/ui/Reveal';
@@ -56,7 +57,12 @@ export function MissionsScreen() {
   const counts = useObservable(() => observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : []), NO_COUNT_MAP, [ctx, idsKey]);
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
   // Every mission's sync mark from one subscription (never one per card); none on a file that doesn't sync.
-  const marks = useObservable<ReadonlyMap<string, SyncMark>>(() => observeMissionMarks(ctx.db, ctx.synced), NO_MARKS, [ctx]);
+  const marks = useObservable<ReadonlyMap<string, SyncMark>>(
+    // No marks is the same NO_MARKS as the start, so a file that doesn't sync never re-renders the list for them.
+    () => observeMissionMarks(ctx.db, ctx.synced).pipe(map((m) => (m.size === 0 ? NO_MARKS : m))),
+    NO_MARKS,
+    [ctx],
+  );
   const sort = useSettings((s) => s.missionSort);
   const setSort = useSettings((s) => s.setMissionSort);
   const [search, setQuery] = useState<string | null>(null);

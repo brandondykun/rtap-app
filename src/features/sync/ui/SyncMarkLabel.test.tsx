@@ -15,6 +15,13 @@ describe('SyncMarkLabel', () => {
     expect(screen.getByLabelText(text)).toBeTruthy();
   });
 
+  it('sm uses the counts line type (CountsRow): semibold at the default size', async () => {
+    await renderWithProviders(<SyncMarkLabel mark="synced" />);
+    const cls = screen.getByText('Synced').props.className;
+    expect(cls).toContain('font-semibold');
+    expect(cls).not.toMatch(/text-(xs|sm|base|lg)/);
+  });
+
   it('md is a step larger than sm', async () => {
     await renderWithProviders(<SyncMarkLabel mark="synced" size="md" />);
     expect(screen.getByText('Synced').props.className).toContain('text-base');

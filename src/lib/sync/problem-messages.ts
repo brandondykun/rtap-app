@@ -15,9 +15,10 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
     case 'too_long':
       switch (p.field) {
         case 'name':
-          return { what: `${lead} has a name over ${names.max} characters.`, fix: 'Shorten its name to sync it.' };
+          // The limit is unknown until the phone gets a sync pass.
+          return { what: names.max === undefined ? `${lead} has a name that's too long.` : `${lead} has a name over ${names.max} characters.`, fix: 'Shorten its name to sync it.' };
         case 'notes':
-          return { what: `${lead} has notes over ${names.max} characters.`, fix: 'Shorten its notes to sync it.' };
+          return { what: names.max === undefined ? `${lead} has notes that are too long.` : `${lead} has notes over ${names.max} characters.`, fix: 'Shorten its notes to sync it.' };
         case 'geometry':
           return { what: `${lead} has too many points to sync.`, fix: 'Simplify its shape, or split it into smaller ones.' };
         case 'style':
@@ -25,7 +26,10 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       }
       break;
     case 'invalid_json':
-      return { what: `${lead} has damaged ${p.field} data.`, fix: 'Delete it and draw it again.' };
+      return { what: p.field ? `${lead} has damaged ${p.field} data.` : `${lead} has damaged data.`, fix: 'Delete it and draw it again.' };
+    case 'operation_too_large':
+      // Refused before the server stored anything: the change waits here until it fits.
+      return { what: `${lead} is too large to sync.`, fix: 'Make it smaller (fewer points or shorter notes), or split it.' };
     case 'row_deleted':
       return { what: `Your change to "${item}" wasn't saved: someone deleted it.`, fix: 'Add it again if you still need it.' };
     case 'mission_deleted':

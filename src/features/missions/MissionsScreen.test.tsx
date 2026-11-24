@@ -329,10 +329,13 @@ describe('MissionsScreen', () => {
   it('landscape: the missions have a right edge for the header divider to meet; portrait has none', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
+    // The list's queries answer before each check, so none lands after the test.
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
     expect(screen.getByTestId('missions-part').props.className).not.toContain('border-r');
     await screen.unmount();
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
     expect(screen.getByTestId('missions-part').props.className).toContain('border-r border-border-subtle');
   });
 
