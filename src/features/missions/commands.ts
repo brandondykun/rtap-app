@@ -42,7 +42,7 @@ export async function renameMission(
     await ctx.db.writeTransaction(async (tx) => {
       const now = ctx.now();
       await updateRow(tx, Tables.missions, missionId, { name, updated_at: now });
-      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'updated', fields: ['name'], values: { name }, subjectName: name, at: now });
+      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'updated', fields: ['name'], values: { name }, subjectName: mission.name, at: now });
     });
     return ok(undefined);
   } catch (e) {

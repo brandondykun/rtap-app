@@ -243,7 +243,7 @@ describe('device log', () => {
     const rows = await log(ctx);
     expect(rows.map((r) => [r.subject, r.subject_id, r.action, r.changed_fields, r.new_values, r.subject_name])).toEqual([
       ['mission', id, 'created', '["name"]', '{"name":"Op Iron"}', 'Op Iron'],
-      ['mission', id, 'updated', '["name"]', '{"name":"Op Steel"}', 'Op Steel'],
+      ['mission', id, 'updated', '["name"]', '{"name":"Op Steel"}', 'Op Iron'], // the name before the rename
       ['mission', id, 'deleted', '[]', '{}', 'Op Steel'],
     ]);
     expect(rows[0].occurred_at).toBe(created?.created_at);

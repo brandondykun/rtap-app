@@ -72,6 +72,18 @@ function newName(e: HistoryEntry): string {
   return typeof v === 'string' ? v : '';
 }
 
+/**
+ * A rename's old name: an update's `subjectName` is the name from before the change. Empty when unknown, or when it
+ * matches the new name (events recorded before the old name was kept stored the new one).
+ */
+function oldName(e: HistoryEntry): string {
+  const old = e.subjectName.trim();
+  return old && old !== newName(e) ? old : '';
+}
+
+/** " Alpha" when the old name is known, else "". */
+const fromName = (e: HistoryEntry) => (oldName(e) ? ` ${oldName(e)}` : '');
+
 type Described = { verb: string; text: string };
 
 function describeParts(e: HistoryEntry): Described {
@@ -79,13 +91,13 @@ function describeParts(e: HistoryEntry): Described {
   if (e.subject === 'mission') {
     if (e.action === 'created') return { verb: 'created', text: 'created the mission' };
     if (e.action === 'deleted') return { verb: 'deleted', text: 'deleted the mission' };
-    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the mission to ${newName(e)}` };
+    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the mission${fromName(e)} to ${newName(e)}` };
     return { verb: 'changed', text: 'changed the mission' };
   }
   if (e.subject === 'overlay') {
     if (e.action === 'created') return { verb: 'added', text: `added the overlay ${name}` };
     if (e.action === 'deleted') return { verb: 'deleted', text: `deleted the overlay ${name}` };
-    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the overlay to ${newName(e)}` };
+    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the overlay${fromName(e)} to ${newName(e)}` };
     return { verb: 'changed', text: `changed the overlay ${name}` };
   }
   if (e.subject === 'map_item_overlay') {
@@ -100,8 +112,8 @@ function describeParts(e: HistoryEntry): Described {
   if (e.action === 'created') return { verb: 'added', text: `added ${item}` };
   if (e.action === 'deleted') return { verb: 'deleted', text: `deleted ${item}` };
   if (e.fields.includes('geometry')) return { verb: 'moved', text: `moved ${item}` };
-  // Every source stores an item's name after the change, so a rename names its kind: "renamed a unit to Bravo 2".
-  if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed ${kindLabel(e)} to ${newName(e)}` };
+  // "renamed Alpha to Bravo 2"; its kind when the old name is unknown: "renamed a unit to Bravo 2".
+  if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed ${oldName(e) || kindLabel(e)} to ${newName(e)}` };
   if (e.fields.includes('notes')) return { verb: 'edited notes', text: `edited notes on ${item}` };
   return { verb: 'changed', text: `changed ${item}` };
 }

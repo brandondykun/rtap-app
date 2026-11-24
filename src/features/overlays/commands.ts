@@ -79,7 +79,7 @@ export async function renameOverlay(ctx: CommandContext, id: string, input: stri
       const now = ctx.now();
       await updateRow(tx, Tables.overlays, id, { name, updated_at: now });
       if (overlay) {
-        await recordChange(tx, ctx, { missionId: overlay.mission_id, subject: 'overlay', subjectId: id, action: 'updated', fields: ['name'], values: { name }, subjectName: name, at: now });
+        await recordChange(tx, ctx, { missionId: overlay.mission_id, subject: 'overlay', subjectId: id, action: 'updated', fields: ['name'], values: { name }, subjectName: overlay.name, at: now });
       }
     });
     return ok(undefined);

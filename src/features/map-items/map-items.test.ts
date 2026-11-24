@@ -623,7 +623,7 @@ describe('device log', () => {
     expect(changed).toEqual({ ok: true, value: undefined });
     const rows = await entries();
     expect(rows.slice(1).map((e) => [e.changed_fields, e.subject_name])).toEqual([
-      ['["name"]', 'Bravo'],
+      ['["name"]', 'Alpha'], // the name before the rename
       ['["notes"]', 'Bravo'],
       ['["sidc"]', 'Bravo'],
     ]);

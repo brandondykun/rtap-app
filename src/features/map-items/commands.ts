@@ -79,7 +79,7 @@ async function updateItemRow(ctx: CommandContext, tx: AppDbTx, id: string, field
     action: 'updated',
     fields: fieldNames,
     values,
-    subjectName: String(fields.name ?? before.name ?? ''),
+    subjectName: String(before.name ?? ''), // the name before the change: a rename keeps both
     itemKind: String(before.kind),
     sidc: ((fields.sidc ?? before.sidc ?? null) as string | null),
     at: now,

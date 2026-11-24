@@ -220,7 +220,8 @@ export function makeSchema(synced: boolean): Schema {
           indexes: def.indexes,
           viewName: synced ? name : `inactive_synced_${name}`,
           // A queued DELETE has no mission_id of its own: keep the old one so sync state can place it in its mission.
-          trackPrevious: name === Tables.missions ? false : { columns: ['mission_id'] },
+          // The old name too, so a waiting rename can say what it was called before.
+          trackPrevious: { columns: [...(name === Tables.missions ? [] : ['mission_id']), ...(name === Tables.mapItemOverlays ? [] : ['name'])] },
           // A delete is queued with its edit time in `_metadata` (see `deleteRows`), sent as the DELETE's `updated_at`.
           trackMetadata: true,
         }),

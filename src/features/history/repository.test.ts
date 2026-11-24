@@ -262,7 +262,8 @@ describe('observeHistory', () => {
     await emptyUploadQueue(db);
     await serverEvents(db, [
       { id: '1', occurred_at: NOW - 50_000, subject_id: 'l1', subject_name: 'Old', item_kind: 'line' },
-      { id: '2', occurred_at: NOW - 40_000, subject_id: 'l1', subject_name: 'PL Red', item_kind: 'line', action: 'updated', changed_fields: '["name"]', new_values: '{"name":"PL Red"}' },
+      // A rename names the row as it was before; its new name, the last it had, is in its values.
+      { id: '2', occurred_at: NOW - 40_000, subject_id: 'l1', subject_name: 'Old', item_kind: 'line', action: 'updated', changed_fields: '["name"]', new_values: '{"name":"PL Red"}' },
       { id: '3', occurred_at: NOW - 50_000, subject: 'map_item_overlay', subject_id: 'k1', subject_name: 'Alpha → Fires', item_kind: 'point' },
     ]);
     await insertRows(db, 'activity_log', [deviceEntry('d1', { subject_id: 'p1', subject_name: 'Bridge', sidc: 'GFGPGPPK------X', occurred_at: NOW - 30_000 })]);
@@ -279,6 +280,24 @@ describe('observeHistory', () => {
       ['k1', 'You removed Alpha from Fires', 'unit'],
       ['l1', 'You deleted PL Red', 'line'],
       ['p1', 'You deleted Bridge', 'point'],
+    ]);
+  });
+
+  it('a queued rename reads the name before it and the new one', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('i1', M1, { name: 'Alpha' })]);
+    await insertRows(db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Friendly', sort_order: 0, created_at: NOW - 60_000, updated_at: NOW - 60_000 }]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['Bravo', NOW - 3000, 'i1']);
+    await db.execute('UPDATE overlays SET name = ?, updated_at = ? WHERE id = ?', ['Friendly overlay', NOW - 2000, 'o1']);
+    await db.execute('UPDATE overlays SET name = ?, updated_at = ? WHERE id = ?', ['Friendlyy overlay', NOW - 1000, 'o1']);
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 3);
+
+    expect(texts(history.rows)).toEqual([
+      'You renamed the overlay Friendly overlay to Friendlyy overlay [waiting]',
+      'You renamed the overlay Friendly to Friendly overlay [waiting]',
+      'You renamed Alpha to Bravo [waiting]',
     ]);
   });
 

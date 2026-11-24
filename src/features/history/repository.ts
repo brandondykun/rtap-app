@@ -58,14 +58,17 @@ const LINK_TYPE = `'${SYNCED_TABLE_NAMES.map_item_overlays}'`;
 
 /**
  * A queued row's `column` as its subject's newest event or device log entry had it: a queued DELETE has no data and its
- * row is gone, so its name and kind come from its history.
+ * row is gone, so its name and kind come from its history. `expr` reads the value from one history row.
  */
-const LAST_KNOWN = (column: string) => `(
-  SELECT ${column} FROM (
-    SELECT ${column}, occurred_at FROM ${Tables.missionEvents} WHERE mission_id = q.mission_id AND subject_id = q.row_id
+const LAST_KNOWN = (expr: string) => `(
+  SELECT v FROM (
+    SELECT ${expr} AS v, occurred_at FROM ${Tables.missionEvents} WHERE mission_id = q.mission_id AND subject_id = q.row_id
     UNION ALL
-    SELECT ${column}, occurred_at FROM ${Tables.activityLog} WHERE mission_id = q.mission_id AND subject_id = q.row_id
+    SELECT ${expr} AS v, occurred_at FROM ${Tables.activityLog} WHERE mission_id = q.mission_id AND subject_id = q.row_id
   ) ORDER BY occurred_at DESC LIMIT 1)`;
+
+// The name a history row leaves its subject with: a rename's new name (its `subject_name` is the one before).
+const NAME_AFTER = `COALESCE(CASE WHEN json_valid(new_values) THEN json_extract(new_values, '$.name') END, subject_name)`;
 
 // A queued DELETE's edit time: its metadata's integer `updated_at` (the metadata is JSON text inside the queued JSON).
 const DELETED_AT = `(SELECT CASE WHEN json_valid(m) AND json_type(m, '$.updated_at') = 'integer' THEN json_extract(m, '$.updated_at') END
@@ -79,12 +82,13 @@ const DELETED_AT = `(SELECT CASE WHEN json_valid(m) AND json_type(m, '$.updated_
 // id orders it newest first. Rows with no history row (a queued mission DELETE, an unknown table) and a first copy's
 // PUTs are left out here, so they don't count toward the page.
 const QUEUE_SQL = `
-  SELECT q.*, ${LAST_KNOWN('subject_name')} AS last_name, ${LAST_KNOWN('item_kind')} AS last_kind,
+  SELECT q.*, ${LAST_KNOWN(NAME_AFTER)} AS last_name, ${LAST_KNOWN('item_kind')} AS last_kind,
     ${LAST_KNOWN('sidc')} AS last_sidc
   FROM (
     SELECT * FROM (
       SELECT c.id AS crud_id, json_extract(c.data, '$.type') AS type, json_extract(c.data, '$.id') AS row_id,
         json_extract(c.data, '$.op') AS op, json_extract(c.data, '$.data') AS data, ${QUEUED_MISSION_ID} AS mission_id,
+        json_extract(c.data, '$.old.name') AS old_name,
         COALESCE(CASE WHEN json_extract(c.data, '$.op') = 'PUT' THEN json_extract(c.data, '$.data.created_at') END,
           json_extract(c.data, '$.data.updated_at'), json_extract(c.data, '$.data.created_at'), ${DELETED_AT},
           mi.updated_at, ov.updated_at, lk.created_at, ms.updated_at) AS at,
@@ -136,6 +140,7 @@ type QueueRaw = {
   sidc: string | null;
   link_item: string | null;
   link_overlay: string | null;
+  old_name: string | null;
   last_name: string | null;
   last_kind: string | null;
   last_sidc: string | null;
@@ -219,7 +224,10 @@ function queueEntry(r: QueueRaw, missionId: string, now: number): HistoryEntry |
       ? linkItem !== null || linkOverlay !== null
         ? `${linkItem ?? ''} → ${linkOverlay ?? ''}`
         : ''
-      : (str(data.name) ?? r.name ?? r.last_name ?? '');
+      : action === 'updated'
+        ? // The name before the change, as the server and the device log keep it.
+          (r.old_name ?? r.name ?? r.last_name ?? '')
+        : (str(data.name) ?? r.name ?? r.last_name ?? '');
   // The kind and symbol from its data or row while there is one, else from its history.
   const kind = str(data.kind) ?? r.kind;
   return {

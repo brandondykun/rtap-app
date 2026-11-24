@@ -205,7 +205,7 @@ describe('device log', () => {
     const rows = await entries(ctx);
     expect(rows.map((e) => [e.subject, e.subject_id, e.action, e.changed_fields, e.new_values, e.subject_name])).toEqual([
       ['overlay', id, 'created', '["name","sort_order"]', '{"name":"Fires","sort_order":0}', 'Fires'],
-      ['overlay', id, 'updated', '["name"]', '{"name":"Fires 2"}', 'Fires 2'],
+      ['overlay', id, 'updated', '["name"]', '{"name":"Fires 2"}', 'Fires'], // the name before the rename
     ]);
     expect(rows[1].occurred_at).toBe(row?.updated_at);
     expect(rows[0].occurred_at).toBeLessThan(rows[1].occurred_at as number);
@@ -221,7 +221,7 @@ describe('device log', () => {
     expect((await renameOverlay(ctx, id, 'FIRES')).ok).toBe(true);
     expect((await entries(ctx)).map((e) => [e.action, e.subject_name])).toEqual([
       ['created', 'Fires'],
-      ['updated', 'FIRES'],
+      ['updated', 'Fires'],
     ]);
   });
 

@@ -51,9 +51,13 @@ describe('describe', () => {
     expect(text({ action: 'updated', fields: ['sidc'] })).toBe('changed Alpha Platoon');
   });
 
-  it('a renamed item reads its kind, not its name (every source stores the name after the change)', () => {
+  it('a rename reads the old name and the new one (an update keeps the name from before the change)', () => {
+    expect(text({ action: 'updated', subjectName: 'Alpha', fields: ['name'], values: { name: 'Bravo 2' } })).toBe('renamed Alpha to Bravo 2');
+  });
+
+  it('a rename with no old name, or one recorded with the new name, reads the kind', () => {
     expect(text({ action: 'updated', subjectName: 'Bravo 2', fields: ['name'], values: { name: 'Bravo 2' } })).toBe('renamed a unit to Bravo 2');
-    expect(text({ action: 'updated', subjectName: 'PL Red', itemKind: 'line', sidc: null, fields: ['name'], values: { name: 'PL Red' } })).toBe(
+    expect(text({ action: 'updated', subjectName: '', itemKind: 'line', sidc: null, fields: ['name'], values: { name: 'PL Red' } })).toBe(
       'renamed a line to PL Red',
     );
   });
@@ -67,14 +71,15 @@ describe('describe', () => {
 
   it('prefers position, then name, then notes', () => {
     expect(text({ action: 'updated', fields: ['name', 'geometry'] })).toBe('moved Alpha Platoon');
-    expect(text({ action: 'updated', fields: ['notes', 'name'], values: { name: 'X' } })).toBe('renamed a unit to X');
+    expect(text({ action: 'updated', fields: ['notes', 'name'], values: { name: 'X' } })).toBe('renamed Alpha Platoon to X');
     expect(text({ action: 'updated', fields: ['sidc', 'notes'] })).toBe('edited notes on Alpha Platoon');
   });
 
   it('describes overlays', () => {
     const o = { subject: 'overlay' as const, subjectName: 'Fires', itemKind: null, sidc: null };
     expect(text({ ...o })).toBe('added the overlay Fires');
-    expect(text({ ...o, action: 'updated', fields: ['name'], values: { name: 'Fires 2' } })).toBe('renamed the overlay to Fires 2');
+    expect(text({ ...o, action: 'updated', fields: ['name'], values: { name: 'Fires 2' } })).toBe('renamed the overlay Fires to Fires 2');
+    expect(text({ ...o, subjectName: 'Fires 2', action: 'updated', fields: ['name'], values: { name: 'Fires 2' } })).toBe('renamed the overlay to Fires 2');
     expect(text({ ...o, action: 'deleted' })).toBe('deleted the overlay Fires');
   });
 
@@ -95,7 +100,8 @@ describe('describe', () => {
   it('describes the mission', () => {
     const m = { subject: 'mission' as const, itemKind: null, sidc: null };
     expect(text({ ...m, subjectName: 'Op' })).toBe('created the mission');
-    expect(text({ ...m, action: 'updated', fields: ['name'], values: { name: 'Op Iron' } })).toBe('renamed the mission to Op Iron');
+    expect(text({ ...m, subjectName: 'Op 1', action: 'updated', fields: ['name'], values: { name: 'Op Iron' } })).toBe('renamed the mission Op 1 to Op Iron');
+    expect(text({ ...m, subjectName: '', action: 'updated', fields: ['name'], values: { name: 'Op Iron' } })).toBe('renamed the mission to Op Iron');
     expect(text({ ...m, action: 'deleted' })).toBe('deleted the mission');
   });
 });
@@ -111,12 +117,12 @@ describe('groupRows', () => {
   });
 
   it('keeps each rename as its own row, so every name it had shows', () => {
-    const rename = (n: number, name: string) =>
-      entry({ key: `r${n}`, subject: 'overlay', subjectId: 'o1', subjectName: name, action: 'updated', fields: ['name'], values: { name }, at: 10_000_000 - n * 60_000 });
-    const rows = groupRows([rename(0, 'Friendlyy overlay'), rename(1, 'Friendly overlay')]);
+    const rename = (n: number, from: string, name: string) =>
+      entry({ key: `r${n}`, subject: 'overlay', subjectId: 'o1', subjectName: from, action: 'updated', fields: ['name'], values: { name }, at: 10_000_000 - n * 60_000 });
+    const rows = groupRows([rename(0, 'Friendly overlay', 'Friendlyy overlay'), rename(1, 'Friendly', 'Friendly overlay')]);
     expect(rows.map((r) => [r.text, r.count])).toEqual([
-      ['renamed the overlay to Friendlyy overlay', 1],
-      ['renamed the overlay to Friendly overlay', 1],
+      ['renamed the overlay Friendly overlay to Friendlyy overlay', 1],
+      ['renamed the overlay Friendly to Friendly overlay', 1],
     ]);
   });
 
