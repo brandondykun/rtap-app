@@ -4,7 +4,7 @@ import { deleteItem, placePoint, setItemHidden } from '@/features/map-items/comm
 import { createMission, deleteMission, setBaseHidden } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 
-import { createOverlay, deleteOverlay, MAX_OVERLAY_NAME, moveItemToBase, renameOverlay, setAllOverlaysHidden, setItemInOverlay, setOverlayHidden } from './commands';
+import { addItemToOverlays, createOverlay, deleteOverlay, MAX_OVERLAY_NAME, moveItemToBase, renameOverlay, setAllOverlaysHidden, setItemInOverlay, setOverlayHidden } from './commands';
 import { observeBaseHidden, observeItemOverlayIds, observeMapHiddenItemIds, observeMissionOverlays, observeOverlayHiddenItemIds } from './repository';
 
 const at = { lat: 38.9, lon: -77 };
@@ -189,5 +189,78 @@ describe('overlays', () => {
     expect(await ctx.db.getAll('SELECT id FROM map_item_overlays')).toEqual([]);
     await deleteMission(ctx, missionId);
     expect(await ctx.db.getAll('SELECT id FROM overlays')).toEqual([]);
+  });
+});
+
+describe('device log', () => {
+  const entries = (ctx: ReturnType<typeof makeTestContext>) =>
+    ctx.db.getAll<Record<string, unknown>>("SELECT * FROM activity_log WHERE subject IN ('overlay', 'map_item_overlay') ORDER BY occurred_at, id");
+
+  it('creating and renaming an overlay record name and sort order', async () => {
+    const { ctx, overlay } = await setup();
+    const id = await overlay('Fires');
+    await renameOverlay(ctx, id, 'Fires 2');
+    const row = await ctx.db.getOptional<{ created_at: number; updated_at: number }>('SELECT created_at, updated_at FROM overlays WHERE id = ?', [id]);
+    const rows = await entries(ctx);
+    expect(rows.map((e) => [e.subject, e.subject_id, e.action, e.changed_fields, e.new_values, e.subject_name])).toEqual([
+      ['overlay', id, 'created', '["name","sort_order"]', '{"name":"Fires","sort_order":0}', 'Fires'],
+      ['overlay', id, 'updated', '["name"]', '{"name":"Fires 2"}', 'Fires 2'],
+    ]);
+    expect(rows[1].occurred_at).toBe(row?.updated_at);
+    expect(rows[0].occurred_at).toBeLessThan(rows[1].occurred_at as number);
+  });
+
+  it('adding an item to overlays records a link created named "Alpha → Fires"', async () => {
+    const { ctx, item, overlay, link, missionId } = await setup();
+    const a = await item('Alpha');
+    const fires = await overlay('Fires');
+    await link(a, fires);
+    await link(a, fires);
+    const [, e] = await entries(ctx);
+    const row = await ctx.db.getOptional<{ id: string; created_at: number }>('SELECT id, created_at FROM map_item_overlays');
+    expect(e).toMatchObject({ mission_id: missionId, subject: 'map_item_overlay', subject_id: row?.id, action: 'created', subject_name: 'Alpha → Fires', item_kind: 'point', sidc: HOS, changed_fields: '["map_item_id","overlay_id"]', occurred_at: row?.created_at });
+    expect(JSON.parse(e.new_values as string)).toEqual({ map_item_id: a, overlay_id: fires });
+    expect(await entries(ctx)).toHaveLength(2);
+  });
+
+  it('addItemToOverlays records one link per overlay; leaving, moving to base and deleting an overlay record removals', async () => {
+    const { ctx, item, overlay, link, missionId } = await setup();
+    const a = await item('Alpha');
+    const f = await overlay('Fires');
+    const g = await overlay('Recon');
+    await addItemToOverlays(ctx, { missionId, itemId: a, overlayIds: [f, g] });
+    await link(a, f, false);
+    await moveItemToBase(ctx, a);
+    await link(a, f);
+    await deleteOverlay(ctx, f);
+    // Entries of one command share an instant, so their order within it is not fixed: compare each command's as a set.
+    const rows = (await entries(ctx)).filter((e) => e.subject === 'map_item_overlay' || e.action === 'deleted');
+    const byTime = new Map<unknown, string[]>();
+    for (const e of rows) byTime.set(e.occurred_at, [...(byTime.get(e.occurred_at) ?? []), `${e.subject} ${e.action} ${e.subject_name}`].sort());
+    expect([...byTime.values()]).toEqual([
+      ['map_item_overlay created Alpha → Fires', 'map_item_overlay created Alpha → Recon'],
+      ['map_item_overlay deleted Alpha → Fires'],
+      ['map_item_overlay deleted Alpha → Recon'],
+      ['map_item_overlay created Alpha → Fires'],
+      ['map_item_overlay deleted Alpha → Fires', 'overlay deleted Fires'],
+    ]);
+  });
+
+  it('view-state commands and a synced context record nothing', async () => {
+    const { ctx, overlay, missionId } = await setup();
+    const o = await overlay('Fires');
+    const before = (await entries(ctx)).length;
+    await setOverlayHidden(ctx, o, true);
+    await setAllOverlaysHidden(ctx, missionId, true);
+    expect(await entries(ctx)).toHaveLength(before);
+
+    const synced = makeTestContext({ synced: true });
+    const m = await createMission(synced, { name: 'X' });
+    if (!m.ok) throw new Error('setup');
+    const s = await createOverlay(synced, { missionId: m.value.id, name: 'Fires' });
+    if (!s.ok) throw new Error('setup');
+    await renameOverlay(synced, s.value.id, 'F2');
+    await deleteOverlay(synced, s.value.id);
+    expect(await entries(synced)).toEqual([]);
   });
 });

@@ -1,6 +1,8 @@
 import { waitFor } from '@testing-library/react-native';
 import { defer, firstValueFrom, tap } from 'rxjs';
 
+import { createMission } from '@/features/missions/commands';
+import { createOverlay, setItemInOverlay } from '@/features/overlays/commands';
 import { composeSidc } from '@/features/symbology/presets';
 import type { AppDb, SqlParams } from '@/lib/db/app-db';
 import { createTestDatabase, makeTestContext } from '@/lib/db/test-database';
@@ -575,5 +577,106 @@ describe('on SQL', () => {
     expect(item?.notes).toBeNull();
     expect(item?.sidc).toBe(HOSTILE_INF);
     expect(item?.name).toBe(name);
+  });
+});
+
+describe('device log', () => {
+  const HOS = 'SHGPUCI--------';
+  async function setup(options = {}) {
+    const ctx = makeTestContext(options);
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const entries = () =>
+      ctx.db.getAll<Record<string, unknown>>("SELECT * FROM activity_log WHERE subject IN ('map_item', 'map_item_overlay') ORDER BY occurred_at, id");
+    return { ctx, missionId: m.value.id, entries };
+  }
+
+  it('placing a point records it created with its name, kind and sidc', async () => {
+    const { ctx, missionId, entries } = await setup();
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha', notes: 'n' });
+    if (!r.ok) throw new Error('setup');
+    const row = await ctx.db.getOptional<{ created_at: number }>('SELECT created_at FROM map_items WHERE id = ?', [r.value.id]);
+    const [e] = await entries();
+    expect(e).toMatchObject({ mission_id: missionId, subject: 'map_item', subject_id: r.value.id, action: 'created', subject_name: 'Alpha', item_kind: 'point', sidc: HOS, occurred_at: row?.created_at });
+    expect(JSON.parse(e.changed_fields as string)).toEqual(['kind', 'geometry', 'sidc', 'name', 'notes', 'style', 'elevation_m', 'threat_range_m', 'horizontal_range_m', 'vertical_range_ft']);
+    expect(JSON.parse(e.new_values as string)).toMatchObject({ kind: 'point', name: 'Alpha', notes: 'n', sidc: HOS });
+  });
+
+  it("moving an item records updated ['geometry'] at the item's new updated_at", async () => {
+    const { ctx, missionId, entries } = await setup();
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha' });
+    if (!r.ok) throw new Error('setup');
+    await updateItem(ctx, r.value.id, { coord: { lat: 10, lon: 20 } });
+    const row = await ctx.db.getOptional<{ updated_at: number }>('SELECT updated_at FROM map_items WHERE id = ?', [r.value.id]);
+    const e = (await entries())[1];
+    expect(e).toMatchObject({ action: 'updated', changed_fields: '["geometry"]', subject_name: 'Alpha', item_kind: 'point', sidc: HOS, occurred_at: row?.updated_at });
+    expect(JSON.parse(e.new_values as string)).toEqual({ geometry: pointGeometry({ lat: 10, lon: 20 }) });
+  });
+
+  it('renaming, noting and changing the symbol record just those columns; an unchanged edit records nothing', async () => {
+    const { ctx, missionId, entries } = await setup();
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha' });
+    if (!r.ok) throw new Error('setup');
+    await updateItem(ctx, r.value.id, { name: 'Bravo' });
+    await updateItem(ctx, r.value.id, { notes: 'hi' });
+    const changed = await updateItem(ctx, r.value.id, { sidc: composeSidc('friend', 'infantry'), name: 'Bravo' });
+    expect(changed).toEqual({ ok: true, value: undefined });
+    const rows = await entries();
+    expect(rows.slice(1).map((e) => [e.changed_fields, e.subject_name])).toEqual([
+      ['["name"]', 'Bravo'],
+      ['["notes"]', 'Bravo'],
+      ['["sidc"]', 'Bravo'],
+    ]);
+  });
+
+  it('line and polygon edits record their columns', async () => {
+    const { ctx, missionId, entries } = await setup();
+    const l = await placeLine(ctx, { missionId, points: [at, { lat: 1, lon: 1 }], lineType: 'phase-line', name: 'PL' });
+    const p = await placePolygon(ctx, { missionId, polygonType: 'objective', name: 'Zone', shape: { kind: 'points', points: [at, { lat: 1, lon: 1 }, { lat: 2, lon: 0 }] } });
+    if (!l.ok || !p.ok) throw new Error('setup');
+    await updateLine(ctx, l.value.id, { name: 'PL2' });
+    await updatePolygon(ctx, p.value.id, { notes: 'x' });
+    const rows = await entries();
+    expect(rows.map((e) => [e.action, e.item_kind, e.changed_fields])).toEqual([
+      ['created', 'line', expect.any(String)],
+      ['created', 'polygon', expect.any(String)],
+      ['updated', 'line', '["name"]'],
+      ['updated', 'polygon', '["notes"]'],
+    ]);
+  });
+
+  it('deleting an item records it deleted with its name and kind, and its links', async () => {
+    const { ctx, missionId, entries } = await setup();
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha' });
+    if (!r.ok) throw new Error('setup');
+    const o = await createOverlay(ctx, { missionId, name: 'Fires' });
+    if (!o.ok) throw new Error('setup');
+    await setItemInOverlay(ctx, { missionId, itemId: r.value.id, overlayId: o.value.id, inOverlay: true });
+    await deleteItem(ctx, r.value.id);
+    const rows = (await entries()).slice(2);
+    // Both happen at one instant, so their order is not fixed.
+    expect(rows.map((e) => [e.subject, e.action, e.subject_name, e.item_kind]).sort()).toEqual([
+      ['map_item', 'deleted', 'Alpha', 'point'],
+      ['map_item_overlay', 'deleted', 'Alpha → Fires', 'point'],
+    ]);
+  });
+
+  it('a synced context records nothing', async () => {
+    const { ctx, missionId, entries } = await setup({ synced: true });
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha' });
+    if (!r.ok) throw new Error('setup');
+    await updateItem(ctx, r.value.id, { name: 'B' });
+    await deleteItem(ctx, r.value.id);
+    expect(await entries()).toEqual([]);
+  });
+
+  it('hiding an item or showing its ring records nothing', async () => {
+    const { ctx, missionId, entries } = await setup();
+    const r = await placePoint(ctx, { missionId, coord: at, sidc: HOS, name: 'Alpha' });
+    if (!r.ok) throw new Error('setup');
+    await setItemHidden(ctx, r.value.id, true);
+    await setItemShowRing(ctx, r.value.id, true);
+    await toggleItemVisibility(ctx, r.value.id);
+    expect(await entries()).toHaveLength(1);
   });
 });

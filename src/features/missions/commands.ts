@@ -1,3 +1,4 @@
+import { recordChange } from '@/features/history/device-log';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
 import { insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
@@ -17,7 +18,10 @@ export async function createMission(
   try {
     const id = newId();
     const now = ctx.now();
-    await insertRows(ctx.db, Tables.missions, [{ id, name, created_by: ctx.actorId(), created_at: now, updated_at: now }]);
+    await ctx.db.writeTransaction(async (tx) => {
+      await insertRows(tx, Tables.missions, [{ id, name, created_by: ctx.actorId(), created_at: now, updated_at: now }]);
+      await recordChange(tx, ctx, { missionId: id, subject: 'mission', subjectId: id, action: 'created', fields: ['name'], values: { name }, subjectName: name, at: now });
+    });
     return ok({ id });
   } catch (e) {
     return err('write_failed', String(e));
@@ -35,7 +39,11 @@ export async function renameMission(
     const mission = await findMission(ctx.db, missionId);
     if (!mission) return err('not_found', `No mission ${missionId}`);
     if (mission.name === name) return ok(undefined);
-    await updateRow(ctx.db, Tables.missions, missionId, { name, updated_at: ctx.now() });
+    await ctx.db.writeTransaction(async (tx) => {
+      const now = ctx.now();
+      await updateRow(tx, Tables.missions, missionId, { name, updated_at: now });
+      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'updated', fields: ['name'], values: { name }, subjectName: name, at: now });
+    });
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));
@@ -133,6 +141,7 @@ export async function deleteMission(ctx: CommandContext, missionId: string): Pro
       await tx.execute('DELETE FROM map_items WHERE mission_id = ?', [missionId]);
       await tx.execute('DELETE FROM mission_view_state WHERE mission_id = ?', [missionId]);
       await tx.execute('DELETE FROM missions WHERE id = ?', [missionId]);
+      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'deleted', subjectName: mission.name, at: ctx.now() });
     });
     deleteMissionSnapshots(missionId);
     return ok(undefined);

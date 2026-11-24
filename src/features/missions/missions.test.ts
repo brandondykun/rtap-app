@@ -6,7 +6,7 @@ import { findItemViewState, observeMissionItems } from '@/features/map-items/rep
 import type { AppDb } from '@/lib/db/app-db';
 import { createTestDatabase, makeTestContext } from '@/lib/db/test-database';
 
-import { createMission, deleteMission, markMissionOpened, renameMission, saveMissionCamera } from './commands';
+import { createMission, deleteMission, markMissionOpened, setBaseHidden, renameMission, saveMissionCamera } from './commands';
 import {
   findMission,
   findMissionViewState,
@@ -222,5 +222,51 @@ describe('missions', () => {
     await placeLine(ctx, { missionId: iron.value.id, points: [{ lat: 38.9, lon: -77 }, { lat: 38.91, lon: -77 }], lineType: 'phase-line', name: 'RED' });
     await placePolygon(ctx, { missionId: iron.value.id, polygonType: 'objective', name: 'IRON', shape: { kind: 'circle', center: { lat: 38.9, lon: -77 }, radiusM: 500 } });
     expect(await firstValueFrom(observeMissionCategoryCounts(ctx.db, iron.value.id))).toEqual({ units: 1, points: 1, lines: 1, polygons: 1 });
+  });
+});
+
+describe('device log', () => {
+  const log = (ctx: ReturnType<typeof makeTestContext>) =>
+    ctx.db.getAll<Record<string, unknown>>('SELECT * FROM activity_log ORDER BY occurred_at, id');
+
+  it('creating, renaming and deleting a mission each record one entry', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const id = m.value.id;
+    const created = await ctx.db.getOptional<{ created_at: number }>('SELECT created_at FROM missions WHERE id = ?', [id]);
+    await renameMission(ctx, id, { name: 'Op Steel' });
+    const renamed = await ctx.db.getOptional<{ updated_at: number }>('SELECT updated_at FROM missions WHERE id = ?', [id]);
+    await renameMission(ctx, id, { name: 'Op Steel' });
+    await deleteMission(ctx, id);
+    const rows = await log(ctx);
+    expect(rows.map((r) => [r.subject, r.subject_id, r.action, r.changed_fields, r.new_values, r.subject_name])).toEqual([
+      ['mission', id, 'created', '["name"]', '{"name":"Op Iron"}', 'Op Iron'],
+      ['mission', id, 'updated', '["name"]', '{"name":"Op Steel"}', 'Op Steel'],
+      ['mission', id, 'deleted', '[]', '{}', 'Op Steel'],
+    ]);
+    expect(rows[0].occurred_at).toBe(created?.created_at);
+    expect(rows[1].occurred_at).toBe(renamed?.updated_at);
+    expect(rows.every((r) => r.mission_id === id)).toBe(true);
+  });
+
+  it('hiding an item records nothing beyond the placement', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const before = (await log(ctx)).length;
+    await setBaseHidden(ctx, m.value.id, true);
+    await markMissionOpened(ctx, m.value.id);
+    await saveMissionCamera(ctx, m.value.id, { lat: 1, lon: 2, zoom: 3, bearing: 0, pitch: 0 } as never);
+    expect(await log(ctx)).toHaveLength(before);
+  });
+
+  it('a synced context records nothing', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    await renameMission(ctx, m.value.id, { name: 'Op Steel' });
+    await deleteMission(ctx, m.value.id);
+    expect(await log(ctx)).toEqual([]);
   });
 });

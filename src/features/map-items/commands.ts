@@ -1,3 +1,5 @@
+import { recordChange } from '@/features/history/device-log';
+import { recordLink, selectLinks } from '@/features/history/link-changes';
 import { isKnownSidc } from '@/features/symbology/categories';
 import { lineStyle, type LineType } from '@/features/symbology/line-types';
 import { DEFAULT_POLYGON_FILL, MAX_RADIUS_M, polygonStyle, polygonStyleOf, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
@@ -19,37 +21,69 @@ const allValid = (r: UnitRanges) => RANGE_FIELDS.every((f) => isValidRange(f, r[
 
 type NewItem = { missionId: string; kind: MapItemKind; geometry: string; sidc: string | null; name: string; notes: string | null; style: string | null } & Partial<UnitRanges> & { elevationM?: number | null };
 
-/** Inserts one item with every column set; returns its id. */
+/** The shared columns an item has, in the order they are logged. */
+const ITEM_COLUMNS = ['kind', 'geometry', 'sidc', 'name', 'notes', 'style', 'elevation_m', 'threat_range_m', 'horizontal_range_m', 'vertical_range_ft'] as const;
+
+/** Inserts one item with every column set, logging it in the same write; returns its id. */
 async function insertItem(ctx: CommandContext, item: NewItem): Promise<string> {
   const id = newId();
   const actor = ctx.actorId();
   const now = ctx.now();
-  await insertRows(ctx.db, Tables.mapItems, [
-    {
-      id,
-      mission_id: item.missionId,
-      kind: item.kind,
-      geometry: item.geometry,
+  const shared: Record<string, SqlValue> = {
+    kind: item.kind,
+    geometry: item.geometry,
+    sidc: item.sidc,
+    name: item.name,
+    notes: item.notes,
+    style: item.style,
+    elevation_m: item.elevationM ?? null,
+    threat_range_m: item.threatRangeM ?? null,
+    horizontal_range_m: item.horizontalRangeM ?? null,
+    vertical_range_ft: item.verticalRangeFt ?? null,
+  };
+  await ctx.db.writeTransaction(async (tx) => {
+    await insertRows(tx, Tables.mapItems, [{ id, mission_id: item.missionId, ...shared, created_by: actor, updated_by: actor, created_at: now, updated_at: now }]);
+    await recordChange(tx, ctx, {
+      missionId: item.missionId,
+      subject: 'map_item',
+      subjectId: id,
+      action: 'created',
+      fields: [...ITEM_COLUMNS],
+      values: shared,
+      subjectName: item.name,
+      itemKind: item.kind,
       sidc: item.sidc,
-      name: item.name,
-      notes: item.notes,
-      style: item.style,
-      elevation_m: item.elevationM ?? null,
-      threat_range_m: item.threatRangeM ?? null,
-      horizontal_range_m: item.horizontalRangeM ?? null,
-      vertical_range_ft: item.verticalRangeFt ?? null,
-      created_by: actor,
-      updated_by: actor,
-      created_at: now,
-      updated_at: now,
-    },
-  ]);
+      at: now,
+    });
+  });
   return id;
 }
 
-/** Sets the given columns plus the edit stamp (updated_by / updated_at). */
-function updateItemRow(ctx: CommandContext, db: AppDbTx, id: string, fields: Record<string, SqlValue>): Promise<void> {
-  return updateRow(db, Tables.mapItems, id, { ...fields, updated_by: ctx.actorId(), updated_at: ctx.now() });
+/**
+ * Sets the given columns plus the edit stamp (updated_by / updated_at), and logs the columns whose value changed
+ * (nothing, if none did). The item must exist.
+ */
+async function updateItemRow(ctx: CommandContext, tx: AppDbTx, id: string, fields: Record<string, SqlValue>): Promise<void> {
+  const before = await tx.getOptional<Record<string, SqlValue>>('SELECT * FROM map_items WHERE id = ?', [id]);
+  const now = ctx.now();
+  await updateRow(tx, Tables.mapItems, id, { ...fields, updated_by: ctx.actorId(), updated_at: now });
+  if (!before) return;
+  const fieldNames = Object.keys(fields).filter((k) => fields[k] !== before[k]);
+  if (fieldNames.length === 0) return;
+  const values: Record<string, SqlValue> = {};
+  for (const k of fieldNames) values[k] = fields[k];
+  await recordChange(tx, ctx, {
+    missionId: String(before.mission_id),
+    subject: 'map_item',
+    subjectId: id,
+    action: 'updated',
+    fields: fieldNames,
+    values,
+    subjectName: String(fields.name ?? before.name ?? ''),
+    itemKind: String(before.kind),
+    sidc: ((fields.sidc ?? before.sidc ?? null) as string | null),
+    at: now,
+  });
 }
 
 const bit = (b: boolean) => (b ? 1 : 0);
@@ -158,11 +192,15 @@ export async function deleteItem(ctx: CommandContext, id: string): Promise<Resul
     const item = await findItem(ctx.db, id);
     if (!item) return err('not_found', `No item ${id}`);
     await ctx.db.writeTransaction(async (tx) => {
+      const now = ctx.now();
+      // Logged before the delete, while the names can still be read; the links go with the item, as on the server.
+      for (const link of await selectLinks(tx, 'l.map_item_id = ?', [id])) await recordLink(tx, ctx, link, 'deleted', now);
+      await recordChange(tx, ctx, { missionId: item.missionId, subject: 'map_item', subjectId: id, action: 'deleted', subjectName: item.name, itemKind: item.kind, sidc: item.sidc, at: now });
       await tx.execute('DELETE FROM map_items WHERE id = ?', [id]);
       await tx.execute('DELETE FROM item_view_state WHERE map_item_id = ?', [id]);
       await tx.execute('DELETE FROM map_item_overlays WHERE map_item_id = ?', [id]);
       // A deleted item leaves no time of its own: the mission's records the change (its "Saved" time).
-      await tx.execute('UPDATE missions SET updated_at = ? WHERE id = ?', [ctx.now(), item.missionId]);
+      await tx.execute('UPDATE missions SET updated_at = ? WHERE id = ?', [now, item.missionId]);
     });
     return ok(undefined);
   } catch (e) {
@@ -299,7 +337,7 @@ export async function updateLine(
     if (patch.lineType) fields.style = lineStyle(patch.lineType, item.style);
     if (patch.name !== undefined) fields.name = patch.name.trim();
     if (patch.notes !== undefined) fields.notes = patch.notes;
-    await updateItemRow(ctx, ctx.db, id, fields);
+    await ctx.db.writeTransaction((tx) => updateItemRow(ctx, tx, id, fields));
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));
@@ -373,7 +411,7 @@ export async function updatePolygon(
     if (parts) fields.geometry = parts.geometry;
     if (patch.name !== undefined) fields.name = patch.name.trim();
     if (patch.notes !== undefined) fields.notes = patch.notes;
-    await updateItemRow(ctx, ctx.db, id, fields);
+    await ctx.db.writeTransaction((tx) => updateItemRow(ctx, tx, id, fields));
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));
