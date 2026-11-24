@@ -237,6 +237,9 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         ListFooterComponent={footer}
         onEndReached={loadMore}
         onEndReachedThreshold={0.5}
+        // Kept off: the list is newest first, so new changes arrive above the rows in view, and FlashList would scroll to
+        // keep those rows in place, pushing the Activity header and its sections up instead of showing the new row.
+        maintainVisibleContentPosition={{ disabled: true }}
       />
     </View>
   );

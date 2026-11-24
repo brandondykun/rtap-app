@@ -311,6 +311,13 @@ describe('Recent changes', () => {
     await waitFor(() => expect(spy).toHaveBeenLastCalledWith(ctx.db, M1, expect.objectContaining({ limit: 100 })));
   });
 
+  it('a new change at the top does not hold the rows in view (which would push the header up)', async () => {
+    await openActivity(await recentFile(true));
+    await screen.findByText('No changes yet.');
+    // FlashList hands its scroll view the setting only while it is on.
+    expect(screen.getByTestId('menu-panel-scroll').props.maintainVisibleContentPosition).toBeUndefined();
+  });
+
   it('says No changes yet. when the mission has no history', async () => {
     await openActivity(await recentFile(true));
     expect(await screen.findByText('No changes yet.')).toBeTruthy();
