@@ -282,6 +282,17 @@ describe('observeHistory', () => {
     ]);
   });
 
+  it('a queued add is dated when the row was made, not at its last edit', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'overlays', [
+      { id: 'o1', mission_id: M1, name: 'Friendly', sort_order: 0, created_at: NOW - 3 * 3_600_000, updated_at: NOW - 60_000 },
+    ]);
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 1);
+
+    expect(history.rows[0]).toMatchObject({ subjectId: 'o1', waiting: true, at: NOW - 3 * 3_600_000 });
+  });
+
   it('a queued delete shows at the time it was made, not now', async () => {
     const db = await syncedFile();
     await insertRows(db, 'map_items', [item('p1', M1, { name: 'Bridge' })]);
@@ -347,7 +358,7 @@ describe('observeHistory', () => {
     ]);
     await insertRows(db, 'map_items', [
       item('q1', M1, { name: 'OldQueue', created_at: old, updated_at: old }),
-      item('q2', M1, { name: 'NewQueue', created_at: recent, updated_at: recent + 1 }),
+      item('q2', M1, { name: 'NewQueue', created_at: recent + 1, updated_at: recent + 1 }),
     ]);
 
     const history = await firstValueFrom(observeHistory(db, M1, opts()));
