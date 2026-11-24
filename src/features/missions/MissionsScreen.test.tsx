@@ -73,7 +73,7 @@ describe('MissionsScreen toast', () => {
     await renderWithProviders(<MissionsScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Missions of a@email.com, WHITE RABBIT. Choose account' }));
     await fireEvent.press(screen.getByRole('button', { name: "Open missions of b@email.com, BLUE FOX" }));
-    expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't open this account's missions on this device. Try again.")).toBeTruthy();
   });
 
   it('closes the keyboard when the missions are dragged', async () => {
@@ -188,7 +188,7 @@ describe('MissionsScreen', () => {
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(screen.getByText('ON THIS DEVICE')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last opened')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
@@ -241,7 +241,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS PHONE scrolls with the missions (landscape: %p)', async (landscape) => {
+  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS DEVICE scrolls with the missions (landscape: %p)', async (landscape) => {
     if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
@@ -252,7 +252,7 @@ describe('MissionsScreen', () => {
     expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(screen.getByTestId('missions-header')).toBeTruthy();
-    expect(scroll.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(scroll.getByText('ON THIS DEVICE')).toBeTruthy();
     // A divider under the MISSIONS row once the list has scrolled under it.
     expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });

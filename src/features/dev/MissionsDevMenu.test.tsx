@@ -91,7 +91,7 @@ it('Fresh install asks first, then clears everything and reloads', async () => {
   await choose('Fresh install');
   // Asked inside the dev menu's own card: no second modal opening while the first closes (iOS can't).
   expect(within(screen.getByTestId('dev-menu')).getByRole('header', { name: 'Fresh install?' })).toBeTruthy();
-  expect(screen.getByText("Clears every account's missions and all app settings on this phone.")).toBeTruthy();
+  expect(screen.getByText("Clears every account's missions and all app settings on this device.")).toBeTruthy();
   expect(freshInstall).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Erase' }));
   await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));

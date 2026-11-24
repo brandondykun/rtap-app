@@ -130,7 +130,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
             label: 'Fresh install',
             icon: 'cellphone-arrow-down',
             onPress: () => void once(fresh),
-            confirm: { title: 'Fresh install?', message: "Clears every account's missions and all app settings on this phone.", confirmLabel: 'Erase' },
+            confirm: { title: 'Fresh install?', message: "Clears every account's missions and all app settings on this device.", confirmLabel: 'Erase' },
           },
           // One example of each kind of toast, held for EXAMPLE_TOAST_MS so its look can be checked.
           {

@@ -17,7 +17,7 @@ import { useQuickPlot } from '@/stores/quick-plot';
 type AuthResponse = components['schemas']['AuthResponse'];
 
 /** Shown when an account's missions file can't be opened on sign-in. */
-export const ACCOUNT_FILE_FAILED = "Couldn't open this account's missions on this phone. Try again.";
+export const ACCOUNT_FILE_FAILED = "Couldn't open this account's missions on this device. Try again.";
 
 /** The account's missions file couldn't be opened: nothing switched. */
 export class AccountFileError extends Error {
@@ -89,7 +89,7 @@ let queue: Promise<unknown> = Promise.resolve();
 async function openNow(userId: string): Promise<{ switched: boolean }> {
   const phone = usePhoneAccounts.getState();
   const next = phone.accounts.find((a) => a.userId === userId);
-  if (!next) throw new Error(`Account ${userId} is not on this phone`);
+  if (!next) throw new Error(`Account ${userId} is not on this device`);
   if (next.file === getOpenDatabaseFile()) {
     phone.setOpen(userId);
     // The phone's callsign stays; the entry takes it, so a callsign the account never received (offline, refused)

@@ -88,7 +88,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       />
       {empty ? (
         <MenuSection>
-          <Text className="text-sm text-text-muted">{ctx.synced ? 'Everything is synced.' : 'This mission stays on this phone. Subscribe to sync it.'}</Text>
+          <Text className="text-sm text-text-muted">{ctx.synced ? 'Everything is synced.' : 'This mission stays on this device. Subscribe to sync it.'}</Text>
         </MenuSection>
       ) : null}
       {activity.fixing.length > 0 ? (

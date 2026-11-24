@@ -75,7 +75,7 @@ describe('DeleteAccountScreen', () => {
     expect(screen.getByText('NEXT 30 DAYS')).toBeTruthy();
     expect(screen.getByText(/Sign back in to restore/)).toBeTruthy();
     expect(screen.getByText('AFTER 30 DAYS')).toBeTruthy();
-    expect(screen.getByText(/Maps on this phone are kept/)).toBeTruthy();
+    expect(screen.getByText(/Maps on this device are kept/)).toBeTruthy();
     expect(password().props.textContentType).toBe('password');
     expect(password().props.autoComplete).toBe('current-password');
     expect(disabled(del())).toBe(true);
@@ -87,7 +87,7 @@ describe('DeleteAccountScreen', () => {
     await renderWithProviders(<DeleteAccountScreen />);
     expect(screen.getByTestId('auth-landscape')).toBeTruthy();
     expect(screen.getByText('◆ DANGER ZONE')).toBeTruthy();
-    expect(screen.getByText(/Maps on this phone are kept/)).toBeTruthy();
+    expect(screen.getByText(/Maps on this device are kept/)).toBeTruthy();
     expect(password()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Keep my account' })).toBeTruthy();
   });

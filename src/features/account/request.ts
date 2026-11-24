@@ -21,7 +21,7 @@ export async function request<T>(send: () => Promise<Answer<T>>): Promise<{ data
 }
 
 /** The session couldn't be kept on this phone (secure storage failed): nothing to do with the connection. */
-export const NOT_SAVED = "Couldn't keep the sign-in on this phone. Try again.";
+export const NOT_SAVED = "Couldn't keep the sign-in on this device. Try again.";
 
 /**
  * Runs `afterSignIn`; if it fails, says so instead of leaving the button doing nothing: the account's missions file

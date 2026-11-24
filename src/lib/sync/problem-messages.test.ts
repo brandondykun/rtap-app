@@ -66,7 +66,7 @@ describe('problemMessage', () => {
   it('mission_deleted', () => {
     expect(problemMessage(p({ code: 'mission_deleted', field: null }), names)).toEqual({
       what: 'Your change wasn\'t saved: "Alpha" was deleted.',
-      fix: 'Your copy is kept on this phone.',
+      fix: 'Your copy is kept on this device.',
     });
   });
 
@@ -112,8 +112,8 @@ describe('problemMessage', () => {
 
   it('restore_refused says the mission is kept on this phone and what to do', () => {
     expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
-      what: `${lead} couldn't sync, even restored. It's kept on this phone, out of sight.`,
-      fix: 'Keep this account on this phone and contact support to get it back.',
+      what: `${lead} couldn't sync, even restored. It's kept on this device, out of sight.`,
+      fix: 'Keep this account on this device and contact support to get it back.',
     });
   });
 });

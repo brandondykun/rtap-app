@@ -40,7 +40,7 @@ describe('finish', () => {
       throw new AccountFileError(new Error("can't open"));
     }, showError);
     expect(showError).toHaveBeenCalledWith(ACCOUNT_FILE_FAILED);
-    expect(ACCOUNT_FILE_FAILED).toBe("Couldn't open this account's missions on this phone. Try again.");
+    expect(ACCOUNT_FILE_FAILED).toBe("Couldn't open this account's missions on this device. Try again.");
   });
 
   it('shows the not-saved message for anything else', async () => {

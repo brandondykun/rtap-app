@@ -79,7 +79,7 @@ describe('AccountScreen', () => {
     expect(screen.getByTestId('auth-portrait')).toBeTruthy();
     expect(screen.getByText('◆ SIGNED IN')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
-    expect(screen.getByText('Your maps stay on this phone when you sign out.')).toBeTruthy();
+    expect(screen.getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
     const callsignCard = screen.getByTestId('callsign-card');
     expect(within(callsignCard).getByText('VIPER 1')).toBeTruthy();
     expect(within(callsignCard).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
@@ -119,7 +119,7 @@ describe('AccountScreen', () => {
     await renderWithProviders(<AccountScreen />);
     expect(screen.getByTestId('auth-landscape')).toBeTruthy();
     const left = screen.getByTestId('auth-aside');
-    expect(within(left).getByText('Your maps stay on this phone when you sign out.')).toBeTruthy();
+    expect(within(left).getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
     expect(within(left).getByTestId('callsign-card')).toBeTruthy();
     // The callsign card takes the RTAP mark's place.
     expect(screen.queryByTestId('auth-mark')).toBeNull();

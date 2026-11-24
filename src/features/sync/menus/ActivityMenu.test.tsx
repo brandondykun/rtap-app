@@ -60,7 +60,7 @@ describe('ActivityMenu', () => {
 
   it('tells an unsynced file with nothing to fix that its mission stays on the phone', async () => {
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this phone. Subscribe to sync it.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Subscribe to sync it.')).toBeTruthy();
   });
 
   it('lists what needs fixing (what happened and the fix) and what waits, with a count by kind', async () => {
@@ -154,7 +154,7 @@ describe('ActivityMenu', () => {
     await recordProblems(ctx.db, [{ ...tooLong('r1', 'missions'), code: RESTORE_REFUSED, field: null }]);
     await openActivity(ctx);
     const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
-    expect(fixing.getByText("Keep this account on this phone and contact support to get it back.")).toBeTruthy();
+    expect(fixing.getByText("Keep this account on this device and contact support to get it back.")).toBeTruthy();
     expect(fixing.queryAllByRole('button')).toEqual([]);
   });
 
@@ -190,7 +190,7 @@ describe('ActivityMenu', () => {
     await openActivity(ctx);
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
-    expect(screen.queryByText('This mission stays on this phone. Subscribe to sync it.')).toBeNull();
+    expect(screen.queryByText('This mission stays on this device. Subscribe to sync it.')).toBeNull();
   });
 });
 

@@ -186,7 +186,7 @@ describe('PhoneAccountPicker', () => {
     await renderWithProviders(<PhoneAccountPicker />);
     await openList();
     await fireEvent.press(screen.getByRole('button', { name: ROW_B }));
-    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error', message: "Couldn't open this account's missions on this phone. Try again." }));
+    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error', message: "Couldn't open this account's missions on this device. Try again." }));
     await waitFor(() => expect(screen.getByRole('button', { name: ROW_B }).props.accessibilityState).toMatchObject({ disabled: false }));
     mockOpen.mockResolvedValue({ switched: true });
     await act(async () => {

@@ -51,7 +51,7 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       return { what: `${lead} has a damaged date.`, fix: remake(p) };
     case 'restore_refused':
       // A row restored from a file's originals and refused again: its originals stay on the phone, hidden.
-      return { what: `${lead} couldn't sync, even restored. It's kept on this phone, out of sight.`, fix: 'Keep this account on this phone and contact support to get it back.' };
+      return { what: `${lead} couldn't sync, even restored. It's kept on this device, out of sight.`, fix: 'Keep this account on this device and contact support to get it back.' };
     case 'operation_too_large':
       // The server refused the change: it's dropped from the upload queue and its row is marked here until the person
       // makes it smaller (a later change that fits uploads and clears the mark).
@@ -59,7 +59,7 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
     case 'row_deleted':
       return { what: `Your change to "${item}" wasn't saved: someone deleted it.`, fix: 'Add it again if you still need it.' };
     case 'mission_deleted':
-      return { what: `Your change wasn't saved: "${names.mission}" was deleted.`, fix: 'Your copy is kept on this phone.' };
+      return { what: `Your change wasn't saved: "${names.mission}" was deleted.`, fix: 'Your copy is kept on this device.' };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
   }

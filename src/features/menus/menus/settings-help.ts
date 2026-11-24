@@ -11,7 +11,7 @@ export const SETTINGS_HELP: readonly SettingHelp[] = [
     choices: 'GPS · Manual',
     help: 'Where your position comes from. Manual uses a position you set by hand, for when GPS is off or jammed, and stops using GPS. Switching back to GPS clears it.',
   },
-  { name: 'Callsign', help: 'The name your team will see you by once missions are shared. Kept on this phone.' },
+  { name: 'Callsign', help: 'The name your team will see you by once missions are shared. Kept on this device.' },
   {
     name: 'Basemap',
     choices: 'Satellite · Hybrid · Topo · Dark',
