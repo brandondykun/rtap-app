@@ -132,7 +132,7 @@ describe('AppDb (PowerSync, SQLite in Node)', () => {
       .subscribe()
       .unsubscribe();
     expect(watch).toHaveBeenCalledTimes(1);
-    expect(watch.mock.calls[0][3]).toMatchObject({ tables: ['map_items'], throttleMs: 0 });
+    expect(watch.mock.calls[0][3]).toMatchObject({ tables: ['map_items', 'synced_map_items'], throttleMs: 0 });
   });
 
   it('newId makes UUIDv4s', () => {

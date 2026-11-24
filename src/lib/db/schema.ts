@@ -1,4 +1,4 @@
-import { column, Schema, Table } from '@powersync/common';
+import { column, type ColumnsType, Schema, Table, type TableOptions } from '@powersync/common';
 
 export const Tables = {
   missions: 'missions',
@@ -8,22 +8,25 @@ export const Tables = {
   overlays: 'overlays',
   mapItemOverlays: 'map_item_overlays',
   overlayViewState: 'overlay_view_state',
+  syncProblems: 'sync_problems',
+  syncCopiedMissions: 'sync_copied_missions',
 } as const;
 
-// All local-only for now; the sync release switches missions and map_items to synced (see sync-config.ts).
+/** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
+type TableDef = { columns: ColumnsType; indexes?: TableOptions['indexes'] };
+
 // `id` is implicit: PowerSync adds it as the text primary key. Booleans are 0/1 integers, timestamps ms integers.
-const missions = new Table(
-  {
+const missions: TableDef = {
+  columns: {
     name: column.text,
     created_by: column.text,
     created_at: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true },
-);
+};
 
-const mapItems = new Table(
-  {
+const mapItems: TableDef = {
+  columns: {
     mission_id: column.text,
     kind: column.text,
     geometry: column.text,
@@ -40,21 +43,21 @@ const mapItems = new Table(
     created_at: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true, indexes: { mission: ['mission_id'], kind: ['kind'] } },
-);
+  indexes: { mission: ['mission_id'], kind: ['kind'] },
+};
 
-const itemViewState = new Table(
-  {
+const itemViewState: TableDef = {
+  columns: {
     map_item_id: column.text,
     hidden: column.integer,
     show_ring: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true, indexes: { map_item: ['map_item_id'] } },
-);
+  indexes: { map_item: ['map_item_id'] },
+};
 
-const missionViewState = new Table(
-  {
+const missionViewState: TableDef = {
+  columns: {
     mission_id: column.text,
     last_opened_at: column.integer,
     camera: column.text,
@@ -63,15 +66,15 @@ const missionViewState = new Table(
     base_hidden: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true, indexes: { mission: ['mission_id'] } },
-);
+  indexes: { mission: ['mission_id'] },
+};
 
 /**
  * A mission's overlays: named, ordered sets of items ("Phase 1", "Fires") that can be shown or hidden together. Items in
  * no overlay are the base and always show. Shared with the mission once it syncs (with map_item_overlays).
  */
-const overlays = new Table(
-  {
+const overlays: TableDef = {
+  columns: {
     mission_id: column.text,
     name: column.text,
     sort_order: column.integer,
@@ -79,36 +82,88 @@ const overlays = new Table(
     created_at: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true, indexes: { mission: ['mission_id'] } },
-);
+  indexes: { mission: ['mission_id'] },
+};
 
 /** Which overlays an item is in (any number; none is the base). */
-const mapItemOverlays = new Table(
-  {
+const mapItemOverlays: TableDef = {
+  columns: {
     mission_id: column.text,
     map_item_id: column.text,
     overlay_id: column.text,
     created_at: column.integer,
   },
-  { localOnly: true, indexes: { item: ['map_item_id'], overlay: ['overlay_id'] } },
-);
+  indexes: { item: ['map_item_id'], overlay: ['overlay_id'] },
+};
 
 /** This device's view of an overlay: hidden or shown. Never synced, like item_view_state. */
-const overlayViewState = new Table(
-  {
+const overlayViewState: TableDef = {
+  columns: {
     overlay_id: column.text,
     hidden: column.integer,
     updated_at: column.integer,
   },
-  { localOnly: true, indexes: { overlay: ['overlay_id'] } },
-);
+  indexes: { overlay: ['overlay_id'] },
+};
 
-export const appSchema = new Schema({
+/** Rows the server refused when uploading, one per problem (`id` is the refused row's id). Never synced. */
+const syncProblems: TableDef = {
+  columns: {
+    table_name: column.text,
+    mission_id: column.text,
+    code: column.text,
+    field: column.text,
+    detail: column.text,
+    created_at: column.integer,
+  },
+};
+
+/** Missions already copied from the local tables into the synced ones on this file. Never synced. */
+const syncCopiedMissions: TableDef = {
+  columns: {
+    mission_id: column.text,
+    copied_at: column.integer,
+  },
+};
+
+const localOnly = (def: TableDef, viewName?: string) =>
+  new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
+
+/** The tables shared with a mission's members once a file syncs, by their plain (device) name. */
+const SHARED: Record<string, TableDef> = {
   [Tables.missions]: missions,
   [Tables.mapItems]: mapItems,
-  [Tables.itemViewState]: itemViewState,
-  [Tables.missionViewState]: missionViewState,
   [Tables.overlays]: overlays,
   [Tables.mapItemOverlays]: mapItemOverlays,
-  [Tables.overlayViewState]: overlayViewState,
-});
+};
+
+/**
+ * The database's tables, for a file that syncs or one that doesn't. Each shared table exists twice:
+ *
+ * - local-only, keyed by its plain name (`missions`): holds a file's rows until it syncs. Its key never changes, because
+ *   PowerSync deletes the rows of a local-only table that is removed, renamed or made synced. When the file syncs it
+ *   stays, renamed to `inactive_local_<name>`, until its rows are copied across.
+ * - synced, keyed `synced_<name>` (the table name the server sends): read and written under the plain name once the
+ *   file syncs (`inactive_synced_<name>` before).
+ *
+ * The app always queries the plain names; which table they reach depends on the file. View state stays local-only.
+ */
+export function makeSchema(synced: boolean): Schema {
+  const shared = Object.fromEntries(
+    Object.entries(SHARED).flatMap(([name, def]) => [
+      [name, localOnly(def, synced ? `inactive_local_${name}` : name)],
+      [`synced_${name}`, new Table(def.columns, { indexes: def.indexes, viewName: synced ? name : `inactive_synced_${name}` })],
+    ]),
+  );
+  return new Schema({
+    ...shared,
+    [Tables.itemViewState]: localOnly(itemViewState),
+    [Tables.missionViewState]: localOnly(missionViewState),
+    [Tables.overlayViewState]: localOnly(overlayViewState),
+    [Tables.syncProblems]: localOnly(syncProblems),
+    [Tables.syncCopiedMissions]: localOnly(syncCopiedMissions),
+  });
+}
+
+/** The schema of a file that doesn't sync. */
+export const appSchema = makeSchema(false);

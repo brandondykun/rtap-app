@@ -1,6 +1,8 @@
 import type { AbstractPowerSyncDatabase, LockContext } from '@powersync/common';
 import { Observable } from 'rxjs';
 
+import { SYNCED_TABLE_NAMES, SYNCED_TABLES, type SyncedTable } from './sync-config';
+
 export type SqlParams = readonly (string | number | null)[];
 
 export type AppDbTx = {
@@ -19,6 +21,15 @@ export type AppDb = AppDbTx & {
   /** Re-runs the query whenever any of `tables` changes; emits its rows (first emission at subscribe). */
   watch<T>(sql: string, params: SqlParams, tables: readonly string[]): Observable<T[]>;
 };
+
+/**
+ * The tables a watch must hear from. PowerSync reports a write by the table that stores it, and once a file syncs the
+ * plain names (`missions`) reach the synced tables (`synced_missions`), so a watch of a shared table hears both.
+ */
+function watchedTables(tables: readonly string[]): string[] {
+  const isShared = (table: string): table is SyncedTable => (SYNCED_TABLES as readonly string[]).includes(table);
+  return tables.flatMap((table) => (isShared(table) ? [table, SYNCED_TABLE_NAMES[table]] : [table]));
+}
 
 function wrapContext(ctx: LockContext): AppDbTx {
   return {
@@ -48,7 +59,7 @@ export function fromPowerSync(db: AbstractPowerSyncDatabase): AppDb {
           // Explicit tables: only writes to these re-run the query. No throttle: PowerSync's is trailing-only, so its
           // default 30 ms would delay every re-emission (a saved item would show its old values meanwhile). Changes
           // are still batched per committed write, so a bulk write re-runs the query once.
-          { signal: abort.signal, tables: [...tables], throttleMs: 0 },
+          { signal: abort.signal, tables: watchedTables(tables), throttleMs: 0 },
         );
         return () => abort.abort();
       }),

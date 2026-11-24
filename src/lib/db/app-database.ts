@@ -1,10 +1,14 @@
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
+
 import type { AppDb } from './app-db';
-import { createPowerSyncAppDb } from './powersync-db';
+import { createPowerSyncAppDb, type PowerSyncAppDb } from './powersync-db';
+import { makeSchema } from './schema';
+import { isFileSynced, markFileSynced } from './synced-files';
 
 /** The file every install already has; the first account on the phone keeps it (see `stores/phone-accounts.ts`). */
 export const DEFAULT_DB_FILE = 'rtap.db';
 
-type Open = { file: string; db: AppDb; close: () => Promise<void> };
+type Open = PowerSyncAppDb & { file: string };
 
 let initialFile = DEFAULT_DB_FILE;
 let open: Open | null = null;
@@ -17,18 +21,45 @@ export function setInitialDatabaseFile(file: string): void {
   if (!open) initialFile = file;
 }
 
+/** Opens `file` with the synced schema when it syncs, else the local one. */
+function openFile(file: string): PowerSyncAppDb {
+  return createPowerSyncAppDb(file, { synced: isFileSynced(file) });
+}
+
 function ensureOpen(): Open {
   if (!open) {
-    open = { file: initialFile, ...createPowerSyncAppDb(initialFile) };
+    open = { file: initialFile, ...openFile(initialFile) };
     // Queries wait for PowerSync's initialisation, so this first one rejects if setting up the database failed.
     open.db.getOptional('SELECT 1').catch((error: unknown) => console.error('[db] setup failed', error));
   }
   return open;
 }
 
-/** The open on-device database (PowerSync, local-only tables). Opens the initial file on the first call. */
+/** The open on-device database (PowerSync). Opens the initial file on the first call. */
 export function getAppDatabase(): AppDb {
   return ensureOpen().db;
+}
+
+/** The PowerSync instance of the open file, for connecting it to sync. Opens the initial file on the first call. */
+export function getOpenPowerSync(): AbstractPowerSyncDatabase {
+  return ensureOpen().powerSync;
+}
+
+/**
+ * Switches the open file to the synced tables: its plain names reach the synced tables from now on, its rows so far stay
+ * under `inactive_local_<name>` (copied across separately), and it opens synced from now on. Runs in the file-switch
+ * queue, so it changes the file that is open once earlier switches finish. Rejects, changing nothing, when the schema
+ * can't be changed.
+ */
+export function switchOpenFileToSynced(): Promise<void> {
+  return enqueue(async () => {
+    const current = ensureOpen();
+    if (isFileSynced(current.file)) return;
+    // updateSchema doesn't wait for the database to finish opening, as queries do.
+    await current.powerSync.waitForReady();
+    await current.powerSync.updateSchema(makeSchema(true));
+    markFileSynced(current.file);
+  });
 }
 
 /** The file that is open, or that the first `getAppDatabase()` will open. */
@@ -47,7 +78,7 @@ export function onAppDatabaseChange(listener: () => void): () => void {
 async function switchNow(file: string): Promise<void> {
   const old = ensureOpen();
   if (old.file === file) return;
-  const next = createPowerSyncAppDb(file);
+  const next = openFile(file);
   try {
     // Waits for PowerSync's setup: a rejection means the file can't be opened, and the old one stays.
     await next.db.getOptional('SELECT 1');
@@ -84,7 +115,11 @@ function closeLater(old: Open): void {
  * already open; rejects, keeping the old file, when it can't be opened. A call made while another runs waits for it.
  */
 export function switchAppDatabase(file: string): Promise<void> {
-  const run = queue.then(() => switchNow(file));
+  return enqueue(() => switchNow(file));
+}
+
+function enqueue(task: () => Promise<void>): Promise<void> {
+  const run = queue.then(task);
   queue = run.catch(() => {});
   return run;
 }

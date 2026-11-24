@@ -1,3 +1,5 @@
+import Storage from 'expo-sqlite/kv-store';
+
 import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
 import { snapshotFile } from '@/features/missions/snapshot-files';
@@ -6,6 +8,7 @@ import type { AppDb } from '@/lib/db/app-db';
 import { switchAppDatabase } from '@/lib/db/app-database';
 import { createPowerSyncAppDb } from '@/lib/db/powersync-db';
 import { Tables } from '@/lib/db/schema';
+import { markFileSynced } from '@/lib/db/synced-files';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
@@ -59,6 +62,7 @@ beforeEach(() => {
   files.clear();
   jest.mocked(switchAppDatabase).mockClear();
   jest.mocked(createPowerSyncAppDb).mockClear();
+  Storage.removeItemSync('synced-files');
 });
 
 it('clears every account file on the phone, leaving rtap.db open, and deletes the thumbnails', async () => {
@@ -75,6 +79,18 @@ it('clears every account file on the phone, leaving rtap.db open, and deletes th
   expect(jest.mocked(createPowerSyncAppDb).mock.calls.map(([f]) => f)).toEqual(['rtap-u3.db']);
   expect(mockFiles.closed).toEqual(['rtap-u3.db']);
   expect(files.size).toBe(0);
+});
+
+it('opens a file that syncs with the synced schema', async () => {
+  markFileSynced('rtap-u3.db');
+  usePhoneAccounts.setState({ accounts: [entry(1, 'rtap.db'), entry(2, 'rtap-u2.db'), entry(3, 'rtap-u3.db'), entry(4, 'rtap-u4.db')], openUserId: 'u2' });
+
+  await freshInstall();
+
+  expect(jest.mocked(createPowerSyncAppDb).mock.calls).toEqual([
+    ['rtap-u3.db', { synced: true }],
+    ['rtap-u4.db', { synced: false }],
+  ]);
 });
 
 it('with no accounts, clears rtap.db', async () => {

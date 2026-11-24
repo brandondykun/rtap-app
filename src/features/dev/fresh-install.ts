@@ -3,6 +3,7 @@ import { deleteAllSnapshots } from '@/features/missions/snapshot-files';
 import { forgetTokens } from '@/lib/api/client';
 import { DEFAULT_DB_FILE, getAppDatabase, getOpenDatabaseFile, switchAppDatabase } from '@/lib/db/app-database';
 import { createPowerSyncAppDb } from '@/lib/db/powersync-db';
+import { isFileSynced } from '@/lib/db/synced-files';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_LAYERS_VIEW, useLayersView } from '@/stores/layers-view';
 import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
@@ -45,7 +46,7 @@ export async function freshInstall(): Promise<{ failed: string[] }> {
   others.delete(DEFAULT_DB_FILE);
   for (const file of others) {
     await clear(file, async () => {
-      const { db, close } = createPowerSyncAppDb(file);
+      const { db, close } = createPowerSyncAppDb(file, { synced: isFileSynced(file) });
       try {
         await clearMissionData(db);
       } finally {

@@ -1,14 +1,28 @@
+import type { Schema } from '@powersync/common';
+
 import type { AppDb } from './app-db';
 
 // Every event, in order: a file opened, its first query answered or failed, a listener called, a file closed.
 const mockLog: string[] = [];
 // Files whose first query fails, as a file that can't be opened would.
 const mockBroken = new Set<string>();
-const mockOpened: { file: string; db: AppDb; close: jest.Mock }[] = [];
+const mockOpened: { file: string; synced: boolean; db: AppDb; powerSync: MockPowerSync; close: jest.Mock }[] = [];
+// Files marked synced (the kv-store marks, kept here so every freshly loaded module sees them).
+const mockSynced = new Set<string>();
+
+type MockPowerSync = { waitForReady: jest.Mock; updateSchema: jest.Mock };
+
+jest.mock('./synced-files', () => ({
+  isFileSynced: (file: string) => mockSynced.has(file),
+  markFileSynced: (file: string) => {
+    mockLog.push(`mark ${file}`);
+    mockSynced.add(file);
+  },
+}));
 
 jest.mock('./powersync-db', () => ({
-  createPowerSyncAppDb: (file: string) => {
-    mockLog.push(`open ${file}`);
+  createPowerSyncAppDb: (file: string, { synced }: { synced: boolean }) => {
+    mockLog.push(`open ${file}${synced ? ' synced' : ''}`);
     const close = jest.fn(async () => {
       mockLog.push(`close ${file}`);
     });
@@ -23,8 +37,16 @@ jest.mock('./powersync-db', () => ({
       return null;
     });
     const db = { getOptional } as unknown as AppDb;
-    mockOpened.push({ file, db, close });
-    return { db, close };
+    const powerSync: MockPowerSync = {
+      waitForReady: jest.fn(async () => {
+        mockLog.push(`wait ${file}`);
+      }),
+      updateSchema: jest.fn(async (schema: Schema) => {
+        mockLog.push(`schema ${file} ${schema.tables.find((t) => t.name === 'synced_missions')?.viewName}`);
+      }),
+    };
+    mockOpened.push({ file, synced, db, powerSync, close });
+    return { db, powerSync, close };
   },
 }));
 
@@ -49,6 +71,7 @@ beforeEach(() => {
   mockLog.length = 0;
   mockBroken.clear();
   mockOpened.length = 0;
+  mockSynced.clear();
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -225,6 +248,62 @@ it('the command context changes after a switch', async () => {
   expect(after).not.toBe(before);
   expect(after.db).toBe(opened('rtap-u2.db')[0].db);
   expect(commandContext.getAppCommandContext()).toBe(after);
+});
+
+it('opens a file marked synced with the synced schema, others with the local one', async () => {
+  mockSynced.add('rtap-u2.db');
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  expect(mockOpened.map((o) => [o.file, o.synced])).toEqual([
+    ['rtap.db', false],
+    ['rtap-u2.db', true],
+  ]);
+  expect(appDatabase.getOpenPowerSync()).toBe(opened('rtap-u2.db')[0].powerSync);
+});
+
+it('switching the open file to synced changes its schema once it is ready, then marks it', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  await Promise.resolve();
+  mockLog.length = 0;
+
+  await appDatabase.switchOpenFileToSynced();
+
+  expect(mockLog).toEqual(['wait rtap.db', 'schema rtap.db missions', 'mark rtap.db']);
+  // Already synced: nothing to do.
+  await appDatabase.switchOpenFileToSynced();
+  expect(opened('rtap.db')[0].powerSync.updateSchema).toHaveBeenCalledTimes(1);
+  // The same file, opened again, opens synced.
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  await appDatabase.switchAppDatabase('rtap.db');
+  expect(opened('rtap.db').map((o) => o.synced)).toEqual([false, true]);
+});
+
+it('a schema change that fails leaves the file unmarked and rejects', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  opened('rtap.db')[0].powerSync.updateSchema.mockRejectedValueOnce(new Error('locked'));
+
+  await expect(appDatabase.switchOpenFileToSynced()).rejects.toThrow('locked');
+
+  expect(mockSynced.has('rtap.db')).toBe(false);
+  // The queue goes on.
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+});
+
+it('switching to synced waits for a file switch already under way, and changes the file it opened', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+
+  const fileSwitch = appDatabase.switchAppDatabase('rtap-u2.db');
+  const toSynced = appDatabase.switchOpenFileToSynced();
+  await Promise.all([fileSwitch, toSynced]);
+
+  expect(opened('rtap-u2.db')[0].powerSync.updateSchema).toHaveBeenCalledTimes(1);
+  expect(opened('rtap.db')[0].powerSync.updateSchema).not.toHaveBeenCalled();
+  expect([...mockSynced]).toEqual(['rtap-u2.db']);
 });
 
 it('lib and the phone accounts store agree on the first file', () => {
