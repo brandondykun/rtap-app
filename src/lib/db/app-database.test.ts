@@ -268,11 +268,11 @@ it('switching the open file to synced changes its schema once it is ready, then 
   await Promise.resolve();
   mockLog.length = 0;
 
-  await appDatabase.switchOpenFileToSynced();
+  await appDatabase.switchOpenFileToSynced('rtap.db');
 
   expect(mockLog).toEqual(['wait rtap.db', 'schema rtap.db missions', 'mark rtap.db']);
   // Already synced: nothing to do.
-  await appDatabase.switchOpenFileToSynced();
+  await appDatabase.switchOpenFileToSynced('rtap.db');
   expect(opened('rtap.db')[0].powerSync.updateSchema).toHaveBeenCalledTimes(1);
   // The same file, opened again, opens synced.
   await appDatabase.switchAppDatabase('rtap-u2.db');
@@ -285,7 +285,7 @@ it('a schema change that fails leaves the file unmarked and rejects', async () =
   appDatabase.getAppDatabase();
   opened('rtap.db')[0].powerSync.updateSchema.mockRejectedValueOnce(new Error('locked'));
 
-  await expect(appDatabase.switchOpenFileToSynced()).rejects.toThrow('locked');
+  await expect(appDatabase.switchOpenFileToSynced('rtap.db')).rejects.toThrow('locked');
 
   expect(mockSynced.has('rtap.db')).toBe(false);
   // The queue goes on.
@@ -293,16 +293,22 @@ it('a schema change that fails leaves the file unmarked and rejects', async () =
   expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
 });
 
-it('switching to synced waits for a file switch already under way, and changes the file it opened', async () => {
+it('switching to synced does nothing and rejects when another file is open by its turn', async () => {
   const { appDatabase } = load();
   appDatabase.getAppDatabase();
 
+  // Subscribed on rtap.db, then switched to another account before the queued switch ran.
   const fileSwitch = appDatabase.switchAppDatabase('rtap-u2.db');
-  const toSynced = appDatabase.switchOpenFileToSynced();
-  await Promise.all([fileSwitch, toSynced]);
+  const toSynced = appDatabase.switchOpenFileToSynced('rtap.db');
+  await fileSwitch;
+  await expect(toSynced).rejects.toThrow("Can't switch rtap.db to synced: rtap-u2.db is open");
 
-  expect(opened('rtap-u2.db')[0].powerSync.updateSchema).toHaveBeenCalledTimes(1);
+  expect(opened('rtap-u2.db')[0].powerSync.waitForReady).not.toHaveBeenCalled();
+  expect(opened('rtap-u2.db')[0].powerSync.updateSchema).not.toHaveBeenCalled();
   expect(opened('rtap.db')[0].powerSync.updateSchema).not.toHaveBeenCalled();
+  expect([...mockSynced]).toEqual([]);
+  // The queue goes on.
+  await appDatabase.switchOpenFileToSynced('rtap-u2.db');
   expect([...mockSynced]).toEqual(['rtap-u2.db']);
 });
 

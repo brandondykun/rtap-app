@@ -46,19 +46,21 @@ export function getOpenPowerSync(): AbstractPowerSyncDatabase {
 }
 
 /**
- * Switches the open file to the synced tables: its plain names reach the synced tables from now on, its rows so far stay
- * under `inactive_local_<name>` (copied across separately), and it opens synced from now on. Runs in the file-switch
- * queue, so it changes the file that is open once earlier switches finish. Rejects, changing nothing, when the schema
- * can't be changed.
+ * Switches `file`, which must be the open file, to the synced tables: its plain names reach the synced tables from now
+ * on, its rows so far stay under `inactive_local_<name>` (copied across separately), and it opens synced from now on.
+ * Runs in the file-switch queue; if by its turn another file is open (the user switched accounts meanwhile), it changes
+ * nothing and rejects. Also rejects, changing nothing, when the schema can't be changed. Does nothing for a file that
+ * already syncs.
  */
-export function switchOpenFileToSynced(): Promise<void> {
+export function switchOpenFileToSynced(file: string): Promise<void> {
   return enqueue(async () => {
     const current = ensureOpen();
-    if (isFileSynced(current.file)) return;
+    if (current.file !== file) throw new Error(`Can't switch ${file} to synced: ${current.file} is open`);
+    if (isFileSynced(file)) return;
     // updateSchema doesn't wait for the database to finish opening, as queries do.
     await current.powerSync.waitForReady();
     await current.powerSync.updateSchema(makeSchema(true));
-    markFileSynced(current.file);
+    markFileSynced(file);
   });
 }
 
