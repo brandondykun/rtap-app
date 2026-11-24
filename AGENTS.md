@@ -25,6 +25,12 @@ Run lint and typecheck before declaring any task done.
 
 Jest runs with `maxWorkers: "40%"` (package.json). Each test database is a real PowerSync SQLite with its own worker threads, so Jest's default (cores − 1) oversubscribes the CPU: tests time out at random and the suite runs slower. Don't raise it to fix speed.
 
+## Sync layering
+
+- `src/lib/sync` is the engine: connector, first copy, limits, problems and session. Besides `src/lib/db` it is the only place that imports `@powersync`.
+- `src/features/sync` is the rest: the controller (`use-sync`, `sync-controller`), the repository (marks and activity) and the UI (`SyncMarkLabel`, `ItemSyncStatus`, `ActivityMenu`). It never imports `@powersync`.
+- Sync is per account file: only the open account's file connects, and only while signed in and subscribed.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
