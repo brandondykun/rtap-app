@@ -26,4 +26,5 @@ export const TOOLBAR_HELP: readonly ToolbarHelp[] = [
   { group: 'read', label: '3D', icon: 'video-3d', help: 'Tilt the map to see hills and valleys in 3D.' },
   { group: 'read', label: 'OP', icon: 'binoculars', help: 'See the 3D map as you would standing on the ground. Tap the map or press CTR to pick your spot, then drag to look around. The slider sets your eye height.' },
   { group: 'app', label: 'Menu', icon: 'menu', help: 'Switch missions, sign in to your account, change settings or open this page.' },
+  { group: 'app', label: 'Activity', icon: 'history', help: 'See the changes waiting to upload and any that need fixing, with how to fix each. An amber dot means changes are waiting; red, one needs fixing. Shown when your missions sync, or a change needs fixing.' },
 ];

@@ -18,7 +18,14 @@ export type ActivityRow = {
   category: ItemCategory | 'overlay' | 'mission';
   name: string;
   problem: SyncProblem | null;
+  /** A queued delete: what was deleted (its name and kind are gone), told by its table. Null for any other row. */
+  deleted: DeletedKind | null;
 };
+
+/** An item, an overlay, or an item's place in an overlay (`link`). */
+export type DeletedKind = 'item' | 'overlay' | 'link';
+
+const DELETED_KIND: Record<string, DeletedKind> = { [Tables.mapItems]: 'item', [Tables.overlays]: 'overlay', [Tables.mapItemOverlays]: 'link' };
 
 /**
  * Sync state is read from `ps_crud` (PowerSync's upload queue, one row per queued change) and `sync_problems`.
@@ -32,7 +39,8 @@ export type ActivityRow = {
  * A queued PATCH carries no mission_id, so it finds its mission by joining the visible tables on id. A queued DELETE
  * has no row left to join, so the synced tables track the previous mission_id (`trackPrevious`, in schema.ts) and it
  * reads `$.old.mission_id`. A deleted item or overlay shows in the Activity waiting list as a row named '' (its name is
- * gone) but does not count in `waitingByKind` (its kind is gone). A queued DELETE of a mission needs no mark.
+ * gone), its `deleted` telling what it was, but does not count in `waitingByKind` (its kind is gone). A queued DELETE of
+ * a mission needs no mark.
  */
 
 type StateRow = {
@@ -184,10 +192,16 @@ export function observeMissionActivity(
 ): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> }> {
   return observeState(db, synced).pipe(
     map((state) => {
-      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem }));
+      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null }));
       const fixingIds = new Set(fixing.map((r) => r.itemId));
       const queued = state.waiting.filter((w) => w.missionId === missionId && !fixingIds.has(w.id));
-      const waiting = queued.map((w): ActivityRow => ({ itemId: w.id, category: w.category, name: w.name, problem: null }));
+      const waiting = queued.map((w): ActivityRow => ({
+        itemId: w.id,
+        category: w.category,
+        name: w.name,
+        problem: null,
+        deleted: w.deleted ? (DELETED_KIND[w.table] ?? null) : null,
+      }));
       const waitingByKind = EMPTY_KINDS();
       for (const row of queued) if (!row.deleted && row.category !== 'overlay' && row.category !== 'mission') waitingByKind[row.category] += 1;
       return { fixing, waiting, waitingByKind };

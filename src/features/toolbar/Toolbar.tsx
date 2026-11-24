@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { glassHalo } from '@/components/ui/glass';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { EDGE, TOOL_INSET } from '@/features/map/layout';
+import type { SyncMark } from '@/features/sync/repository';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -20,6 +21,10 @@ type Props = {
   onMenu?: () => void;
   /** An amber dot on the Menu button: something new in the menu (the one-time accounts note). */
   menuDot?: boolean;
+  /** The Activity button, after Menu: shown only when set (the file syncs, or has problems to fix). */
+  onActivity?: () => void;
+  /** The open mission's sync mark: Activity's badge is amber while changes wait, red while one needs fixing. */
+  activity?: SyncMark | null;
   onUnit?: () => void;
   onPoint?: () => void;
   onLine?: () => void;
@@ -61,7 +66,7 @@ export function landscapeToolbarWidth({ natural, windowWidth, insetRight, panelI
  * covers it. Tools scroll horizontally in portrait if they overflow. In landscape, while the menu drawer is open, the
  * bar narrows to the space right of it (with the drawer's slide) and its tools scroll there if they no longer fit.
  */
-export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
+export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const height = useToolbarHeight();
@@ -151,7 +156,8 @@ export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onUnit
       // carries that end's padding), so the shade must follow the curve too.
       className="absolute flex-row items-center overflow-hidden rounded-2xl bg-surface-glass">
       <View testID="toolbar-lead" className="flex-row items-center" onLayout={(e) => setLeadWidth(e.nativeEvent.layout.width)}>
-        <BarIcon icon="menu" label="Menu" onPress={onMenu} dot={menuDot} />
+        <BarIcon icon="menu" label="Menu" onPress={onMenu} dot={menuDot ? MENU_DOT : null} />
+        {onActivity ? <BarIcon icon="history" label="Activity" onPress={onActivity} dot={activity ? ACTIVITY_DOTS[activity] : null} /> : null}
         <Divider flush lit={overflow.hiddenStart} />
       </View>
       <ToolScroller overflow={overflow} onContentWidth={setContentWidth}>
@@ -253,8 +259,18 @@ function ToolScroller({ overflow, onContentWidth, children }: { overflow: Overfl
   );
 }
 
-/** `dot`: an amber dot at the icon's top right, read as "<label>, new". */
-function BarIcon({ icon, label, onPress, dot = false }: { icon: IconName; label: string; onPress?: () => void; dot?: boolean }): ReactNode {
+/** A dot at a bar icon's top right, in `color`, read as "<label>, <note>". */
+type Dot = { color: 'accent' | 'danger'; note: string; testID: string };
+
+const MENU_DOT: Dot = { color: 'accent', note: 'new', testID: 'menu-dot' };
+/** Waiting is the app's amber (as on the Menu's dot), fixing red; synced shows none. */
+const ACTIVITY_DOTS: Record<SyncMark, Dot | null> = {
+  waiting: { color: 'accent', note: 'changes waiting', testID: 'activity-dot' },
+  fixing: { color: 'danger', note: 'needs fixing', testID: 'activity-dot' },
+  synced: null,
+};
+
+function BarIcon({ icon, label, onPress, dot = null }: { icon: IconName; label: string; onPress?: () => void; dot?: Dot | null }): ReactNode {
   const { colors } = useTheme();
   // Square, TOOL_INSET from the bar's top and bottom like the tools.
   const size = useToolbarHeight() - 2 * TOOL_INSET;
@@ -262,7 +278,7 @@ function BarIcon({ icon, label, onPress, dot = false }: { icon: IconName; label:
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={dot ? `${label}, new` : label}
+      accessibilityLabel={dot ? `${label}, ${dot.note}` : label}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -271,7 +287,7 @@ function BarIcon({ icon, label, onPress, dot = false }: { icon: IconName; label:
       className={`active:opacity-60 items-center justify-center ${disabled ? 'opacity-40' : ''}`}>
       <View>
         <Icon name={icon} size={22} color={colors.text} style={glassHalo(colors)} />
-        {dot ? <View testID="menu-dot" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-surface bg-accent" /> : null}
+        {dot ? <View testID={dot.testID} style={{ backgroundColor: colors[dot.color] }} className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-surface" /> : null}
       </View>
     </Pressable>
   );

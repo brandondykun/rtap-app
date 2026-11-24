@@ -115,7 +115,7 @@ describe('sync state', () => {
     await insertRows(db, 'map_items', [item('i1', M1, { name: 'Alpha' })]);
     await recordProblems(db, [problem('i1', 'map_items', M1)]);
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.fixing.length === 1);
-    expect(activity.fixing[0]).toMatchObject({ itemId: 'i1', category: 'unit', name: 'Alpha', problem: { code: 'too_long' } });
+    expect(activity.fixing[0]).toMatchObject({ itemId: 'i1', category: 'unit', name: 'Alpha', deleted: null, problem: { code: 'too_long' } });
     expect(activity.waiting).toEqual([]);
   });
 
@@ -142,6 +142,8 @@ describe('sync state', () => {
     }
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.waiting.length === 3);
     expect(activity.waiting.map((r) => r.itemId).sort()).toEqual(['i1', 'k1', 'o1']);
+    // Their names and kinds are gone: what was deleted is told by its table.
+    expect(Object.fromEntries(activity.waiting.map((r) => [r.itemId, [r.name, r.deleted]]))).toEqual({ i1: ['', 'item'], o1: ['', 'overlay'], k1: ['', 'link'] });
     expect(activity.waitingByKind).toEqual({ unit: 0, point: 0, line: 0, polygon: 0 });
     expect((await firstValueFrom(observeMissionMarks(db, true))).get(M1)).toBe('waiting');
     expect(await firstValueFrom(observeMissionBadge(db, M2, true))).toBe('synced');

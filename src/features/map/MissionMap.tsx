@@ -21,6 +21,7 @@ import { MenuHost } from '@/features/menus/MenuHost';
 import { useKeepOverlaysAtHand } from '@/features/overlays/use-mission-overlays';
 import { QuickPlotCard } from '@/features/quick-plot/QuickPlotCard';
 import { QuickPlotEntry } from '@/features/quick-plot/QuickPlotEntry';
+import { observeMissionBadge, type SyncMark } from '@/features/sync/repository';
 import type { ItemRef } from '@/features/symbology/categories';
 import { useSymbolImages } from '@/features/symbology/render/use-symbol-images';
 import { MenuButton } from '@/components/menu/MenuButton';
@@ -108,6 +109,10 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const labelsOn = useSettings((s) => s.showMapLabels);
   // The one-time accounts note dots the Menu button until it is answered.
   const menuDot = useAccount((s) => s.accountsNote === 'show');
+  // The mission's sync badge, watched once here for the toolbar's Activity button (null: nothing to show).
+  const activity = useObservable<SyncMark | null>(() => observeMissionBadge(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
+  // Activity shows on a file that syncs, or one whose pre-check found something to fix.
+  const showActivity = ctx.synced || activity === 'fixing';
   // The map is where toasts show: a session the server ended is told here, once.
   useSessionEndedNotice();
   const threeDOn = useSettings((s) => s.terrain3d);
@@ -402,6 +407,10 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
     if (rootId === 'layers') useMenu.getState().closeMenu();
     else useMenu.getState().openMenu('layers', {});
   };
+  const toggleActivity = () => {
+    if (rootId === 'activity') useMenu.getState().closeMenu();
+    else useMenu.getState().openMenu('activity', {});
+  };
   const toggleAdd = (id: 'line.add' | 'polygon.add') => {
     if (topId === id) {
       useMenu.getState().closeMenu();
@@ -624,6 +633,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         onLayers={toggleLayers}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
+        onActivity={showActivity ? toggleActivity : undefined}
+        activity={activity}
         labelsOn={labelsOn}
         onLabels={() => useSettings.getState().toggleMapLabels()}
         threeDOn={threeDOn}
