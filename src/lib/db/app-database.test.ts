@@ -9,6 +9,8 @@ const mockBroken = new Set<string>();
 const mockOpened: { file: string; synced: boolean; db: AppDb; powerSync: MockPowerSync; close: jest.Mock }[] = [];
 // Files marked synced (the kv-store marks, kept here so every freshly loaded module sees them).
 const mockSynced = new Set<string>();
+// Files still there after a delete.
+const mockUndeletable = new Set<string>();
 
 type MockPowerSync = { waitForReady: jest.Mock; updateSchema: jest.Mock };
 
@@ -54,6 +56,7 @@ jest.mock('./powersync-db', () => ({
   },
   deletePowerSyncDbFile: (file: string) => {
     mockLog.push(`delete ${file}`);
+    return !mockUndeletable.has(file);
   },
 }));
 
@@ -81,6 +84,7 @@ beforeEach(() => {
   mockBroken.clear();
   mockOpened.length = 0;
   mockSynced.clear();
+  mockUndeletable.clear();
   jest.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -449,6 +453,19 @@ describe('deleteDatabaseFile (Fresh install)', () => {
     expect(withoutReady(mockLog)).toEqual(['close rtap-u2.db', 'delete rtap-u2.db', 'unmark rtap-u2.db', 'open rtap.db', 'notify']);
     expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
     expect(appDatabase.isOpenFileSynced()).toBe(false);
+  });
+
+  it('a file still there after the delete keeps its mark and rejects; an open one is replaced by rtap.db all the same', async () => {
+    const { appDatabase } = load();
+    mockSynced.add('rtap-u2.db');
+    mockUndeletable.add('rtap-u2.db');
+    appDatabase.setInitialDatabaseFile('rtap-u2.db');
+    appDatabase.getAppDatabase();
+
+    await expect(appDatabase.deleteDatabaseFile('rtap-u2.db')).rejects.toThrow('still there');
+
+    expect(mockSynced.has('rtap-u2.db')).toBe(true);
+    expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
   });
 
   it('deleting rtap.db while it is open opens a new, empty rtap.db that does not sync', async () => {

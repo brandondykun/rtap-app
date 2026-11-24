@@ -108,6 +108,20 @@ it('deletes rtap.db when it syncs and another file is open, then opens a new one
   expect(mockFiles.open).toBe('rtap.db');
 });
 
+it('names a synced file it could not delete in failed, and keeps going', async () => {
+  markFileSynced('rtap-u3.db');
+  usePhoneAccounts.setState({ accounts: [entry(1, 'rtap.db'), entry(2, 'rtap-u2.db'), entry(3, 'rtap-u3.db'), entry(4, 'rtap-u4.db')], openUserId: 'u2' });
+  await seedFile('rtap-u4.db');
+  jest.mocked(deleteDatabaseFile).mockRejectedValueOnce(new Error("Couldn't delete rtap-u3.db: it is still there"));
+  const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  expect(await freshInstall()).toEqual({ failed: ['rtap-u3.db'] });
+
+  spy.mockRestore();
+  expect(isFileSynced('rtap-u3.db')).toBe(true);
+  expect(await rowCount(mockDbOf('rtap-u4.db'))).toBe(0);
+});
+
 it('stops sync before anything else', async () => {
   usePhoneAccounts.setState({ accounts: [entry(1, 'rtap.db'), entry(2, 'rtap-u2.db')], openUserId: 'u2' });
   markFileSynced('rtap-u2.db');

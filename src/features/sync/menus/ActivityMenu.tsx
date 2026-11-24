@@ -11,7 +11,7 @@ import type { ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { problemMessage, type ProblemMessage } from '@/lib/sync/problem-messages';
-import { dismissProblem, RESTORE_REFUSED } from '@/lib/sync/problems';
+import { dismissProblem } from '@/lib/sync/problems';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -56,8 +56,8 @@ function rowTitle(row: ActivityRow): string {
 /**
  * The open mission's sync activity: what the server refused (or a pre-check found it would), each with what happened
  * and how to fix it, then the changes still waiting to upload. Tapping an item opens it over Activity, whose Back
- * returns here. A refused or set-aside change can be dismissed (forgotten), except a restored copy refused again, whose
- * problem keeps the only copy. A file that doesn't sync lists only its problems (its pre-check's, fixed by editing).
+ * returns here. A refused or set-aside change can be dismissed (forgotten), except one that keeps the only copy of its
+ * rows (a restored copy refused again). A file that doesn't sync lists only its problems (its pre-check's, fixed by editing).
  */
 export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const ctx = useCommandContext();
@@ -100,7 +100,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
                 row={row}
                 what={row.message.what}
                 fix={row.message.fix}
-                onDismiss={ctx.synced && row.problem?.code !== RESTORE_REFUSED ? () => void dismissProblem(ctx.db, row.itemId).catch(logError) : undefined}
+                onDismiss={ctx.synced && !row.protects ? () => void dismissProblem(ctx.db, row.itemId).catch(logError) : undefined}
               />
             ))}
           </View>

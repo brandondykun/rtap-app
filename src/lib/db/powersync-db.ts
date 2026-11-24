@@ -1,6 +1,7 @@
 import { open } from '@op-engineering/op-sqlite';
 import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncDatabase } from '@powersync/react-native';
+import { File } from 'expo-file-system';
 import { NativeModules } from 'react-native';
 
 import { type AppDb, fromPowerSync } from './app-db';
@@ -19,12 +20,15 @@ export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean
 }
 
 /**
- * Deletes a closed database file from the phone (Fresh install). Found where PowerSync opens it: op-sqlite's default
- * place, or the older one its native helper names for files made before op-sqlite. SQLite removes the -wal and -shm
- * files when the last connection closes cleanly.
+ * Deletes a closed database file from the phone (Fresh install) and returns whether it is gone. Found where PowerSync
+ * opens it: op-sqlite's default place, or the older one its native helper names for files made before op-sqlite. SQLite
+ * removes the -wal and -shm files when the last connection closes cleanly.
  */
-export function deletePowerSyncDbFile(file: string): void {
+export function deletePowerSyncDbFile(file: string): boolean {
   const helper = NativeModules.NativePowerSyncHelper as { resolveDefaultDatabaseLocation?: (name: string) => string | null } | undefined;
   const location = helper?.resolveDefaultDatabaseLocation?.(file) ?? undefined;
-  open({ name: file, ...(location ? { location } : {}) }).delete();
+  const db = open({ name: file, ...(location ? { location } : {}) });
+  const path = db.getDbPath();
+  db.delete();
+  return !new File(path.startsWith('file://') ? path : `file://${path}`).exists;
 }

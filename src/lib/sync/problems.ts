@@ -23,7 +23,9 @@ export type SyncProblem = {
 
 /**
  * The code of a row restored from a file's originals and refused again: it isn't restored a second time, so its
- * originals (hidden, on this phone) are the only copy. Its problem keeps them, and is never dropped or dismissed.
+ * originals (hidden, on this phone) are the only copy. Its problem keeps them: a later problem for the same row never
+ * replaces it, and it is never pruned or dismissed. Only an applied delete of the restored copy (the person deleted it)
+ * clears it.
  */
 export const RESTORE_REFUSED = 'restore_refused';
 
@@ -44,9 +46,10 @@ export async function replaceProblems(db: AppDb, problems: SyncProblem[]): Promi
   });
 }
 
-/** `recordProblems` inside a write transaction the caller holds. */
+/** `recordProblems` inside a write transaction the caller holds. A `restore_refused` problem is never replaced. */
 export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Promise<void> {
   for (const p of problems) {
+    if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncProblems} WHERE id = ? AND code = ?`, [p.rowId, RESTORE_REFUSED])) continue;
     await tx.execute(
       `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt],
@@ -62,23 +65,37 @@ export async function clearProblem(db: AppDb, rowId: string): Promise<void> {
 /** The device tables a problem can be on (`table_name`). */
 const PROBLEM_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
 
+/** The children of a mission, whose originals have its `mission_id`. */
+const CHILD_TABLES = [Tables.overlays, Tables.mapItems, Tables.mapItemOverlays];
+
+/**
+ * SQL true for a problem (aliased `p`) that keeps originals with no other copy: a `restore_refused` one, or any problem on
+ * a restored row while the mission it was restored from still has originals (its code may have been recorded over by a
+ * later change's, so the code alone can't tell).
+ */
+export const PROTECTS_SQL = `(p.code = '${RESTORE_REFUSED}' OR EXISTS (
+  SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id AND (
+    EXISTS (SELECT 1 FROM inactive_local_${Tables.missions} WHERE id = r.mission_id)
+    ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM inactive_local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
+
 /**
  * Drops the problems of rows that no longer exist in the tables the app sees (deleted since, or refused and gone), so
- * they aren't listed forever. A `restore_refused` problem stays: it keeps the only copy, the originals.
+ * they aren't listed forever. A problem that keeps the only copy (`PROTECTS_SQL`) stays.
  */
 export async function pruneProblems(db: AppDb): Promise<void> {
-  const visible = PROBLEM_TABLES.map((t) => `(table_name = '${t}' AND id IN (SELECT id FROM ${t}))`).join(' OR ');
-  await db.execute(`DELETE FROM ${Tables.syncProblems} WHERE code != ? AND NOT (${visible})`, [RESTORE_REFUSED]);
+  const visible = PROBLEM_TABLES.map((t) => `(p.table_name = '${t}' AND p.id IN (SELECT id FROM ${t}))`).join(' OR ');
+  await db.execute(`DELETE FROM ${Tables.syncProblems} WHERE id IN (SELECT p.id FROM ${Tables.syncProblems} p WHERE NOT ${PROTECTS_SQL} AND NOT (${visible}))`);
 }
 
 /**
  * The person dismisses a problem (Activity's Dismiss): it's forgotten, so it no longer keeps its mission's originals
- * (those still waiting to upload stay kept). A `restore_refused` problem can't be dismissed; returns whether it was.
+ * (those still waiting to upload stay kept). A problem that keeps the only copy (`PROTECTS_SQL`) can't be dismissed;
+ * returns whether it was.
  */
 export async function dismissProblem(db: AppDb, rowId: string): Promise<boolean> {
   return db.writeTransaction(async (tx) => {
-    const row = await tx.getOptional<{ code: string }>(`SELECT code FROM ${Tables.syncProblems} WHERE id = ?`, [rowId]);
-    if (!row || row.code === RESTORE_REFUSED) return false;
+    const row = await tx.getOptional<{ protects: number }>(`SELECT ${PROTECTS_SQL} AS protects FROM ${Tables.syncProblems} p WHERE p.id = ?`, [rowId]);
+    if (!row || row.protects) return false;
     await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [rowId]);
     return true;
   });

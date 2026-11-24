@@ -8,7 +8,7 @@ import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector } from './connector';
 import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first-copy';
-import { pruneProblems, recordProblems } from './problems';
+import { dismissProblem, pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
 
 type SyncToken = components['schemas']['SyncToken'];
@@ -300,6 +300,50 @@ describe('uploadData', () => {
     await clearConfirmedOriginals(db);
     expect(await db.getOptional('SELECT id FROM inactive_local_missions WHERE id = ?', [missionId])).not.toBeNull();
     expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).not.toBeNull();
+  });
+
+  it('a restored copy refused, then its later edit set aside: the problem stays restore_refused and the originals stay', async () => {
+    const db = await copiedFile();
+    await emptyUploadQueue(db);
+    const [original] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    // The first copy of the item was refused (taken off), and it was restored as X'.
+    await db.execute('DELETE FROM map_items WHERE id = ?', [original.id]);
+    await emptyUploadQueue(db);
+    await restoreOriginals(db, [original.id]);
+    const copy = (await db.getOptional<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [original.id]))!.id;
+    // The person edits X' before it uploads: a PATCH queued behind its PUT.
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['Edited', copy]);
+
+    answer = () => refusal(422, 'invalid_operation', 'Refused again.', { index: 0 });
+    await upload(db);
+    // The server never had X': the edit is set aside.
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'row_deleted' }] });
+    await upload(db);
+    expect(await queue(db)).toEqual([]);
+
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[copy, 'restore_refused']]);
+    // The next download takes X' off the phone.
+    await db.execute('DELETE FROM ps_data__synced_map_items WHERE id = ?', [copy]);
+    await pruneProblems(db);
+    expect(await dismissProblem(db, copy)).toBe(false);
+    expect((await problems(db)).map((p) => p.id)).toEqual([copy]);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [original.id])).not.toBeNull();
+  });
+
+  it('a problem on a restored row whose mission still has originals is never pruned or dismissed, whatever its code', async () => {
+    const db = await copiedFile();
+    await emptyUploadQueue(db);
+    const [original] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await restoreOriginals(db, [original.id]);
+    const copy = (await db.getOptional<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [original.id]))!.id;
+    await recordProblems(db, [{ rowId: copy, table: 'map_items', missionId: original.mission_id, code: 'row_deleted', field: null, detail: null, createdAt: 1 }]);
+    await db.execute('DELETE FROM ps_data__synced_map_items WHERE id = ?', [copy]);
+
+    await pruneProblems(db);
+    expect(await dismissProblem(db, copy)).toBe(false);
+
+    expect((await problems(db)).map((p) => p.id)).toEqual([copy]);
   });
 
   it('restores a refused row only once, even when its transaction is refused again', async () => {

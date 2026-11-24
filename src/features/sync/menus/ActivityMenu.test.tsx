@@ -4,7 +4,8 @@ import { MenuHost } from '@/features/menus/MenuHost';
 import { insertRows } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
 import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
-import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
+import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
+import { emptyUploadQueue, switchToSynced } from '@/lib/sync/test-fixtures';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
@@ -155,6 +156,22 @@ describe('ActivityMenu', () => {
     const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
     expect(fixing.getByText("Keep this account on this phone and contact support to get it back.")).toBeTruthy();
     expect(fixing.queryAllByRole('button')).toEqual([]);
+  });
+
+  it('a problem on a restored copy whose mission still has originals cannot be dismissed, whatever its code', async () => {
+    const ctx = makeTestContext();
+    await insertRows(ctx.db, 'missions', [{ id: M1, name: 'One', created_at: 1, updated_at: 1 }]);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
+    await switchToSynced(ctx.db);
+    await copyMissions(ctx.db);
+    await emptyUploadQueue(ctx.db);
+    await restoreOriginals(ctx.db, ['u1']);
+    const copy = (await ctx.db.getOptional<{ id: string }>('SELECT id FROM sync_restored_rows'))!.id;
+    await recordProblems(ctx.db, [{ ...tooLong(copy), code: 'row_deleted', field: null }]);
+    await openActivity({ ...ctx, synced: true });
+    const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
+    expect(fixing.getByText(/someone deleted it/)).toBeTruthy();
+    expect(fixing.queryByRole('button', { name: /^Dismiss/ })).toBeNull();
   });
 
   it('a file that does not sync yet offers no Dismiss: its problems are its pre-check, fixed by editing', async () => {

@@ -92,23 +92,28 @@ export function switchOpenFileToSynced(file: string, copy?: (db: AppDb) => Promi
  * Development only (Fresh install): deletes `file` from the phone, as an uninstall would, and forgets that it syncs.
  * Its rows are never deleted one by one (through a synced file's views that would queue deletes for the server). An
  * open file is closed first and rtap.db (a new, empty one if it was rtap.db) opens in its place; listeners hear of it.
- * A file switched away from is deleted once it has closed. Runs in the file-switch queue.
+ * A file switched away from is deleted once it has closed. Rejects, keeping the file's mark, when the file is still
+ * there afterwards. Runs in the file-switch queue.
  */
 export function deleteDatabaseFile(file: string): Promise<void> {
   return enqueue(async () => {
     const wasOpen = open?.file === file ? open : null;
-    if (wasOpen) {
-      open = null;
-      initialFile = DEFAULT_DB_FILE;
-      await wasOpen.close();
-    } else {
-      await closing.get(file);
-    }
-    deletePowerSyncDbFile(file);
-    forgetFileSynced(file);
-    if (wasOpen) {
-      ensureOpen();
-      notifyListeners();
+    try {
+      if (wasOpen) {
+        open = null;
+        initialFile = DEFAULT_DB_FILE;
+        await wasOpen.close();
+      } else {
+        await closing.get(file);
+      }
+      // Its mark stays unless it's really gone: a synced file opened as a local one would show none of its rows.
+      if (!deletePowerSyncDbFile(file)) throw new Error(`Couldn't delete ${file}: it is still there`);
+      forgetFileSynced(file);
+    } finally {
+      if (wasOpen) {
+        ensureOpen();
+        notifyListeners();
+      }
     }
   });
 }
