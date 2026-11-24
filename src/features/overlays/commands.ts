@@ -72,7 +72,9 @@ export async function renameOverlay(ctx: CommandContext, id: string, input: stri
   if (!name) return err('invalid_name', `An overlay name is 1 to ${MAX_OVERLAY_NAME} characters`);
   try {
     await ctx.db.writeTransaction(async (tx) => {
-      const overlay = await tx.getOptional<{ mission_id: string }>('SELECT mission_id FROM overlays WHERE id = ?', [id]);
+      const overlay = await tx.getOptional<{ mission_id: string; name: string }>('SELECT mission_id, name FROM overlays WHERE id = ?', [id]);
+      // Its own name again: nothing changes, so nothing is written or logged (like renameMission).
+      if (overlay?.name === name) return;
       if (overlay && (await nameTaken(tx, overlay.mission_id, name, id))) throw new NameTaken();
       const now = ctx.now();
       await updateRow(tx, Tables.overlays, id, { name, updated_at: now });

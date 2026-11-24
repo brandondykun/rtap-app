@@ -210,6 +210,20 @@ describe('device log', () => {
     expect(rows[0].occurred_at).toBeLessThan(rows[1].occurred_at as number);
   });
 
+  it('renaming an overlay to its own name writes nothing and logs no rename; a change of case is a rename', async () => {
+    const { ctx, overlay } = await setup();
+    const id = await overlay('Fires');
+    const before = await ctx.db.getOptional<{ updated_at: number }>('SELECT updated_at FROM overlays WHERE id = ?', [id]);
+    expect((await renameOverlay(ctx, id, ' Fires ')).ok).toBe(true);
+    expect(await ctx.db.getOptional('SELECT updated_at FROM overlays WHERE id = ?', [id])).toEqual(before);
+    expect((await entries(ctx)).map((e) => e.action)).toEqual(['created']);
+    expect((await renameOverlay(ctx, id, 'FIRES')).ok).toBe(true);
+    expect((await entries(ctx)).map((e) => [e.action, e.subject_name])).toEqual([
+      ['created', 'Fires'],
+      ['updated', 'FIRES'],
+    ]);
+  });
+
   it('adding an item to overlays records a link created named "Alpha → Fires"', async () => {
     const { ctx, item, overlay, link, missionId } = await setup();
     const a = await item('Alpha');
