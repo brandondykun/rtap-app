@@ -1,0 +1,153 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { describe as describeEntry, groupRows, GROUP_WINDOW_MS, HISTORY_PAGE, mergeEntries, timeAgo, type HistoryEntry } from './rows';
+
+const UNIT_SIDC = '10031000001211000000';
+const POINT_SIDC = 'GFGPGPPK------X';
+
+function entry(over: Partial<HistoryEntry> = {}): HistoryEntry {
+  return {
+    key: 'k1',
+    source: 'server',
+    self: false,
+    callsign: 'VIPER 1',
+    missionId: 'm1',
+    subject: 'map_item',
+    subjectId: 'i1',
+    action: 'created',
+    fields: [],
+    values: {},
+    subjectName: 'Alpha Platoon',
+    itemKind: 'point',
+    sidc: UNIT_SIDC,
+    at: 1_000_000,
+    ...over,
+  };
+}
+
+const text = (over: Partial<HistoryEntry>) => describeEntry(entry(over)).text;
+
+describe('constants', () => {
+  it('exports the window and page size', () => {
+    expect(GROUP_WINDOW_MS).toBe(600_000);
+    expect(HISTORY_PAGE).toBe(50);
+  });
+});
+
+describe('describe', () => {
+  it('names the actor', () => {
+    expect(describeEntry(entry({ self: true })).actor).toBe('You');
+    expect(describeEntry(entry({ callsign: 'VIPER 1' })).actor).toBe('VIPER 1');
+    expect(describeEntry(entry({ callsign: '' })).actor).toBe('Someone');
+  });
+
+  it('describes items', () => {
+    expect(text({})).toBe('added Alpha Platoon');
+    expect(text({ subjectName: '' })).toBe('added a unit');
+    expect(text({ action: 'deleted', subjectName: 'Bridge', sidc: POINT_SIDC })).toBe('deleted Bridge');
+    expect(text({ action: 'updated', fields: ['geometry'] })).toBe('moved Alpha Platoon');
+    expect(text({ action: 'updated', subjectName: '', fields: ['name'], values: { name: 'Bravo 2' } })).toBe('renamed a unit to Bravo 2');
+    expect(text({ action: 'updated', subjectName: 'Bridge', fields: ['notes'] })).toBe('edited notes on Bridge');
+    expect(text({ action: 'updated', fields: ['sidc'] })).toBe('changed Alpha Platoon');
+  });
+
+  it('prefers position, then name, then notes', () => {
+    expect(text({ action: 'updated', fields: ['name', 'geometry'] })).toBe('moved Alpha Platoon');
+    expect(text({ action: 'updated', fields: ['notes', 'name'], values: { name: 'X' } })).toBe('renamed Alpha Platoon to X');
+    expect(text({ action: 'updated', fields: ['sidc', 'notes'] })).toBe('edited notes on Alpha Platoon');
+  });
+
+  it('describes overlays', () => {
+    const o = { subject: 'overlay' as const, subjectName: 'Fires', itemKind: null, sidc: null };
+    expect(text({ ...o })).toBe('added the overlay Fires');
+    expect(text({ ...o, action: 'updated', fields: ['name'], values: { name: 'Fires 2' } })).toBe('renamed the overlay to Fires 2');
+    expect(text({ ...o, action: 'deleted' })).toBe('deleted the overlay Fires');
+  });
+
+  it('describes links', () => {
+    const l = { subject: 'map_item_overlay' as const, subjectName: 'Alpha Platoon → Fires' };
+    expect(text({ ...l })).toBe('added Alpha Platoon to Fires');
+    expect(text({ ...l, action: 'deleted' })).toBe('removed Alpha Platoon from Fires');
+    expect(text({ subject: 'map_item_overlay', subjectName: ' → Fires', sidc: POINT_SIDC })).toBe('added a point to Fires');
+  });
+
+  it('describes the mission', () => {
+    const m = { subject: 'mission' as const, itemKind: null, sidc: null };
+    expect(text({ ...m, subjectName: 'Op' })).toBe('created the mission');
+    expect(text({ ...m, action: 'updated', fields: ['name'], values: { name: 'Op Iron' } })).toBe('renamed the mission to Op Iron');
+    expect(text({ ...m, action: 'deleted' })).toBe('deleted the mission');
+  });
+});
+
+describe('groupRows', () => {
+  const move = (n: number, over: Partial<HistoryEntry> = {}) =>
+    entry({ key: `m${n}`, action: 'updated', fields: ['geometry'], at: 10_000_000 - n * 180_000, ...over });
+
+  it('groups moves close together', () => {
+    const rows = groupRows([move(0), move(1), move(2), move(3)]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ count: 4, text: 'moved Alpha Platoon (4×)', actor: 'VIPER 1', at: move(0).at, key: 'm0', waiting: false, category: 'unit' });
+  });
+
+  it('splits when more than the window apart', () => {
+    const rows = groupRows([move(0), move(0, { key: 'x', at: move(0).at - 11 * 60_000 })]);
+    expect(rows).toHaveLength(2);
+    expect(rows.every((r) => r.count === 1)).toBe(true);
+  });
+
+  it('does not group waiting with uploaded', () => {
+    expect(groupRows([move(0, { source: 'queue' }), move(1)])).toHaveLength(2);
+    const rows = groupRows([move(0, { source: 'queue' }), move(1, { source: 'queue' })]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].waiting).toBe(true);
+  });
+
+  it('does not group different actors, subjects or verbs', () => {
+    expect(groupRows([move(0), move(1, { callsign: 'OTHER' })])).toHaveLength(2);
+    expect(groupRows([move(0), move(1, { subjectId: 'i2' })])).toHaveLength(2);
+    expect(groupRows([move(0), move(1, { fields: ['notes'] })])).toHaveLength(2);
+  });
+
+  it('categorises rows', () => {
+    expect(groupRows([entry({ subject: 'overlay', itemKind: null, sidc: null })])[0].category).toBe('overlay');
+    expect(groupRows([entry({ subject: 'mission', itemKind: null, sidc: null })])[0].category).toBe('mission');
+    expect(groupRows([entry({ sidc: POINT_SIDC })])[0].category).toBe('point');
+  });
+});
+
+describe('mergeEntries', () => {
+  it('hides the first copy\'s added events', () => {
+    const server = [entry({ key: 's1', self: true, subjectId: 'a', action: 'created', at: 5 }), entry({ key: 's2', self: false, subjectId: 'a', action: 'created', at: 6 })];
+    const device = [entry({ key: 'd1', source: 'device', self: true, subjectId: 'a', action: 'created', at: 4 })];
+    expect(mergeEntries(server, [], device).map((e) => e.key)).toEqual(['s2', 'd1']);
+  });
+
+  it('shows a device entry matching a server entry once', () => {
+    const server = [entry({ key: 's', at: 9, action: 'updated', fields: ['name'] })];
+    const device = [entry({ key: 'd', source: 'device', at: 9, action: 'updated', fields: ['name'] })];
+    expect(mergeEntries(server, [], device).map((e) => e.key)).toEqual(['s']);
+  });
+
+  it('sorts newest first, ties by key', () => {
+    const q = [entry({ key: 'b', source: 'queue', subjectId: 'x', at: 5 }), entry({ key: 'a', source: 'queue', subjectId: 'y', at: 5 })];
+    const s = [entry({ key: 'c', subjectId: 'z', at: 7 })];
+    expect(mergeEntries(s, q, []).map((e) => e.key)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('timeAgo', () => {
+  const now = new Date(2026, 11, 7, 15, 0, 0).getTime();
+  it('reads relative times', () => {
+    expect(timeAgo(now - 30_000, now)).toBe('just now');
+    expect(timeAgo(now - 2 * 60_000, now)).toBe('2 min ago');
+    expect(timeAgo(now - 3 * 3_600_000, now)).toBe('3 h ago');
+  });
+  it('reads older times as a local date', () => {
+    expect(timeAgo(new Date(2026, 11, 7, 14, 5).getTime() - 2 * 86_400_000 + 0, now)).toBe('5 Dec, 14:05');
+    expect(timeAgo(new Date(2026, 11, 7, 14, 5).getTime() - 86_400_000 * 0 - 25 * 3_600_000, now)).toMatch(/^\d{1,2} \w{3}, \d{2}:\d{2}$/);
+    expect(timeAgo(new Date(2026, 0, 7, 4, 5).getTime(), now)).toBe('7 Jan, 04:05');
+  });
+  it('reads future times as just now', () => {
+    expect(timeAgo(now + 60_000, now)).toBe('just now');
+  });
+});
