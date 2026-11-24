@@ -8,11 +8,13 @@ import { isFileSynced, markFileSynced } from './synced-files';
 /** The file every install already has; the first account on the phone keeps it (see `stores/phone-accounts.ts`). */
 export const DEFAULT_DB_FILE = 'rtap.db';
 
-type Open = PowerSyncAppDb & { file: string };
+/** The open file; `synced` once it reads the synced tables. */
+type Open = PowerSyncAppDb & { file: string; synced: boolean };
 
 let initialFile = DEFAULT_DB_FILE;
 let open: Open | null = null;
 const listeners = new Set<() => void>();
+let beforeSwitch: (() => Promise<void>) | null = null;
 // Switches run one after the other: each waits for the one before it, whether it worked or not.
 let queue: Promise<void> = Promise.resolve();
 
@@ -22,13 +24,22 @@ export function setInitialDatabaseFile(file: string): void {
 }
 
 /** Opens `file` with the synced schema when it syncs, else the local one. */
-function openFile(file: string): PowerSyncAppDb {
-  return createPowerSyncAppDb(file, { synced: isFileSynced(file) });
+function openFile(file: string): Open {
+  const synced = isFileSynced(file);
+  return { file, synced, ...createPowerSyncAppDb(file, { synced }) };
+}
+
+/**
+ * Registers what must finish before another file opens: the sync controller's disconnect, so one account's upload queue
+ * is never sent with another account's pass. src/lib can't import it. A switch it rejects doesn't happen.
+ */
+export function onBeforeFileSwitch(handler: (() => Promise<void>) | null): void {
+  beforeSwitch = handler;
 }
 
 function ensureOpen(): Open {
   if (!open) {
-    open = { file: initialFile, ...openFile(initialFile) };
+    open = openFile(initialFile);
     // Queries wait for PowerSync's initialisation, so this first one rejects if setting up the database failed.
     open.db.getOptional('SELECT 1').catch((error: unknown) => console.error('[db] setup failed', error));
   }
@@ -61,7 +72,15 @@ export function switchOpenFileToSynced(file: string): Promise<void> {
     await current.powerSync.waitForReady();
     await current.powerSync.updateSchema(makeSchema(true));
     markFileSynced(file);
+    current.synced = true;
+    // Watches don't re-run on a schema change: open screens subscribe again to read the synced tables.
+    notifyListeners();
   });
+}
+
+/** Whether the open file reads the synced tables. Opens the initial file on the first call. */
+export function isOpenFileSynced(): boolean {
+  return ensureOpen().synced;
 }
 
 /** The file that is open, or that the first `getAppDatabase()` will open. */
@@ -69,7 +88,7 @@ export function getOpenDatabaseFile(): string {
   return open?.file ?? initialFile;
 }
 
-/** Called after a switch, once the new file is open. Returns the unsubscribe. */
+/** Called after a switch, once the new file is open, and when the open file switches to synced. Returns the unsubscribe. */
 export function onAppDatabaseChange(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -80,6 +99,7 @@ export function onAppDatabaseChange(listener: () => void): () => void {
 async function switchNow(file: string): Promise<void> {
   const old = ensureOpen();
   if (old.file === file) return;
+  if (beforeSwitch) await beforeSwitch();
   const next = openFile(file);
   try {
     // Waits for PowerSync's setup: a rejection means the file can't be opened, and the old one stays.
@@ -88,7 +108,12 @@ async function switchNow(file: string): Promise<void> {
     await next.close().catch((closeError: unknown) => console.error('[db] close failed', closeError));
     throw error;
   }
-  open = { file, ...next };
+  open = next;
+  notifyListeners();
+  closeLater(old);
+}
+
+function notifyListeners(): void {
   // One listener failing can't undo a swap that has happened, or keep the others from hearing of it.
   listeners.forEach((listener) => {
     try {
@@ -97,7 +122,6 @@ async function switchNow(file: string): Promise<void> {
       console.error('[db] change listener failed', error);
     }
   });
-  closeLater(old);
 }
 
 /**

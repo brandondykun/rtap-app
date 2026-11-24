@@ -24,6 +24,17 @@ export async function recordProblems(db: AppDb, problems: SyncProblem[]): Promis
   await db.writeTransaction((tx) => recordProblemsIn(tx, problems));
 }
 
+/**
+ * Replaces every recorded problem with these, in one transaction. For a file that doesn't sync yet, whose only problems
+ * are its last pre-check's: a row fixed since is no longer listed.
+ */
+export async function replaceProblems(db: AppDb, problems: SyncProblem[]): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${Tables.syncProblems}`);
+    await recordProblemsIn(tx, problems);
+  });
+}
+
 /** `recordProblems` inside a write transaction the caller holds. */
 export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Promise<void> {
   for (const p of problems) {

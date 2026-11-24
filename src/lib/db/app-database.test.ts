@@ -317,3 +317,87 @@ it('lib and the phone accounts store agree on the first file', () => {
   // The store's FIRST_FILE (src/stores/phone-accounts.ts) is the same literal; lib can't import the store.
   expect(appDatabase.DEFAULT_DB_FILE).toBe('rtap.db');
 });
+
+it('a switch waits for the before-switch hook (sync disconnecting) before it opens the new file', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  await Promise.resolve();
+  mockLog.length = 0;
+  let finish!: () => void;
+  appDatabase.onBeforeFileSwitch(() => {
+    mockLog.push(`disconnect ${appDatabase.getOpenDatabaseFile()}`);
+    return new Promise<void>((resolve) => {
+      finish = () => {
+        mockLog.push('disconnected');
+        resolve();
+      };
+    });
+  });
+
+  const switching = appDatabase.switchAppDatabase('rtap-u2.db');
+  await nextMacrotask();
+  // Earlier tests' old files close in macrotasks too.
+  const events = () => mockLog.filter((e) => !e.startsWith('close'));
+  expect(events()).toEqual(['disconnect rtap.db']);
+  finish();
+  await switching;
+
+  expect(events()).toEqual(['disconnect rtap.db', 'disconnected', 'open rtap-u2.db', 'ready rtap-u2.db']);
+  // Not for the file that is already open.
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  expect(mockLog.filter((e) => e.startsWith('disconnect '))).toHaveLength(1);
+});
+
+it('a before-switch hook that fails keeps the old file open and rejects', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  appDatabase.onBeforeFileSwitch(async () => {
+    throw new Error('still connected');
+  });
+
+  await expect(appDatabase.switchAppDatabase('rtap-u2.db')).rejects.toThrow('still connected');
+
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap.db');
+  expect(opened('rtap-u2.db')).toHaveLength(0);
+  appDatabase.onBeforeFileSwitch(null);
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  expect(appDatabase.getOpenDatabaseFile()).toBe('rtap-u2.db');
+});
+
+it('switching the open file to synced tells the listeners, so open screens read the synced tables', async () => {
+  const { appDatabase } = load();
+  appDatabase.getAppDatabase();
+  const listener = jest.fn();
+  appDatabase.onAppDatabaseChange(listener);
+
+  expect(appDatabase.isOpenFileSynced()).toBe(false);
+  await appDatabase.switchOpenFileToSynced('rtap.db');
+
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(appDatabase.isOpenFileSynced()).toBe(true);
+  // Already synced: nothing changes, nobody is told.
+  await appDatabase.switchOpenFileToSynced('rtap.db');
+  expect(listener).toHaveBeenCalledTimes(1);
+});
+
+it('the actor is the device until the file syncs, then the account that owns the file', async () => {
+  const { appDatabase, commandContext } = load();
+  const deviceId = commandContext.getAppCommandContext().actorId();
+  commandContext.onSyncedFileActor((file) => (file === 'rtap.db' ? 'PUB-1' : null));
+  const local = commandContext.getAppCommandContext();
+  expect(local.actorId()).toBe(deviceId);
+
+  await appDatabase.switchOpenFileToSynced('rtap.db');
+
+  // A new context: screens holding the old one re-subscribe.
+  const synced = commandContext.getAppCommandContext();
+  expect(synced).not.toBe(local);
+  expect(synced.db).toBe(local.db);
+  expect(synced.actorId()).toBe('PUB-1');
+  expect(commandContext.getAppCommandContext()).toBe(synced);
+
+  // A synced file with no account known for it falls back to the device.
+  mockSynced.add('rtap-u2.db');
+  await appDatabase.switchAppDatabase('rtap-u2.db');
+  expect(commandContext.getAppCommandContext().actorId()).toBe(deviceId);
+});

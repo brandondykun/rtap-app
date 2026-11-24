@@ -3,7 +3,7 @@
  */
 import { makeTestContext } from '@/lib/db/test-database';
 
-import { clearProblem, recordProblems, type SyncProblem } from './problems';
+import { clearProblem, recordProblems, replaceProblems, type SyncProblem } from './problems';
 
 const problem = (changes: Partial<SyncProblem> = {}): SyncProblem => ({
   rowId: 'i1',
@@ -28,6 +28,15 @@ describe('sync problems', () => {
     ]);
     await clearProblem(db, 'i1');
     expect((await stored(db)).map((r) => r.id)).toEqual(['m1']);
+  });
+
+  it('replaces every recorded problem with a new set (a file pre-check, run again)', async () => {
+    const { db } = makeTestContext();
+    await recordProblems(db, [problem(), problem({ rowId: 'i2' })]);
+    await replaceProblems(db, [problem({ rowId: 'i3', createdAt: 9 })]);
+    expect((await stored(db)).map((r) => [r.id, r.created_at])).toEqual([['i3', 9]]);
+    await replaceProblems(db, []);
+    expect(await stored(db)).toEqual([]);
   });
 
   it('replaces the older problem of the same row', async () => {

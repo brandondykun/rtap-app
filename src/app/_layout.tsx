@@ -13,6 +13,7 @@ import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
 import { isLandscape } from '@/features/map/layout';
+import { useSync } from '@/features/sync/use-sync';
 import { useAppCommandContext } from '@/lib/db/app-command-context';
 import { setInitialDatabaseFile } from '@/lib/db/app-database';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
@@ -88,6 +89,7 @@ function RootLayout() {
 
   useCallsignFlush();
   useMeRefresh();
+  useSync();
   const commandContext = useAppCommandContext();
 
   useEffect(() => {
