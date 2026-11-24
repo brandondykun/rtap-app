@@ -6,6 +6,7 @@ import { createSqlTestDb, reopenSqlTestDb } from '@/lib/db/sql-test-db';
 import { SYNCED_TABLES } from '@/lib/db/sync-config';
 
 import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first-copy';
+import { dismissProblem } from './problems';
 import { emptyUploadQueue, fixtureRows, seedFixtures, switchToSynced } from './test-fixtures';
 
 const all = (db: AppDb, table: string) => db.getAll<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
@@ -216,6 +217,22 @@ describe('clearConfirmedOriginals', () => {
     await emptyUploadQueue(db);
     await clearConfirmedOriginals(db);
     expect(await count(db, 'inactive_local_map_items')).toBe(0);
+  });
+
+  it('a dismissed problem never clears originals a restored row still waiting to upload depends on', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    // Refused and restored under a new id, which waits to upload; the person dismisses the problem.
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await addProblem(db, item.id, item.mission_id);
+    await emptyUploadQueue(db);
+    await restoreOriginals(db, [item.id]);
+    expect(await dismissProblem(db, item.id)).toBe(true);
+
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
   });
 
   it('keeps a mission’s originals while a row of its restored copy has a problem', async () => {
