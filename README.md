@@ -344,7 +344,7 @@ Sync needs a signed-in account with an active subscription. It is per account fi
 connects. When the subscription ends, sync pauses and everything stays on the device. Turning the test subscription
 off stops this device at once; other devices stop within 5 minutes, when their sync pass runs out.
 
-To start over with the dev fixtures: in `../api`, `docker compose exec web python manage.py reset_dev_data` (synced
+To start over with the dev fixtures: run `../api/scripts/reset-dev-data.sh` (synced
 devices empty too), then on one device Dev → Fresh install, Dev → Reset to fixtures while signed out, sign in and add
 the device's missions. With the test subscription on they upload, and other devices on the account download them.
 
