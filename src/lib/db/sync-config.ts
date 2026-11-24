@@ -12,6 +12,7 @@ export const LOCAL_ONLY_TABLES = [
   Tables.overlayViewState,
   Tables.syncProblems,
   Tables.syncCopiedMissions,
+  Tables.syncRestoredRows,
 ] as const;
 
 /** Each shared table's synced table: the name the server sends rows under and uploads are queued under. */

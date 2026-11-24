@@ -11,6 +11,15 @@ import { emptyUploadQueue, fixtureRows, seedFixtures, switchToSynced } from './t
 const all = (db: AppDb, table: string) => db.getAll<Record<string, unknown>>(`SELECT * FROM ${table} ORDER BY id`);
 const count = async (db: AppDb, table: string) => (await db.getOptional<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
 const queued = (db: AppDb) => count(db, 'ps_crud');
+const addProblem = (db: AppDb, rowId: string, missionId: string) =>
+  db.execute('INSERT INTO sync_problems (id, table_name, mission_id, code, field, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
+    rowId,
+    'map_items',
+    missionId,
+    'too_long',
+    'name',
+    1,
+  ]);
 
 /** A file with the fixtures written before it synced, now switched: its rows are only the local originals. */
 async function switchedFile(): Promise<AppDb> {
@@ -148,6 +157,43 @@ describe('clearConfirmedOriginals', () => {
 
     expect((await db.getAll<{ id: string }>('SELECT id FROM inactive_local_missions')).map((r) => r.id)).toEqual([id]);
   });
+  it('keeps the originals while a restored row waits to upload, after its problem is gone', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    // Refused: the upload took it out and recorded the problem; the user restores it, then the problem is cleared.
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await addProblem(db, item.id, item.mission_id);
+    await emptyUploadQueue(db);
+    await restoreOriginals(db, [item.id]);
+    await db.execute('DELETE FROM sync_problems WHERE id = ?', [item.id]);
+
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
+
+    await emptyUploadQueue(db);
+    await clearConfirmedOriginals(db);
+    expect(await count(db, 'inactive_local_map_items')).toBe(0);
+  });
+
+  it('keeps a mission’s originals while a row of its restored copy has a problem', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    const { id } = richestMission();
+    await restoreOriginals(db, [id]);
+    await emptyUploadQueue(db);
+    const restored = (await db.getOptional<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'"))!.id;
+    const [child] = await db.getAll<{ id: string }>('SELECT id FROM map_items WHERE mission_id = ? LIMIT 1', [restored]);
+    await addProblem(db, child.id, restored);
+
+    await clearConfirmedOriginals(db);
+    expect((await db.getAll<{ id: string }>('SELECT id FROM inactive_local_missions')).map((r) => r.id)).toEqual([id]);
+
+    await db.execute('DELETE FROM sync_problems');
+    await clearConfirmedOriginals(db);
+    expect(await count(db, 'inactive_local_missions')).toBe(0);
+  });
 });
 
 describe('restoreOriginals', () => {
@@ -197,6 +243,23 @@ describe('restoreOriginals', () => {
     const byName = (a: Record<string, unknown>, b: Record<string, unknown>) => JSON.stringify(strip(a as never)).localeCompare(JSON.stringify(strip(b as never)));
     expect(newItems.map(strip).sort(byName)).toEqual(originals.map(strip).sort(byName));
     expect(newItems.some((r) => r.id === originals[0].id)).toBe(false);
+  });
+
+  it('restores an item and its link together: the link names the restored item', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    const link = (await db.getOptional<Record<string, string>>('SELECT * FROM inactive_local_map_item_overlays ORDER BY id LIMIT 1'))!;
+    await db.execute('DELETE FROM map_item_overlays WHERE id = ?', [link.id]);
+    await db.execute('DELETE FROM map_items WHERE id = ?', [link.map_item_id]);
+
+    await restoreOriginals(db, [link.id, link.map_item_id]);
+
+    const [item] = await db.getAll<{ id: string }>('SELECT id FROM map_items WHERE id NOT IN (SELECT id FROM inactive_local_map_items)');
+    const [restoredLink] = await db.getAll<Record<string, string>>(
+      'SELECT * FROM map_item_overlays WHERE id NOT IN (SELECT id FROM inactive_local_map_item_overlays)',
+    );
+    expect(restoredLink).toEqual({ ...link, id: restoredLink.id, map_item_id: item.id });
+    expect(restoredLink.id).not.toBe(link.id);
   });
 
   it('ignores ids it has no original for', async () => {

@@ -10,6 +10,7 @@ export const Tables = {
   overlayViewState: 'overlay_view_state',
   syncProblems: 'sync_problems',
   syncCopiedMissions: 'sync_copied_missions',
+  syncRestoredRows: 'sync_restored_rows',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -126,6 +127,20 @@ const syncCopiedMissions: TableDef = {
   },
 };
 
+/**
+ * Rows restored from a file's local originals under new ids (`id` is the new row's id), with the original row and its
+ * mission: while a restored row waits to upload or has a problem, its mission's originals are kept. Never synced.
+ */
+const syncRestoredRows: TableDef = {
+  columns: {
+    table_name: column.text,
+    restored_from: column.text,
+    mission_id: column.text,
+    restored_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -169,6 +184,7 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.overlayViewState]: localOnly(overlayViewState),
     [Tables.syncProblems]: localOnly(syncProblems),
     [Tables.syncCopiedMissions]: localOnly(syncCopiedMissions),
+    [Tables.syncRestoredRows]: localOnly(syncRestoredRows),
   });
 }
 

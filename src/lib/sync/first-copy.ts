@@ -50,19 +50,25 @@ export async function copyMissions(db: AppDb): Promise<number> {
   return copied;
 }
 
-/** The ids of a mission's original rows (the mission, its overlays, items and links), as SQL with its params. */
+/**
+ * The ids of every row that came from a mission's originals, as SQL with its params: the originals themselves (the
+ * mission, its overlays, items and links) and any row restored from them under a new id.
+ */
 function originalIds(missionId: string): { sql: string; params: string[] } {
   return {
-    sql: [`SELECT id FROM ${original(Tables.missions)} WHERE id = ?`, ...CHILDREN.map((t) => `SELECT id FROM ${original(t)} WHERE mission_id = ?`)].join(
-      ' UNION ALL ',
-    ),
-    params: [missionId, ...CHILDREN.map(() => missionId)],
+    sql: [
+      `SELECT id FROM ${original(Tables.missions)} WHERE id = ?`,
+      ...CHILDREN.map((t) => `SELECT id FROM ${original(t)} WHERE mission_id = ?`),
+      `SELECT id FROM ${Tables.syncRestoredRows} WHERE mission_id = ?`,
+    ].join(' UNION ALL '),
+    params: [missionId, ...CHILDREN.map(() => missionId), missionId],
   };
 }
 
 /**
- * Deletes the originals of every copied mission whose rows are all confirmed: none waiting to upload (`ps_crud`) and
- * none refused (`sync_problems`). The mission stays recorded as copied, so it's never copied again.
+ * Deletes the originals of every copied mission whose rows are all confirmed: none of them, and none restored from
+ * them, waiting to upload (`ps_crud`) or refused (`sync_problems`). The mission stays recorded as copied, so it's never
+ * copied again.
  */
 export async function clearConfirmedOriginals(db: AppDb): Promise<void> {
   const withOriginals = SYNCED_TABLES.map((t) => `SELECT ${t === Tables.missions ? 'id' : 'mission_id'} AS id FROM ${original(t)}`).join(' UNION ');
@@ -81,6 +87,7 @@ export async function clearConfirmedOriginals(db: AppDb): Promise<void> {
       if (refused) return;
       await tx.execute(`DELETE FROM ${original(Tables.missions)} WHERE id = ?`, [missionId]);
       for (const table of CHILDREN) await tx.execute(`DELETE FROM ${original(table)} WHERE mission_id = ?`, [missionId]);
+      await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE mission_id = ?`, [missionId]);
     });
   }
 }
@@ -88,42 +95,48 @@ export async function clearConfirmedOriginals(db: AppDb): Promise<void> {
 const readOriginal = (tx: AppDbTx, table: SyncedTable, where: string, value: string) =>
   tx.getAll<Row>(`SELECT ${columns(table)} FROM ${original(table)} WHERE ${where} = ? ORDER BY id`, [value]);
 
-/** Writes a mission's originals into the synced tables under new ids, named `<name> (restored)`. */
-async function restoreMission(tx: AppDbTx, mission: Row): Promise<void> {
-  const missionId = newId();
-  await insertRows(tx, Tables.missions, [{ ...mission, id: missionId, name: `${mission.name} (restored)` }]);
-  const newIds = new Map<SqlValue, string>();
-  const renamed = (id: SqlValue) => newIds.get(id) ?? id;
-  for (const table of CHILDREN) {
-    const rows = await readOriginal(tx, table, 'mission_id', mission.id);
-    const copies = rows.map((row) => {
-      const id = newId();
-      newIds.set(row.id, id);
-      const copy: Row = { ...row, id, mission_id: missionId };
-      if (table === Tables.mapItemOverlays) Object.assign(copy, { map_item_id: renamed(row.map_item_id), overlay_id: renamed(row.overlay_id) });
-      return copy;
-    });
-    await insertRows(tx, table, copies);
-  }
-}
-
 /**
  * Writes these original rows back into the synced tables under new ids, for rows the server refused: a mission comes
  * back whole (its overlays, items and links), named `<name> (restored)`; any other row comes back on its own, with the
- * same fields. Ids with no original are skipped.
+ * same fields. A link restored with its item or overlay names the restored one. Each restored row is recorded with the
+ * mission it came from, whose originals are then kept until it's uploaded. Ids with no original are skipped.
  */
 export async function restoreOriginals(db: AppDb, rowIds: string[]): Promise<void> {
   await db.writeTransaction(async (tx) => {
+    // Every row restored in this call, old id to new: links name the restored items and overlays.
+    const newIds = new Map<SqlValue, string>();
+    const renamed = (id: SqlValue) => newIds.get(id) ?? id;
+    const restoredAt = Date.now();
+    const restore = async (table: SyncedTable, row: Row, changes: Record<string, SqlValue>, fromMission: string): Promise<string> => {
+      const id = newId();
+      newIds.set(row.id, id);
+      if (table === Tables.mapItemOverlays) Object.assign(changes, { map_item_id: renamed(row.map_item_id), overlay_id: renamed(row.overlay_id) });
+      await insertRows(tx, table, [{ ...row, ...changes, id }]);
+      await tx.execute(`INSERT INTO ${Tables.syncRestoredRows} (id, table_name, restored_from, mission_id, restored_at) VALUES (?, ?, ?, ?, ?)`, [
+        id,
+        table,
+        row.id,
+        fromMission,
+        restoredAt,
+      ]);
+      return id;
+    };
+
     const missions: Row[] = [];
     for (const id of rowIds) missions.push(...(await readOriginal(tx, Tables.missions, 'id', id)));
     const restoredWhole = new Set(missions.map((m) => m.id));
-    for (const mission of missions) await restoreMission(tx, mission);
+    for (const mission of missions) {
+      const missionId = await restore(Tables.missions, mission, { name: `${mission.name} (restored)` }, mission.id);
+      // CHILDREN order: items and overlays before the links that name them.
+      for (const table of CHILDREN)
+        for (const row of await readOriginal(tx, table, 'mission_id', mission.id)) await restore(table, row, { mission_id: missionId }, mission.id);
+    }
     for (const table of CHILDREN) {
       for (const id of rowIds) {
         for (const row of await readOriginal(tx, table, 'id', id)) {
           // Already back with its mission.
           if (restoredWhole.has(String(row.mission_id))) continue;
-          await insertRows(tx, table, [{ ...row, id: newId() }]);
+          await restore(table, row, {}, String(row.mission_id));
         }
       }
     }
