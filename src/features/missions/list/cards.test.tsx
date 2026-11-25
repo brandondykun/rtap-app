@@ -80,18 +80,20 @@ describe('MissionCard, sync mark', () => {
     expect(screen.getByLabelText(text)).toBeTruthy();
   });
 
-  it('pulses Waiting to upload while connected (uploading now), and holds still while offline', async () => {
+  it('pulses Waiting to upload while connected (uploading now)', async () => {
     useSyncConnection.setState({ connected: true });
     try {
       await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
       expect(screen.getByTestId('sync-mark-pulse')).toBeTruthy();
-      screen.unmount();
-      useSyncConnection.setState({ connected: false });
-      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
-      expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
     } finally {
       useSyncConnection.setState({ connected: false });
     }
+  });
+
+  it('holds Waiting to upload still while offline', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
+    expect(screen.getByLabelText('Waiting to upload')).toBeTruthy();
+    expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
   });
 
   it('never pulses Synced or Needs fixing', async () => {
