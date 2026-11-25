@@ -175,6 +175,13 @@ describe('groupRows', () => {
     expect(groupRows([move(0), move(0, { key: 'x', at: move(0).at - GROUP_WINDOW_MS - 1 })])).toHaveLength(2);
   });
 
+  it("keeps the newest server event number of someone else's in a row, never your own", () => {
+    const rows = groupRows([move(0, { seq: 7 }), move(1, { seq: 9 }), move(2, { seq: 3 })]);
+    expect(rows[0].newestSeq).toBe(9);
+    expect(groupRows([move(0, { self: true, seq: 12 })])[0].newestSeq).toBeNull();
+    expect(groupRows([move(0, { source: 'device' })])[0].newestSeq).toBeNull();
+  });
+
   it('does not group waiting with uploaded', () => {
     expect(groupRows([move(0, { source: 'queue' }), move(1)])).toHaveLength(2);
     const rows = groupRows([move(0, { source: 'queue' }), move(1, { source: 'queue' })]);

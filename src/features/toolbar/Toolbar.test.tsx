@@ -45,7 +45,7 @@ describe('Toolbar', () => {
     expect(onActivity).toHaveBeenCalled();
   });
 
-  it('badges Activity amber while changes wait, red while one needs fixing, none once synced', async () => {
+  it('badges Activity amber while changes wait, red while one needs fixing, blue with new changes, none once synced', async () => {
     const colors = themeColors('dark');
     const dot = () => StyleSheet.flatten(screen.getByTestId('activity-dot').props.style).backgroundColor;
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="waiting" />);
@@ -55,6 +55,10 @@ describe('Toolbar', () => {
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="fixing" />);
     expect(screen.getByLabelText('Activity, needs fixing')).toBeTruthy();
     expect(dot()).toBe(colors.danger);
+    await screen.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="new" />);
+    expect(screen.getByLabelText('Activity, new changes')).toBeTruthy();
+    expect(dot()).toBe(colors.unseen);
     await screen.unmount();
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="synced" />);
     expect(screen.queryByTestId('activity-dot')).toBeNull();

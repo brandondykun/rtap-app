@@ -52,6 +52,20 @@ function e(over: Partial<HistoryEntry> & Pick<HistoryEntry, 'subjectId' | 'subje
   };
 }
 
+/** The server's number for the teammate change that synced late: past every other. */
+const LATE_SEQ = 9_000;
+
+/**
+ * Numbers the server's events as it would (in the order recorded, which here is by time, oldest first) and gives what
+ * had been seen: everything until a few hours ago. So today's teammate changes, and one that synced late, are new.
+ */
+function numbered(entries: HistoryEntry[], now: number): { entries: HistoryEntry[]; seen: number } {
+  const byTime = entries.filter((x) => x.source === 'server' && x.seq !== LATE_SEQ).sort((a, b) => a.at - b.at);
+  const seqs = new Map(byTime.map((x, i) => [x.key, i + 1]));
+  const seen = byTime.filter((x) => x.at < now - 6 * HOUR).length;
+  return { entries: entries.map((x) => (seqs.has(x.key) ? { ...x, seq: seqs.get(x.key) } : x)), seen };
+}
+
 /** A mission's worth of changes over a week, by you and two teammates (and one with no callsign). */
 function sampleEntries(now: number, waiting: boolean): HistoryEntry[] {
   const yesterday = now - DAY;
@@ -82,6 +96,8 @@ function sampleEntries(now: number, waiting: boolean): HistoryEntry[] {
     e({ ...ghost, subjectId: 'bridge', subjectName: 'Bridge', itemKind: 'point', sidc: null, at: now - 5 * HOUR }),
     e({ ...ghost, subjectId: 'plred', subjectName: 'PL Red', itemKind: 'line', sidc: null, at: now - 5 * HOUR - MIN }),
     // Yesterday: a teammate with no callsign, a deleted item, a long name, the mission renamed.
+    // Made offline yesterday, synced just now: dated yesterday, but recorded last, so new.
+    e({ ...ghost, subjectId: 'op2', subjectName: 'OP-2', itemKind: 'point', sidc: null, at: yesterday + HOUR, seq: LATE_SEQ }),
     e({ subjectId: 'frd3', subjectName: 'FRD-3', action: 'updated', fields: ['notes'], at: yesterday }),
     e({ ...you, subjectId: 'hos9', subjectName: 'HOS-9', sidc: SIDC.hostile, action: 'deleted', at: yesterday - HOUR }),
     e({
@@ -144,7 +160,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
   const fix = state === 'fixing' ? fixing() : [];
   const reason = WAITING_REASON[state];
   const waiting = reason ? WAITING_TOTAL : 0;
-  const all = sampleEntries(now, waiting > 0);
+  const { entries: all, seen } = numbered(sampleEntries(now, waiting > 0), now);
   // A file that never synced has only this phone's own changes.
   const entries = state === 'empty' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
   return {
@@ -162,6 +178,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
       missionOlderThanWindow: state !== 'empty' && state !== 'loading',
       present: PRESENT,
     },
+    seen,
     clock: now,
   };
 }

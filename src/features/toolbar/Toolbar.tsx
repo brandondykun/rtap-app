@@ -23,8 +23,11 @@ type Props = {
   menuDot?: boolean;
   /** The Activity button, after Menu: shown only when set (the file syncs, or has problems to fix). */
   onActivity?: () => void;
-  /** The open mission's sync mark: Activity's badge is amber while changes wait, red while one needs fixing. */
-  activity?: SyncMark | null;
+  /**
+   * Activity's dot: red while a change needs fixing, amber while changes wait, blue (`new`) while someone else's change
+   * hasn't been seen yet; none when synced.
+   */
+  activity?: ActivityDot;
   onUnit?: () => void;
   onPoint?: () => void;
   onLine?: () => void;
@@ -260,11 +263,15 @@ function ToolScroller({ overflow, onContentWidth, children }: { overflow: Overfl
 }
 
 /** A dot at a bar icon's top right, in `color`, read as "<label>, <note>". */
-type Dot = { color: 'accent' | 'danger'; note: string; testID: string };
+type Dot = { color: 'accent' | 'danger' | 'unseen'; note: string; testID: string };
+
+/** What Activity's dot tells: the mission's sync mark, or `new` (someone else's change not seen yet). */
+export type ActivityDot = SyncMark | 'new' | null;
 
 const MENU_DOT: Dot = { color: 'accent', note: 'new', testID: 'menu-dot' };
 /** Waiting is the app's amber (as on the Menu's dot), fixing red; synced shows none. */
-const ACTIVITY_DOTS: Record<SyncMark, Dot | null> = {
+const ACTIVITY_DOTS: Record<SyncMark | 'new', Dot | null> = {
+  new: { color: 'unseen', note: 'new changes', testID: 'activity-dot' },
   waiting: { color: 'accent', note: 'changes waiting', testID: 'activity-dot' },
   fixing: { color: 'danger', note: 'needs fixing', testID: 'activity-dot' },
   synced: null,

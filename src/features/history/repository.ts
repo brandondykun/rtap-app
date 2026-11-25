@@ -17,6 +17,9 @@ const SUBJECTS: readonly Subject[] = ['mission', 'map_item', 'overlay', 'map_ite
 const ACTIONS: readonly Action[] = ['created', 'updated', 'deleted'];
 const inList = (values: readonly string[]) => values.map((v) => `'${v}'`).join(', ');
 
+/** SQL true for a server event Activity lists (its subjects and actions; members and invites wait for sharing). */
+export const LISTED_EVENT = `subject IN (${inList(SUBJECTS)}) AND action IN (${inList(ACTIONS)})`;
+
 const SUBJECT_OF_TABLE: Record<string, Subject> = {
   [Tables.missions]: 'mission',
   [Tables.mapItems]: 'map_item',
@@ -42,7 +45,7 @@ const SERVER_SQL = `
   SELECT id, actor_public_id, actor_callsign, occurred_at, subject, subject_id, action, changed_fields, new_values,
     subject_name, item_kind, sidc
   FROM ${Tables.missionEvents}
-  WHERE mission_id = ? AND occurred_at >= ? AND subject IN (${inList(SUBJECTS)}) AND action IN (${inList(ACTIONS)})
+  WHERE mission_id = ? AND occurred_at >= ? AND ${LISTED_EVENT}
     AND NOT (action = 'created' AND COALESCE(actor_public_id = ?, 0) = 1 AND subject_id IN (${DEVICE_CREATED}))
   ORDER BY occurred_at DESC, CAST(id AS INTEGER) DESC
   LIMIT ?`;
@@ -185,6 +188,7 @@ function serverEntry(r: ServerRaw, missionId: string, selfPublicId: string | nul
     itemKind: r.item_kind || null,
     sidc: r.sidc || null,
     at: r.occurred_at,
+    seq: Number(r.id),
   };
 }
 

@@ -51,7 +51,7 @@ export async function renameMission(
 }
 
 /** The view-state columns a command sets; the rest keep their values (or start at their defaults). */
-type ViewStateFields = { last_opened_at?: number; camera?: string; snapshot?: string; base_hidden?: number };
+type ViewStateFields = { last_opened_at?: number; camera?: string; snapshot?: string; base_hidden?: number; activity_seen_event?: number };
 
 async function upsertViewState(
   ctx: CommandContext,

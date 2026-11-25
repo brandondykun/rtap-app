@@ -67,6 +67,11 @@ const missionViewState: TableDef = {
     snapshot: column.text,
     /** 1 while this device hides the mission's base (items in no overlay). */
     base_hidden: column.integer,
+    /**
+     * The newest server event of the mission seen on this device (its id): anyone else's later one is new in Activity.
+     * Null until the mission is first opened here, which sets it, so its history before then isn't all new.
+     */
+    activity_seen_event: column.integer,
     updated_at: column.integer,
   },
   indexes: { mission: ['mission_id'] },

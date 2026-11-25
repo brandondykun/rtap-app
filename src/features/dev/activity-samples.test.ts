@@ -27,6 +27,16 @@ describe('activitySample', () => {
     expect(history.missionOlderThanWindow).toBe(true);
   });
 
+  it("marks new today's teammate changes and one synced late, never your own", () => {
+    const { history, seen } = activitySample('synced', NOW);
+    const fresh = history.rows.filter((r) => r.newestSeq !== null && seen != null && r.newestSeq > seen);
+    expect(fresh.map((r) => `${r.actor} ${r.text}`)).toEqual(
+      expect.arrayContaining(['VIPER 1 moved HOS-3', 'GHOST added EA-1', 'GHOST added OP-2']),
+    );
+    expect(fresh.some((r) => r.self)).toBe(false);
+    expect(fresh.some((r) => r.actor === 'Someone')).toBe(false);
+  });
+
   it("a file that never synced shows only this phone's changes, and its problems can't be dismissed", () => {
     const local = activitySample('local', NOW);
     expect(local.history.rows.every((r) => r.self)).toBe(true);

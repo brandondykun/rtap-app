@@ -10,6 +10,7 @@ import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
+import { readActivitySeen } from '@/features/history/seen';
 import { HISTORY_PAGE, rowTime, shortDateTime, withDays, type HistoryListItem, type HistoryRow, type Segment } from '@/features/history/rows';
 import { ITEM_COPY, openItemMenu } from '@/features/map-items/menus/item-menus';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
@@ -153,6 +154,20 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     if (recent.more && recent.limit === page.limit) setPage((p) => ({ limit: p.limit + HISTORY_PAGE, now: Date.now() }));
   }, [recent.more, recent.limit, page.limit]);
 
+  // What had been seen when Activity opened: the rows past it are new. Read once, so their marks stay while it's open
+  // (the map records everything as seen when it closes).
+  const [seen, setSeen] = useState<number | null>(null);
+  useEffect(() => {
+    if (!ctx.synced) return;
+    let live = true;
+    readActivitySeen(ctx.db, missionId)
+      .then((n) => live && setSeen(n))
+      .catch((error: unknown) => console.error('[history] seen marker read failed', error));
+    return () => {
+      live = false;
+    };
+  }, [ctx, missionId]);
+
   // A file that syncs, while its account doesn't: its team's changes stop where its last sync left them.
   const notSyncing = ctx.synced && !shouldSync({ user, openAccount: phoneAccount, now: clock });
   const [stoppedAt, setStoppedAt] = useState<{ at: number | null } | null>(null);
@@ -183,6 +198,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
+      seen={seen}
       clock={clock}
       selfInitials={selfInitials}
       onEndReached={loadMore}
@@ -231,6 +247,8 @@ export type ActivityViewProps = {
   uploading?: boolean;
   stoppedNote: string | null;
   history: Pick<Recent, 'loaded' | 'rows' | 'more' | 'missionOlderThanWindow' | 'present'>;
+  /** The newest event seen before Activity opened: someone else's rows past it are new (null: none are). */
+  seen?: number | null;
   clock: number;
   selfInitials: string;
   onEndReached?: () => void;
@@ -310,6 +328,7 @@ export function ActivityView(props: ActivityViewProps) {
         opens={item.row.subject === 'map_item' && recent.present.has(item.row.subjectId)}
         // A day's last row has no rule under it: the next day's heading (or the list's end) follows.
         last={items[index + 1]?.type !== 'row'}
+        unseen={props.seen != null && item.row.newestSeq !== null && item.row.newestSeq > props.seen}
         uploading={!!props.uploading}
         openItem={openItem}
       />
@@ -324,8 +343,8 @@ export function ActivityView(props: ActivityViewProps) {
         keyExtractor={(item) => item.key}
         getItemType={(item) => item.type}
         renderItem={renderItem}
-        // A row also redraws when its time moves on, its item comes or goes, or uploading starts or stops.
-        extraData={[clock, recent.present, props.uploading]}
+        // A row also redraws when its time moves on, its item comes or goes, uploading starts or stops, or what was seen loads.
+        extraData={[clock, recent.present, props.uploading, props.seen]}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         onEndReached={props.onEndReached}
@@ -471,6 +490,7 @@ const HistoryListRow = memo(function HistoryListRow({
   time,
   opens,
   last,
+  unseen,
   uploading,
   openItem,
 }: {
@@ -479,6 +499,8 @@ const HistoryListRow = memo(function HistoryListRow({
   time: string;
   opens: boolean;
   last: boolean;
+  /** Someone else's change not seen before Activity opened: a blue dot in the margin. */
+  unseen: boolean;
   uploading: boolean;
   openItem: OpenItem;
 }) {
@@ -486,7 +508,7 @@ const HistoryListRow = memo(function HistoryListRow({
   const said = `${row.actor} ${row.text}`;
   const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
   const edits = row.count > 1 ? `${row.count} edits` : null;
-  const hint = [time, edits, row.waiting ? 'Waiting to upload' : null].filter(Boolean).join('. ');
+  const hint = [unseen ? 'New' : null, time, edits, row.waiting ? 'Waiting to upload' : null].filter(Boolean).join('. ');
   const actor: Segment = { text: row.actor, style: row.self ? 'strong' : 'name' };
   const content = (
     <>
@@ -513,6 +535,8 @@ const HistoryListRow = memo(function HistoryListRow({
   const className = 'flex-row items-center gap-3 py-3';
   return (
     <View testID="history-row" className={`mx-4 ${last ? '' : 'border-b border-border-subtle'}`}>
+      {/* In the margin, beside the avatar: marking a row new moves nothing. */}
+      {unseen ? <View testID="history-row-new" className="absolute -left-3 top-1/2 -mt-1 h-2 w-2 rounded-full bg-unseen" /> : null}
       {item ? (
         <Pressable
           accessibilityRole="button"

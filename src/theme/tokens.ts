@@ -115,6 +115,8 @@ const dark = {
   neutral: 'green-300',
   unknown: 'yellow-300',
   self: 'sky-400',
+  /** New in Activity (someone else's change not seen yet): its rows' dots and the toolbar's. Not a value color. */
+  unseen: 'sky-400',
   'map-label-bg': { color: 'neutral-950', alpha: 0.85 },
   'map-label-text': 'stone-50',
   /** Halo around control-measure point symbols (build-time only); their lines use `friendly`. */

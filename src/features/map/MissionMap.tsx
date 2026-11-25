@@ -2,6 +2,7 @@ import type { Camera, CameraStop, MapView } from '@rnmapbox/maps';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dimensions, Keyboard, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { of } from 'rxjs';
 
 import { KeyboardBar } from '@/components/menu/KeyboardBar';
 import type { PanelFrame } from '@/components/menu/panel-geometry';
@@ -14,6 +15,8 @@ import { useAverageWatch } from '@/features/location/use-average-watch';
 import { useSelfLocation } from '@/features/location/use-self-location';
 import { draftSidc } from '@/features/map-items/draft-sidc';
 import { openItemMenu } from '@/features/map-items/menus/item-menus';
+import { observeActivityUnseen } from '@/features/history/seen';
+import { useActivitySeen } from '@/features/history/use-activity-seen';
 import { observeMissionSidcs } from '@/features/map-items/repository';
 import { MeasureBar } from '@/features/measure/MeasureBar';
 import type { MissionCamera } from '@/features/missions/repository';
@@ -40,6 +43,7 @@ import { useOp } from '@/stores/op';
 import { useManualEntry } from '@/stores/manual-entry';
 import { useQuickPlot } from '@/stores/quick-plot';
 import { useMenu, topMenu } from '@/stores/menu';
+import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { usePlacing, type PlacingCategory } from '@/stores/placing';
 import { usePresence } from '@/stores/presence';
 import { useSettings } from '@/stores/settings';
@@ -113,6 +117,9 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const activity = useObservable<SyncMark | null>(() => observeMissionBadge(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
   // Activity shows on a file that syncs, or one whose pre-check found something to fix.
   const showActivity = ctx.synced || activity === 'fixing';
+  // Someone else's change not seen in Activity yet: a blue dot, under fixing's and waiting's.
+  const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
+  const unseen = useObservable<boolean>(() => (ctx.synced ? observeActivityUnseen(ctx.db, missionId, selfPublicId) : of(false)), false, [ctx, missionId, selfPublicId]);
   // The map is where toasts show: a session the server ended is told here, once.
   useSessionEndedNotice();
   const threeDOn = useSettings((s) => s.terrain3d);
@@ -156,6 +163,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const topId = useMenu((s) => topMenu(s)?.id ?? null);
   // The menu the stack started from: Layers stays the open tool while an item drilled into from it shows.
   const rootId = useMenu((s) => s.stack[0]?.id ?? null);
+  // Everything in Activity is seen once it closes (and the mission's history before its first open here).
+  useActivitySeen(ctx, missionId, rootId === 'activity');
   const editingId = useDraft((s) => (s.mode === 'edit' ? s.itemId : null));
   const drawingLine = useDraft((s) => s.mode !== null && s.category === 'line');
   const draftActive = useDraft((s) => s.mode !== null);
@@ -634,7 +643,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
         onActivity={showActivity ? toggleActivity : undefined}
-        activity={activity}
+        // Fixing and waiting say more than new; new isn't news while Activity is open.
+        activity={activity === 'fixing' || activity === 'waiting' ? activity : unseen && rootId !== 'activity' ? 'new' : activity}
         labelsOn={labelsOn}
         onLabels={() => useSettings.getState().toggleMapLabels()}
         threeDOn={threeDOn}

@@ -24,6 +24,8 @@ export type HistoryEntry = {
   itemKind: string | null;
   sidc: string | null;
   at: number;
+  /** A server event's id, in the order the server recorded them (not `at`'s): what's new is told by it. Absent otherwise. */
+  seq?: number | null;
 };
 
 /**
@@ -51,7 +53,12 @@ export type HistoryRow = {
   category: ItemCategory | 'item' | 'overlay' | 'mission';
   /** A unit's affiliation (its icon's color); null for anything else. */
   affiliation: Affiliation | null;
+  /** The newest server event id among the row's entries by someone else: new in Activity when past what was seen. */
+  newestSeq: number | null;
 };
+
+/** Someone else's server event's id; null for this account's own entries and anything not from the server. */
+const othersSeq = (e: HistoryEntry): number | null => (!e.self && typeof e.seq === 'number' ? e.seq : null);
 
 /** Newest first (ties by key); a first copy's server "added" events and device duplicates of server entries are hidden. */
 export function mergeEntries(server: HistoryEntry[], queue: HistoryEntry[], device: HistoryEntry[]): HistoryEntry[] {
@@ -184,6 +191,8 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
       last.entry.at - e.at <= GROUP_WINDOW_MS
     ) {
       prev.count += 1;
+      const seq = othersSeq(e);
+      if (seq !== null && (prev.newestSeq === null || seq > prev.newestSeq)) prev.newestSeq = seq;
       last = { entry: e, verb: parts.verb };
       continue;
     }
@@ -201,6 +210,7 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
       subjectId: e.subjectId,
       category: categoryOf(e),
       affiliation: unitAffiliation(e),
+      newestSeq: othersSeq(e),
     });
     last = { entry: e, verb: parts.verb };
   }

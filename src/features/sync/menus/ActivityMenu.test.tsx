@@ -442,6 +442,32 @@ describe('Recent changes', () => {
     expect(screen.queryByText(/syncing stopped/)).toBeNull();
   });
 
+  it("marks someone else's changes past what was seen as new, never your own", async () => {
+    syncingAccount();
+    const ctx = await recentFile(true);
+    const at = Date.now() - MIN;
+    const event = (id: number, actor: string, name: string) =>
+      ctx.db.execute('INSERT INTO ps_data__synced_mission_events (id, data) VALUES (?, ?)', [
+        String(id),
+        JSON.stringify({ mission_id: M1, actor_public_id: actor, actor_callsign: 'GHOST', occurred_at: at - id, subject: 'map_item', subject_id: name, action: 'created', changed_fields: '[]', new_values: '{}', subject_name: name, item_kind: 'point', sidc: null }),
+      ]);
+    await event(5, 'OTHER0001', 'Alpha');
+    await event(6, 'OTHER0001', 'Bravo');
+    await event(7, 'PUB-a', 'Charlie');
+    await insertRows(ctx.db, 'mission_view_state', [{ id: 'v1', mission_id: M1, last_opened_at: 1, activity_seen_event: 5, updated_at: 1 }]);
+    await openActivity(ctx);
+
+    await screen.findByLabelText('You added Charlie');
+    // Which rows have the dot: each row (testID history-row) holds its label and, when new, the dot.
+    const dotted = () =>
+      screen
+        .getAllByTestId('history-row')
+        .filter((r) => within(r).queryByTestId('history-row-new'))
+        .map((r) => within(r).getByLabelText(/added/).props.accessibilityLabel);
+    await waitFor(() => expect(dotted()).toEqual(['GHOST added Bravo']));
+    expect(screen.getByLabelText('GHOST added Bravo').props.accessibilityHint).toMatch(/^New\. /);
+  });
+
   it("calls the open account's own synced changes You", async () => {
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
     const spy = jest.spyOn(historyRepository, 'observeHistory');

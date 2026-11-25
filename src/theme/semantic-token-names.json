@@ -50,5 +50,6 @@
   "self",
   "map-label-bg",
   "map-label-text",
-  "point-symbol-halo"
+  "point-symbol-halo",
+  "unseen"
 ]
