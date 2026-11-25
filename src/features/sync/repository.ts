@@ -42,8 +42,8 @@ const DELETED_KIND: Record<string, DeletedKind> = { [Tables.mapItems]: 'item', [
  *
  * A queued PATCH carries no mission_id, so it finds its mission by joining the visible tables on id. A queued DELETE
  * has no row left to join, so the synced tables track the previous mission_id (`trackPrevious`, in schema.ts) and it
- * reads `$.old.mission_id`. A deleted item or overlay shows in the Activity waiting list as a row named '' (its name is
- * gone), its `deleted` telling what it was, but does not count in `waitingByKind` (its kind is gone). A queued DELETE of
+ * reads `$.old.mission_id`. A deleted item or overlay waits as a row named '' (its name is gone), its `deleted` telling
+ * what it was, but does not count in `waitingByKind` (its kind is gone; Activity counts it as another change). A queued DELETE of
  * a mission needs no mark.
  */
 

@@ -17,7 +17,7 @@ import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
-import { waitingSummary } from './ActivityMenu';
+import { waitingLine } from './ActivityMenu';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
 
@@ -64,7 +64,7 @@ describe('ActivityMenu', () => {
     await openActivity(await file(true));
     expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
     expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull();
-    expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
+    expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
   });
 
   it('tells an unsynced file with nothing to fix that its mission stays on the phone', async () => {
@@ -73,7 +73,7 @@ describe('ActivityMenu', () => {
     expect(screen.getByLabelText('Not synced')).toBeTruthy();
   });
 
-  it('lists what needs fixing (what happened and the fix) and what waits, with a count by kind', async () => {
+  it('lists what needs fixing (what happened and the fix) and counts what waits, by kind', async () => {
     const ctx = await file(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha'), item('u2', 'Bravo'), item('u3', 'Charlie'), item('l1', 'PL Red', { kind: 'line', geometry: LINE })]);
     await insertRows(ctx.db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: 1, updated_at: 1 }]);
@@ -85,16 +85,12 @@ describe('ActivityMenu', () => {
     expect(fixing.getByText('The unit "Alpha" in "One" has a name that\'s too long.')).toBeTruthy();
     expect(fixing.getByText('Shorten its name to sync it.')).toBeTruthy();
 
-    const waiting = within(screen.getByTestId('menu-section-Waiting to upload'));
-    // Alpha is listed once, under Needs fixing.
-    expect(waiting.getByText('2 units, 1 line')).toBeTruthy();
-    for (const name of ['Bravo', 'Charlie', 'PL Red', 'Phase 1']) expect(waiting.getByText(name)).toBeTruthy();
-    expect(waiting.queryByText('Alpha')).toBeNull();
+    // Alpha counts once, under Needs fixing; Bravo, Charlie, PL Red and the overlay Phase 1 wait. No list of them: their
+    // changes are marked in Recent changes.
+    expect(screen.getByTestId('activity-waiting-summary').props.children).toBe('Waiting to upload: 2 units, 1 line and 1 other change.');
+    expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
     // Needs fixing beats waiting in the header's badge.
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Needs fixing');
-    // An overlay has no item menu to open.
-    expect(waiting.getByRole('button', { name: 'Bravo' })).toBeTruthy();
-    expect(waiting.queryByRole('button', { name: 'Phase 1' })).toBeNull();
     expect(screen.queryByLabelText('Everything is synced')).toBeNull();
   });
 
@@ -111,7 +107,7 @@ describe('ActivityMenu', () => {
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
   });
 
-  it('names deleted rows by what was deleted, and does not open them', async () => {
+  it('counts deletions waiting to upload as changes', async () => {
     const ctx = await file(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
     await insertRows(ctx.db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: 1, updated_at: 1 }]);
@@ -119,13 +115,8 @@ describe('ActivityMenu', () => {
     await emptyUploadQueue(ctx.db);
     for (const [table, id] of [['map_item_overlays', 'k1'], ['overlays', 'o1'], ['map_items', 'u1']]) await ctx.db.execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
     await openActivity(ctx);
-    const waiting = within(await screen.findByTestId('menu-section-Waiting to upload'));
-    expect(waiting.getByText('Deleted item')).toBeTruthy();
-    expect(waiting.getByText('Deleted overlay')).toBeTruthy();
-    expect(waiting.getByText('Removed from an overlay')).toBeTruthy();
-    expect(waiting.queryAllByRole('button')).toEqual([]);
-    // Nothing of a known kind waits, so no count.
-    expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
+    // Their kinds are gone with them: three changes.
+    expect((await screen.findByTestId('activity-waiting-summary')).props.children).toBe('Waiting to upload: 3 changes.');
   });
 
   it("tells screen readers a problem's fix as well as what happened", async () => {
@@ -202,7 +193,7 @@ describe('ActivityMenu', () => {
     await recordProblems(ctx.db, [tooLong('u1')]);
     await openActivity(ctx);
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
-    expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
+    expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
     expect(screen.queryByText('This mission stays on this device. Subscribe to sync it.')).toBeNull();
   });
 });
@@ -263,15 +254,15 @@ const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Tur
 describe('Recent changes', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('shows Recent changes below Waiting to upload', async () => {
+  it('counts what waits above Recent changes, where the change itself is marked', async () => {
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
-    await screen.findByTestId('menu-section-Waiting to upload');
+    expect(await screen.findByText('Waiting to upload: 1 unit.')).toBeTruthy();
     expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
+    expect(within(screen.getByTestId('history-row-waiting')).getByText('Waiting to upload')).toBeTruthy();
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
-    const sections = screen.getAllByTestId(/^menu-section-/).map((s) => s.props.testID);
-    expect(sections.slice(-2)).toEqual(['menu-section-Waiting to upload', 'menu-section-Recent changes']);
+    expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
   });
 
   it('rows read "You moved Alpha Platoon" with "2 min ago · 4 edits", under Today', async () => {
@@ -443,10 +434,13 @@ describe('Recent changes', () => {
   });
 });
 
-describe('waitingSummary', () => {
-  it('counts each kind with something waiting, in toolbar order, singular or plural', () => {
-    expect(waitingSummary({ unit: 2, point: 0, line: 1, polygon: 0 })).toBe('2 units, 1 line');
-    expect(waitingSummary({ unit: 0, point: 1, line: 0, polygon: 3 })).toBe('1 point, 3 polygons');
-    expect(waitingSummary({ unit: 0, point: 0, line: 0, polygon: 0 })).toBe('');
+describe('waitingLine', () => {
+  it('counts each kind waiting in toolbar order, then the other changes, singular or plural', () => {
+    const kinds = (over: Partial<Record<'unit' | 'point' | 'line' | 'polygon', number>>) => ({ unit: 0, point: 0, line: 0, polygon: 0, ...over });
+    expect(waitingLine(kinds({ unit: 2, line: 1 }), 3)).toBe('Waiting to upload: 2 units and 1 line.');
+    expect(waitingLine(kinds({ point: 1, polygon: 3 }), 6)).toBe('Waiting to upload: 1 point, 3 polygons and 2 other changes.');
+    expect(waitingLine(kinds({ unit: 1 }), 1)).toBe('Waiting to upload: 1 unit.');
+    expect(waitingLine(kinds({}), 1)).toBe('Waiting to upload: 1 change.');
+    expect(waitingLine(kinds({}), 0)).toBe('');
   });
 });

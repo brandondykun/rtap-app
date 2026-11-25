@@ -67,11 +67,23 @@ const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', over
 
 const KIND_ORDER: readonly ItemCategory[] = ['unit', 'point', 'line', 'polygon'];
 
-/** "2 units, 1 line": each kind with something waiting, in toolbar order. Empty when none of a known kind waits. */
-export function waitingSummary(byKind: Record<ItemCategory, number>): string {
-  return KIND_ORDER.filter((k) => byKind[k] > 0)
-    .map((k) => `${byKind[k]} ${ITEM_COPY[k].noun}${byKind[k] === 1 ? '' : 's'}`)
-    .join(', ');
+const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/** "a, b and c". */
+const listed = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+
+/**
+ * "Waiting to upload: 2 units, 1 line and 3 other changes.": each kind of item with something waiting, in toolbar order,
+ * then the rest (overlays, overlay links, the mission, deletions, whose kind the queue doesn't tell apart). `total` is
+ * every row waiting; empty when none is.
+ */
+export function waitingLine(byKind: Record<ItemCategory, number>, total: number): string {
+  if (total <= 0) return '';
+  const kinds = KIND_ORDER.filter((k) => byKind[k] > 0);
+  const parts = kinds.map((k) => plural(byKind[k], ITEM_COPY[k].noun));
+  const other = total - kinds.reduce((n, k) => n + byKind[k], 0);
+  if (other > 0) parts.push(plural(other, parts.length ? 'other change' : 'change'));
+  return `Waiting to upload: ${listed(parts)}.`;
 }
 
 const isItem = (category: ActivityRow['category']): category is ItemCategory => category !== 'overlay' && category !== 'mission';
@@ -84,7 +96,7 @@ function rowTitle(row: ActivityRow): string {
 
 /**
  * The open mission's sync activity: what the server refused (or a pre-check found it would), each with what happened
- * and how to fix it, then the changes still waiting to upload, then the mission's recent changes (who changed what,
+ * and how to fix it, then a count of the changes still waiting to upload, then the mission's recent changes (who changed what,
  * when), loading more as the list nears its end. Tapping an item opens it over Activity, whose Back returns here. A
  * refused or set-aside change can be dismissed (forgotten), except one that keeps the only copy of its rows (a restored
  * copy refused again). A file that doesn't sync lists only its problems (its pre-check's, fixed by editing) and its own
@@ -170,8 +182,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       localOnly={empty && !ctx.synced}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
-      waiting={activity.waiting}
-      summary={waitingSummary(activity.waitingByKind)}
+      waitingLine={waitingLine(activity.waitingByKind, activity.waiting.length)}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
       clock={clock}
@@ -214,8 +225,8 @@ export type ActivityViewProps = {
   fixing: FixingRow[];
   /** Forgets a problem; null when none can be (a file that doesn't sync). A row that `protects` never can. */
   onDismiss: ((row: FixingRow) => void) | null;
-  waiting: ActivityRow[];
-  summary: string;
+  /** How much waits to upload (see `waitingLine`); the changes themselves are marked in Recent changes. */
+  waitingLine: string;
   stoppedNote: string | null;
   history: Pick<Recent, 'loaded' | 'rows' | 'more' | 'missionOlderThanWindow' | 'present'>;
   clock: number;
@@ -228,7 +239,7 @@ export type ActivityViewProps = {
 /** Activity as drawn, from what ActivityMenu read (or the development preview's samples). */
 export function ActivityView(props: ActivityViewProps) {
   const { colors } = useTheme();
-  const { fixing, waiting, history: recent, clock, selfInitials, openItem = openOverActivity } = props;
+  const { fixing, history: recent, clock, selfInitials, openItem = openOverActivity } = props;
 
   const header = (
     <View className="pt-3">
@@ -255,23 +266,16 @@ export function ActivityView(props: ActivityViewProps) {
           </View>
         </MenuSection>
       ) : null}
-      {waiting.length > 0 ? (
-        <MenuSection label="Waiting to upload">
-          {props.summary ? (
-            <Text testID="activity-waiting-summary" className="text-sm text-text-muted">
-              {props.summary}
-            </Text>
-          ) : null}
-          <View>
-            {waiting.map((row) => (
-              <ActivityListRow key={row.itemId} row={row} openItem={openItem} />
-            ))}
-          </View>
+      {props.waitingLine ? (
+        <MenuSection>
+          <Text testID="activity-waiting-summary" className="text-sm text-text-muted">
+            {props.waitingLine}
+          </Text>
         </MenuSection>
       ) : null}
-      {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from sections above. */}
+      {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from Needs fixing. */}
       <View testID="menu-section-Recent changes" className="gap-2 px-4">
-        {fixing.length > 0 || waiting.length > 0 ? (
+        {fixing.length > 0 ? (
           <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
         ) : null}
         {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}

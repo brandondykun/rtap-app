@@ -34,10 +34,10 @@ describe('activitySample', () => {
   });
 
   it('needs fixing lists real problem copy, one of them one that keeps the only copy', () => {
-    const { fixing, waiting } = activitySample('fixing', NOW);
+    const { fixing, waitingLine } = activitySample('fixing', NOW);
     expect(fixing.map((r) => r.message.fix)).toContain('Shorten its name to sync it.');
     expect(fixing.filter((r) => r.protects)).toHaveLength(1);
-    expect(waiting.length).toBeGreaterThan(0);
+    expect(waitingLine).toBe('Waiting to upload: 2 units, 1 line and 1 other change.');
   });
 
   it('empty has no rows and no 30-day line; loading more shows the spinner', () => {

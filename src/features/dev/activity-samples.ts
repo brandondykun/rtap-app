@@ -1,6 +1,6 @@
 import { groupRows, type HistoryEntry } from '@/features/history/rows';
 import type { ActivityRow } from '@/features/sync/repository';
-import { activityStatus, stoppedNote, waitingSummary, type ActivityViewProps, type FixingRow } from '@/features/sync/menus/ActivityMenu';
+import { activityStatus, stoppedNote, waitingLine, type ActivityViewProps, type FixingRow } from '@/features/sync/menus/ActivityMenu';
 import { problemMessage } from '@/lib/sync/problem-messages';
 import type { SyncProblem } from '@/lib/sync/problems';
 
@@ -64,6 +64,8 @@ function sampleEntries(now: number, waiting: boolean): HistoryEntry[] {
       ? [
           e({ ...you, source: 'queue', subjectId: 'bravo', subjectName: 'FRD-14', at: now - 1 * MIN }),
           e({ ...you, source: 'queue', subjectId: 'charlie', subjectName: 'FRD-15', at: now - 2 * MIN, ...moved }),
+          e({ ...you, source: 'queue', subjectId: 'plred', subjectName: 'PL Red', itemKind: 'line', sidc: null, at: now - 3 * MIN, ...moved }),
+          e({ ...you, source: 'queue', subject: 'overlay', subjectId: 'phase1', subjectName: 'Phase 1', itemKind: null, sidc: null, at: now - 4 * MIN }),
         ]
       : []),
     // Four moves close together read as one row: "4 edits".
@@ -109,14 +111,9 @@ const row = (over: Partial<ActivityRow> & Pick<ActivityRow, 'itemId' | 'category
   ...over,
 });
 
-const WAITING: ActivityRow[] = [
-  row({ itemId: 'bravo', category: 'unit', name: 'FRD-14' }),
-  row({ itemId: 'charlie', category: 'unit', name: 'FRD-15' }),
-  row({ itemId: 'plred', category: 'line', name: 'PL Red' }),
-  row({ itemId: 'phase1', category: 'overlay', name: 'Phase 1' }),
-  row({ itemId: 'gone-item', category: 'unit', name: '', deleted: 'item' }),
-  row({ itemId: 'gone-link', category: 'overlay', name: '', deleted: 'link' }),
-];
+/** While waiting: FRD-14, FRD-15 and PL Red (2 units, 1 line), and the overlay Phase 1 (another change). */
+const WAITING_KINDS = { unit: 2, point: 0, line: 1, polygon: 0 };
+const WAITING_TOTAL = 4;
 
 function problem(code: string, table: string, field: string | null = null): SyncProblem {
   return { rowId: code, table, missionId: 'preview', code, field, detail: null, createdAt: 0 };
@@ -142,17 +139,16 @@ export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | '
 export function activitySample(state: PreviewState, now: number): ActivitySample {
   const synced = state !== 'local';
   const fix = state === 'fixing' ? fixing() : [];
-  const waiting = state === 'waiting' || state === 'fixing' ? WAITING : [];
-  const all = sampleEntries(now, waiting.length > 0);
+  const waiting = state === 'waiting' || state === 'fixing' ? WAITING_TOTAL : 0;
+  const all = sampleEntries(now, waiting > 0);
   // A file that never synced has only this phone's own changes.
   const entries = state === 'empty' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
   return {
-    status: activityStatus({ loaded: true, fixing: fix.length, waiting: waiting.length, synced, notSyncing: state === 'stopped' }),
+    status: activityStatus({ loaded: true, fixing: fix.length, waiting, synced, notSyncing: state === 'stopped' }),
     localOnly: state === 'local',
     fixing: fix,
     canDismiss: synced,
-    waiting,
-    summary: waiting.length > 0 ? waitingSummary({ unit: 2, point: 0, line: 1, polygon: 0 }) : '',
+    waitingLine: waitingLine(WAITING_KINDS, waiting),
     stoppedNote: state === 'stopped' ? stoppedNote(now - 2 * DAY) : null,
     history: {
       loaded: true,
