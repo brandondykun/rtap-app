@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { from, map, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
-import { MenuHeader } from '@/components/menu/MenuHeader';
+import { MenuHeader, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
 import { usePanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -165,15 +165,30 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     };
   }, [ctx, notSyncing]);
 
+  // The sync state, top right: what needs fixing beats what waits; a file that syncs is green once both are clear.
+  const status: MenuHeaderStatus | undefined = !activity.loaded
+    ? undefined
+    : activity.fixing.length > 0
+      ? { icon: 'alert-circle-outline', label: 'Needs fixing', tone: 'danger' }
+      : activity.waiting.length > 0
+        ? { icon: 'cloud-upload-outline', label: 'Waiting to upload', tone: 'accent' }
+        : !ctx.synced
+          ? { icon: 'cloud-off-outline', label: 'Not synced', tone: 'muted' }
+          : notSyncing
+            ? { icon: 'cloud-off-outline', label: 'Syncing stopped', tone: 'muted' }
+            : { icon: 'cloud-check-outline', label: 'Everything is synced', tone: 'success' };
+
   const header = (
     <View className="pt-3">
       <MenuHeader
         title="Activity"
         leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
+        status={status}
       />
-      {empty ? (
+      {/* Synced is the badge alone; a file that doesn't sync also says why, and how to change that. */}
+      {empty && !ctx.synced ? (
         <MenuSection>
-          <Text className="text-sm text-text-muted">{ctx.synced ? 'Everything is synced.' : 'This mission stays on this device. Subscribe to sync it.'}</Text>
+          <Text className="text-sm text-text-muted">This mission stays on this device. Subscribe to sync it.</Text>
         </MenuSection>
       ) : null}
       {activity.fixing.length > 0 ? (

@@ -20,12 +20,24 @@ export type MenuHeaderAction = {
 /** One height for every header button (icon-only or with text, bordered or filled), so they line up exactly. */
 const BUTTON_HEIGHT = 'h-8';
 
+/** A state shown where a trailing button would go: an outlined icon, not a button (read out as `label`). */
+export type MenuHeaderStatus = { icon: IconName; label: string; tone: 'success' | 'accent' | 'danger' | 'muted' };
+
+const STATUS_TONES = {
+  success: { box: 'border-success bg-success-subtle', icon: 'success' },
+  accent: { box: 'border-accent bg-accent-subtle', icon: 'accent' },
+  danger: { box: 'border-danger bg-danger-subtle', icon: 'danger' },
+  muted: { box: 'border-border bg-surface-raised', icon: 'text-muted' },
+} as const;
+
 export type MenuHeaderProps = {
   title: string;
   leading?: MenuHeaderAction;
   trailing?: MenuHeaderAction;
   /** Amber text in the trailing place, not a button (the app's name on the main menu). */
   badge?: string;
+  /** A state in the trailing place, when there is no trailing action (Activity's sync state). */
+  status?: MenuHeaderStatus;
 };
 
 /**
@@ -45,7 +57,7 @@ export function MenuHeader(props: MenuHeaderProps) {
 }
 
 /** The header row itself (in a portrait Panel it is also the sheet's drag area). */
-export function MenuHeaderRow({ title, leading, trailing, badge }: MenuHeaderProps) {
+export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuHeaderProps) {
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center px-4 py-2">
@@ -98,6 +110,14 @@ export function MenuHeaderRow({ title, leading, trailing, badge }: MenuHeaderPro
             {trailing.icon ? <Icon name={trailing.icon} size={18} color={colors['on-accent']} /> : null}
             <Text className="font-bold text-on-accent">{trailing.label}</Text>
           </Pressable>
+        ) : status ? (
+          <View
+            testID="menu-header-status"
+            accessible
+            accessibilityLabel={status.label}
+            className={`${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${STATUS_TONES[status.tone].box}`}>
+            <Icon name={status.icon} size={20} color={colors[STATUS_TONES[status.tone].icon]} />
+          </View>
         ) : badge ? (
           <Text className="text-base font-bold uppercase tracking-widest text-accent">{badge}</Text>
         ) : null}

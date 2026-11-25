@@ -60,8 +60,9 @@ async function openActivity(ctx: ReturnType<typeof makeTestContext>) {
 
 describe('ActivityMenu', () => {
   it('says everything is synced when nothing waits or needs fixing', async () => {
+    syncingAccount();
     await openActivity(await file(true));
-    expect(await screen.findByText('Everything is synced.')).toBeTruthy();
+    expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
     expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull();
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
   });
@@ -69,6 +70,7 @@ describe('ActivityMenu', () => {
   it('tells an unsynced file with nothing to fix that its mission stays on the phone', async () => {
     await openActivity(await file(false));
     expect(await screen.findByText('This mission stays on this device. Subscribe to sync it.')).toBeTruthy();
+    expect(screen.getByLabelText('Not synced')).toBeTruthy();
   });
 
   it('lists what needs fixing (what happened and the fix) and what waits, with a count by kind', async () => {
@@ -88,10 +90,12 @@ describe('ActivityMenu', () => {
     expect(waiting.getByText('2 units, 1 line')).toBeTruthy();
     for (const name of ['Bravo', 'Charlie', 'PL Red', 'Phase 1']) expect(waiting.getByText(name)).toBeTruthy();
     expect(waiting.queryByText('Alpha')).toBeNull();
+    // Needs fixing beats waiting in the header's badge.
+    expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Needs fixing');
     // An overlay has no item menu to open.
     expect(waiting.getByRole('button', { name: 'Bravo' })).toBeTruthy();
     expect(waiting.queryByRole('button', { name: 'Phase 1' })).toBeNull();
-    expect(screen.queryByText('Everything is synced.')).toBeNull();
+    expect(screen.queryByLabelText('Everything is synced')).toBeNull();
   });
 
   it("opens a row's item over Activity, with Back returning to it", async () => {
@@ -135,6 +139,7 @@ describe('ActivityMenu', () => {
   });
 
   it('dismisses a refused change: its problem is forgotten', async () => {
+    syncingAccount();
     const ctx = await file(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
     await emptyUploadQueue(ctx.db);
@@ -146,7 +151,7 @@ describe('ActivityMenu', () => {
 
     await waitFor(() => expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull());
     expect(await ctx.db.getAll('SELECT id FROM sync_problems')).toEqual([]);
-    expect(await screen.findByText('Everything is synced.')).toBeTruthy();
+    expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
   });
 
   it('a problem whose item no longer exists has nothing to open, but can be dismissed', async () => {
@@ -247,6 +252,12 @@ const subscribed = (id: string): User => ({
   subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
 });
 
+/** The open account is signed in and subscribed, so its file syncs. */
+function syncingAccount() {
+  useAccount.setState({ user: subscribed('a') });
+  usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
+}
+
 const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up.";
 
 describe('Recent changes', () => {
@@ -258,6 +269,7 @@ describe('Recent changes', () => {
     await openActivity(ctx);
     await screen.findByTestId('menu-section-Waiting to upload');
     expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
+    expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
     const sections = screen.getAllByTestId(/^menu-section-/).map((s) => s.props.testID);
     expect(sections.slice(-2)).toEqual(['menu-section-Waiting to upload', 'menu-section-Recent changes']);
   });
@@ -364,9 +376,10 @@ describe('Recent changes', () => {
   });
 
   it('says No changes yet. when the mission has no history', async () => {
+    syncingAccount();
     await openActivity(await recentFile(true));
     expect(await screen.findByText('No changes yet.')).toBeTruthy();
-    expect(screen.getByText('Everything is synced.')).toBeTruthy();
+    expect(screen.getByLabelText('Everything is synced')).toBeTruthy();
     expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
   });
 
@@ -397,6 +410,7 @@ describe('Recent changes', () => {
   it('without a last sync time, says only that syncing stopped', async () => {
     await openActivity(await recentFile(true));
     expect(await screen.findByText(NOT_SYNCING_FALLBACK)).toBeTruthy();
+    expect(screen.getByLabelText('Syncing stopped')).toBeTruthy();
   });
 
   it('says nothing of syncing while the account syncs, or on a file that never synced', async () => {

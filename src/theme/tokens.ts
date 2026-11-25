@@ -19,6 +19,7 @@ export const palette = {
   'orange-950': '#431407',
   'green-300': '#86efac',
   'green-400': '#4ade80',
+  'green-950': '#052e16',
   'red-50': '#fef2f2',
   'red-200': '#fecaca',
   'red-300': '#fca5a5',
@@ -70,6 +71,8 @@ const dark = {
   'accent-header-line': 'amber-800',
   'on-accent': 'neutral-950',
   success: 'green-400',
+  /** Fill behind a success state (Activity's Synced badge), as accent-subtle is to accent. */
+  'success-subtle': 'green-950',
   danger: 'red-500',
   /** Fill behind a destructive action (Delete), as accent-subtle is to accent. */
   'danger-subtle': 'red-950',
