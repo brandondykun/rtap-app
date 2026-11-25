@@ -15,6 +15,9 @@ describe('quietOffline', () => {
     ['iOS, offline', 'The Internet connection appears to be offline.'],
     ['React Native, offline', 'Network request failed'],
     ['a timeout', 'The request timed out.'],
+    ['Android, the server out of reach', 'fetch failed: java.net.ConnectException: Failed to connect to /10.0.0.190:8090'],
+    ['Android, no DNS', 'Unable to resolve host "sync.example.com": No address associated with hostname'],
+    ['iOS, the server out of reach', 'Could not connect to the server.'],
     ['an expired pass, renewed on the next try', 'HTTP unauthorized: {"error":{"code":"PSYNC_S2103","status":401,"description":"JWT has expired"}}'],
   ])('logs a sync error from %s as info: in the terminal, not a pop-up', (_, message) => {
     expect(logged({ level: LogLevels.error, message: 'Sync error', error: new Error(message) })).toEqual([

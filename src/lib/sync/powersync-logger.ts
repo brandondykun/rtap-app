@@ -1,8 +1,9 @@
 import { createConsoleLogger, LogLevels, type PowerSyncLogger } from '@powersync/common';
 
 /**
- * What a sync connection meets in normal use and recovers from by itself: the network gone or cut (each platform words
- * it its own way), a timeout, or a pass that expired while the app was away (PowerSync fetches a new one and tries again).
+ * What a sync connection meets in normal use and recovers from by itself: the network gone or cut, or the server out of
+ * reach (each platform words it its own way), a timeout, or a pass that expired while the app was away (PowerSync fetches
+ * a new one and tries again).
  */
 const EXPECTED = [
   /software caused connection abort/i,
@@ -10,6 +11,10 @@ const EXPECTED = [
   /internet connection appears to be offline/i,
   /network request failed/i,
   /timed out/i,
+  // The server out of reach: no route to it (on mobile data, a dev server on the home network), or no DNS.
+  /failed to connect/i,
+  /could not connect to the server/i,
+  /unable to resolve host/i,
   /PSYNC_S2103/, // JWT has expired
 ];
 
