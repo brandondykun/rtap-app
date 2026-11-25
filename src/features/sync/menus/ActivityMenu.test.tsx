@@ -283,6 +283,20 @@ describe('Recent changes', () => {
     expect(within(screen.getByTestId('history-overlay-tag')).getByText('Friendlyy overlay')).toBeTruthy();
   });
 
+  it("a day's last row has no rule under it", async () => {
+    const ctx = await recentFile(false, 3 * DAY);
+    const now = Date.now();
+    await deviceLog(ctx.db, [
+      { subjectId: 'a', name: 'Alpha', at: now - MIN },
+      { subjectId: 'b', name: 'Bravo', at: now - 2 * MIN },
+      { subjectId: 'c', name: 'Charlie', at: now - 2 * DAY },
+    ]);
+    await openActivity(ctx);
+    await screen.findByLabelText('You moved Charlie');
+    const ruled = screen.getAllByTestId('history-row').map((r) => r.props.className.includes('border-b'));
+    expect(ruled).toEqual([true, false, false]);
+  });
+
   it('a long row wraps onto more lines instead of being cut off', async () => {
     const ctx = await recentFile(false);
     const long = 'Alpha Platoon Forward Observation Team North';

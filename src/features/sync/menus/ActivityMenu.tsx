@@ -234,7 +234,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   ) : null;
 
   const items = withDays(recent.rows, clock);
-  const renderItem = ({ item }: { item: HistoryListItem }) =>
+  const renderItem = ({ item, index }: { item: HistoryListItem; index: number }) =>
     item.type === 'day' ? (
       <DayHeading label={item.label} />
     ) : (
@@ -243,6 +243,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         initials={item.row.self ? selfInitials : initials(item.row.callsign)}
         time={rowTime(item.row.at, clock)}
         opens={item.row.subject === 'map_item' && recent.present.has(item.row.subjectId)}
+        // A day's last row has no rule under it: the next day's heading (or the list's end) follows.
+        last={items[index + 1]?.type !== 'row'}
       />
     );
 
@@ -339,7 +341,7 @@ function ActorAvatar({ row, initials: text }: { row: HistoryRow; initials: strin
   const { colors } = useTheme();
   const badge = row.affiliation ? colors[AFFILIATION_COLORS[row.affiliation]] : colors['text-muted'];
   return (
-    <View className={`h-9 w-9 items-center justify-center rounded-lg bg-surface-raised ${row.self ? 'border border-border' : ''}`}>
+    <View className={`h-9 w-9 items-center justify-center rounded-lg ${row.self ? 'border border-border bg-surface-input' : 'bg-surface-raised'}`}>
       {text ? <Text className="font-mono-bold text-sm text-text">{text}</Text> : <Icon name="account-outline" size={18} color={colors['text-muted']} />}
       {/* The panel-colored ring cuts the badge out of the avatar's corner. */}
       <View testID="history-row-badge" className="absolute -bottom-1 -right-1 h-[18px] w-[18px] items-center justify-center rounded-full bg-surface">
@@ -359,9 +361,9 @@ function SentencePart({ part }: { part: Segment }) {
     );
   }
   const className = {
-    plain: 'text-base text-text',
-    name: 'font-mono-bold text-base text-text',
-    strong: 'text-base font-semibold text-text',
+    plain: 'text-base text-text-body',
+    name: 'font-mono-heavy text-base text-text',
+    strong: 'text-base font-bold text-text',
     old: 'text-base text-text-muted line-through',
   }[part.style];
   return (
@@ -384,7 +386,7 @@ function SentencePart({ part }: { part: Segment }) {
  * while it is still only on this phone. An item still on the phone opens over Activity; a deleted one, an overlay, an
  * overlay link or the mission has nothing to open.
  */
-const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, time, opens }: { row: HistoryRow; initials: string; time: string; opens: boolean }) {
+const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, time, opens, last }: { row: HistoryRow; initials: string; time: string; opens: boolean; last: boolean }) {
   const { colors } = useTheme();
   const said = `${row.actor} ${row.text}`;
   const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
@@ -415,7 +417,7 @@ const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, tim
   );
   const className = 'flex-row items-center gap-3 py-3';
   return (
-    <View className="mx-4 border-b border-border">
+    <View testID="history-row" className={`mx-4 ${last ? '' : 'border-b border-border'}`}>
       {item ? (
         <Pressable
           accessibilityRole="button"

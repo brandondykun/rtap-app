@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, useFonts } from '@expo-google-fonts/jetbrains-mono';
+import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, JetBrainsMono_800ExtraBold, useFonts } from '@expo-google-fonts/jetbrains-mono';
 import { DarkTheme, ThemeProvider as NavigationThemeProvider, Stack, type Theme as NavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -80,7 +80,7 @@ function ThemedStack() {
 export default wrapRoot(RootLayout);
 
 function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ JetBrainsMono_500Medium, JetBrainsMono_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ JetBrainsMono_500Medium, JetBrainsMono_700Bold, JetBrainsMono_800ExtraBold });
   // A font failure falls back to the system font rather than blocking the app.
   const ready = fontsLoaded || fontError !== null;
   const { width, height } = useWindowDimensions();

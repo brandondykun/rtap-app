@@ -11,6 +11,7 @@ module.exports = {
       fontFamily: {
         mono: ['JetBrainsMono_500Medium'],
         'mono-bold': ['JetBrainsMono_700Bold'],
+        'mono-heavy': ['JetBrainsMono_800ExtraBold'],
       },
     },
   },
