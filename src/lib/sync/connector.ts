@@ -7,6 +7,9 @@ import { type AppDb, type AppDbTx, fromPowerSync } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 import { deviceTable } from '@/lib/db/sync-config';
 
+import { reportSuspect } from '@/lib/monitoring/sentry';
+
+import { appVersionKey } from './app-version';
 import { restoreOriginalsIn } from './first-copy';
 import { recordProblemsIn, RESTORE_REFUSED, type SyncProblem } from './problems';
 
@@ -143,27 +146,45 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
 
         // A refused row that was itself restored from the originals isn't restored again: its problem says the
         // mission is kept on this phone, and keeps the originals. A restored mission refused with its rows is one problem.
-        const restoredRefused = new Map<number, string>();
+        const restoredRefused = new Map<number, { missionId: string; acknowledgedAt: number | null }>();
         for (const i of notApplied) {
           const entry = crud[i];
           if (entry.op !== UpdateType.PUT) continue;
-          const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${Tables.syncRestoredRows} WHERE id = ?`, [entry.id]);
-          if (row) restoredRefused.set(i, row.mission_id);
+          const row = await tx.getOptional<{ mission_id: string; acknowledged_at: number | null }>(
+            `SELECT mission_id, acknowledged_at FROM ${Tables.syncRestoredRows} WHERE id = ?`,
+            [entry.id],
+          );
+          if (row) restoredRefused.set(i, { missionId: row.mission_id, acknowledgedAt: row.acknowledged_at });
         }
         const refusedMissions = new Set([...restoredRefused.keys()].filter((i) => tableOf(crud[i]) === Tables.missions).map((i) => crud[i].id));
-        const toMark = marked.filter(({ index }) => !restoredRefused.has(index));
-        for (const [index, fromMission] of restoredRefused) {
+        const toMark: { index: number; code: string; detail: string | null; missionId?: string; acknowledgedAt?: number | null }[] = marked.filter(
+          ({ index }) => !restoredRefused.has(index),
+        );
+        for (const [index, { missionId: fromMission, acknowledgedAt }] of restoredRefused) {
           const entry = crud[index];
           if (tableOf(entry) !== Tables.missions && refusedMissions.has(missionOf(entry) ?? '')) continue;
           const reason = marked.find((m) => m.index === index) ?? marked[0];
-          toMark.push({ index, code: RESTORE_REFUSED, detail: reason?.detail ?? null, missionId: fromMission });
+          toMark.push({ index, code: RESTORE_REFUSED, detail: reason?.detail ?? null, missionId: fromMission, acknowledgedAt });
+          // Most likely a bug (the pre-check passed it, and so did the server's first look): tell us, with nothing of
+          // what the row says.
+          reportSuspect('[sync] a restored copy was refused again', { table: tableOf(entry), reason: reason?.code ?? 'unknown' });
         }
 
         const createdAt = Date.now();
         const recorded: SyncProblem[] = [];
-        for (const { index, code, detail, missionId } of toMark) {
+        const appVersion = appVersionKey();
+        for (const { index, code, detail, missionId, acknowledgedAt } of toMark) {
           const entry = crud[index];
-          recorded.push({ rowId: entry.id, table: tableOf(entry), missionId: missionId ?? (await missionIdIn(tx, entry)), code, field: null, detail, createdAt });
+          recorded.push({
+            rowId: entry.id,
+            table: tableOf(entry),
+            missionId: missionId ?? (await missionIdIn(tx, entry)),
+            code,
+            field: null,
+            detail,
+            createdAt,
+            ...(code === RESTORE_REFUSED ? { appVersion, acknowledgedAt: acknowledgedAt ?? null } : {}),
+          });
         }
         await recordProblemsIn(tx, recorded);
 

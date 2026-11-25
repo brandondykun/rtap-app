@@ -50,8 +50,9 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
     case 'invalid_time':
       return { what: `${lead} has a damaged date.`, fix: remake(p) };
     case 'restore_refused':
-      // A row restored from a file's originals and refused again: its originals stay on the phone, hidden.
-      return { what: `${lead} couldn't sync, even restored. It's kept on this device, out of sight.`, fix: 'Keep this account on this device and contact support to get it back.' };
+      // A row restored from a file's originals and refused again: its originals stay on the phone, hidden, and it's tried
+      // again after the next app update (retryRefusedRestores). Most likely a bug, already reported to us.
+      return { what: `${lead} couldn't sync. It's saved on this device.`, fix: "It will try again after the next app update. There's nothing you need to do." };
     case 'operation_too_large':
       // The server refused the change: it's dropped from the upload queue and its row is marked here until the person
       // makes it smaller (a later change that fits uploads and clears the mark).

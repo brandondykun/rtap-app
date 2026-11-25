@@ -110,10 +110,10 @@ describe('problemMessage', () => {
     expect(problemMessage(p({ table, code: 'invalid_time', field }), n)).toEqual({ what, fix });
   });
 
-  it('restore_refused says the mission is kept on this phone and what to do', () => {
+  it('restore_refused says it is saved on this phone and tries again by itself', () => {
     expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
-      what: `${lead} couldn't sync, even restored. It's kept on this device, out of sight.`,
-      fix: 'Keep this account on this device and contact support to get it back.',
+      what: `${lead} couldn't sync. It's saved on this device.`,
+      fix: "It will try again after the next app update. There's nothing you need to do.",
     });
   });
 });

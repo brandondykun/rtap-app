@@ -5,7 +5,7 @@ import { makeTestContext } from '@/lib/db/test-database';
 
 import { insertRows } from '@/lib/db/insert-rows';
 
-import { clearProblem, dismissProblem, pruneProblems, recordProblems, replaceProblems, RESTORE_REFUSED, type SyncProblem } from './problems';
+import { acknowledgeProblem, clearProblem, dismissProblem, pruneProblems, recordProblems, replaceProblems, RESTORE_REFUSED, type SyncProblem } from './problems';
 
 const problem = (changes: Partial<SyncProblem> = {}): SyncProblem => ({
   rowId: 'i1',
@@ -25,8 +25,8 @@ describe('sync problems', () => {
     const { db } = makeTestContext({ synced: true });
     await recordProblems(db, [problem(), problem({ rowId: 'm1', table: 'missions', field: null, code: 'row_deleted', detail: 'gone' })]);
     expect(await stored(db)).toEqual([
-      { id: 'i1', table_name: 'map_items', mission_id: 'm1', code: 'too_long', field: 'name', detail: null, created_at: 5 },
-      { id: 'm1', table_name: 'missions', mission_id: 'm1', code: 'row_deleted', field: null, detail: 'gone', created_at: 5 },
+      { id: 'i1', table_name: 'map_items', mission_id: 'm1', code: 'too_long', field: 'name', detail: null, created_at: 5, app_version: null, acknowledged_at: null },
+      { id: 'm1', table_name: 'missions', mission_id: 'm1', code: 'row_deleted', field: null, detail: 'gone', created_at: 5, app_version: null, acknowledged_at: null },
     ]);
     await clearProblem(db, 'i1');
     expect((await stored(db)).map((r) => r.id)).toEqual(['m1']);
@@ -89,5 +89,19 @@ describe('sync problems', () => {
     expect(await dismissProblem(db, 'nothing')).toBe(false);
 
     expect((await stored(db)).map((r) => r.id)).toEqual(['r1']);
+  });
+
+  it('acknowledges only a restore_refused problem, once, and keeps it', async () => {
+    const { db } = makeTestContext({ synced: true });
+    await recordProblems(db, [problem(), problem({ rowId: 'r1', code: RESTORE_REFUSED, field: null })]);
+
+    expect(await acknowledgeProblem(db, 'i1', 7)).toBe(false);
+    expect(await acknowledgeProblem(db, 'r1', 7)).toBe(true);
+    expect(await acknowledgeProblem(db, 'r1', 8)).toBe(false);
+
+    expect((await stored(db)).map((r) => [r.id, r.acknowledged_at])).toEqual([
+      ['i1', null],
+      ['r1', 7],
+    ]);
   });
 });

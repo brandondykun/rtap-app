@@ -118,6 +118,10 @@ const syncProblems: TableDef = {
     field: column.text,
     detail: column.text,
     created_at: column.integer,
+    /** The app version and update that recorded it (`appVersionKey`): a `restore_refused` one is tried again after an update. */
+    app_version: column.text,
+    /** When the person said they'd seen it (Activity's Got it): no longer listed, still kept. */
+    acknowledged_at: column.integer,
   },
 };
 
@@ -139,6 +143,8 @@ const syncRestoredRows: TableDef = {
     restored_from: column.text,
     mission_id: column.text,
     restored_at: column.integer,
+    /** Restored again after a refused copy the person had acknowledged: if this one is refused too, it stays acknowledged. */
+    acknowledged_at: column.integer,
   },
   indexes: { mission: ['mission_id'] },
 };

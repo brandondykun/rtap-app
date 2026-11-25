@@ -113,7 +113,9 @@ const PROBLEMS_SQL = (synced: boolean) => `
   SELECT p.id, p.table_name, p.mission_id, p.code, p.field, p.detail, p.created_at,
     mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name,
     COALESCE(ms.id, mi.id, ov.id, lk.id) IS NOT NULL AS present, ${synced ? PROTECTS_SQL : '0'} AS protects
-  FROM sync_problems p ${JOINS('p.table_name', 'p.id')}`;
+  FROM sync_problems p ${JOINS('p.table_name', 'p.id')}
+  -- Acknowledged (Got it): kept, no longer shown.
+  WHERE p.acknowledged_at IS NULL`;
 
 export const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
 

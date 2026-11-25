@@ -5,8 +5,8 @@ import type { AppDb } from '@/lib/db/app-db';
 import { createSqlTestDb, reopenSqlTestDb } from '@/lib/db/sql-test-db';
 import { SYNCED_TABLES } from '@/lib/db/sync-config';
 
-import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first-copy';
-import { dismissProblem } from './problems';
+import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRefusedRestores } from './first-copy';
+import { acknowledgeProblem, dismissProblem, recordProblems, RESTORE_REFUSED } from './problems';
 import { emptyUploadQueue, fixtureRows, seedFixtures, switchToSynced } from './test-fixtures';
 
 /** Rows without a synced table's write-only `_deleted` and `_metadata` columns (always null when read). */
@@ -338,5 +338,52 @@ describe('restoreOriginals', () => {
     const before = await count(db, 'map_items');
     await restoreOriginals(db, ['no-such-row']);
     expect(await count(db, 'map_items')).toBe(before);
+  });
+});
+
+describe('retryRefusedRestores', () => {
+  /** An item copied, refused, restored, and its restored copy refused too, by app version `v1`. */
+  async function refusedTwice(acknowledged = false) {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await emptyUploadQueue(db);
+    const copy = (await restoreOriginals(db, [item.id])).get(item.id)!;
+    await db.execute('DELETE FROM map_items WHERE id = ?', [copy]);
+    await emptyUploadQueue(db);
+    await recordProblems(db, [{ rowId: copy, table: 'map_items', missionId: item.mission_id, code: RESTORE_REFUSED, field: null, detail: null, createdAt: 1, appVersion: 'v1' }]);
+    if (acknowledged) await acknowledgeProblem(db, copy, 5);
+    return { db, item, copy };
+  }
+
+  it('does nothing while the app is the one that recorded it', async () => {
+    const { db, copy } = await refusedTwice();
+    await retryRefusedRestores(db, 'v1');
+    expect((await db.getAll<{ id: string }>('SELECT id FROM sync_problems')).map((r) => r.id)).toEqual([copy]);
+    expect(await queued(db)).toBe(0);
+  });
+
+  it('after an update, forgets the problem and restores the row again, to upload, its originals kept meanwhile', async () => {
+    const { db, item, copy } = await refusedTwice();
+    await retryRefusedRestores(db, 'v2');
+    expect(await count(db, 'sync_problems')).toBe(0);
+    const again = await db.getAll<{ id: string; restored_from: string; acknowledged_at: number | null }>(
+      'SELECT id, restored_from, acknowledged_at FROM sync_restored_rows WHERE id != ?',
+      [copy],
+    );
+    expect(again.filter((r) => r.restored_from === item.id)).toHaveLength(1);
+    expect(again[again.length - 1].acknowledged_at).toBeNull();
+    expect(await queued(db)).toBe(1);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
+  });
+
+  it('a retried row the person acknowledged stays acknowledged if it is refused again', async () => {
+    const { db, item } = await refusedTwice(true);
+    await retryRefusedRestores(db, 'v2');
+    const row = await db.getOptional<{ acknowledged_at: number | null }>('SELECT acknowledged_at FROM sync_restored_rows WHERE restored_from = ? ORDER BY restored_at DESC LIMIT 1', [item.id]);
+    expect(row?.acknowledged_at).toBe(5);
   });
 });

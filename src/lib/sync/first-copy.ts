@@ -4,6 +4,8 @@ import { newId } from '@/lib/db/new-id';
 import { sharedColumns, Tables } from '@/lib/db/schema';
 import { SYNCED_TABLES, type SyncedTable } from '@/lib/db/sync-config';
 
+import { RESTORE_REFUSED } from './problems';
+
 /**
  * A file's first copy into the synced tables. When a file starts syncing, its rows stay in the local-only tables
  * (`inactive_local_<name>`) and the app sees the synced ones, empty. Each mission is copied across whole, in one
@@ -112,14 +114,15 @@ const readOriginal = (tx: AppDbTx, table: SyncedTable, where: string, value: str
  * Writes these original rows back into the synced tables under new ids, for rows the server refused: a mission comes
  * back whole (its overlays, items and links), named `<name> (restored)`; any other row comes back on its own, with the
  * same fields. A link restored with its item or overlay names the restored one. Each restored row is recorded with the
- * mission it came from, whose originals are then kept until it's uploaded. Ids with no original are skipped.
+ * mission it came from, whose originals are then kept until it's uploaded. Ids with no original are skipped. Returns
+ * each restored row's new id, by its original's.
  */
-export async function restoreOriginals(db: AppDb, rowIds: string[]): Promise<void> {
-  await db.writeTransaction((tx) => restoreOriginalsIn(tx, rowIds));
+export async function restoreOriginals(db: AppDb, rowIds: string[]): Promise<Map<SqlValue, string>> {
+  return db.writeTransaction((tx) => restoreOriginalsIn(tx, rowIds));
 }
 
 /** `restoreOriginals` inside a write transaction the caller holds. */
-export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise<void> {
+export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise<Map<SqlValue, string>> {
   // Every row restored in this call, old id to new: links name the restored items and overlays.
   const newIds = new Map<SqlValue, string>();
   const renamed = (id: SqlValue) => newIds.get(id) ?? id;
@@ -157,4 +160,29 @@ export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise
       }
     }
   }
+  return newIds;
+}
+
+/**
+ * Tries each row refused even restored (`restore_refused`) once more, when the app has changed since it was refused
+ * (`version`, from `appVersionKey`): an update may have fixed why. In one write, its problem is forgotten and it's
+ * restored again from its originals, so it uploads as a new copy; refused again, it gets a new problem (acknowledged if
+ * this one was). One whose originals are gone has nothing to restore, and its problem is just forgotten.
+ */
+export async function retryRefusedRestores(db: AppDb, version: string): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    const refused = await tx.getAll<{ id: string; restored_from: string | null; acknowledged_at: number | null }>(
+      `SELECT p.id, r.restored_from, p.acknowledged_at FROM ${Tables.syncProblems} p LEFT JOIN ${Tables.syncRestoredRows} r ON r.id = p.id
+       WHERE p.code = ? AND (p.app_version IS NULL OR p.app_version != ?)`,
+      [RESTORE_REFUSED, version],
+    );
+    for (const p of refused) {
+      await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [p.id]);
+      await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE id = ?`, [p.id]);
+      if (!p.restored_from) continue;
+      const newIds = await restoreOriginalsIn(tx, [p.restored_from]);
+      const copy = newIds.get(p.restored_from);
+      if (copy && p.acknowledged_at !== null) await tx.execute(`UPDATE ${Tables.syncRestoredRows} SET acknowledged_at = ? WHERE id = ?`, [p.acknowledged_at, copy]);
+    }
+  });
 }

@@ -157,13 +157,21 @@ describe('ActivityMenu', () => {
     expect(fixing.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Dismiss Unit']);
   });
 
-  it('a restored copy refused again, kept on this phone, cannot be dismissed', async () => {
+  it('a restored copy refused again cannot be dismissed, only acknowledged (Got it), which hides it', async () => {
+    syncingAccount();
     const ctx = await file(true);
     await recordProblems(ctx.db, [{ ...tooLong('r1', 'missions'), code: RESTORE_REFUSED, field: null }]);
     await openActivity(ctx);
     const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
-    expect(fixing.getByText("Keep this account on this device and contact support to get it back.")).toBeTruthy();
-    expect(fixing.queryAllByRole('button')).toEqual([]);
+    expect(fixing.getByText("It will try again after the next app update. There's nothing you need to do.")).toBeTruthy();
+    expect(fixing.queryByRole('button', { name: /^Dismiss/ })).toBeNull();
+
+    await fireEvent.press(fixing.getByRole('button', { name: /^Got it/ }));
+
+    await waitFor(() => expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull());
+    expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
+    // Still kept: it holds the only copy, and tries again after an update.
+    expect(await ctx.db.getAll('SELECT id FROM sync_problems')).toEqual([{ id: 'r1' }]);
   });
 
   it('a problem on a restored copy whose mission still has originals cannot be dismissed, whatever its code', async () => {

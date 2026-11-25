@@ -136,7 +136,7 @@ function fixing(): FixingRow[] {
   ];
 }
 
-export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
+export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'onAcknowledge' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
 
 /** What Activity shows in one state, at `now`. */
 export function activitySample(state: PreviewState, now: number): ActivitySample {

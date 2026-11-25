@@ -20,7 +20,7 @@ import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
 import { problemMessage, type ProblemMessage } from '@/lib/sync/problem-messages';
-import { dismissProblem } from '@/lib/sync/problems';
+import { acknowledgeProblem, dismissProblem, RESTORE_REFUSED } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -178,6 +178,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       localOnly={empty && !ctx.synced}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
+      onAcknowledge={(row) => void acknowledgeProblem(ctx.db, row.itemId, Date.now()).catch(logError)}
       waitingLine={waitingLine(activity.waiting.length, reason)}
       uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
@@ -222,6 +223,8 @@ export type ActivityViewProps = {
   fixing: FixingRow[];
   /** Forgets a problem; null when none can be (a file that doesn't sync). A row that `protects` never can. */
   onDismiss: ((row: FixingRow) => void) | null;
+  /** Hides a problem that can't be dismissed and needs nothing from the person (a row refused even restored): Got it. */
+  onAcknowledge: (row: FixingRow) => void;
   /** How much waits to upload (see `waitingLine`); the changes themselves are marked in Recent changes. */
   waitingLine: string;
   /** Changes are uploading right now: their Waiting to upload marks pulse. */
@@ -259,7 +262,7 @@ export function ActivityView(props: ActivityViewProps) {
                 what={row.message.what}
                 fix={row.message.fix}
                 openItem={openItem}
-                onDismiss={props.onDismiss && !row.protects ? () => props.onDismiss!(row) : undefined}
+                action={fixingAction(row, props.onDismiss, props.onAcknowledge)}
               />
             ))}
           </View>
@@ -339,10 +342,22 @@ const logError = (error: unknown) => console.error('[sync] dismiss failed', erro
 
 /**
  * One row, with a thin line above it (like the Layers list): its kind's icon, its name, and for a problem what happened
- * and the fix (both read out as its hint), with Dismiss when it can be dismissed. An item opens over Activity; a
+ * and the fix (both read out as its hint), with its action (Dismiss, or Got it) when it has one. An item opens over Activity; a
  * mission, an overlay, a deleted row or a problem's row no longer on the phone has nothing to open.
  */
-function ActivityListRow({ row, what, fix, onDismiss, openItem }: { row: ActivityRow; what?: string; fix?: string; onDismiss?: () => void; openItem: OpenItem }) {
+type RowAction = { text: string; icon: IconName; onPress: () => void };
+
+/**
+ * What a problem's row offers: Got it for a row refused even restored (nothing to fix; it tries again by itself), else
+ * Dismiss when it can be dismissed (not one that keeps the only copy, nor on a file that doesn't sync).
+ */
+function fixingAction(row: FixingRow, onDismiss: ((row: FixingRow) => void) | null, onAcknowledge: (row: FixingRow) => void): RowAction | undefined {
+  if (row.problem?.code === RESTORE_REFUSED) return { text: 'Got it', icon: 'check', onPress: () => onAcknowledge(row) };
+  if (onDismiss && !row.protects) return { text: 'Dismiss', icon: 'close', onPress: () => onDismiss(row) };
+  return undefined;
+}
+
+function ActivityListRow({ row, what, fix, action, openItem }: { row: ActivityRow; what?: string; fix?: string; action?: RowAction; openItem: OpenItem }) {
   const { colors } = useTheme();
   const title = rowTitle(row);
   const category = row.category;
@@ -381,9 +396,9 @@ function ActivityListRow({ row, what, fix, onDismiss, openItem }: { row: Activit
   return (
     <View className="border-t border-border">
       {main}
-      {onDismiss ? (
+      {action ? (
         <View className="flex-row justify-end pb-2.5">
-          <MenuButton label={`Dismiss ${title}`} text="Dismiss" icon="close" compact onPress={onDismiss} />
+          <MenuButton label={`${action.text} ${title}`} text={action.text} icon={action.icon} compact onPress={action.onPress} />
         </View>
       ) : null}
     </View>

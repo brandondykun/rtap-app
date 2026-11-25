@@ -6,7 +6,8 @@ import type { AppDb } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
 import { createConnector } from '@/lib/sync/connector';
-import { clearConfirmedOriginals, copyMissions } from '@/lib/sync/first-copy';
+import { appVersionKey } from '@/lib/sync/app-version';
+import { clearConfirmedOriginals, copyMissions, retryRefusedRestores } from '@/lib/sync/first-copy';
 import { checkRows, type RowProblem, type SyncLimits } from '@/lib/sync/limits';
 import { pruneProblems, replaceProblems, type SyncProblem } from '@/lib/sync/problems';
 import { connectOpenFile, disconnectSync } from '@/lib/sync/session';
@@ -182,8 +183,9 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
   }
 
   if (stale()) return;
-  // A copy cut short resumes before anything uploads.
+  // A copy cut short resumes before anything uploads; a row refused even restored gets another go after an update.
   await copyRest(db);
+  await retryRefusedRestores(db, appVersionKey());
   if (stale()) return;
   // Set before connecting, with no step between: a disconnect from here on undoes it.
   connectedFile = file;

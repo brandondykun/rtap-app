@@ -11,6 +11,10 @@ import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first
 import { dismissProblem, pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
 
+const mockReportSuspect = jest.fn();
+jest.mock('@/lib/monitoring/sentry', () => ({ reportSuspect: (...args: unknown[]) => mockReportSuspect(...args) }));
+jest.mock('./app-version', () => ({ appVersionKey: () => '1.0.0+test' }));
+
 type SyncToken = components['schemas']['SyncToken'];
 type Operation = { op: string; type: string; id: string; data?: Record<string, unknown> };
 
@@ -312,8 +316,10 @@ describe('uploadData', () => {
     expect(await restored(db)).toEqual(restoredBefore);
     expect(await db.getAll("SELECT id FROM missions WHERE name LIKE '% (restored)%'")).toEqual([{ id: copy }]);
     // One problem, on the restored mission, placed in the original mission.
-    const expected = { rowId: copy, table: 'missions', missionId, code: 'restore_refused', detail: 'Refused again.' };
+    const expected = { rowId: copy, table: 'missions', missionId, code: 'restore_refused', detail: 'Refused again.', appVersion: '1.0.0+test', acknowledgedAt: null };
     expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
+    // Most likely a bug: reported, with nothing the row says.
+    expect(mockReportSuspect).toHaveBeenCalledWith('[sync] a restored copy was refused again', { table: 'missions', reason: 'invalid_operation' });
     // The next download takes the refused rows off the phone (as the sync service would, bypassing the upload queue).
     for (const table of ['missions', 'map_items', 'overlays', 'map_item_overlays'])
       await db.execute(`DELETE FROM ps_data__synced_${table} WHERE id IN (SELECT id FROM sync_restored_rows)`);

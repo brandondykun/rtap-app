@@ -19,13 +19,17 @@ export type SyncProblem = {
   /** The server's own message, shown for a code the app has no copy for. */
   detail: string | null;
   createdAt: number;
+  /** The app that recorded it (`appVersionKey`), for a `restore_refused` one; null otherwise. */
+  appVersion?: string | null;
+  /** When the person acknowledged it (Got it), for a `restore_refused` one; null while it's listed. */
+  acknowledgedAt?: number | null;
 };
 
 /**
- * The code of a row restored from a file's originals and refused again: it isn't restored a second time, so its
- * originals (hidden, on this phone) are the only copy. Its problem keeps them: a later problem for the same row never
- * replaces it, and it is never pruned or dismissed. Only an applied delete of the restored copy (the person deleted it)
- * clears it.
+ * The code of a row restored from a file's originals and refused again: it isn't restored again until the app is
+ * updated (`retryRefusedRestores`), so its originals (hidden, on this phone) are the only copy. Its problem keeps them:
+ * a later problem for the same row never replaces it, and it is never pruned or dismissed, only acknowledged (no longer
+ * listed, still kept). Only an applied delete of the restored copy (the person deleted it) clears it.
  */
 export const RESTORE_REFUSED = 'restore_refused';
 
@@ -51,8 +55,8 @@ export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Pr
   for (const p of problems) {
     if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncProblems} WHERE id = ? AND code = ?`, [p.rowId, RESTORE_REFUSED])) continue;
     await tx.execute(
-      `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt],
+      `INSERT OR REPLACE INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at, app_version, acknowledged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.rowId, p.table, p.missionId, p.code, p.field, p.detail, p.createdAt, p.appVersion ?? null, p.acknowledgedAt ?? null],
     );
   }
 }
@@ -97,6 +101,19 @@ export async function dismissProblem(db: AppDb, rowId: string): Promise<boolean>
     const row = await tx.getOptional<{ protects: number }>(`SELECT ${PROTECTS_SQL} AS protects FROM ${Tables.syncProblems} p WHERE p.id = ?`, [rowId]);
     if (!row || row.protects) return false;
     await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [rowId]);
+    return true;
+  });
+}
+
+/**
+ * The person has seen a `restore_refused` problem (Activity's Got it): it's no longer listed, but still keeps its
+ * originals and is still tried again after an update. Returns whether there was one to acknowledge.
+ */
+export async function acknowledgeProblem(db: AppDb, rowId: string, now: number): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const row = await tx.getOptional(`SELECT 1 FROM ${Tables.syncProblems} WHERE id = ? AND code = ? AND acknowledged_at IS NULL`, [rowId, RESTORE_REFUSED]);
+    if (!row) return false;
+    await tx.execute(`UPDATE ${Tables.syncProblems} SET acknowledged_at = ? WHERE id = ?`, [now, rowId]);
     return true;
   });
 }

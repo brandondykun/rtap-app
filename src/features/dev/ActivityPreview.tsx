@@ -12,7 +12,7 @@ import { activitySample, PREVIEW_LABELS, PREVIEW_STATES, type PreviewState } fro
 
 /**
  * Development builds only (its route renders it under `__DEV__`): the Activity menu as drawn, on sample data, in each of
- * its states. Nothing is read from or written to the database; Dismiss only hides a row here, and rows open nothing.
+ * its states. Nothing is read from or written to the database; Dismiss and Got it only hide a row here, and rows open nothing.
  */
 export function ActivityPreview() {
   const insets = useSafeAreaInsets();
@@ -50,6 +50,7 @@ export function ActivityPreview() {
           leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: () => router.back() }}
           fixing={sample.fixing.filter((r) => !dismissed.has(r.itemId))}
           onDismiss={sample.canDismiss ? (r) => setDismissed((d) => new Set([...d, r.itemId])) : null}
+          onAcknowledge={(r) => setDismissed((d) => new Set([...d, r.itemId]))}
           openItem={() => {}}
           selfInitials={selfInitials}
           listProps={null}
