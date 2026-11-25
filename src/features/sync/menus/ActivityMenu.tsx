@@ -434,8 +434,11 @@ function DayHeading({ label }: { label: string }) {
   );
 }
 
-/** Who: their initials (a person when they have no callsign), with the changed thing's kind in the corner. */
-function ActorAvatar({ row, initials: text }: { row: HistoryRow; initials: string }) {
+/**
+ * Who: their initials (a person when they have no callsign), with the changed thing's kind in the bottom corner and,
+ * on a change not seen yet, a blue dot in the top one.
+ */
+function ActorAvatar({ row, initials: text, unseen }: { row: HistoryRow; initials: string; unseen: boolean }) {
   const { colors } = useTheme();
   const badge = row.affiliation ? colors[AFFILIATION_COLORS[row.affiliation]] : colors['text-muted'];
   return (
@@ -445,6 +448,11 @@ function ActorAvatar({ row, initials: text }: { row: HistoryRow; initials: strin
       <View testID="history-row-badge" className="absolute -bottom-1.5 -right-1.5 h-4 w-4 items-center justify-center rounded-full bg-surface">
         <Icon name={HISTORY_ICONS[row.category]} size={10} color={badge} />
       </View>
+      {unseen ? (
+        <View testID="history-row-new" className="absolute -left-1 -top-1 h-3.5 w-3.5 items-center justify-center rounded-full bg-surface">
+          <View className="h-2.5 w-2.5 rounded-full bg-unseen" />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -499,7 +507,7 @@ const HistoryListRow = memo(function HistoryListRow({
   time: string;
   opens: boolean;
   last: boolean;
-  /** Someone else's change not seen before Activity opened: a blue dot in the margin. */
+  /** Someone else's change not seen before Activity opened: a blue dot on the avatar's corner. */
   unseen: boolean;
   uploading: boolean;
   openItem: OpenItem;
@@ -512,7 +520,7 @@ const HistoryListRow = memo(function HistoryListRow({
   const actor: Segment = { text: row.actor, style: row.self ? 'strong' : 'name' };
   const content = (
     <>
-      <ActorAvatar row={row} initials={avatar} />
+      <ActorAvatar row={row} initials={avatar} unseen={unseen} />
       <View className="flex-1 gap-1">
         {/* Wraps: a long name or link would otherwise be cut off with no way to read it. */}
         <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
@@ -535,8 +543,6 @@ const HistoryListRow = memo(function HistoryListRow({
   const className = 'flex-row items-center gap-3 py-3';
   return (
     <View testID="history-row" className={`mx-4 ${last ? '' : 'border-b border-border-subtle'}`}>
-      {/* In the margin, beside the avatar: marking a row new moves nothing. */}
-      {unseen ? <View testID="history-row-new" className="absolute -left-3 top-1/2 -mt-1 h-2 w-2 rounded-full bg-unseen" /> : null}
       {item ? (
         <Pressable
           accessibilityRole="button"
