@@ -25,6 +25,7 @@ export const palette = {
   'red-300': '#fca5a5',
   'red-400': '#f87171',
   'red-500': '#ef4444',
+  'red-900': '#7f1d1d',
   'red-950': '#450a0a',
   'yellow-400': '#facc15',
   'fuchsia-500': '#d946ef',
@@ -81,6 +82,12 @@ const dark = {
   /** A card that warns (Delete account's timeline): a faint red wash and a dim red edge over the dark screen. */
   'danger-card': { color: 'red-950', alpha: 0.35 },
   'danger-card-border': { color: 'red-500', alpha: 0.35 },
+  /** A row to fix (Activity's Needs fixing): danger-card, dulled, as it sits in a list of them. */
+  'fixing-card': { color: 'red-950', alpha: 0.2 },
+  'fixing-card-border': { color: 'red-500', alpha: 0.25 },
+  /** A small red count or mark (Needs fixing's count, a row to fix's "!"): dark red, softer than danger, with light red on it. */
+  'danger-badge': 'red-900',
+  'on-danger-badge': 'red-200',
   /**
    * The info toast: deep sky blue edged in bright sky, its icon on a faint sky tile, its countdown sky over a dim track.
    * The error toast is danger-subtle edged in danger, its title on-danger-subtle, with the red counterparts below.

@@ -284,8 +284,8 @@ export function ActivityView(props: ActivityViewProps) {
         <View testID="menu-section-Needs fixing" className="gap-3 px-4 pb-4">
           <View accessible accessibilityRole="header" accessibilityLabel={`Needs fixing, ${fixing.length}`} className="flex-row items-center gap-2">
             <Text className="text-xs font-semibold uppercase tracking-widest text-danger">Needs fixing</Text>
-            <View testID="needs-fixing-count" className="h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5">
-              <Text className="text-xs font-bold text-text">{fixing.length}</Text>
+            <View testID="needs-fixing-count" className="h-5 min-w-5 items-center justify-center rounded-full bg-danger-badge px-1.5">
+              <Text className="text-xs font-bold text-on-danger-badge">{fixing.length}</Text>
             </View>
           </View>
           {fixing.map((row) => (
@@ -397,8 +397,8 @@ function FixingCard({ row, message, action, openItem }: { row: ActivityRow; mess
       <View className="h-9 w-9 items-center justify-center rounded-lg bg-surface-raised">
         <Icon name={ROW_ICONS[category]} size={20} color={row.affiliation ? colors[AFFILIATION_COLORS[row.affiliation]] : colors['text-muted']} />
         {toFix ? (
-          <View testID="fixing-card-mark" className="absolute -right-1.5 -top-1.5 h-4 w-4 items-center justify-center rounded-full bg-danger">
-            <Icon name="exclamation-thick" size={10} color={colors.text} />
+          <View testID="fixing-card-mark" className="absolute -right-1.5 -top-1.5 h-4 w-4 items-center justify-center rounded-full bg-danger-badge">
+            <Icon name="exclamation-thick" size={10} color={colors['on-danger-badge']} />
           </View>
         ) : null}
       </View>
@@ -416,7 +416,7 @@ function FixingCard({ row, message, action, openItem }: { row: ActivityRow; mess
   );
   const className = 'flex-row items-start gap-3';
   return (
-    <View testID="fixing-card" className={`gap-3 rounded-xl border p-3 ${toFix ? 'border-danger-card-border bg-danger-card' : 'border-border'}`}>
+    <View testID="fixing-card" className={`gap-3 rounded-xl border p-3 ${toFix ? 'border-fixing-card-border bg-fixing-card' : 'border-border bg-surface-input'}`}>
       {opens ? (
         <Pressable
           accessibilityRole="button"
