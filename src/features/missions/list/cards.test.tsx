@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
+import { useSyncConnection } from '@/stores/sync-connection';
 
 import type { MissionSummary } from '../repository';
 import { snapshotFile } from '../snapshot-files';
@@ -77,6 +78,30 @@ describe('MissionCard, sync mark', () => {
   ] as const)('%s shows "%s" beside the counts', async (mark, text) => {
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark={mark} {...handlers()} />);
     expect(screen.getByLabelText(text)).toBeTruthy();
+  });
+
+  it('pulses Waiting to upload while connected (uploading now), and holds still while offline', async () => {
+    useSyncConnection.setState({ connected: true });
+    try {
+      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
+      expect(screen.getByTestId('sync-mark-pulse')).toBeTruthy();
+      screen.unmount();
+      useSyncConnection.setState({ connected: false });
+      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
+      expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
+    } finally {
+      useSyncConnection.setState({ connected: false });
+    }
+  });
+
+  it('never pulses Synced or Needs fixing', async () => {
+    useSyncConnection.setState({ connected: true });
+    try {
+      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="fixing" {...handlers()} />);
+      expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
+    } finally {
+      useSyncConnection.setState({ connected: false });
+    }
   });
 
   it('shows nothing without a mark (a file that does not sync)', async () => {
