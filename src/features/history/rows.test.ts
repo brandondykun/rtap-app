@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { describe as describeEntry, groupRows, GROUP_WINDOW_MS, HISTORY_PAGE, mergeEntries, timeAgo, type HistoryEntry } from './rows';
+import { dayLabel, describe as describeEntry, groupRows, GROUP_WINDOW_MS, HISTORY_PAGE, mergeEntries, rowTime, timeAgo, withDays, type HistoryEntry } from './rows';
 
 const UNIT_SIDC = '10031000001211000000';
 const POINT_SIDC = 'GFGPGPPK------X';
@@ -106,6 +106,38 @@ describe('describe', () => {
   });
 });
 
+describe('sentence pieces', () => {
+  const parts = (over: Partial<HistoryEntry>) => describeEntry(entry(over)).parts;
+
+  it('draws item names as names and overlays as tags', () => {
+    expect(parts({ subject: 'map_item_overlay', subjectName: 'FRD-12 → Friendly' })).toEqual([
+      { text: 'added', style: 'plain' },
+      { text: 'FRD-12', style: 'name' },
+      { text: 'to', style: 'plain' },
+      { text: 'Friendly', style: 'overlay' },
+    ]);
+  });
+
+  it('strikes out the old name and marks the new one as the thing it names', () => {
+    const o = { subject: 'overlay' as const, subjectName: 'Friendlyy', action: 'updated' as const, fields: ['name'], values: { name: 'Friendlyy overlay' } };
+    expect(parts(o)).toEqual([
+      { text: 'renamed the overlay', style: 'plain' },
+      { text: 'Friendlyy', style: 'old' },
+      { text: 'to', style: 'plain' },
+      { text: 'Friendlyy overlay', style: 'overlay' },
+    ]);
+    expect(parts({ subjectName: 'Alpha', action: 'updated', fields: ['name'], values: { name: 'Bravo' } }).map((p) => p.style)).toEqual(['plain', 'old', 'plain', 'name']);
+    expect(parts({ subject: 'mission', subjectName: 'Op 1', action: 'updated', fields: ['name'], values: { name: 'Op Iron' } }).at(-1)).toEqual({ text: 'Op Iron', style: 'strong' });
+  });
+
+  it('writes an unnamed item as its kind, plainly', () => {
+    expect(parts({ subjectName: '' })).toEqual([
+      { text: 'added', style: 'plain' },
+      { text: 'a unit', style: 'plain' },
+    ]);
+  });
+});
+
 describe('groupRows', () => {
   const move = (n: number, over: Partial<HistoryEntry> = {}) =>
     entry({ key: `m${n}`, action: 'updated', fields: ['geometry'], at: 10_000_000 - n * 180_000, ...over });
@@ -113,7 +145,7 @@ describe('groupRows', () => {
   it('groups moves close together', () => {
     const rows = groupRows([move(0), move(1), move(2), move(3)]);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ count: 4, text: 'moved Alpha Platoon (4×)', actor: 'VIPER 1', at: move(0).at, key: 'm0', waiting: false, category: 'unit' });
+    expect(rows[0]).toMatchObject({ count: 4, text: 'moved Alpha Platoon', actor: 'VIPER 1', self: false, at: move(0).at, key: 'm0', waiting: false, category: 'unit', affiliation: 'friend' });
   });
 
   it('keeps each rename as its own row, so every name it had shows', () => {
@@ -124,6 +156,12 @@ describe('groupRows', () => {
       ['renamed the overlay Friendly overlay to Friendlyy overlay', 1],
       ['renamed the overlay Friendly to Friendly overlay', 1],
     ]);
+  });
+
+  it("gives a unit's affiliation, and none for other kinds", () => {
+    expect(groupRows([entry({ sidc: '10061000001211000000' })])[0].affiliation).toBe('hostile');
+    expect(groupRows([entry({ itemKind: 'point', sidc: POINT_SIDC })])[0].affiliation).toBeNull();
+    expect(groupRows([entry({ subject: 'overlay', sidc: null, itemKind: null })])[0].affiliation).toBeNull();
   });
 
   it('splits when more than the window apart', () => {
@@ -197,5 +235,29 @@ describe('timeAgo', () => {
   });
   it('reads future times as just now', () => {
     expect(timeAgo(now + 60_000, now)).toBe('just now');
+  });
+});
+
+describe('days', () => {
+  const now = new Date(2026, 10, 24, 15, 30).getTime();
+
+  it('heads days Today, Yesterday, then by date (with the year when not this one)', () => {
+    expect(dayLabel(new Date(2026, 10, 24, 0, 1).getTime(), now)).toBe('Today');
+    expect(dayLabel(new Date(2026, 10, 23, 23, 59).getTime(), now)).toBe('Yesterday');
+    expect(dayLabel(new Date(2026, 10, 17, 9, 0).getTime(), now)).toBe('17 Nov');
+    expect(dayLabel(new Date(2025, 11, 30, 9, 0).getTime(), now)).toBe('30 Dec 2025');
+  });
+
+  it("times today's rows from now and earlier days' by the clock", () => {
+    expect(rowTime(now - 12 * 60_000, now)).toBe('12 min ago');
+    expect(rowTime(new Date(2026, 10, 23, 19, 1).getTime(), now)).toBe('19:01');
+    // Just before midnight, seen just after: still minutes ago.
+    expect(rowTime(new Date(2026, 10, 23, 23, 58).getTime(), new Date(2026, 10, 24, 0, 1).getTime())).toBe('3 min ago');
+  });
+
+  it("puts a heading before each day's first row", () => {
+    const at = (d: number, h: number) => new Date(2026, 10, d, h).getTime();
+    const rows = groupRows([entry({ key: 'a', at: at(24, 14) }), entry({ key: 'b', subjectId: 'i2', at: at(24, 9) }), entry({ key: 'c', subjectId: 'i3', at: at(17, 9) })]);
+    expect(withDays(rows, now).map((i) => (i.type === 'day' ? i.label : i.key))).toEqual(['Today', 'a', 'b', '17 Nov', 'c']);
   });
 });

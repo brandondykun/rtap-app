@@ -10,10 +10,12 @@ import { usePanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
-import { HISTORY_PAGE, shortDateTime, timeAgo, type HistoryRow } from '@/features/history/rows';
+import { HISTORY_PAGE, rowTime, shortDateTime, withDays, type HistoryListItem, type HistoryRow, type Segment } from '@/features/history/rows';
 import { ITEM_COPY, openItemMenu } from '@/features/map-items/menus/item-menus';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
+import { initials } from '@/features/missions/format';
 import type { ItemCategory } from '@/features/symbology/categories';
+import type { Affiliation } from '@/features/symbology/presets';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
@@ -22,6 +24,7 @@ import { dismissProblem } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
+import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { problemNames } from '../problem-toast';
@@ -57,6 +60,9 @@ const ROW_ICONS: Record<ActivityRow['category'], IconName> = {
 /** A history row's icons: an item whose kind no source knows (a queued delete) gets a neutral shape. */
 const HISTORY_ICONS: Record<HistoryRow['category'], IconName> = { ...ROW_ICONS, item: 'shape-outline' };
 
+/** A unit's badge takes its affiliation's color, as on the map. */
+const AFFILIATION_COLORS: Record<Affiliation, 'friendly' | 'hostile' | 'neutral' | 'unknown'> = { friend: 'friendly', hostile: 'hostile', neutral: 'neutral', unknown: 'unknown' };
+
 const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', overlay: 'Deleted overlay', link: 'Removed from an overlay' };
 
 const KIND_ORDER: readonly ItemCategory[] = ['unit', 'point', 'line', 'polygon'];
@@ -90,7 +96,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const back = useMenu((s) => s.back);
   const close = useMenu((s) => s.closeMenu);
   const drilled = useMenu((s) => s.stack.length > 1);
-  const panelListProps = usePanelListProps<HistoryRow>();
+  const panelListProps = usePanelListProps<HistoryListItem>();
   const activity = useObservable<Activity>(
     () =>
       observeMissionActivity(ctx.db, missionId, ctx.synced).pipe(
@@ -111,6 +117,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
+  // The phone's callsign (the open account's): the initials on your own rows.
+  const selfInitials = initials(useProfile((s) => s.callsign) ?? '');
   // The times shown move on every minute; the history's window moves on when more is loaded.
   const [clock, setClock] = useState(() => Date.now());
   const [page, setPage] = useState(() => ({ limit: HISTORY_PAGE, now: Date.now() }));
@@ -197,9 +205,11 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
           </View>
         </MenuSection>
       ) : null}
-      {/* A section whose rows follow in the list: its last gap, above the first row, is a section's label gap. */}
-      <View testID="menu-section-Recent changes" className="gap-2 px-4 pb-2">
-        <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
+      {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from sections above. */}
+      <View testID="menu-section-Recent changes" className="gap-2 px-4">
+        {activity.fixing.length > 0 || activity.waiting.length > 0 ? (
+          <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
+        ) : null}
         {notSyncing && stoppedAt ? (
           <Text className="text-sm text-text-muted">
             {stoppedAt.at !== null
@@ -223,17 +233,27 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     </View>
   ) : null;
 
-  const renderItem = ({ item }: { item: HistoryRow }) => (
-    <HistoryListRow row={item} time={timeAgo(item.at, clock)} opens={item.subject === 'map_item' && recent.present.has(item.subjectId)} />
-  );
+  const items = withDays(recent.rows, clock);
+  const renderItem = ({ item }: { item: HistoryListItem }) =>
+    item.type === 'day' ? (
+      <DayHeading label={item.label} />
+    ) : (
+      <HistoryListRow
+        row={item.row}
+        initials={item.row.self ? selfInitials : initials(item.row.callsign)}
+        time={rowTime(item.row.at, clock)}
+        opens={item.row.subject === 'map_item' && recent.present.has(item.row.subjectId)}
+      />
+    );
 
   // Inside the panel (always, in the app) the list is its scroller; drawn alone (a test), it lays out every row.
   return (
     <View style={{ flex: 1 }}>
       <FlashList
         {...panelListProps}
-        data={recent.rows}
-        keyExtractor={(row) => row.key}
+        data={items}
+        keyExtractor={(item) => item.key}
+        getItemType={(item) => item.type}
         renderItem={renderItem}
         // A row also redraws when its time moves on or its item comes or goes.
         extraData={[clock, recent.present]}
@@ -304,28 +324,85 @@ function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what
   );
 }
 
-/**
- * One change, in the same row as the sections above: its kind's icon, who did what on one line, when under it, and
- * Waiting to upload while it is still only on this phone. An item still on the phone opens over Activity; a deleted
- * one, an overlay, an overlay link or the mission has nothing to open.
- */
-const HistoryListRow = memo(function HistoryListRow({ row, time, opens }: { row: HistoryRow; time: string; opens: boolean }) {
+/** A day's heading in Recent changes: its name, then a rule to the edge. */
+function DayHeading({ label }: { label: string }) {
+  return (
+    <View accessibilityRole="header" className="flex-row items-center gap-3 px-4 pb-1 pt-4">
+      <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">{label}</Text>
+      <View className="h-px flex-1 bg-border" />
+    </View>
+  );
+}
+
+/** Who: their initials (a person when they have no callsign), with the changed thing's kind in the corner. */
+function ActorAvatar({ row, initials: text }: { row: HistoryRow; initials: string }) {
   const { colors } = useTheme();
-  const sentence = `${row.actor} ${row.text}`;
+  const badge = row.affiliation ? colors[AFFILIATION_COLORS[row.affiliation]] : colors['text-muted'];
+  return (
+    <View className={`h-9 w-9 items-center justify-center rounded-lg bg-surface-raised ${row.self ? 'border border-border' : ''}`}>
+      {text ? <Text className="font-mono-bold text-sm text-text">{text}</Text> : <Icon name="account-outline" size={18} color={colors['text-muted']} />}
+      {/* The panel-colored ring cuts the badge out of the avatar's corner. */}
+      <View testID="history-row-badge" className="absolute -bottom-1 -right-1 h-[18px] w-[18px] items-center justify-center rounded-full bg-surface">
+        <Icon name={HISTORY_ICONS[row.category]} size={12} color={badge} />
+      </View>
+    </View>
+  );
+}
+
+/** Word by word, so the sentence wraps between words; an overlay's name stays whole, as a tag. */
+function SentencePart({ part }: { part: Segment }) {
+  if (part.style === 'overlay') {
+    return (
+      <View testID="history-overlay-tag" className="max-w-full rounded-md border border-border bg-surface-raised px-1.5">
+        <Text className="text-base text-text">{part.text}</Text>
+      </View>
+    );
+  }
+  const className = {
+    plain: 'text-base text-text',
+    name: 'font-mono-bold text-base text-text',
+    strong: 'text-base font-semibold text-text',
+    old: 'text-base text-text-muted line-through',
+  }[part.style];
+  return (
+    <>
+      {part.text
+        .split(' ')
+        .filter(Boolean)
+        .map((word, i) => (
+          <Text key={i} className={className}>
+            {word}
+          </Text>
+        ))}
+    </>
+  );
+}
+
+/**
+ * One change: who (initials, with the changed thing's kind), who did what (callsigns and item names in mono as on the
+ * map, overlays as tags, a rename's old name struck through), then when, how many times in a row, and Waiting to upload
+ * while it is still only on this phone. An item still on the phone opens over Activity; a deleted one, an overlay, an
+ * overlay link or the mission has nothing to open.
+ */
+const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, time, opens }: { row: HistoryRow; initials: string; time: string; opens: boolean }) {
+  const { colors } = useTheme();
+  const said = `${row.actor} ${row.text}`;
   const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
-  const hint = row.waiting ? `${time}. Waiting to upload.` : time;
+  const edits = row.count > 1 ? `${row.count} edits` : null;
+  const hint = [time, edits, row.waiting ? 'Waiting to upload' : null].filter(Boolean).join('. ');
+  const actor: Segment = { text: row.actor, style: row.self ? 'strong' : 'name' };
   const content = (
     <>
-      <View className="w-7 items-center">
-        <Icon name={HISTORY_ICONS[row.category]} size={20} color={colors['text-muted']} />
-      </View>
-      <View className="flex-1 gap-0.5">
+      <ActorAvatar row={row} initials={avatar} />
+      <View className="flex-1 gap-1">
         {/* Wraps: a long name or link would otherwise be cut off with no way to read it. */}
-        <Text className="font-mono text-base text-text">
-          {sentence}
-        </Text>
+        <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
+          {[actor, ...row.parts].map((part, i) => (
+            <SentencePart key={i} part={part} />
+          ))}
+        </View>
         <View className="flex-row items-center gap-2">
-          <Text className="text-sm text-text-muted">{time}</Text>
+          <Text className="font-mono text-sm text-text-muted">{edits ? `${time} · ${edits}` : time}</Text>
           {row.waiting ? (
             <View testID="history-row-waiting" className="shrink">
               <SyncMarkLabel mark="waiting" />
@@ -336,20 +413,20 @@ const HistoryListRow = memo(function HistoryListRow({ row, time, opens }: { row:
       {item ? <Icon name="chevron-right" size={20} color={colors['text-muted']} /> : null}
     </>
   );
-  const className = 'flex-row items-center gap-3 py-2.5';
+  const className = 'flex-row items-center gap-3 py-3';
   return (
-    <View className="mx-4 border-t border-border">
+    <View className="mx-4 border-b border-border">
       {item ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={sentence}
+          accessibilityLabel={said}
           accessibilityHint={hint}
           onPress={() => openItemMenu(row.subjectId, item, { drill: true })}
           className={`active:opacity-60 ${className}`}>
           {content}
         </Pressable>
       ) : (
-        <View accessible accessibilityLabel={sentence} accessibilityHint={hint} className={className}>
+        <View accessible accessibilityLabel={said} accessibilityHint={hint} className={className}>
           {content}
         </View>
       )}

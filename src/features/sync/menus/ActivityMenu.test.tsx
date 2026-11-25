@@ -205,7 +205,7 @@ describe('ActivityMenu', () => {
 const MIN = 60_000;
 const DAY = 86_400_000;
 
-type LogEntry = { subjectId: string; name: string; at: number; action?: string; fields?: string[]; subject?: string };
+type LogEntry = { subjectId: string; name: string; at: number; action?: string; fields?: string[]; subject?: string; values?: Record<string, unknown> };
 
 /** Entries in this device's own log (a file that has never synced), as commands write them. */
 async function deviceLog(db: AppDb, entries: LogEntry[]) {
@@ -219,7 +219,7 @@ async function deviceLog(db: AppDb, entries: LogEntry[]) {
       subject_id: e.subjectId,
       action: e.action ?? 'updated',
       changed_fields: JSON.stringify(e.fields ?? ['geometry']),
-      new_values: '{}',
+      new_values: JSON.stringify(e.values ?? {}),
       subject_name: e.name,
       item_kind: 'point',
       sidc: null,
@@ -257,20 +257,30 @@ describe('Recent changes', () => {
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
     await screen.findByTestId('menu-section-Waiting to upload');
-    expect(await screen.findByText('You added Alpha')).toBeTruthy();
+    expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
     const sections = screen.getAllByTestId(/^menu-section-/).map((s) => s.props.testID);
     expect(sections.slice(-2)).toEqual(['menu-section-Waiting to upload', 'menu-section-Recent changes']);
   });
 
-  it('rows read "You moved Alpha Platoon (4×)" with "2 min ago"', async () => {
+  it('rows read "You moved Alpha Platoon" with "2 min ago · 4 edits", under Today', async () => {
     const ctx = await recentFile(false);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha Platoon')]);
     const now = Date.now();
     await deviceLog(ctx.db, [0, 1, 2, 3].map((i) => ({ subjectId: 'u1', name: 'Alpha Platoon', at: now - 150_000 - i * 10_000 })));
     await openActivity(ctx);
-    expect(await screen.findByText('You moved Alpha Platoon (4×)')).toBeTruthy();
-    expect(screen.getByText('2 min ago')).toBeTruthy();
+    expect(await screen.findByLabelText('You moved Alpha Platoon')).toBeTruthy();
+    expect(screen.getByText('2 min ago · 4 edits')).toBeTruthy();
+    expect(screen.getByText('Today')).toBeTruthy();
     expect(screen.queryByTestId('history-row-waiting')).toBeNull();
+  });
+
+  it("a rename strikes out the old name and tags the overlay's new one", async () => {
+    const ctx = await recentFile(false);
+    await deviceLog(ctx.db, [{ subject: 'overlay', subjectId: 'o1', name: 'Friendlyy', fields: ['name'], values: { name: 'Friendlyy overlay' }, at: Date.now() - MIN }]);
+    await openActivity(ctx);
+    await screen.findByLabelText('You renamed the overlay Friendlyy to Friendlyy overlay');
+    expect(screen.getByText('Friendlyy').props.className).toContain('line-through');
+    expect(within(screen.getByTestId('history-overlay-tag')).getByText('Friendlyy overlay')).toBeTruthy();
   });
 
   it('a long row wraps onto more lines instead of being cut off', async () => {
@@ -279,15 +289,16 @@ describe('Recent changes', () => {
     await insertRows(ctx.db, 'map_items', [item('u1', long)]);
     await deviceLog(ctx.db, [{ subjectId: 'u1', name: long, at: Date.now() - 150_000 }]);
     await openActivity(ctx);
-    const sentence = await screen.findByText(`You moved ${long}`);
-    expect(sentence.props.numberOfLines).toBeUndefined();
+    await screen.findByLabelText(`You moved ${long}`);
+    // Word by word in a wrapping row, none cut short.
+    expect(screen.getByText('Observation').props.numberOfLines).toBeUndefined();
   });
 
   it('a waiting row is marked Waiting to upload', async () => {
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
-    expect(await screen.findByText('You added Alpha')).toBeTruthy();
+    expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
     expect(within(screen.getByTestId('history-row-waiting')).getByText('Waiting to upload')).toBeTruthy();
   });
 
@@ -314,7 +325,7 @@ describe('Recent changes', () => {
     const now = Date.now();
     await deviceLog(ctx.db, Array.from({ length: 60 }, (_, i) => ({ subjectId: `i${i}`, name: `Item ${i}`, at: now - MIN - i * 1000 })));
     await openActivity(ctx);
-    expect(await screen.findByText('You moved Item 0')).toBeTruthy();
+    expect(await screen.findByLabelText('You moved Item 0')).toBeTruthy();
     expect(spy).toHaveBeenLastCalledWith(ctx.db, M1, expect.objectContaining({ limit: 50 }));
     await fireEvent.scroll(screen.getByTestId('menu-panel-scroll'), {
       nativeEvent: { contentOffset: { x: 0, y: 60 * 100 }, contentSize: { width: 400, height: 61 * 100 }, layoutMeasurement: { width: 400, height: 900 } },
@@ -355,7 +366,7 @@ describe('Recent changes', () => {
     const recent = await recentFile(false, 2 * DAY);
     await deviceLog(recent.db, [{ subjectId: 'u1', name: 'Alpha', at: Date.now() - MIN }]);
     await openActivity(recent);
-    expect(await screen.findByText('You moved Alpha')).toBeTruthy();
+    expect(await screen.findByLabelText('You moved Alpha')).toBeTruthy();
     expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
   });
 

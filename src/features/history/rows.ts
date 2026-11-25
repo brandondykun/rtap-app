@@ -1,5 +1,6 @@
 import { ITEM_COPY } from '@/features/map-items/menus/item-menus';
 import { itemCategory, type ItemCategory } from '@/features/symbology/categories';
+import { affiliationOf, type Affiliation } from '@/features/symbology/presets';
 
 export { HISTORY_DAYS } from './device-log';
 
@@ -25,10 +26,22 @@ export type HistoryEntry = {
   at: number;
 };
 
+/**
+ * A piece of a row's sentence and how it is drawn: `name` an item's name (mono, like its map label), `strong` the
+ * mission's name, `overlay` an overlay's name (a tag), `old` the name a rename replaced (struck through).
+ */
+export type Segment = { text: string; style: 'plain' | 'name' | 'strong' | 'overlay' | 'old' };
+
 export type HistoryRow = {
   key: string;
   actor: string;
+  /** The actor is this phone's account ("You"). */
+  self: boolean;
+  /** The actor's callsign ('' when unknown, and on this phone's own rows from before they reached the server). */
+  callsign: string;
+  /** What happened, after the actor, as plain text (read out) and as styled pieces (drawn). */
   text: string;
+  parts: Segment[];
   count: number;
   at: number;
   waiting: boolean;
@@ -36,6 +49,8 @@ export type HistoryRow = {
   subjectId: string;
   /** `item`: an item whose kind no source knows (a queued delete whose row and history are both gone). */
   category: ItemCategory | 'item' | 'overlay' | 'mission';
+  /** A unit's affiliation (its icon's color); null for anything else. */
+  affiliation: Affiliation | null;
 };
 
 /** Newest first (ties by key); a first copy's server "added" events and device duplicates of server entries are hidden. */
@@ -63,8 +78,12 @@ function kindLabel(e: HistoryEntry): string {
   return category === 'item' ? 'an item' : `a ${ITEM_COPY[category].noun}`;
 }
 
-function itemLabel(name: string, e: HistoryEntry): string {
-  return name.trim() || kindLabel(e);
+const plain = (text: string): Segment => ({ text, style: 'plain' });
+
+/** An item's name, or its kind ("a unit") when it has none. */
+function itemSegment(name: string, e: HistoryEntry): Segment {
+  const n = name.trim();
+  return n ? { text: n, style: 'name' } : plain(kindLabel(e));
 }
 
 function newName(e: HistoryEntry): string {
@@ -81,46 +100,63 @@ function oldName(e: HistoryEntry): string {
   return old && old !== newName(e) ? old : '';
 }
 
-/** " Alpha" when the old name is known, else "". */
-const fromName = (e: HistoryEntry) => (oldName(e) ? ` ${oldName(e)}` : '');
+/** "renamed <lead> ~~Alpha~~ to <Bravo>": the old name only when known. */
+function renamed(lead: string, e: HistoryEntry, style: Segment['style']): Segment[] {
+  const old = oldName(e);
+  return [plain(`renamed${lead}`), ...(old ? [{ text: old, style: 'old' as const }] : []), plain('to'), { text: newName(e), style }];
+}
 
-type Described = { verb: string; text: string };
+type Described = { verb: string; parts: Segment[] };
 
 function describeParts(e: HistoryEntry): Described {
   const name = e.subjectName;
   if (e.subject === 'mission') {
-    if (e.action === 'created') return { verb: 'created', text: 'created the mission' };
-    if (e.action === 'deleted') return { verb: 'deleted', text: 'deleted the mission' };
-    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the mission${fromName(e)} to ${newName(e)}` };
-    return { verb: 'changed', text: 'changed the mission' };
+    if (e.action === 'created') return { verb: 'created', parts: [plain('created the mission')] };
+    if (e.action === 'deleted') return { verb: 'deleted', parts: [plain('deleted the mission')] };
+    if (e.fields.includes('name')) return { verb: 'renamed', parts: renamed(' the mission', e, 'strong') };
+    return { verb: 'changed', parts: [plain('changed the mission')] };
   }
   if (e.subject === 'overlay') {
-    if (e.action === 'created') return { verb: 'added', text: `added the overlay ${name}` };
-    if (e.action === 'deleted') return { verb: 'deleted', text: `deleted the overlay ${name}` };
-    if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed the overlay${fromName(e)} to ${newName(e)}` };
-    return { verb: 'changed', text: `changed the overlay ${name}` };
+    const overlay: Segment = { text: name, style: 'overlay' };
+    if (e.action === 'created') return { verb: 'added', parts: [plain('added the overlay'), overlay] };
+    if (e.action === 'deleted') return { verb: 'deleted', parts: [plain('deleted the overlay'), overlay] };
+    if (e.fields.includes('name')) return { verb: 'renamed', parts: renamed(' the overlay', e, 'overlay') };
+    return { verb: 'changed', parts: [plain('changed the overlay'), overlay] };
   }
   if (e.subject === 'map_item_overlay') {
     const [itemPart, ...rest] = name.split(' → ');
-    const overlay = rest.join(' → ').trim() || 'an overlay';
-    const item = itemLabel(itemPart, e);
-    if (e.action === 'deleted') return { verb: 'removed', text: `removed ${item} from ${overlay}` };
-    if (e.action === 'created') return { verb: 'added', text: `added ${item} to ${overlay}` };
-    return { verb: 'changed', text: `changed ${item} in ${overlay}` };
+    const overlayName = rest.join(' → ').trim();
+    const overlay: Segment = overlayName ? { text: overlayName, style: 'overlay' } : plain('an overlay');
+    const item = itemSegment(itemPart, e);
+    if (e.action === 'deleted') return { verb: 'removed', parts: [plain('removed'), item, plain('from'), overlay] };
+    if (e.action === 'created') return { verb: 'added', parts: [plain('added'), item, plain('to'), overlay] };
+    return { verb: 'changed', parts: [plain('changed'), item, plain('in'), overlay] };
   }
-  const item = itemLabel(name, e);
-  if (e.action === 'created') return { verb: 'added', text: `added ${item}` };
-  if (e.action === 'deleted') return { verb: 'deleted', text: `deleted ${item}` };
-  if (e.fields.includes('geometry')) return { verb: 'moved', text: `moved ${item}` };
+  const item = itemSegment(name, e);
+  if (e.action === 'created') return { verb: 'added', parts: [plain('added'), item] };
+  if (e.action === 'deleted') return { verb: 'deleted', parts: [plain('deleted'), item] };
+  if (e.fields.includes('geometry')) return { verb: 'moved', parts: [plain('moved'), item] };
   // "renamed Alpha to Bravo 2"; its kind when the old name is unknown: "renamed a unit to Bravo 2".
-  if (e.fields.includes('name')) return { verb: 'renamed', text: `renamed ${oldName(e) || kindLabel(e)} to ${newName(e)}` };
-  if (e.fields.includes('notes')) return { verb: 'edited notes', text: `edited notes on ${item}` };
-  return { verb: 'changed', text: `changed ${item}` };
+  if (e.fields.includes('name')) {
+    const old = oldName(e);
+    return { verb: 'renamed', parts: [plain('renamed'), old ? { text: old, style: 'old' } : plain(kindLabel(e)), plain('to'), { text: newName(e), style: 'name' }] };
+  }
+  if (e.fields.includes('notes')) return { verb: 'edited notes', parts: [plain('edited notes on'), item] };
+  return { verb: 'changed', parts: [plain('changed'), item] };
 }
 
-/** Who did what, as the sentence the Activity panel shows. */
-export function describe(e: HistoryEntry): { actor: string; text: string } {
-  return { actor: actorOf(e), text: describeParts(e).text };
+/** The pieces as one plain sentence. */
+export const sentence = (parts: readonly Segment[]): string => parts.map((p) => p.text).join(' ');
+
+/** Who did what, as the sentence the Activity panel shows (and reads out). */
+export function describe(e: HistoryEntry): { actor: string; text: string; parts: Segment[] } {
+  const { parts } = describeParts(e);
+  return { actor: actorOf(e), text: sentence(parts), parts };
+}
+
+function unitAffiliation(e: HistoryEntry): Affiliation | null {
+  if (e.subject !== 'map_item' && e.subject !== 'map_item_overlay') return null;
+  return itemCategoryOf(e) === 'unit' && e.sidc ? affiliationOf(e.sidc) : null;
 }
 
 function categoryOf(e: HistoryEntry): HistoryRow['category'] {
@@ -129,11 +165,10 @@ function categoryOf(e: HistoryEntry): HistoryRow['category'] {
   return itemCategoryOf(e);
 }
 
-/** Entries must be newest first. Renames never group: each one shows the name it gave. */
+/** Entries must be newest first; a run of one change counts in `count`. Renames never group: each one shows the name it gave. */
 export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
   const rows: HistoryRow[] = [];
   let last: { entry: HistoryEntry; verb: string } | null = null;
-  let baseText = '';
   for (const e of entries) {
     const parts = describeParts(e);
     const actor = actorOf(e);
@@ -149,12 +184,24 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
       last.entry.at - e.at <= GROUP_WINDOW_MS
     ) {
       prev.count += 1;
-      prev.text = `${baseText} (${prev.count}×)`;
       last = { entry: e, verb: parts.verb };
       continue;
     }
-    baseText = parts.text;
-    rows.push({ key: e.key, actor, text: parts.text, count: 1, at: e.at, waiting: e.source === 'queue', subject: e.subject, subjectId: e.subjectId, category: categoryOf(e) });
+    rows.push({
+      key: e.key,
+      actor,
+      self: e.self,
+      callsign: e.callsign,
+      text: sentence(parts.parts),
+      parts: parts.parts,
+      count: 1,
+      at: e.at,
+      waiting: e.source === 'queue',
+      subject: e.subject,
+      subjectId: e.subjectId,
+      category: categoryOf(e),
+      affiliation: unitAffiliation(e),
+    });
     last = { entry: e, verb: parts.verb };
   }
   return rows;
@@ -176,4 +223,43 @@ export function timeAgo(at: number, now: number): string {
   if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} min ago`;
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} h ago`;
   return shortDateTime(at);
+}
+
+const startOfDay = (at: number) => new Date(new Date(at).setHours(0, 0, 0, 0)).getTime();
+
+/** A day heading: "Today", "Yesterday", then "17 Nov" ("17 Nov 2025" in another year). */
+export function dayLabel(at: number, now: number): string {
+  const day = startOfDay(at);
+  const today = startOfDay(now);
+  if (day === today) return 'Today';
+  if (day === startOfDay(today - 1)) return 'Yesterday';
+  const d = new Date(at);
+  const year = d.getFullYear() === new Date(now).getFullYear() ? '' : ` ${d.getFullYear()}`;
+  return `${d.getDate()} ${MONTHS[d.getMonth()]}${year}`;
+}
+
+/** A row's time under its day: "2 min ago" today (or within the hour), the time of day ("19:01") before. */
+export function rowTime(at: number, now: number): string {
+  if (now - at >= 3_600_000 && startOfDay(at) !== startOfDay(now)) {
+    const d = new Date(at);
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  return timeAgo(at, now);
+}
+
+export type HistoryListItem = { type: 'day'; key: string; label: string } | { type: 'row'; key: string; row: HistoryRow };
+
+/** Rows (newest first) with a heading before each day's first. */
+export function withDays(rows: readonly HistoryRow[], now: number): HistoryListItem[] {
+  const items: HistoryListItem[] = [];
+  let day: number | null = null;
+  for (const row of rows) {
+    const d = startOfDay(row.at);
+    if (d !== day) {
+      day = d;
+      items.push({ type: 'day', key: `day-${d}`, label: dayLabel(row.at, now) });
+    }
+    items.push({ type: 'row', key: row.key, row });
+  }
+  return items;
 }
