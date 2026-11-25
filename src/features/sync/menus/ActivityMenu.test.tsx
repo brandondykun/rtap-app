@@ -148,6 +148,8 @@ describe('ActivityMenu', () => {
 
     await waitFor(() => expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull());
     expect(await ctx.db.getAll('SELECT id FROM sync_problems')).toEqual([]);
+    // The header's badge no longer says Needs fixing.
+    expect(screen.queryByLabelText('Needs fixing')).toBeNull();
     expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
   });
 

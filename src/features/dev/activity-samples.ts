@@ -155,6 +155,12 @@ function fixing(): FixingRow[] {
 
 export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'onAcknowledge' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
 
+/** The header's badge in one state with `fixing` rows to fix (fewer once some are dismissed in the preview). */
+export function sampleStatus(state: PreviewState, fixing: number): ActivityViewProps['status'] {
+  const waiting = WAITING_REASON[state] ? WAITING_TOTAL : 0;
+  return activityStatus({ loaded: true, fixing, waiting, synced: state !== 'local', notSyncing: state === 'stopped' });
+}
+
 /** What Activity shows in one state, at `now`. */
 export function activitySample(state: PreviewState, now: number): ActivitySample {
   const synced = state !== 'local';
@@ -165,7 +171,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
   // A file that never synced has only this phone's own changes.
   const entries = state === 'empty' || state === 'quiet' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
   return {
-    status: activityStatus({ loaded: true, fixing: fix.length, waiting, synced, notSyncing: state === 'stopped' }),
+    status: sampleStatus(state, fix.length),
     localOnly: state === 'local',
     fixing: fix,
     canDismiss: synced,

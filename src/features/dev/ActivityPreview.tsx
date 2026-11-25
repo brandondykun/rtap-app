@@ -8,7 +8,7 @@ import { initials } from '@/features/missions/format';
 import { ActivityView } from '@/features/sync/menus/ActivityMenu';
 import { useProfile } from '@/stores/profile';
 
-import { activitySample, PREVIEW_LABELS, PREVIEW_STATES, type PreviewState } from './activity-samples';
+import { activitySample, PREVIEW_LABELS, PREVIEW_STATES, sampleStatus, type PreviewState } from './activity-samples';
 
 /**
  * Development builds only (its route renders it under `__DEV__`): the Activity menu as drawn, on sample data, in each of
@@ -23,6 +23,7 @@ export function ActivityPreview() {
   // The samples are timed from when the preview opened.
   const [now] = useState(() => Date.now());
   const sample = useMemo(() => activitySample(state, now), [state, now]);
+  const fixing = sample.fixing.filter((r) => !dismissed.has(r.itemId));
   // As wide as the menu: the whole screen in portrait, the drawer's width in landscape.
   const columnWidth = width > height ? Math.min(DRAWER_MAX_WIDTH, Math.max(DRAWER_MIN_WIDTH, width * DRAWER_FRACTION)) : width;
 
@@ -48,7 +49,9 @@ export function ActivityPreview() {
           key={state}
           {...sample}
           leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: () => router.back() }}
-          fixing={sample.fixing.filter((r) => !dismissed.has(r.itemId))}
+          fixing={fixing}
+          // As in the app: once nothing is left to fix, the badge says what else is true.
+          status={sampleStatus(state, fixing.length)}
           onDismiss={sample.canDismiss ? (r) => setDismissed((d) => new Set([...d, r.itemId])) : null}
           onAcknowledge={(r) => setDismissed((d) => new Set([...d, r.itemId]))}
           openItem={() => {}}

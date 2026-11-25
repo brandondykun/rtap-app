@@ -33,6 +33,18 @@ describe('Activity preview', () => {
     expect(within(screen.getByTestId('menu-section-Needs fixing')).queryByRole('button', { name: 'Dismiss Phase 2' })).toBeNull();
   });
 
+  it('once every row is dismissed or acknowledged, the badge no longer says Needs fixing', async () => {
+    await renderWithProviders(<DevActivityRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Needs fixing' }));
+    const section = () => within(screen.getByTestId('menu-section-Needs fixing'));
+    for (const name of [/^Dismiss Alpha/, 'Dismiss HOS-4', 'Dismiss FRD-7']) await fireEvent.press(section().getByRole('button', { name }));
+    expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Needs fixing');
+    await fireEvent.press(section().getByRole('button', { name: /^Got it/ }));
+    expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull();
+    // Its changes still wait (offline in this sample).
+    expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
+  });
+
   it('Close goes back', async () => {
     await renderWithProviders(<DevActivityRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
