@@ -83,7 +83,7 @@ const DELETED_AT = `(SELECT CASE WHEN json_valid(m) AND json_type(m, '$.updated_
 // the row was made, as the server dates it), else its data's `updated_at` (`created_at` for a link), a DELETE's from
 // its metadata, else its row's; null (now) when all are gone. The queue is in the order the changes were made, so its
 // id orders it newest first. Rows with no history row (a queued mission DELETE, an unknown table) and a first copy's
-// PUTs are left out here, so they don't count toward the page.
+// PUTs and edits of only bookkeeping are left out here, so they don't count toward the page.
 const QUEUE_SQL = `
   SELECT q.*, ${LAST_KNOWN(NAME_AFTER)} AS last_name, ${LAST_KNOWN('item_kind')} AS last_kind,
     ${LAST_KNOWN('sidc')} AS last_sidc
@@ -106,6 +106,8 @@ const QUEUE_SQL = `
     WHERE mission_id = ? AND (at IS NULL OR at >= ?) AND type IN (${inList(Object.values(SYNCED_TABLE_NAMES))})
       AND NOT (op = 'DELETE' AND type = '${SYNCED_TABLE_NAMES.missions}')
       AND NOT (op = 'PUT' AND row_id IN (${DEVICE_CREATED}))
+      -- An edit of only bookkeeping (deleting an item moves the mission's updated_at): the server logs none either.
+      AND NOT (op = 'PATCH' AND NOT EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(data) THEN data ELSE '{}' END) WHERE key NOT IN (${inList([...NOT_CHANGES])})))
     ORDER BY crud_id DESC
     LIMIT ?
   ) q
@@ -219,6 +221,8 @@ function queueEntry(r: QueueRaw, missionId: string, now: number): HistoryEntry |
   const subject = SUBJECT_OF_TABLE[table];
   const data = parseObject(r.data);
   const values = Object.fromEntries(Object.entries(data).filter(([k]) => !NOT_CHANGES.has(k)));
+  // Only bookkeeping changed (QUEUE_SQL leaves these out too): nothing the person did.
+  if (action === 'updated' && Object.keys(values).length === 0) return null;
   // A link's item and overlay, by name now or, once gone, as its history last named them ("<item> → <overlay>").
   const [lastItem, ...lastOverlay] = (r.last_name ?? '').split(' → ');
   const linkItem = r.link_item ?? (lastItem || null);

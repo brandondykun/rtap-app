@@ -312,6 +312,21 @@ describe('observeHistory', () => {
     expect(history.rows[0]).toMatchObject({ subjectId: 'o1', waiting: true, at: NOW - 3 * 3_600_000 });
   });
 
+  it("a queued change to only bookkeeping (a delete moving the mission's saved time) isn't listed, as the server logs none", async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item('p1', M1, { name: 'Bridge' })]);
+    await emptyUploadQueue(db);
+    // What deleting an item writes: the delete, and the mission's updated_at.
+    await db.writeTransaction(async (tx) => {
+      await deleteRows(tx, true, 'map_items', 'id = ?', ['p1'], NOW - 1000);
+      await tx.execute('UPDATE missions SET updated_at = ? WHERE id = ?', [NOW - 1000, M1]);
+    });
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.some((r) => r.waiting));
+
+    expect(texts(history.rows.filter((r) => r.waiting))).toEqual(['You deleted an item [waiting]']);
+  });
+
   it('a queued delete shows at the time it was made, not now', async () => {
     const db = await syncedFile();
     await insertRows(db, 'map_items', [item('p1', M1, { name: 'Bridge' })]);
