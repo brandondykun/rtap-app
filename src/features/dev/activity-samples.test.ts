@@ -9,10 +9,11 @@ describe('activitySample', () => {
     const labels = Object.fromEntries(PREVIEW_STATES.map((s) => [s, activitySample(s, NOW).status?.label]));
     expect(labels).toEqual({
       synced: 'Everything is synced',
-      waiting: 'Waiting to upload',
+      uploading: 'Waiting to upload',
+      offline: 'Waiting to upload',
       fixing: 'Needs fixing',
       local: 'Not synced',
-      stopped: 'Syncing stopped',
+      stopped: 'Waiting to upload',
       loading: 'Everything is synced',
       empty: 'Everything is synced',
     });
@@ -37,7 +38,13 @@ describe('activitySample', () => {
     const { fixing, waitingLine } = activitySample('fixing', NOW);
     expect(fixing.map((r) => r.message.fix)).toContain('Shorten its name to sync it.');
     expect(fixing.filter((r) => r.protects)).toHaveLength(1);
-    expect(waitingLine).toBe('Waiting to upload: 2 units, 1 line and 1 other change.');
+    expect(waitingLine).toBe("Not connected. 4 changes will upload when you're back online.");
+  });
+
+  it('says why changes wait', () => {
+    expect(activitySample('uploading', NOW).waitingLine).toBe('Uploading 4 changes…');
+    expect(activitySample('stopped', NOW).waitingLine).toBe('4 changes will upload when your subscription is back on.');
+    expect(activitySample('synced', NOW).waitingLine).toBe('');
   });
 
   it('empty has no rows and no 30-day line; loading more shows the spinner', () => {

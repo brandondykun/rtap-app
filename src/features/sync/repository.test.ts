@@ -102,7 +102,6 @@ describe('sync state', () => {
     await insertRows(db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: 1, updated_at: 1 }]);
     await insertRows(db, 'map_item_overlays', [{ id: 'k1', mission_id: M1, map_item_id: 'l1', overlay_id: 'o1', created_at: 1 }]);
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.waiting.length === 5);
-    expect(activity.waitingByKind).toEqual({ unit: 1, point: 0, line: 2, polygon: 0 });
     expect(activity.waiting.filter((r) => r.category === 'overlay').map((r) => r.name)).toEqual(['Phase 1', 'Phase 1']);
     expect(activity.fixing).toEqual([]);
     const other = await firstValueFrom(observeMissionActivity(db, M2, true));
@@ -151,7 +150,6 @@ describe('sync state', () => {
     expect(activity.waiting.map((r) => r.itemId).sort()).toEqual(['i1', 'k1', 'o1']);
     // Their names and kinds are gone: what was deleted is told by its table.
     expect(Object.fromEntries(activity.waiting.map((r) => [r.itemId, [r.name, r.deleted]]))).toEqual({ i1: ['', 'item'], o1: ['', 'overlay'], k1: ['', 'link'] });
-    expect(activity.waitingByKind).toEqual({ unit: 0, point: 0, line: 0, polygon: 0 });
     expect((await firstValueFrom(observeMissionMarks(db, true))).get(M1)).toBe('waiting');
     expect(await firstValueFrom(observeMissionBadge(db, M2, true))).toBe('synced');
     await emptyUploadQueue(db);

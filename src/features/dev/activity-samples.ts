@@ -1,16 +1,17 @@
 import { groupRows, type HistoryEntry } from '@/features/history/rows';
 import type { ActivityRow } from '@/features/sync/repository';
-import { activityStatus, stoppedNote, waitingLine, type ActivityViewProps, type FixingRow } from '@/features/sync/menus/ActivityMenu';
+import { activityStatus, stoppedNote, waitingLine, type ActivityViewProps, type FixingRow, type WaitingReason } from '@/features/sync/menus/ActivityMenu';
 import { problemMessage } from '@/lib/sync/problem-messages';
 import type { SyncProblem } from '@/lib/sync/problems';
 
 /** Development only: the Activity preview's states, in the order its chips show them. */
-export const PREVIEW_STATES = ['synced', 'waiting', 'fixing', 'local', 'stopped', 'loading', 'empty'] as const;
+export const PREVIEW_STATES = ['synced', 'uploading', 'offline', 'fixing', 'local', 'stopped', 'loading', 'empty'] as const;
 export type PreviewState = (typeof PREVIEW_STATES)[number];
 
 export const PREVIEW_LABELS: Record<PreviewState, string> = {
   synced: 'Synced',
-  waiting: 'Waiting',
+  uploading: 'Uploading',
+  offline: 'Offline',
   fixing: 'Needs fixing',
   local: 'Not synced',
   stopped: 'Syncing stopped',
@@ -111,9 +112,11 @@ const row = (over: Partial<ActivityRow> & Pick<ActivityRow, 'itemId' | 'category
   ...over,
 });
 
-/** While waiting: FRD-14, FRD-15 and PL Red (2 units, 1 line), and the overlay Phase 1 (another change). */
-const WAITING_KINDS = { unit: 2, point: 0, line: 1, polygon: 0 };
+/** While waiting: FRD-14, FRD-15, PL Red and the overlay Phase 1. */
 const WAITING_TOTAL = 4;
+
+/** Why the sample's changes wait: uploading now, offline (also while something needs fixing), or syncing stopped. */
+const WAITING_REASON: Partial<Record<PreviewState, WaitingReason>> = { uploading: 'uploading', offline: 'offline', fixing: 'offline', stopped: 'stopped' };
 
 function problem(code: string, table: string, field: string | null = null): SyncProblem {
   return { rowId: code, table, missionId: 'preview', code, field, detail: null, createdAt: 0 };
@@ -139,7 +142,8 @@ export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | '
 export function activitySample(state: PreviewState, now: number): ActivitySample {
   const synced = state !== 'local';
   const fix = state === 'fixing' ? fixing() : [];
-  const waiting = state === 'waiting' || state === 'fixing' ? WAITING_TOTAL : 0;
+  const reason = WAITING_REASON[state];
+  const waiting = reason ? WAITING_TOTAL : 0;
   const all = sampleEntries(now, waiting > 0);
   // A file that never synced has only this phone's own changes.
   const entries = state === 'empty' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
@@ -148,7 +152,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
     localOnly: state === 'local',
     fixing: fix,
     canDismiss: synced,
-    waitingLine: waitingLine(WAITING_KINDS, waiting),
+    waitingLine: reason ? waitingLine(waiting, reason) : '',
     stoppedNote: state === 'stopped' ? stoppedNote(now - 2 * DAY) : null,
     history: {
       loaded: true,

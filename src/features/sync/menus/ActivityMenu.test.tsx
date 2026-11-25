@@ -17,6 +17,8 @@ import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
+import { useSyncConnection } from '@/stores/sync-connection';
+
 import { waitingLine } from './ActivityMenu';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
@@ -41,6 +43,7 @@ beforeEach(() => {
   useDraft.setState(INITIAL_DRAFT);
   useSettings.setState(DEFAULT_SETTINGS);
   useAccount.setState(DEFAULT_ACCOUNT);
+  useSyncConnection.setState({ connected: false });
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
 });
 
@@ -73,7 +76,8 @@ describe('ActivityMenu', () => {
     expect(screen.getByLabelText('Not synced')).toBeTruthy();
   });
 
-  it('lists what needs fixing (what happened and the fix) and counts what waits, by kind', async () => {
+  it('lists what needs fixing (what happened and the fix) and counts what waits', async () => {
+    syncingAccount();
     const ctx = await file(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha'), item('u2', 'Bravo'), item('u3', 'Charlie'), item('l1', 'PL Red', { kind: 'line', geometry: LINE })]);
     await insertRows(ctx.db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: 1, updated_at: 1 }]);
@@ -87,7 +91,7 @@ describe('ActivityMenu', () => {
 
     // Alpha counts once, under Needs fixing; Bravo, Charlie, PL Red and the overlay Phase 1 wait. No list of them: their
     // changes are marked in Recent changes.
-    expect(screen.getByTestId('activity-waiting-summary').props.children).toBe('Waiting to upload: 2 units, 1 line and 1 other change.');
+    expect(screen.getByTestId('activity-waiting-summary').props.children).toBe("Not connected. 4 changes will upload when you're back online.");
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
     // Needs fixing beats waiting in the header's badge.
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Needs fixing');
@@ -108,6 +112,7 @@ describe('ActivityMenu', () => {
   });
 
   it('counts deletions waiting to upload as changes', async () => {
+    syncingAccount();
     const ctx = await file(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
     await insertRows(ctx.db, 'overlays', [{ id: 'o1', mission_id: M1, name: 'Phase 1', sort_order: 0, created_at: 1, updated_at: 1 }]);
@@ -115,8 +120,7 @@ describe('ActivityMenu', () => {
     await emptyUploadQueue(ctx.db);
     for (const [table, id] of [['map_item_overlays', 'k1'], ['overlays', 'o1'], ['map_items', 'u1']]) await ctx.db.execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
     await openActivity(ctx);
-    // Their kinds are gone with them: three changes.
-    expect((await screen.findByTestId('activity-waiting-summary')).props.children).toBe('Waiting to upload: 3 changes.');
+    expect((await screen.findByTestId('activity-waiting-summary')).props.children).toBe("Not connected. 3 changes will upload when you're back online.");
   });
 
   it("tells screen readers a problem's fix as well as what happened", async () => {
@@ -255,10 +259,12 @@ describe('Recent changes', () => {
   afterEach(() => jest.restoreAllMocks());
 
   it('counts what waits above Recent changes, where the change itself is marked', async () => {
+    syncingAccount();
+    useSyncConnection.setState({ connected: true });
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
-    expect(await screen.findByText('Waiting to upload: 1 unit.')).toBeTruthy();
+    expect(await screen.findByText('Uploading 1 change…')).toBeTruthy();
     expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
     expect(within(screen.getByTestId('history-row-waiting')).getByText('Waiting to upload')).toBeTruthy();
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
@@ -309,6 +315,13 @@ describe('Recent changes', () => {
     await screen.findByLabelText(`You moved ${long}`);
     // Word by word in a wrapping row, none cut short.
     expect(screen.getByText('Observation').props.numberOfLines).toBeUndefined();
+  });
+
+  it('says changes wait for the subscription when syncing stopped', async () => {
+    const ctx = await recentFile(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
+    await openActivity(ctx);
+    expect(await screen.findByText('1 change will upload when your subscription is back on.')).toBeTruthy();
   });
 
   it('a waiting row is marked Waiting to upload', async () => {
@@ -435,12 +448,10 @@ describe('Recent changes', () => {
 });
 
 describe('waitingLine', () => {
-  it('counts each kind waiting in toolbar order, then the other changes, singular or plural', () => {
-    const kinds = (over: Partial<Record<'unit' | 'point' | 'line' | 'polygon', number>>) => ({ unit: 0, point: 0, line: 0, polygon: 0, ...over });
-    expect(waitingLine(kinds({ unit: 2, line: 1 }), 3)).toBe('Waiting to upload: 2 units and 1 line.');
-    expect(waitingLine(kinds({ point: 1, polygon: 3 }), 6)).toBe('Waiting to upload: 1 point, 3 polygons and 2 other changes.');
-    expect(waitingLine(kinds({ unit: 1 }), 1)).toBe('Waiting to upload: 1 unit.');
-    expect(waitingLine(kinds({}), 1)).toBe('Waiting to upload: 1 change.');
-    expect(waitingLine(kinds({}), 0)).toBe('');
+  it('counts the changes and says why they wait', () => {
+    expect(waitingLine(4, 'uploading')).toBe('Uploading 4 changes…');
+    expect(waitingLine(1, 'offline')).toBe("Not connected. 1 change will upload when you're back online.");
+    expect(waitingLine(2, 'stopped')).toBe('2 changes will upload when your subscription is back on.');
+    expect(waitingLine(0, 'offline')).toBe('');
   });
 });

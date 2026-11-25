@@ -25,6 +25,7 @@ import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
+import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { problemNames } from '../problem-toast';
@@ -33,9 +34,9 @@ import { shouldSync, syncLimits } from '../sync-controller';
 import { SyncMarkLabel } from '../ui/SyncMarkLabel';
 
 export type FixingRow = ActivityRow & { message: ProblemMessage };
-type Activity = { loaded: boolean; fixing: FixingRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> };
+type Activity = { loaded: boolean; fixing: FixingRow[]; waiting: ActivityRow[] };
 
-const NOT_LOADED: Activity = { loaded: false, fixing: [], waiting: [], waitingByKind: { unit: 0, point: 0, line: 0, polygon: 0 } };
+const NOT_LOADED: Activity = { loaded: false, fixing: [], waiting: [] };
 
 /** The mission's history read up to `limit` rows, with which of its items are still on the phone (only those rows open). */
 type Recent = History & { loaded: boolean; limit: number; present: ReadonlySet<string> };
@@ -65,25 +66,19 @@ const AFFILIATION_COLORS: Record<Affiliation, 'friendly' | 'hostile' | 'neutral'
 
 const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', overlay: 'Deleted overlay', link: 'Removed from an overlay' };
 
-const KIND_ORDER: readonly ItemCategory[] = ['unit', 'point', 'line', 'polygon'];
-
-const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
-/** "a, b and c". */
-const listed = (parts: readonly string[]) => (parts.length < 2 ? parts.join('') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`);
+/** Why changes wait, which says what the line under the header tells: see `waitingLine`. */
+export type WaitingReason = 'uploading' | 'offline' | 'stopped';
 
 /**
- * "Waiting to upload: 2 units, 1 line and 3 other changes.": each kind of item with something waiting, in toolbar order,
- * then the rest (overlays, overlay links, the mission, deletions, whose kind the queue doesn't tell apart). `total` is
- * every row waiting; empty when none is.
+ * The line under the header while changes wait, by why they wait: "Uploading 4 changes…" while connected, when
+ * they'll upload otherwise. Empty when none waits.
  */
-export function waitingLine(byKind: Record<ItemCategory, number>, total: number): string {
-  if (total <= 0) return '';
-  const kinds = KIND_ORDER.filter((k) => byKind[k] > 0);
-  const parts = kinds.map((k) => plural(byKind[k], ITEM_COPY[k].noun));
-  const other = total - kinds.reduce((n, k) => n + byKind[k], 0);
-  if (other > 0) parts.push(plural(other, parts.length ? 'other change' : 'change'));
-  return `Waiting to upload: ${listed(parts)}.`;
+export function waitingLine(count: number, reason: WaitingReason): string {
+  if (count <= 0) return '';
+  const changes = `${count} change${count === 1 ? '' : 's'}`;
+  if (reason === 'uploading') return `Uploading ${changes}…`;
+  if (reason === 'stopped') return `${changes} will upload when your subscription is back on.`;
+  return `Not connected. ${changes} will upload when you're back online.`;
 }
 
 const isItem = (category: ActivityRow['category']): category is ItemCategory => category !== 'overlay' && category !== 'mission';
@@ -114,7 +109,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         // The newest activity only: a slower name lookup for an older one is dropped.
         switchMap((a) =>
           from(Promise.all(a.fixing.map(async (row) => ({ ...row, message: problemMessage(row.problem!, await problemNames(ctx.db, row.problem!, syncLimits())) })))).pipe(
-            map((fixing): Activity => ({ loaded: true, fixing, waiting: a.waiting, waitingByKind: a.waitingByKind })),
+            map((fixing): Activity => ({ loaded: true, fixing, waiting: a.waiting })),
           ),
         ),
       ),
@@ -127,6 +122,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
+  const connected = useSyncConnection((s) => s.connected);
   // The phone's callsign (the open account's): the initials on your own rows.
   const selfInitials = initials(useProfile((s) => s.callsign) ?? '');
   // The times shown move on every minute; the history's window moves on when more is loaded.
@@ -182,7 +178,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       localOnly={empty && !ctx.synced}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
-      waitingLine={waitingLine(activity.waitingByKind, activity.waiting.length)}
+      waitingLine={waitingLine(activity.waiting.length, notSyncing ? 'stopped' : connected ? 'uploading' : 'offline')}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
       clock={clock}

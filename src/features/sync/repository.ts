@@ -43,7 +43,7 @@ const DELETED_KIND: Record<string, DeletedKind> = { [Tables.mapItems]: 'item', [
  * A queued PATCH carries no mission_id, so it finds its mission by joining the visible tables on id. A queued DELETE
  * has no row left to join, so the synced tables track the previous mission_id (`trackPrevious`, in schema.ts) and it
  * reads `$.old.mission_id`. A deleted item or overlay waits as a row named '' (its name is gone), its `deleted` telling
- * what it was, but does not count in `waitingByKind` (its kind is gone; Activity counts it as another change). A queued DELETE of
+ * what it was. A queued DELETE of
  * a mission needs no mark.
  */
 
@@ -203,14 +203,12 @@ export function observeItemMark(db: AppDb, itemId: string, synced: boolean): Obs
   );
 }
 
-const EMPTY_KINDS = (): Record<ItemCategory, number> => ({ unit: 0, point: 0, line: 0, polygon: 0 });
-
 /** A mission's changes still to upload and rows to fix, for its activity sheet. */
 export function observeMissionActivity(
   db: AppDb,
   missionId: string,
   synced: boolean,
-): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> }> {
+): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[] }> {
   return observeState(db, synced).pipe(
     map((state) => {
       const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null, gone: p.gone ?? false, protects: p.protects ?? false }));
@@ -225,9 +223,7 @@ export function observeMissionActivity(
         gone: false,
         protects: false,
       }));
-      const waitingByKind = EMPTY_KINDS();
-      for (const row of queued) if (!row.deleted && row.category !== 'overlay' && row.category !== 'mission') waitingByKind[row.category] += 1;
-      return { fixing, waiting, waitingByKind };
+      return { fixing, waiting };
     }),
   );
 }

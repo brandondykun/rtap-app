@@ -2,7 +2,7 @@ import type { PowerSyncBackendConnector } from '@powersync/common';
 
 import { connectOpenFile, disconnectSync } from './session';
 
-type Listener = { statusChanged?: (status: { uploading: boolean }) => void };
+type Listener = { statusChanged?: (status: { uploading: boolean; connected: boolean }) => void };
 type FakePowerSync = { file: string; log: string[]; listeners: Set<Listener>; connect: jest.Mock; disconnect: jest.Mock; registerListener: jest.Mock };
 
 const log: string[] = [];
@@ -33,7 +33,7 @@ jest.mock('@/lib/db/app-database', () => ({
 }));
 
 const connector = {} as PowerSyncBackendConnector;
-const status = (ps: FakePowerSync, uploading: boolean) => ps.listeners.forEach((l) => l.statusChanged?.({ uploading }));
+const status = (ps: FakePowerSync, uploading: boolean, connected = true) => ps.listeners.forEach((l) => l.statusChanged?.({ uploading, connected }));
 
 beforeEach(async () => {
   await disconnectSync();
@@ -54,6 +54,20 @@ it('connects the open file and calls back each time an upload round ends', async
   status(ps, true);
   status(ps, false);
   expect(onUploaded).toHaveBeenCalledTimes(1);
+});
+
+it('tells each time the connection comes up or goes down, and down on disconnect', async () => {
+  const ps = fakePowerSync('a.db');
+  mockFiles.open = ps;
+  const onConnection = jest.fn();
+  await connectOpenFile('a.db', connector, jest.fn(), onConnection);
+  status(ps, false, true);
+  status(ps, true, true);
+  status(ps, false, false);
+  status(ps, false, true);
+  await disconnectSync();
+  // Each change once, and down on disconnect.
+  expect(onConnection.mock.calls).toEqual([[true], [false], [true], [false]]);
 });
 
 it('does not connect a file that is not open', async () => {

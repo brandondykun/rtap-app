@@ -12,6 +12,7 @@ import { pruneProblems, replaceProblems, type SyncProblem } from '@/lib/sync/pro
 import { connectOpenFile, disconnectSync } from '@/lib/sync/session';
 import { useAccount } from '@/stores/account';
 import { openAccount, type PhoneAccount, usePhoneAccounts } from '@/stores/phone-accounts';
+import { useSyncConnection } from '@/stores/sync-connection';
 
 import { toastProblems } from './problem-toast';
 
@@ -37,7 +38,8 @@ export function shouldSync(s: SyncState): boolean {
 
 const appDeps: SyncDeps = {
   state: () => ({ user: useAccount.getState().user, openAccount: openAccount(usePhoneAccounts.getState()), now: Date.now() }),
-  connect: connectOpenFile,
+  // Whether the connection is up, for Activity's line while changes wait.
+  connect: (file, connector, onUploaded) => connectOpenFile(file, connector, onUploaded, (connected) => useSyncConnection.setState({ connected })),
   disconnect: disconnectSync,
   refreshMe,
 };
