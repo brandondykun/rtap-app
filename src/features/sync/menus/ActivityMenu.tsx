@@ -8,6 +8,7 @@ import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/comp
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { activeSubscription } from '@/features/account/subscription';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
 import { readActivitySeen } from '@/features/history/seen';
@@ -77,6 +78,29 @@ export type WaitingLine = { lead: string | null; text: string };
  * The line under the header while changes wait, saying when they'll upload. Empty when none waits, and while they're
  * uploading (a second or two): a line popping in and out would shift the list, so their marks pulse instead.
  */
+/**
+ * Why a file doesn't sync, which says what its note tells: signed out, signed in without a subscription, subscribed
+ * with the first sync still to come (problems to fix first, or not connected yet), or subscribed while another
+ * account's missions are open.
+ */
+export type LocalReason = 'signed-out' | 'no-subscription' | 'starting' | 'other-account';
+
+/** The note on a file that doesn't sync: that its mission stays on this device, and what would sync it. */
+export function localNote(reason: LocalReason, fixing: number): string {
+  switch (reason) {
+    case 'signed-out':
+      return 'This mission stays on this device. Sign in and subscribe to sync it with your team.';
+    case 'no-subscription':
+      return 'This mission stays on this device. Subscribe to sync it with your team.';
+    case 'starting':
+      return fixing > 0
+        ? 'Fix the problems above to start syncing. Until then, this mission stays on this device.'
+        : 'This mission starts syncing once this device connects.';
+    case 'other-account':
+      return 'This mission stays on this device.';
+  }
+}
+
 export function waitingLine(count: number, reason: WaitingReason): WaitingLine | null {
   if (count <= 0 || reason === 'uploading') return null;
   const changes = `${count} change${count === 1 ? '' : 's'}`;
@@ -119,7 +143,6 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     NOT_LOADED,
     [ctx, missionId],
   );
-  const empty = activity.loaded && activity.fixing.length === 0 && activity.waiting.length === 0;
 
   // The open account's own changes read "You", signed in or not.
   const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
@@ -194,12 +217,19 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   usePanelReady(ready);
 
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
+  const localReason: LocalReason = !user
+    ? 'signed-out'
+    : shouldSync({ user, openAccount: phoneAccount, now: clock })
+      ? 'starting'
+      : activeSubscription(user, clock)
+        ? 'other-account'
+        : 'no-subscription';
   if (!ready) return null;
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
       status={activityStatus({ loaded: activity.loaded, fixing: activity.fixing.length, waiting: activity.waiting.length, synced: ctx.synced, notSyncing })}
-      localOnly={empty && !ctx.synced}
+      localNote={ctx.synced ? null : localNote(localReason, activity.fixing.length)}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
       onAcknowledge={(row) => void acknowledgeProblem(ctx.db, row.itemId, Date.now()).catch(logError)}
@@ -243,8 +273,8 @@ export type ActivityViewProps = {
   /** What tapping an item's row does: ActivityMenu opens it; the development preview, whose items don't exist, doesn't. */
   openItem?: OpenItem;
   status: MenuHeaderStatus | undefined;
-  /** A file that doesn't sync, with nothing to fix: say its mission stays on the phone. */
-  localOnly: boolean;
+  /** A file that doesn't sync: that its mission stays on this device, and what would sync it (see `localNote`). */
+  localNote: string | null;
   fixing: FixingRow[];
   /** Forgets a problem; null when none can be (a file that doesn't sync). A row that `protects` never can. */
   onDismiss: ((row: FixingRow) => void) | null;
@@ -290,9 +320,9 @@ export function ActivityView(props: ActivityViewProps) {
           the day heading below, which brings its own space. Synced says nothing here (the badge alone); a file that
           doesn't sync says why and how to change that; changes waiting say when they'll upload; syncing stopped says
           where the team's changes stop. */}
-      {props.localOnly || props.waitingLine || props.stoppedNote ? (
+      {props.localNote || props.waitingLine || props.stoppedNote ? (
         <View testID="activity-notes" className="gap-2 px-4 pb-1 pt-2">
-          {props.localOnly ? <Text className="text-sm text-text-muted">This mission stays on this device. Subscribe to sync it.</Text> : null}
+          {props.localNote ? <Text className="text-sm text-text-muted">{props.localNote}</Text> : null}
           {props.waitingLine ? (
             <View testID="activity-waiting-summary">
               {props.waitingLine.lead ? <Text className="text-sm font-semibold text-accent">{props.waitingLine.lead}</Text> : null}

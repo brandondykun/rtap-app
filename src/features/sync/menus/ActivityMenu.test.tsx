@@ -71,10 +71,23 @@ describe('ActivityMenu', () => {
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
   });
 
-  it('tells an unsynced file with nothing to fix that its mission stays on the phone', async () => {
+  it('on a file that does not sync, signed out: says the mission stays on this device, and how to sync it', async () => {
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Subscribe to sync it.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Sign in and subscribe to sync it with your team.')).toBeTruthy();
     expect(screen.getByLabelText('Not synced')).toBeTruthy();
+  });
+
+  it('signed in without a subscription: says to subscribe', async () => {
+    useAccount.setState({ user: { ...subscribed('a'), subscription: null } });
+    usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
+    await openActivity(await file(false));
+    expect(await screen.findByText('This mission stays on this device. Subscribe to sync it with your team.')).toBeTruthy();
+  });
+
+  it('subscribed, not synced yet and nothing to fix (offline at first): says it starts syncing once connected', async () => {
+    syncingAccount();
+    await openActivity(await file(false));
+    expect(await screen.findByText('This mission starts syncing once this device connects.')).toBeTruthy();
   });
 
   it('lists what needs fixing (what happened and the fix) and counts what waits', async () => {
@@ -230,14 +243,16 @@ describe('ActivityMenu', () => {
     expect(fixing.queryByRole('button', { name: 'Dismiss Alpha' })).toBeNull();
   });
 
-  it('shows only the problems on a file that does not sync', async () => {
+  it('subscribed, with problems the first sync waits on: says to fix them, never to subscribe', async () => {
+    syncingAccount();
     const ctx = await file(false);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha'), item('u2', 'Bravo')]);
     await recordProblems(ctx.db, [tooLong('u1')]);
     await openActivity(ctx);
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
-    expect(screen.queryByText('This mission stays on this device. Subscribe to sync it.')).toBeNull();
+    expect(screen.getByText('Fix the problems above to start syncing. Until then, this mission stays on this device.')).toBeTruthy();
+    expect(screen.queryByText(/Subscribe/)).toBeNull();
   });
 });
 

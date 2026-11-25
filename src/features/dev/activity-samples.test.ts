@@ -17,6 +17,7 @@ describe('activitySample', () => {
       loading: 'Everything is synced',
       empty: 'Everything is synced',
       quiet: 'Everything is synced',
+      starting: 'Needs fixing',
     });
   });
 
@@ -41,7 +42,7 @@ describe('activitySample', () => {
   it("a file that never synced shows only this phone's changes, and its problems can't be dismissed", () => {
     const local = activitySample('local', NOW);
     expect(local.history.rows.every((r) => r.self)).toBe(true);
-    expect(local.localOnly).toBe(true);
+    expect(local.localNote).toBe('This mission stays on this device. Subscribe to sync it with your team.');
     expect(local.canDismiss).toBe(false);
   });
 

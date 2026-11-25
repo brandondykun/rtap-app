@@ -113,10 +113,9 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const labelsOn = useSettings((s) => s.showMapLabels);
   // The one-time accounts note dots the Menu button until it is answered.
   const menuDot = useAccount((s) => s.accountsNote === 'show');
-  // The mission's sync badge, watched once here for the toolbar's Activity button (null: nothing to show).
+  // The mission's sync badge, watched once here for the toolbar's Activity button (null: nothing to show). Activity is
+  // offered on every mission: a file that doesn't sync lists this device's own recent changes.
   const activity = useObservable<SyncMark | null>(() => observeMissionBadge(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
-  // Activity shows on a file that syncs, or one whose pre-check found something to fix.
-  const showActivity = ctx.synced || activity === 'fixing';
   // Someone else's change not seen in Activity yet: a blue dot, under fixing's and waiting's.
   const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
   const unseen = useObservable<boolean>(() => (ctx.synced ? observeActivityUnseen(ctx.db, missionId, selfPublicId) : of(false)), false, [ctx, missionId, selfPublicId]);
@@ -642,7 +641,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         onLayers={toggleLayers}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
-        onActivity={showActivity ? toggleActivity : undefined}
+        onActivity={toggleActivity}
         // Fixing and waiting say more than new; new isn't news while Activity is open.
         activity={activity === 'fixing' || activity === 'waiting' ? activity : unseen && rootId !== 'activity' ? 'new' : activity}
         labelsOn={labelsOn}
