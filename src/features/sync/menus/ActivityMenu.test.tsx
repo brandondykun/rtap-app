@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet, type StyleProp, type TextStyle } from 'react-native';
 
 import * as historyRepository from '@/features/history/repository';
 import { MenuHost } from '@/features/menus/MenuHost';
@@ -156,6 +157,33 @@ describe('ActivityMenu', () => {
     await openActivity(ctx);
     const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
     expect(fixing.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Dismiss Unit']);
+  });
+
+  it('shows each row to fix as a card: a count by the label, a red mark on its icon, the unit in its color; Recent changes named on its first day', async () => {
+    syncingAccount();
+    const ctx = await file(true);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'HOS-4', { kind: 'unit', sidc: '10061000001211000000' })]);
+    await recordProblems(ctx.db, [tooLong('u1'), { ...tooLong('r1', 'missions'), code: RESTORE_REFUSED, field: null }]);
+    await deviceLog(ctx.db, [{ subjectId: 'u1', name: 'HOS-4', at: Date.now() - MIN }]);
+    await openActivity(ctx);
+
+    const section = await screen.findByTestId('menu-section-Needs fixing');
+    expect(screen.getByLabelText('Needs fixing, 2')).toBeTruthy();
+    expect(within(screen.getByTestId('needs-fixing-count')).getByText('2')).toBeTruthy();
+    const cards = within(section).getAllByTestId('fixing-card');
+    expect(cards).toHaveLength(2);
+    const [unit, restored] = [cards.find((c) => within(c).queryByText('HOS-4'))!, cards.find((c) => !within(c).queryByText('HOS-4'))!];
+    // The row to fix is marked; the one that tries again by itself isn't.
+    expect(within(unit).getByTestId('fixing-card-mark')).toBeTruthy();
+    expect(within(restored).queryByTestId('fixing-card-mark')).toBeNull();
+    // A hostile unit's icon in the hostile color, as on the map.
+    type Node = { props?: Record<string, unknown>; children?: (Node | string)[] };
+    // The icon font draws its glyph as text, colored by its style.
+    const colorsIn = (n: Node | string): unknown[] =>
+      typeof n === 'string' ? [] : [StyleSheet.flatten(n.props?.style as StyleProp<TextStyle>)?.color, ...(n.children ?? []).flatMap(colorsIn)];
+    expect(colorsIn(unit as unknown as Node)).toContain(themeColors('dark').hostile);
+
+    expect(await screen.findByText('Recent changes · Today')).toBeTruthy();
   });
 
   it('a restored copy refused again cannot be dismissed, only acknowledged (Got it), which hides it', async () => {

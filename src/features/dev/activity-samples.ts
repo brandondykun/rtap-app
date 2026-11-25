@@ -146,9 +146,9 @@ function fixing(): FixingRow[] {
     message: problemMessage(p, { mission: MISSION, item: r.name, noun, max }),
   });
   return [
-    make(row({ itemId: 'long', category: 'unit', name: 'Alpha Platoon Forward Observation Team North' }), problem('too_long', 'map_items', 'name'), 'unit', 40),
-    make(row({ itemId: 'hos4', category: 'unit', name: 'HOS-4', gone: true }), problem('row_deleted', 'map_items'), 'unit'),
-    make(row({ itemId: 'frd7', category: 'unit', name: 'FRD-7' }), problem('linked_row_deleted', 'map_item_overlays'), 'unit'),
+    make(row({ itemId: 'long', category: 'unit', name: 'Alpha Platoon Forward Observation Team North', affiliation: 'friend' }), problem('too_long', 'map_items', 'name'), 'unit', 40),
+    make(row({ itemId: 'hos4', category: 'unit', name: 'HOS-4', gone: true, affiliation: 'hostile' }), problem('row_deleted', 'map_items'), 'unit'),
+    make(row({ itemId: 'frd7', category: 'unit', name: 'FRD-7', affiliation: 'friend' }), problem('linked_row_deleted', 'map_item_overlays'), 'unit'),
     make(row({ itemId: 'phase2', category: 'overlay', name: 'Phase 2', protects: true }), problem('restore_refused', 'overlays'), 'overlay'),
   ];
 }

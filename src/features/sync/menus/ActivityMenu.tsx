@@ -281,20 +281,17 @@ export function ActivityView(props: ActivityViewProps) {
         </MenuSection>
       ) : null}
       {fixing.length > 0 ? (
-        <MenuSection label="Needs fixing">
-          <View>
-            {fixing.map((row) => (
-              <ActivityListRow
-                key={row.itemId}
-                row={row}
-                what={row.message.what}
-                fix={row.message.fix}
-                openItem={openItem}
-                action={fixingAction(row, props.onDismiss, props.onAcknowledge)}
-              />
-            ))}
+        <View testID="menu-section-Needs fixing" className="gap-3 px-4 pb-4">
+          <View accessible accessibilityRole="header" accessibilityLabel={`Needs fixing, ${fixing.length}`} className="flex-row items-center gap-2">
+            <Text className="text-xs font-semibold uppercase tracking-widest text-danger">Needs fixing</Text>
+            <View testID="needs-fixing-count" className="h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5">
+              <Text className="text-xs font-bold text-text">{fixing.length}</Text>
+            </View>
           </View>
-        </MenuSection>
+          {fixing.map((row) => (
+            <FixingCard key={row.itemId} row={row} message={row.message} openItem={openItem} action={fixingAction(row, props.onDismiss, props.onAcknowledge)} />
+          ))}
+        </View>
       ) : null}
       {/* Set off a little from the header above; close to the day heading below, which brings its own space. */}
       {props.waitingLine ? (
@@ -303,11 +300,8 @@ export function ActivityView(props: ActivityViewProps) {
           <Text className="text-sm text-text-muted">{props.waitingLine.text}</Text>
         </View>
       ) : null}
-      {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from Needs fixing. */}
+      {/* A section whose rows follow in the list, under day headings (the first named Recent changes after Needs fixing). */}
       <View testID="menu-section-Recent changes" className="gap-2 px-4">
-        {fixing.length > 0 ? (
-          <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
-        ) : null}
         {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}
       </View>
       {recent.loaded && recent.rows.length === 0 ? <EmptyHistory olderThanWindow={recent.missionOlderThanWindow} /> : null}
@@ -328,7 +322,8 @@ export function ActivityView(props: ActivityViewProps) {
   const items = withDays(recent.rows, clock);
   const renderItem = ({ item, index }: { item: HistoryListItem; index: number }) =>
     item.type === 'day' ? (
-      <DayHeading label={item.label} />
+      // After Needs fixing, the first day's heading also names the section, setting it apart.
+      <DayHeading label={index === 0 && fixing.length > 0 ? `Recent changes · ${item.label}` : item.label} />
     ) : (
       <HistoryListRow
         row={item.row}
@@ -385,47 +380,59 @@ function fixingAction(row: FixingRow, onDismiss: ((row: FixingRow) => void) | nu
   return undefined;
 }
 
-function ActivityListRow({ row, what, fix, action, openItem }: { row: ActivityRow; what?: string; fix?: string; action?: RowAction; openItem: OpenItem }) {
+/**
+ * One row to fix, as a card set apart from Recent changes: red-edged with a red mark on its icon, or plain when there is
+ * nothing to do (a restored copy refused again, which tries again by itself). Its name (in mono, as on the map), what
+ * happened and how to fix it, then Dismiss (or Got it). An item still on the phone opens over Activity.
+ */
+function FixingCard({ row, message, action, openItem }: { row: ActivityRow; message: ProblemMessage; action?: RowAction; openItem: OpenItem }) {
   const { colors } = useTheme();
   const title = rowTitle(row);
   const category = row.category;
   const opens = !row.deleted && !row.gone && isItem(category);
-  const hint = [what, fix].filter(Boolean).join(' ') || undefined;
+  const toFix = row.problem?.code !== RESTORE_REFUSED;
+  const hint = `${message.what} ${message.fix}`;
   const content = (
     <>
-      <View className="w-7 items-center">
-        <Icon name={ROW_ICONS[category]} size={20} color={colors['text-muted']} />
+      <View className="h-9 w-9 items-center justify-center rounded-lg bg-surface-raised">
+        <Icon name={ROW_ICONS[category]} size={20} color={row.affiliation ? colors[AFFILIATION_COLORS[row.affiliation]] : colors['text-muted']} />
+        {toFix ? (
+          <View testID="fixing-card-mark" className="absolute -right-1.5 -top-1.5 h-4 w-4 items-center justify-center rounded-full bg-danger">
+            <Icon name="exclamation-thick" size={10} color={colors.text} />
+          </View>
+        ) : null}
       </View>
-      <View className="flex-1 gap-0.5">
-        <Text numberOfLines={1} className={`font-mono text-base ${row.deleted ? 'text-text-muted' : 'text-text'}`}>
-          {title}
-        </Text>
-        {what ? <Text className="text-sm text-text">{what}</Text> : null}
-        {fix ? <Text className="text-sm text-text-muted">{fix}</Text> : null}
+      <View className="flex-1 gap-1">
+        <View className="flex-row items-center gap-2">
+          <Text numberOfLines={1} className={`flex-1 font-mono-heavy text-base ${row.deleted ? 'text-text-muted' : 'text-text'}`}>
+            {title}
+          </Text>
+          {opens ? <Icon name="chevron-right" size={20} color={colors['text-muted']} /> : null}
+        </View>
+        <Text className="text-base text-text-body">{message.what}</Text>
+        <Text className="text-sm text-text-muted">{message.fix}</Text>
       </View>
-      {opens ? <Icon name="chevron-right" size={20} color={colors['text-muted']} /> : null}
     </>
   );
-  const className = 'flex-row items-center gap-3 py-2.5';
-  const main = opens ? (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityHint={hint}
-      onPress={() => openItem(row.itemId, category)}
-      className={`active:opacity-60 ${className}`}>
-      {content}
-    </Pressable>
-  ) : (
-    <View accessible accessibilityLabel={title} accessibilityHint={hint} className={className}>
-      {content}
-    </View>
-  );
+  const className = 'flex-row items-start gap-3';
   return (
-    <View className="border-t border-border">
-      {main}
+    <View testID="fixing-card" className={`gap-3 rounded-xl border p-3 ${toFix ? 'border-danger-card-border bg-danger-card' : 'border-border'}`}>
+      {opens ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={title}
+          accessibilityHint={hint}
+          onPress={() => openItem(row.itemId, category)}
+          className={`active:opacity-60 ${className}`}>
+          {content}
+        </Pressable>
+      ) : (
+        <View accessible accessibilityLabel={title} accessibilityHint={hint} className={className}>
+          {content}
+        </View>
+      )}
       {action ? (
-        <View className="flex-row justify-end pb-2.5">
+        <View className="flex-row justify-end">
           <MenuButton label={`${action.text} ${title}`} text={action.text} icon={action.icon} compact onPress={action.onPress} />
         </View>
       ) : null}

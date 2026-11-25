@@ -1,6 +1,7 @@
 import { combineLatest, distinctUntilChanged, map, of, type Observable } from 'rxjs';
 
 import { type ItemCategory, itemCategory } from '@/features/symbology/categories';
+import { affiliationOf, type Affiliation } from '@/features/symbology/presets';
 import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 import { deviceTable } from '@/lib/db/sync-config';
@@ -24,6 +25,8 @@ export type ActivityRow = {
   gone: boolean;
   /** A problem that keeps the only copy of its rows (see `PROTECTS_SQL`): it can't be dismissed. */
   protects: boolean;
+  /** A unit's affiliation, for its icon's color (a problem's row); null for anything else. */
+  affiliation?: Affiliation | null;
 };
 
 /** An item, an overlay, or an item's place in an overlay (`link`). */
@@ -57,6 +60,7 @@ type StateRow = {
   deleted?: boolean;
   gone?: boolean;
   protects?: boolean;
+  affiliation?: Affiliation | null;
 };
 
 type WaitingRaw = {
@@ -153,6 +157,7 @@ function observeProblems(db: AppDb, synced: boolean): Observable<State['problems
         missionId: r.mission_id,
         category: categoryOf(r.table_name, r.kind, r.sidc),
         name: r.name ?? '',
+        affiliation: categoryOf(r.table_name, r.kind, r.sidc) === 'unit' && r.sidc ? affiliationOf(r.sidc) : null,
         gone: !r.present,
         protects: !!r.protects,
         problem: {
@@ -170,7 +175,7 @@ function observeProblems(db: AppDb, synced: boolean): Observable<State['problems
 }
 
 const key = (state: State) =>
-  JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category, p.gone, p.protects]), state.missionIds]);
+  JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category, p.affiliation, p.gone, p.protects]), state.missionIds]);
 
 function observeState(db: AppDb, synced: boolean): Observable<State> {
   const missionIds = synced ? db.watch<{ id: string }>('SELECT id FROM missions', [], [Tables.missions]).pipe(map((rows) => rows.map((r) => r.id))) : of([]);
@@ -213,7 +218,7 @@ export function observeMissionActivity(
 ): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[] }> {
   return observeState(db, synced).pipe(
     map((state) => {
-      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null, gone: p.gone ?? false, protects: p.protects ?? false }));
+      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null, gone: p.gone ?? false, protects: p.protects ?? false, affiliation: p.affiliation ?? null }));
       const fixingIds = new Set(fixing.map((r) => r.itemId));
       const queued = state.waiting.filter((w) => w.missionId === missionId && !fixingIds.has(w.id));
       const waiting = queued.map((w): ActivityRow => ({
