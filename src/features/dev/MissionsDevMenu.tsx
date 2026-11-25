@@ -140,6 +140,8 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
             onPress: () => void once(fresh),
             confirm: { title: 'Fresh install?', message: "Clears every account's missions and all app settings on this device.", confirmLabel: 'Erase' },
           },
+          // Activity in each of its states, on sample data (nothing read or written).
+          { label: 'Activity preview', icon: 'history', onPress: () => router.push('/dev/activity') },
           // One example of each kind of toast, held for EXAMPLE_TOAST_MS so its look can be checked.
           {
             label: 'Info toast',

@@ -4,9 +4,9 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { from, map, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
-import { MenuHeader, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
+import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
-import { usePanelListProps } from '@/components/menu/panel-list';
+import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
@@ -32,7 +32,7 @@ import { observeMissionActivity, type ActivityRow, type DeletedKind } from '../r
 import { shouldSync, syncLimits } from '../sync-controller';
 import { SyncMarkLabel } from '../ui/SyncMarkLabel';
 
-type FixingRow = ActivityRow & { message: ProblemMessage };
+export type FixingRow = ActivityRow & { message: ProblemMessage };
 type Activity = { loaded: boolean; fixing: FixingRow[]; waiting: ActivityRow[]; waitingByKind: Record<ItemCategory, number> };
 
 const NOT_LOADED: Activity = { loaded: false, fixing: [], waiting: [], waitingByKind: { unit: 0, point: 0, line: 0, polygon: 0 } };
@@ -92,7 +92,6 @@ function rowTitle(row: ActivityRow): string {
  */
 export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const ctx = useCommandContext();
-  const { colors } = useTheme();
   const back = useMenu((s) => s.back);
   const close = useMenu((s) => s.closeMenu);
   const drilled = useMenu((s) => s.stack.length > 1);
@@ -110,7 +109,6 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     NOT_LOADED,
     [ctx, missionId],
   );
-  const summary = waitingSummary(activity.waitingByKind);
   const empty = activity.loaded && activity.fixing.length === 0 && activity.waiting.length === 0;
 
   // The open account's own changes read "You", signed in or not.
@@ -165,73 +163,118 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     };
   }, [ctx, notSyncing]);
 
-  // The sync state, top right: what needs fixing beats what waits; a file that syncs is green once both are clear.
-  const status: MenuHeaderStatus | undefined = !activity.loaded
-    ? undefined
-    : activity.fixing.length > 0
-      ? { icon: 'alert-circle-outline', label: 'Needs fixing', tone: 'danger' }
-      : activity.waiting.length > 0
-        ? { icon: 'cloud-upload-outline', label: 'Waiting to upload', tone: 'accent' }
-        : !ctx.synced
-          ? { icon: 'cloud-off-outline', label: 'Not synced', tone: 'muted' }
-          : notSyncing
-            ? { icon: 'cloud-off-outline', label: 'Syncing stopped', tone: 'muted' }
-            : { icon: 'cloud-check-outline', label: 'Everything is synced', tone: 'success' };
+  return (
+    <ActivityView
+      leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
+      status={activityStatus({ loaded: activity.loaded, fixing: activity.fixing.length, waiting: activity.waiting.length, synced: ctx.synced, notSyncing })}
+      localOnly={empty && !ctx.synced}
+      fixing={activity.fixing}
+      onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
+      waiting={activity.waiting}
+      summary={waitingSummary(activity.waitingByKind)}
+      stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
+      history={recent}
+      clock={clock}
+      selfInitials={selfInitials}
+      onEndReached={loadMore}
+      listProps={panelListProps}
+    />
+  );
+}
+
+/** Where a file that stopped syncing has its team's changes up to, and how to catch up. */
+export function stoppedNote(at: number | null): string {
+  return at !== null
+    ? `Your team's changes stop at ${shortDateTime(at)}, when syncing stopped. Turn your subscription back on to catch up.`
+    : "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up.";
+}
+
+/** The sync state, top right: what needs fixing beats what waits; a file that syncs is green once both are clear. */
+export function activityStatus(a: { loaded: boolean; fixing: number; waiting: number; synced: boolean; notSyncing: boolean }): MenuHeaderStatus | undefined {
+  if (!a.loaded) return undefined;
+  if (a.fixing > 0) return { icon: 'alert-circle-outline', label: 'Needs fixing', tone: 'danger' };
+  if (a.waiting > 0) return { icon: 'cloud-upload-outline', label: 'Waiting to upload', tone: 'accent' };
+  if (!a.synced) return { icon: 'cloud-off-outline', label: 'Not synced', tone: 'muted' };
+  if (a.notSyncing) return { icon: 'cloud-off-outline', label: 'Syncing stopped', tone: 'muted' };
+  return { icon: 'cloud-check-outline', label: 'Everything is synced', tone: 'success' };
+}
+
+/** Opens an item over Activity (Back returns to it). */
+export type OpenItem = (id: string, category: ItemCategory) => void;
+
+const openOverActivity: OpenItem = (id, category) => openItemMenu(id, category, { drill: true });
+
+export type ActivityViewProps = {
+  leading: MenuHeaderAction;
+  /** What tapping an item's row does: ActivityMenu opens it; the development preview, whose items don't exist, doesn't. */
+  openItem?: OpenItem;
+  status: MenuHeaderStatus | undefined;
+  /** A file that doesn't sync, with nothing to fix: say its mission stays on the phone. */
+  localOnly: boolean;
+  fixing: FixingRow[];
+  /** Forgets a problem; null when none can be (a file that doesn't sync). A row that `protects` never can. */
+  onDismiss: ((row: FixingRow) => void) | null;
+  waiting: ActivityRow[];
+  summary: string;
+  stoppedNote: string | null;
+  history: Pick<Recent, 'loaded' | 'rows' | 'more' | 'missionOlderThanWindow' | 'present'>;
+  clock: number;
+  selfInitials: string;
+  onEndReached?: () => void;
+  /** The panel's scroll props; null drawn alone (a test, the development preview). */
+  listProps: PanelListProps<HistoryListItem> | null;
+};
+
+/** Activity as drawn, from what ActivityMenu read (or the development preview's samples). */
+export function ActivityView(props: ActivityViewProps) {
+  const { colors } = useTheme();
+  const { fixing, waiting, history: recent, clock, selfInitials, openItem = openOverActivity } = props;
 
   const header = (
     <View className="pt-3">
-      <MenuHeader
-        title="Activity"
-        leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
-        status={status}
-      />
+      <MenuHeader title="Activity" leading={props.leading} status={props.status} />
       {/* Synced is the badge alone; a file that doesn't sync also says why, and how to change that. */}
-      {empty && !ctx.synced ? (
+      {props.localOnly ? (
         <MenuSection>
           <Text className="text-sm text-text-muted">This mission stays on this device. Subscribe to sync it.</Text>
         </MenuSection>
       ) : null}
-      {activity.fixing.length > 0 ? (
+      {fixing.length > 0 ? (
         <MenuSection label="Needs fixing">
           <View>
-            {activity.fixing.map((row) => (
+            {fixing.map((row) => (
               <ActivityListRow
                 key={row.itemId}
                 row={row}
                 what={row.message.what}
                 fix={row.message.fix}
-                onDismiss={ctx.synced && !row.protects ? () => void dismissProblem(ctx.db, row.itemId).catch(logError) : undefined}
+                openItem={openItem}
+                onDismiss={props.onDismiss && !row.protects ? () => props.onDismiss!(row) : undefined}
               />
             ))}
           </View>
         </MenuSection>
       ) : null}
-      {activity.waiting.length > 0 ? (
+      {waiting.length > 0 ? (
         <MenuSection label="Waiting to upload">
-          {summary ? (
+          {props.summary ? (
             <Text testID="activity-waiting-summary" className="text-sm text-text-muted">
-              {summary}
+              {props.summary}
             </Text>
           ) : null}
           <View>
-            {activity.waiting.map((row) => (
-              <ActivityListRow key={row.itemId} row={row} />
+            {waiting.map((row) => (
+              <ActivityListRow key={row.itemId} row={row} openItem={openItem} />
             ))}
           </View>
         </MenuSection>
       ) : null}
       {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from sections above. */}
       <View testID="menu-section-Recent changes" className="gap-2 px-4">
-        {activity.fixing.length > 0 || activity.waiting.length > 0 ? (
+        {fixing.length > 0 || waiting.length > 0 ? (
           <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
         ) : null}
-        {notSyncing && stoppedAt ? (
-          <Text className="text-sm text-text-muted">
-            {stoppedAt.at !== null
-              ? `Your team's changes stop at ${shortDateTime(stoppedAt.at)}, when syncing stopped. Turn your subscription back on to catch up.`
-              : "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up."}
-          </Text>
-        ) : null}
+        {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}
         {recent.loaded && recent.rows.length === 0 && !recent.missionOlderThanWindow ? <Text className="text-sm text-text-muted">No changes yet.</Text> : null}
       </View>
     </View>
@@ -260,14 +303,15 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         opens={item.row.subject === 'map_item' && recent.present.has(item.row.subjectId)}
         // A day's last row has no rule under it: the next day's heading (or the list's end) follows.
         last={items[index + 1]?.type !== 'row'}
+        openItem={openItem}
       />
     );
 
-  // Inside the panel (always, in the app) the list is its scroller; drawn alone (a test), it lays out every row.
+  // Inside the panel (always, in the app) the list is its scroller; drawn alone, it scrolls itself.
   return (
     <View style={{ flex: 1 }}>
       <FlashList
-        {...panelListProps}
+        {...props.listProps}
         data={items}
         keyExtractor={(item) => item.key}
         getItemType={(item) => item.type}
@@ -276,7 +320,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         extraData={[clock, recent.present]}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
-        onEndReached={loadMore}
+        onEndReached={props.onEndReached}
         onEndReachedThreshold={0.5}
         // Kept off: the list is newest first, so new changes arrive above the rows in view, and FlashList would scroll to
         // keep those rows in place, pushing the Activity header and its sections up instead of showing the new row.
@@ -293,7 +337,7 @@ const logError = (error: unknown) => console.error('[sync] dismiss failed', erro
  * and the fix (both read out as its hint), with Dismiss when it can be dismissed. An item opens over Activity; a
  * mission, an overlay, a deleted row or a problem's row no longer on the phone has nothing to open.
  */
-function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what?: string; fix?: string; onDismiss?: () => void }) {
+function ActivityListRow({ row, what, fix, onDismiss, openItem }: { row: ActivityRow; what?: string; fix?: string; onDismiss?: () => void; openItem: OpenItem }) {
   const { colors } = useTheme();
   const title = rowTitle(row);
   const category = row.category;
@@ -320,7 +364,7 @@ function ActivityListRow({ row, what, fix, onDismiss }: { row: ActivityRow; what
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint={hint}
-      onPress={() => openItemMenu(row.itemId, category, { drill: true })}
+      onPress={() => openItem(row.itemId, category)}
       className={`active:opacity-60 ${className}`}>
       {content}
     </Pressable>
@@ -401,7 +445,21 @@ function SentencePart({ part }: { part: Segment }) {
  * while it is still only on this phone. An item still on the phone opens over Activity; a deleted one, an overlay, an
  * overlay link or the mission has nothing to open.
  */
-const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, time, opens, last }: { row: HistoryRow; initials: string; time: string; opens: boolean; last: boolean }) {
+const HistoryListRow = memo(function HistoryListRow({
+  row,
+  initials: avatar,
+  time,
+  opens,
+  last,
+  openItem,
+}: {
+  row: HistoryRow;
+  initials: string;
+  time: string;
+  opens: boolean;
+  last: boolean;
+  openItem: OpenItem;
+}) {
   const { colors } = useTheme();
   const said = `${row.actor} ${row.text}`;
   const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
@@ -438,7 +496,7 @@ const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, tim
           accessibilityRole="button"
           accessibilityLabel={said}
           accessibilityHint={hint}
-          onPress={() => openItemMenu(row.subjectId, item, { drill: true })}
+          onPress={() => openItem(row.subjectId, item)}
           className={`active:opacity-60 ${className}`}>
           {content}
         </Pressable>

@@ -1,0 +1,166 @@
+import { groupRows, type HistoryEntry } from '@/features/history/rows';
+import type { ActivityRow } from '@/features/sync/repository';
+import { activityStatus, stoppedNote, waitingSummary, type ActivityViewProps, type FixingRow } from '@/features/sync/menus/ActivityMenu';
+import { problemMessage } from '@/lib/sync/problem-messages';
+import type { SyncProblem } from '@/lib/sync/problems';
+
+/** Development only: the Activity preview's states, in the order its chips show them. */
+export const PREVIEW_STATES = ['synced', 'waiting', 'fixing', 'local', 'stopped', 'loading', 'empty'] as const;
+export type PreviewState = (typeof PREVIEW_STATES)[number];
+
+export const PREVIEW_LABELS: Record<PreviewState, string> = {
+  synced: 'Synced',
+  waiting: 'Waiting',
+  fixing: 'Needs fixing',
+  local: 'Not synced',
+  stopped: 'Syncing stopped',
+  loading: 'Loading more',
+  empty: 'Empty',
+};
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+// One unit symbol per affiliation, so each badge color shows.
+const SIDC = {
+  friend: '10031000001211000000',
+  hostile: '10061000001211000000',
+  neutral: '10041000001211000000',
+  unknown: '10011000001211000000',
+};
+
+const MISSION = 'Op Iron';
+
+let seq = 0;
+function e(over: Partial<HistoryEntry> & Pick<HistoryEntry, 'subjectId' | 'subjectName' | 'at'>): HistoryEntry {
+  seq += 1;
+  return {
+    key: `sample-${seq}`,
+    source: 'server',
+    self: false,
+    callsign: '',
+    missionId: 'preview',
+    subject: 'map_item',
+    action: 'created',
+    fields: [],
+    values: {},
+    itemKind: 'unit',
+    sidc: SIDC.friend,
+    ...over,
+  };
+}
+
+/** A mission's worth of changes over a week, by you and two teammates (and one with no callsign). */
+function sampleEntries(now: number, waiting: boolean): HistoryEntry[] {
+  const yesterday = now - DAY;
+  const older = now - 6 * DAY;
+  const viper = { callsign: 'VIPER 1' };
+  const ghost = { callsign: 'GHOST' };
+  const you = { self: true };
+  const moved = { action: 'updated' as const, fields: ['geometry'] };
+  return [
+    ...(waiting
+      ? [
+          e({ ...you, source: 'queue', subjectId: 'bravo', subjectName: 'FRD-14', at: now - 1 * MIN }),
+          e({ ...you, source: 'queue', subjectId: 'charlie', subjectName: 'FRD-15', at: now - 2 * MIN, ...moved }),
+        ]
+      : []),
+    // Four moves close together read as one row: "4 edits".
+    ...[12, 14, 16, 18].map((m) => e({ ...viper, subjectId: 'hos3', subjectName: 'HOS-3', sidc: SIDC.hostile, at: now - m * MIN, ...moved })),
+    e({ ...ghost, subjectId: 'ea1', subjectName: 'EA-1', itemKind: 'polygon', sidc: null, at: now - 40 * MIN }),
+    e({ ...ghost, subject: 'map_item_overlay', subjectId: 'ea1-friendly', subjectName: 'EA-1 → Friendly', itemKind: 'polygon', sidc: null, at: now - 39 * MIN }),
+    e({ ...viper, subjectId: 'neu2', subjectName: 'NEU-2', sidc: SIDC.neutral, at: now - 2 * HOUR }),
+    e({ ...viper, subjectId: 'unk1', subjectName: 'UNK-1', sidc: SIDC.unknown, at: now - 2 * HOUR - MIN }),
+    e({ ...you, subject: 'overlay', subjectId: 'friendly', subjectName: 'Friendlyy', action: 'updated', fields: ['name'], values: { name: 'Friendlyy overlay' }, itemKind: null, sidc: null, at: now - 3 * HOUR }),
+    e({ ...you, subject: 'overlay', subjectId: 'friendly', subjectName: 'Friendly', action: 'updated', fields: ['name'], values: { name: 'Friendlyy' }, itemKind: null, sidc: null, at: now - 3 * HOUR - MIN }),
+    e({ ...you, subject: 'map_item_overlay', subjectId: 'frd12-friendly', subjectName: 'FRD-12 → Friendly', at: now - 4 * HOUR }),
+    e({ ...you, subjectId: 'frd12', subjectName: 'FRD-12', at: now - 4 * HOUR - MIN }),
+    e({ ...ghost, subjectId: 'bridge', subjectName: 'Bridge', itemKind: 'point', sidc: null, at: now - 5 * HOUR }),
+    e({ ...ghost, subjectId: 'plred', subjectName: 'PL Red', itemKind: 'line', sidc: null, at: now - 5 * HOUR - MIN }),
+    // Yesterday: a teammate with no callsign, a deleted item, a long name, the mission renamed.
+    e({ subjectId: 'frd3', subjectName: 'FRD-3', action: 'updated', fields: ['notes'], at: yesterday }),
+    e({ ...you, subjectId: 'hos9', subjectName: 'HOS-9', sidc: SIDC.hostile, action: 'deleted', at: yesterday - HOUR }),
+    e({
+      ...viper,
+      subjectId: 'obs',
+      subjectName: 'OBS Team',
+      action: 'updated',
+      fields: ['name'],
+      values: { name: 'Forward Observation Team North Ridge' },
+      at: yesterday - 2 * HOUR,
+    }),
+    e({ ...you, subject: 'mission', subjectId: 'preview', subjectName: 'Op 1', action: 'updated', fields: ['name'], values: { name: MISSION }, itemKind: null, sidc: null, at: yesterday - 3 * HOUR }),
+    // Days ago: how it started.
+    e({ ...you, subject: 'map_item_overlay', subjectId: 'frd8-fires', subjectName: 'FRD-8 → Fires', at: older }),
+    e({ ...you, subject: 'overlay', subjectId: 'fires', subjectName: 'Fires', itemKind: null, sidc: null, at: older - MIN }),
+    e({ ...you, subject: 'mission', subjectId: 'preview', subjectName: 'Op 1', itemKind: null, sidc: null, at: older - HOUR }),
+  ];
+}
+
+/** Items still "on the phone": their rows show a chevron (which does nothing in the preview). */
+const PRESENT = new Set(['hos3', 'ea1', 'neu2', 'unk1', 'frd12', 'bridge', 'plred', 'frd3', 'obs', 'bravo', 'charlie']);
+
+const row = (over: Partial<ActivityRow> & Pick<ActivityRow, 'itemId' | 'category' | 'name'>): ActivityRow => ({
+  problem: null,
+  deleted: null,
+  gone: false,
+  protects: false,
+  ...over,
+});
+
+const WAITING: ActivityRow[] = [
+  row({ itemId: 'bravo', category: 'unit', name: 'FRD-14' }),
+  row({ itemId: 'charlie', category: 'unit', name: 'FRD-15' }),
+  row({ itemId: 'plred', category: 'line', name: 'PL Red' }),
+  row({ itemId: 'phase1', category: 'overlay', name: 'Phase 1' }),
+  row({ itemId: 'gone-item', category: 'unit', name: '', deleted: 'item' }),
+  row({ itemId: 'gone-link', category: 'overlay', name: '', deleted: 'link' }),
+];
+
+function problem(code: string, table: string, field: string | null = null): SyncProblem {
+  return { rowId: code, table, missionId: 'preview', code, field, detail: null, createdAt: 0 };
+}
+
+function fixing(): FixingRow[] {
+  const make = (r: ActivityRow, p: SyncProblem, noun: string, max?: number): FixingRow => ({
+    ...r,
+    problem: p,
+    message: problemMessage(p, { mission: MISSION, item: r.name, noun, max }),
+  });
+  return [
+    make(row({ itemId: 'long', category: 'unit', name: 'Alpha Platoon Forward Observation Team North' }), problem('too_long', 'map_items', 'name'), 'unit', 40),
+    make(row({ itemId: 'hos4', category: 'unit', name: 'HOS-4', gone: true }), problem('row_deleted', 'map_items'), 'unit'),
+    make(row({ itemId: 'frd7', category: 'unit', name: 'FRD-7' }), problem('linked_row_deleted', 'map_item_overlays'), 'unit'),
+    make(row({ itemId: 'phase2', category: 'overlay', name: 'Phase 2', protects: true }), problem('restore_refused', 'overlays'), 'overlay'),
+  ];
+}
+
+export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
+
+/** What Activity shows in one state, at `now`. */
+export function activitySample(state: PreviewState, now: number): ActivitySample {
+  const synced = state !== 'local';
+  const fix = state === 'fixing' ? fixing() : [];
+  const waiting = state === 'waiting' || state === 'fixing' ? WAITING : [];
+  const all = sampleEntries(now, waiting.length > 0);
+  // A file that never synced has only this phone's own changes.
+  const entries = state === 'empty' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
+  return {
+    status: activityStatus({ loaded: true, fixing: fix.length, waiting: waiting.length, synced, notSyncing: state === 'stopped' }),
+    localOnly: state === 'local',
+    fixing: fix,
+    canDismiss: synced,
+    waiting,
+    summary: waiting.length > 0 ? waitingSummary({ unit: 2, point: 0, line: 1, polygon: 0 }) : '',
+    stoppedNote: state === 'stopped' ? stoppedNote(now - 2 * DAY) : null,
+    history: {
+      loaded: true,
+      rows: groupRows(entries),
+      more: state === 'loading',
+      missionOlderThanWindow: state !== 'empty' && state !== 'loading',
+      present: PRESENT,
+    },
+    clock: now,
+  };
+}

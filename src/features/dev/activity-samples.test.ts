@@ -1,0 +1,47 @@
+import { describe, expect, it } from '@jest/globals';
+
+import { activitySample, PREVIEW_STATES } from './activity-samples';
+
+const NOW = new Date(2026, 10, 24, 15, 0).getTime();
+
+describe('activitySample', () => {
+  it("gives each state its own badge", () => {
+    const labels = Object.fromEntries(PREVIEW_STATES.map((s) => [s, activitySample(s, NOW).status?.label]));
+    expect(labels).toEqual({
+      synced: 'Everything is synced',
+      waiting: 'Waiting to upload',
+      fixing: 'Needs fixing',
+      local: 'Not synced',
+      stopped: 'Syncing stopped',
+      loading: 'Everything is synced',
+      empty: 'Everything is synced',
+    });
+  });
+
+  it('shows teammates, every affiliation, a run of edits and the 30-day end when synced', () => {
+    const { history } = activitySample('synced', NOW);
+    expect(new Set(history.rows.map((r) => r.actor))).toEqual(new Set(['You', 'VIPER 1', 'GHOST', 'Someone']));
+    expect(new Set(history.rows.map((r) => r.affiliation).filter(Boolean))).toEqual(new Set(['friend', 'hostile', 'neutral', 'unknown']));
+    expect(history.rows.find((r) => r.count > 1)).toMatchObject({ actor: 'VIPER 1', text: 'moved HOS-3', count: 4 });
+    expect(history.missionOlderThanWindow).toBe(true);
+  });
+
+  it("a file that never synced shows only this phone's changes, and its problems can't be dismissed", () => {
+    const local = activitySample('local', NOW);
+    expect(local.history.rows.every((r) => r.self)).toBe(true);
+    expect(local.localOnly).toBe(true);
+    expect(local.canDismiss).toBe(false);
+  });
+
+  it('needs fixing lists real problem copy, one of them one that keeps the only copy', () => {
+    const { fixing, waiting } = activitySample('fixing', NOW);
+    expect(fixing.map((r) => r.message.fix)).toContain('Shorten its name to sync it.');
+    expect(fixing.filter((r) => r.protects)).toHaveLength(1);
+    expect(waiting.length).toBeGreaterThan(0);
+  });
+
+  it('empty has no rows and no 30-day line; loading more shows the spinner', () => {
+    expect(activitySample('empty', NOW).history).toMatchObject({ rows: [], missionOlderThanWindow: false });
+    expect(activitySample('loading', NOW).history.more).toBe(true);
+  });
+});
