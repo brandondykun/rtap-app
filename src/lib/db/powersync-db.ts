@@ -4,6 +4,8 @@ import { PowerSyncDatabase } from '@powersync/react-native';
 import { File } from 'expo-file-system';
 import { NativeModules } from 'react-native';
 
+import { quietOffline } from '@/lib/sync/powersync-logger';
+
 import { type AppDb, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
 
@@ -15,7 +17,7 @@ export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; 
  * syncs; this keeps no state.
  */
 export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean }): PowerSyncAppDb {
-  const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file } });
+  const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file }, logger: quietOffline() });
   return { db: fromPowerSync(powerSync), powerSync, close: () => powerSync.close() };
 }
 

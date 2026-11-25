@@ -1,0 +1,32 @@
+import { createConsoleLogger, LogLevels, type PowerSyncLogger } from '@powersync/common';
+
+/**
+ * What a sync connection meets in normal use and recovers from by itself: the network gone or cut (each platform words
+ * it its own way), a timeout, or a pass that expired while the app was away (PowerSync fetches a new one and tries again).
+ */
+const EXPECTED = [
+  /software caused connection abort/i,
+  /network connection was lost/i,
+  /internet connection appears to be offline/i,
+  /network request failed/i,
+  /timed out/i,
+  /PSYNC_S2103/, // JWT has expired
+];
+
+function messageOf(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return typeof error === 'string' ? error : '';
+}
+
+/**
+ * PowerSync's logger with its expected offline errors logged as info: still in the terminal, but not a development
+ * build's error pop-up every 5 seconds while the phone is offline. Any other error stays an error.
+ */
+export function quietOffline(base: PowerSyncLogger = createConsoleLogger()): PowerSyncLogger {
+  return {
+    log(record) {
+      const expected = record.level >= LogLevels.error && EXPECTED.some((pattern) => pattern.test(messageOf(record.error)));
+      base.log(expected ? { ...record, level: LogLevels.info } : record);
+    },
+  };
+}
