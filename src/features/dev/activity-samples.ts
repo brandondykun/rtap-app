@@ -153,6 +153,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
     fixing: fix,
     canDismiss: synced,
     waitingLine: reason ? waitingLine(waiting, reason) : '',
+    uploading: reason === 'uploading',
     stoppedNote: state === 'stopped' ? stoppedNote(now - 2 * DAY) : null,
     history: {
       loaded: true,

@@ -22,6 +22,17 @@ describe('SyncMarkLabel', () => {
     expect(cls).not.toMatch(/text-(xs|sm|base|lg)/);
   });
 
+  it('stays still by default', async () => {
+    await renderWithProviders(<SyncMarkLabel mark="waiting" />);
+    expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
+  });
+
+  it('pulses when asked, still read out as its text', async () => {
+    await renderWithProviders(<SyncMarkLabel mark="waiting" pulse />);
+    expect(screen.getByTestId('sync-mark-pulse')).toBeTruthy();
+    expect(screen.getByLabelText('Waiting to upload')).toBeTruthy();
+  });
+
   it('md is a step larger than sm', async () => {
     await renderWithProviders(<SyncMarkLabel mark="synced" size="md" />);
     expect(screen.getByText('Synced').props.className).toContain('text-base');

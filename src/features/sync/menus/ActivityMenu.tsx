@@ -70,13 +70,12 @@ const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', over
 export type WaitingReason = 'uploading' | 'offline' | 'stopped';
 
 /**
- * The line under the header while changes wait, by why they wait: "Uploading 4 changes…" while connected, when
- * they'll upload otherwise. Empty when none waits.
+ * The line under the header while changes wait, saying when they'll upload. Empty when none waits, and while they're
+ * uploading (a second or two): a line popping in and out would shift the list, so their marks pulse instead.
  */
 export function waitingLine(count: number, reason: WaitingReason): string {
-  if (count <= 0) return '';
+  if (count <= 0 || reason === 'uploading') return '';
   const changes = `${count} change${count === 1 ? '' : 's'}`;
-  if (reason === 'uploading') return `Uploading ${changes}…`;
   if (reason === 'stopped') return `${changes} will upload when your subscription is back on.`;
   return `Not connected. ${changes} will upload when you're back online.`;
 }
@@ -171,6 +170,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     };
   }, [ctx, notSyncing]);
 
+  const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
@@ -178,7 +178,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       localOnly={empty && !ctx.synced}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
-      waitingLine={waitingLine(activity.waiting.length, notSyncing ? 'stopped' : connected ? 'uploading' : 'offline')}
+      waitingLine={waitingLine(activity.waiting.length, reason)}
+      uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
       clock={clock}
@@ -223,6 +224,8 @@ export type ActivityViewProps = {
   onDismiss: ((row: FixingRow) => void) | null;
   /** How much waits to upload (see `waitingLine`); the changes themselves are marked in Recent changes. */
   waitingLine: string;
+  /** Changes are uploading right now: their Waiting to upload marks pulse. */
+  uploading?: boolean;
   stoppedNote: string | null;
   history: Pick<Recent, 'loaded' | 'rows' | 'more' | 'missionOlderThanWindow' | 'present'>;
   clock: number;
@@ -304,6 +307,7 @@ export function ActivityView(props: ActivityViewProps) {
         opens={item.row.subject === 'map_item' && recent.present.has(item.row.subjectId)}
         // A day's last row has no rule under it: the next day's heading (or the list's end) follows.
         last={items[index + 1]?.type !== 'row'}
+        uploading={!!props.uploading}
         openItem={openItem}
       />
     );
@@ -317,8 +321,8 @@ export function ActivityView(props: ActivityViewProps) {
         keyExtractor={(item) => item.key}
         getItemType={(item) => item.type}
         renderItem={renderItem}
-        // A row also redraws when its time moves on or its item comes or goes.
-        extraData={[clock, recent.present]}
+        // A row also redraws when its time moves on, its item comes or goes, or uploading starts or stops.
+        extraData={[clock, recent.present, props.uploading]}
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         onEndReached={props.onEndReached}
@@ -452,6 +456,7 @@ const HistoryListRow = memo(function HistoryListRow({
   time,
   opens,
   last,
+  uploading,
   openItem,
 }: {
   row: HistoryRow;
@@ -459,6 +464,7 @@ const HistoryListRow = memo(function HistoryListRow({
   time: string;
   opens: boolean;
   last: boolean;
+  uploading: boolean;
   openItem: OpenItem;
 }) {
   const { colors } = useTheme();
@@ -481,7 +487,7 @@ const HistoryListRow = memo(function HistoryListRow({
           <Text className="font-mono text-sm text-text-muted">{edits ? `${time} · ${edits}` : time}</Text>
           {row.waiting ? (
             <View testID="history-row-waiting" className="shrink">
-              <SyncMarkLabel mark="waiting" />
+              <SyncMarkLabel mark="waiting" pulse={uploading} />
             </View>
           ) : null}
         </View>

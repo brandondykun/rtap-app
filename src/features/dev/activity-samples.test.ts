@@ -42,7 +42,8 @@ describe('activitySample', () => {
   });
 
   it('says why changes wait', () => {
-    expect(activitySample('uploading', NOW).waitingLine).toBe('Uploading 4 changes…');
+    // Uploading: no line (it would pop in and out); the marks pulse instead.
+    expect(activitySample('uploading', NOW)).toMatchObject({ waitingLine: '', uploading: true });
     expect(activitySample('stopped', NOW).waitingLine).toBe('4 changes will upload when your subscription is back on.');
     expect(activitySample('synced', NOW).waitingLine).toBe('');
   });

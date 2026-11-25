@@ -258,14 +258,16 @@ const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Tur
 describe('Recent changes', () => {
   afterEach(() => jest.restoreAllMocks());
 
-  it('counts what waits above Recent changes, where the change itself is marked', async () => {
+  it('while uploading, shows no line and pulses the waiting marks', async () => {
     syncingAccount();
     useSyncConnection.setState({ connected: true });
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
-    expect(await screen.findByText('Uploading 1 change…')).toBeTruthy();
     expect(await screen.findByLabelText('You added Alpha')).toBeTruthy();
+    // Uploading right now: no line under the header, the mark pulses instead.
+    expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
+    expect(screen.getByTestId('sync-mark-pulse')).toBeTruthy();
     expect(within(screen.getByTestId('history-row-waiting')).getByText('Waiting to upload')).toBeTruthy();
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
@@ -322,6 +324,7 @@ describe('Recent changes', () => {
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
     expect(await screen.findByText('1 change will upload when your subscription is back on.')).toBeTruthy();
+    expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
   });
 
   it('a waiting row is marked Waiting to upload', async () => {
@@ -449,7 +452,7 @@ describe('Recent changes', () => {
 
 describe('waitingLine', () => {
   it('counts the changes and says why they wait', () => {
-    expect(waitingLine(4, 'uploading')).toBe('Uploading 4 changes…');
+    expect(waitingLine(4, 'uploading')).toBe('');
     expect(waitingLine(1, 'offline')).toBe("Not connected. 1 change will upload when you're back online.");
     expect(waitingLine(2, 'stopped')).toBe('2 changes will upload when your subscription is back on.');
     expect(waitingLine(0, 'offline')).toBe('');
