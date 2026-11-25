@@ -13,8 +13,10 @@ import { useMenu } from '@/stores/menu';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { callsignFlushCount, reconcileCallsign, saveCallsign } from './callsign-sync';
+import { saveCallsign } from './callsign-sync';
+import { refreshMe } from './refresh-me';
 import { request } from './request';
+import { activeSubscription, subscriptionText } from './subscription';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
@@ -25,7 +27,7 @@ const COPIED_MS = 2000;
 
 /**
  * Account: the callsign (edited in its card by the same rules as in Settings); the email, CONFIRMED or a Confirm action;
- * the public ID with Copy; the subscription (Free); Change password, Sign out and Delete account. Opening it refreshes
+ * the public ID with Copy; the subscription (Team until its end, else No subscription); Change password, Sign out and Delete account. Opening it refreshes
  * the user from the server; offline it shows the one stored on the phone. Nothing here touches the maps on this phone.
  */
 export function AccountScreen() {
@@ -37,18 +39,9 @@ export function AccountScreen() {
     useAccount.getState().answerAccountsNote();
   }, []);
 
-  // The stored user is shown at once; the server's, when it answers, replaces it (unless someone else signed in since,
-  // or a callsign edit reached the account after it was asked for: then it is older than the user already stored).
+  // The stored user is shown at once; the server's, when it answers, replaces it (see refreshMe).
   useEffect(() => {
-    const flushesBefore = callsignFlushCount();
-    void request(() => api.GET('/api/v1/me/')).then((result) => {
-      const current = useAccount.getState().user;
-      if (callsignFlushCount() !== flushesBefore) return;
-      if ('data' in result && current && current.id === result.data.id) {
-        useAccount.getState().setUser(result.data);
-        void reconcileCallsign(result.data);
-      }
-    });
+    void refreshMe();
   }, []);
 
   if (!user) {
@@ -65,7 +58,7 @@ export function AccountScreen() {
 
 type User = NonNullable<ReturnType<typeof useAccount.getState>['user']>;
 
-const SUBTITLE = 'Your maps stay on this phone when you sign out.';
+const SUBTITLE = 'Your maps stay on this device when you sign out.';
 
 function SignedIn({ user }: { user: User }) {
   const router = useRouter();
@@ -181,6 +174,8 @@ function SignedIn({ user }: { user: User }) {
     <CardButton title="Confirm" accessibilityLabel="Confirm email" icon="email-check-outline" tone="accent" busy={confirming} onPress={() => void confirm()} />
   );
 
+  const [now] = useState(Date.now);
+  const subscription = subscriptionText(activeSubscription(user, now), now);
   const copyLabel = copied ? 'Copied' : 'Copy public ID';
   const details = (
     <View testID="account-details" className="overflow-hidden rounded-2xl border border-border bg-surface-sunken">
@@ -198,10 +193,9 @@ function SignedIn({ user }: { user: User }) {
           <Text className="font-mono-bold text-base text-text">{user.public_id}</Text>
           {landscape ? null : <Text className="font-mono text-sm text-text-muted">Teammates use it to find you.</Text>}
         </Detail>,
-        // TODO(subscription): UPGRADE (amber, tracked caps, with a chevron) at the right, opening the Subscription screen
-        // once it exists. Until then there is nothing to upgrade to, so the row only says Free.
         <Detail key="sub" label={<Label>Subscription</Label>}>
-          <Text className="font-mono text-base text-text">Free</Text>
+          <Text className="font-mono text-base text-text">{subscription.title}</Text>
+          {subscription.detail ? <Text className="font-mono text-sm text-text-muted">{subscription.detail}</Text> : null}
         </Detail>,
       ].map((row, i) => (
         <Fragment key={row.key}>

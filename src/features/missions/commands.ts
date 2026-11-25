@@ -1,6 +1,7 @@
+import { recordChange } from '@/features/history/device-log';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
-import { insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import { err, ok, type Result } from '@/lib/result';
@@ -17,7 +18,10 @@ export async function createMission(
   try {
     const id = newId();
     const now = ctx.now();
-    await insertRows(ctx.db, Tables.missions, [{ id, name, created_by: ctx.actorId(), created_at: now, updated_at: now }]);
+    await ctx.db.writeTransaction(async (tx) => {
+      await insertRows(tx, Tables.missions, [{ id, name, created_by: ctx.actorId(), created_at: now, updated_at: now }]);
+      await recordChange(tx, ctx, { missionId: id, subject: 'mission', subjectId: id, action: 'created', fields: ['name'], values: { name }, subjectName: name, at: now });
+    });
     return ok({ id });
   } catch (e) {
     return err('write_failed', String(e));
@@ -35,7 +39,11 @@ export async function renameMission(
     const mission = await findMission(ctx.db, missionId);
     if (!mission) return err('not_found', `No mission ${missionId}`);
     if (mission.name === name) return ok(undefined);
-    await updateRow(ctx.db, Tables.missions, missionId, { name, updated_at: ctx.now() });
+    await ctx.db.writeTransaction(async (tx) => {
+      const now = ctx.now();
+      await updateRow(tx, Tables.missions, missionId, { name, updated_at: now });
+      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'updated', fields: ['name'], values: { name }, subjectName: mission.name, at: now });
+    });
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));
@@ -43,7 +51,7 @@ export async function renameMission(
 }
 
 /** The view-state columns a command sets; the rest keep their values (or start at their defaults). */
-type ViewStateFields = { last_opened_at?: number; camera?: string; snapshot?: string; base_hidden?: number };
+type ViewStateFields = { last_opened_at?: number; camera?: string; snapshot?: string; base_hidden?: number; activity_seen_event?: number };
 
 async function upsertViewState(
   ctx: CommandContext,
@@ -126,13 +134,15 @@ export async function deleteMission(ctx: CommandContext, missionId: string): Pro
     const mission = await findMission(ctx.db, missionId);
     if (!mission) return err('not_found', `No mission ${missionId}`);
     await ctx.db.writeTransaction(async (tx) => {
+      const now = ctx.now();
       await tx.execute('DELETE FROM item_view_state WHERE map_item_id IN (SELECT id FROM map_items WHERE mission_id = ?)', [missionId]);
-      await tx.execute('DELETE FROM map_item_overlays WHERE mission_id = ?', [missionId]);
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'mission_id = ?', [missionId], now);
       await tx.execute('DELETE FROM overlay_view_state WHERE overlay_id IN (SELECT id FROM overlays WHERE mission_id = ?)', [missionId]);
-      await tx.execute('DELETE FROM overlays WHERE mission_id = ?', [missionId]);
-      await tx.execute('DELETE FROM map_items WHERE mission_id = ?', [missionId]);
+      await deleteRows(tx, ctx.synced, Tables.overlays, 'mission_id = ?', [missionId], now);
+      await deleteRows(tx, ctx.synced, Tables.mapItems, 'mission_id = ?', [missionId], now);
       await tx.execute('DELETE FROM mission_view_state WHERE mission_id = ?', [missionId]);
-      await tx.execute('DELETE FROM missions WHERE id = ?', [missionId]);
+      await deleteRows(tx, ctx.synced, Tables.missions, 'id = ?', [missionId], now);
+      await recordChange(tx, ctx, { missionId, subject: 'mission', subjectId: missionId, action: 'deleted', subjectName: mission.name, at: now });
     });
     deleteMissionSnapshots(missionId);
     return ok(undefined);

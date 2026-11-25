@@ -2,11 +2,12 @@ import { waitFor } from '@testing-library/react-native';
 import { firstValueFrom } from 'rxjs';
 
 import { placeLine, placePoint, placePolygon, setItemHidden } from '@/features/map-items/commands';
+import { createOverlay, setItemInOverlay } from '@/features/overlays/commands';
 import { findItemViewState, observeMissionItems } from '@/features/map-items/repository';
 import type { AppDb } from '@/lib/db/app-db';
-import { createTestDatabase, makeTestContext } from '@/lib/db/test-database';
+import { createTestDatabase, makeTestContext, queuedDeletes } from '@/lib/db/test-database';
 
-import { createMission, deleteMission, markMissionOpened, renameMission, saveMissionCamera } from './commands';
+import { createMission, deleteMission, markMissionOpened, setBaseHidden, renameMission, saveMissionCamera } from './commands';
 import {
   findMission,
   findMissionViewState,
@@ -222,5 +223,92 @@ describe('missions', () => {
     await placeLine(ctx, { missionId: iron.value.id, points: [{ lat: 38.9, lon: -77 }, { lat: 38.91, lon: -77 }], lineType: 'phase-line', name: 'RED' });
     await placePolygon(ctx, { missionId: iron.value.id, polygonType: 'objective', name: 'IRON', shape: { kind: 'circle', center: { lat: 38.9, lon: -77 }, radiusM: 500 } });
     expect(await firstValueFrom(observeMissionCategoryCounts(ctx.db, iron.value.id))).toEqual({ units: 1, points: 1, lines: 1, polygons: 1 });
+  });
+});
+
+describe('device log', () => {
+  const log = (ctx: ReturnType<typeof makeTestContext>) =>
+    ctx.db.getAll<Record<string, unknown>>('SELECT * FROM activity_log ORDER BY occurred_at, id');
+
+  it('creating, renaming and deleting a mission each record one entry', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const id = m.value.id;
+    const created = await ctx.db.getOptional<{ created_at: number }>('SELECT created_at FROM missions WHERE id = ?', [id]);
+    await renameMission(ctx, id, { name: 'Op Steel' });
+    const renamed = await ctx.db.getOptional<{ updated_at: number }>('SELECT updated_at FROM missions WHERE id = ?', [id]);
+    await renameMission(ctx, id, { name: 'Op Steel' });
+    await deleteMission(ctx, id);
+    const rows = await log(ctx);
+    expect(rows.map((r) => [r.subject, r.subject_id, r.action, r.changed_fields, r.new_values, r.subject_name])).toEqual([
+      ['mission', id, 'created', '["name"]', '{"name":"Op Iron"}', 'Op Iron'],
+      ['mission', id, 'updated', '["name"]', '{"name":"Op Steel"}', 'Op Iron'], // the name before the rename
+      ['mission', id, 'deleted', '[]', '{}', 'Op Steel'],
+    ]);
+    expect(rows[0].occurred_at).toBe(created?.created_at);
+    expect(rows[1].occurred_at).toBe(renamed?.updated_at);
+    expect(rows.every((r) => r.mission_id === id)).toBe(true);
+  });
+
+  it('hiding an item records nothing beyond the placement', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const before = (await log(ctx)).length;
+    await setBaseHidden(ctx, m.value.id, true);
+    await markMissionOpened(ctx, m.value.id);
+    await saveMissionCamera(ctx, m.value.id, { lat: 1, lon: 2, zoom: 3, bearing: 0, pitch: 0 } as never);
+    expect(await log(ctx)).toHaveLength(before);
+  });
+
+  it('a synced context records nothing', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    await renameMission(ctx, m.value.id, { name: 'Op Steel' });
+    await deleteMission(ctx, m.value.id);
+    expect(await log(ctx)).toEqual([]);
+  });
+});
+
+describe('deleting on a synced file', () => {
+  const DELETED_AT = 1_700_000_500_000;
+
+  it('queues each row of the mission as a DELETE carrying the delete time, and its observers see it go', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    const missionId = m.value.id;
+    const p = await placePoint(ctx, { missionId, coord: { lat: 1, lon: 2 }, sidc: 'SHGPUCI--------', name: 'A' });
+    const o = await createOverlay(ctx, { missionId, name: 'Fires' });
+    if (!p.ok || !o.ok) throw new Error('setup');
+    await setItemInOverlay(ctx, { missionId, itemId: p.value.id, overlayId: o.value.id, inOverlay: true });
+    const link = await ctx.db.getOptional<{ id: string }>('SELECT id FROM map_item_overlays');
+    const seen: string[][] = [];
+    const sub = observeMissionSummaries(ctx.db).subscribe((ms) => seen.push(ms.map((x) => x.name)));
+    await waitFor(() => expect(seen.at(-1)).toEqual(['Op Iron']));
+
+    expect(await deleteMission({ ...ctx, now: () => DELETED_AT }, missionId)).toEqual({ ok: true, value: undefined });
+
+    await waitFor(() => expect(seen.at(-1)).toEqual([]));
+    sub.unsubscribe();
+    const metadata = JSON.stringify({ updated_at: DELETED_AT });
+    expect(await queuedDeletes(ctx.db)).toEqual([
+      { type: 'synced_map_item_overlays', id: link?.id, metadata },
+      { type: 'synced_overlays', id: o.value.id, metadata },
+      { type: 'synced_map_items', id: p.value.id, metadata },
+      { type: 'synced_missions', id: missionId, metadata },
+    ]);
+    expect(await findMission(ctx.db, missionId)).toBeNull();
+  });
+
+  it('a file that does not sync queues nothing', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Iron' });
+    if (!m.ok) throw new Error('setup');
+    await deleteMission(ctx, m.value.id);
+    expect(await findMission(ctx.db, m.value.id)).toBeNull();
+    expect(await ctx.db.getAll('SELECT id FROM ps_crud')).toEqual([]);
   });
 });

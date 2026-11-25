@@ -8,6 +8,7 @@ const latLon = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(
  */
 export const MENU_PARAMS = {
   'app.root': z.object({}),
+  activity: z.object({}),
   settings: z.object({}),
   layers: z.object({}),
   overlays: z.object({}),

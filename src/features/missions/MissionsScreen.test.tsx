@@ -7,6 +7,7 @@ import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-s
 import { placePoint } from '@/features/map-items/commands';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
+import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
@@ -72,7 +73,7 @@ describe('MissionsScreen toast', () => {
     await renderWithProviders(<MissionsScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Missions of a@email.com, WHITE RABBIT. Choose account' }));
     await fireEvent.press(screen.getByRole('button', { name: "Open missions of b@email.com, BLUE FOX" }));
-    expect(await screen.findByText("Couldn't open this account's missions on this phone. Try again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't open this account's missions on this device. Try again.")).toBeTruthy();
   });
 
   it('closes the keyboard when the missions are dragged', async () => {
@@ -187,11 +188,30 @@ describe('MissionsScreen', () => {
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
     expect(screen.getByText('3')).toBeTruthy();
-    expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(screen.getByText('ON THIS DEVICE')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last opened')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
     expect(screen.getByText('Never opened')).toBeTruthy();
+  });
+
+  it('marks each mission on a synced file: waiting until its changes upload, else synced', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const iron = await createMission(ctx, { name: 'Op Iron' });
+    const cobra = await createMission(ctx, { name: 'Op Cobra' });
+    if (!iron.ok || !cobra.ok) throw new Error('setup');
+    await emptyUploadQueue(ctx.db);
+    await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await waitFor(() => expect(within(screen.getByLabelText('Open Op Iron')).getByLabelText('Waiting to upload')).toBeTruthy());
+    expect(within(screen.getByLabelText('Open Op Cobra')).getByLabelText('Synced')).toBeTruthy();
+  });
+
+  it('marks nothing on a file that does not sync', async () => {
+    const { ctx } = await threeMissions();
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
+    for (const text of ['Synced', 'Waiting to upload', 'Needs fixing']) expect(screen.queryByLabelText(text)).toBeNull();
   });
 
   it('Oldest reverses the opened missions and is remembered; the last opened keeps its highlight', async () => {
@@ -221,7 +241,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS PHONE scrolls with the missions (landscape: %p)', async (landscape) => {
+  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS DEVICE scrolls with the missions (landscape: %p)', async (landscape) => {
     if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
@@ -232,7 +252,7 @@ describe('MissionsScreen', () => {
     expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(screen.getByTestId('missions-header')).toBeTruthy();
-    expect(scroll.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(scroll.getByText('ON THIS DEVICE')).toBeTruthy();
     // A divider under the MISSIONS row once the list has scrolled under it.
     expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
@@ -309,10 +329,13 @@ describe('MissionsScreen', () => {
   it('landscape: the missions have a right edge for the header divider to meet; portrait has none', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
+    // The list's queries answer before each check, so none lands after the test.
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
     expect(screen.getByTestId('missions-part').props.className).not.toContain('border-r');
     await screen.unmount();
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
     expect(screen.getByTestId('missions-part').props.className).toContain('border-r border-border-subtle');
   });
 

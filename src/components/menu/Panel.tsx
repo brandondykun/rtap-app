@@ -30,7 +30,7 @@ import {
 } from './panel-geometry';
 import { KEYBOARD_BAR_HEIGHT, KeyboardBarGroup } from './KeyboardBar';
 import { MenuHeaderRow, type MenuHeaderProps } from './MenuHeader';
-import { PanelHeaderSlot, PanelScrollContext, PanelScrollerContext, type PanelScroll, type PanelScrollable, type PanelScroller } from './panel-header-slot';
+import { PanelHeaderSlot, PanelReadyContext, PanelScrollContext, PanelScrollerContext, type PanelScroll, type PanelScrollable, type PanelScroller } from './panel-header-slot';
 
 type Props = {
   landscape: boolean;
@@ -60,6 +60,11 @@ type Props = {
    * shorter tab (or Back from an item) does not shrink it.
    */
   growOnly?: boolean;
+  /**
+   * Opening (in either orientation) waits for the content to say it is ready (`usePanelReady`), or MEASURE_WAIT_MS:
+   * content built while the panel moves drops its frames.
+   */
+  holdUntilReady?: boolean;
   children: ReactNode;
 };
 
@@ -103,6 +108,7 @@ export function Panel({
   onScrollY,
   ownScroll = false,
   growOnly = false,
+  holdUntilReady = false,
   children,
 }: Props) {
   const { colors } = useTheme();
@@ -136,13 +142,26 @@ export function Panel({
   });
   const setScrolled = useCallback((value: boolean) => setScrollReport({ key: scrollKey.current, scrolled: value }), []);
   const gaveUp = gaveUpOn === contentKey;
+  /** The content that said it is ready (`holdUntilReady`). */
+  const [readyFor, setReadyFor] = useState<unknown>(NOT_YET);
+  const readyKey = useRef(contentKey);
+  useLayoutEffect(() => {
+    readyKey.current = contentKey;
+  });
+  const markReady = useCallback(() => setReadyFor(() => readyKey.current), []);
+  const holding = holdUntilReady && !minimized && readyFor !== contentKey && !gaveUp;
+  // Content measured before it is ready isn't what opens: the sheet would open to it, then grow to the ready content.
+  const holdingRef = useRef(holding);
+  useLayoutEffect(() => {
+    holdingRef.current = holding;
+  });
   const contentKnown = measured !== null && (measured.key === contentKey || gaveUp) ? measured.height : null;
   const known = contentKnown === null || (header !== null && headerHeight === null && !gaveUp) ? null : contentKnown;
   // Above the content: the edge, then the pinned header (the drag area) or the grip row.
   const chrome = header !== null ? SHEET_EDGE_HEIGHT + (headerHeight ?? 0) : SHEET_CHROME_HEIGHT;
   // Until new content is measured the sheet holds still (closed on first open), then moves once: easing toward a
   // detent and turning to the fitted height halfway looks like a stutter, and moves the map chrome twice.
-  const waiting = !landscape && !minimized && !keyboardUp && known === null && !gaveUp;
+  const waiting = holding || (!landscape && !minimized && !keyboardUp && known === null && !gaveUp);
   const heights = fitToContent(detentHeights(metrics), landscape || keyboardUp ? null : known, chrome);
   const ordered = [...detents].sort((a, b) => heights[a] - heights[b]);
   const stops = ordered.map((d) => heights[d]);
@@ -219,6 +238,7 @@ export function Panel({
   const tallest = useRef(new WeakMap<object, number>());
   const onContentSizeChange = useCallback(
     (_w: number, contentHeight: number) => {
+      if (holdingRef.current) return;
       const entry = growOnly && typeof contentKey === 'object' && contentKey !== null ? contentKey : null;
       const fitted = entry ? Math.max(contentHeight, tallest.current.get(entry) ?? 0) : contentHeight;
       if (entry) tallest.current.set(entry, fitted);
@@ -242,15 +262,26 @@ export function Panel({
     onFrameRef.current = onFrameChange;
   });
 
+  /** Where the slide was last sent, so opening (which slides the sheet itself) isn't restarted by the slide below. */
+  const slideTo = useRef<number | null>(null);
+
   useEffect(() => {
     if (waiting) return;
     // Ease out: the sheet starts moving at once and settles, which reads as quick. The drawer's width is never animated
     // (see `size`): it takes a new width at once, on rotation or a window resize.
-    size.set(landscape ? target : withTiming(target, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    if (landscape) size.set(target);
+    else if (size.get() === 0 && !hidden) {
+      // Opening: laid out once at its height and slid up from below the screen. Growing it from nothing would re-lay out
+      // the sheet and its content every frame (a list draws more rows as it grows), and frames drop.
+      size.set(target);
+      offset.set(target);
+      offset.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
+      slideTo.current = 0;
+    } else size.set(withTiming(target, { duration: 220, easing: Easing.out(Easing.cubic) }));
     if (!hidden) onFrameRef.current({ side: landscape ? 'left' : 'bottom', size: target });
     // Minimized in portrait the reopen bar runs along the bottom, under the grid readouts.
     else onFrameRef.current(landscape ? null : { side: 'bottom', size: minimizedBarSize(insets.bottom) });
-  }, [target, landscape, hidden, waiting, size, insets.bottom]);
+  }, [target, landscape, hidden, waiting, size, offset, insets.bottom]);
 
   // A measurement that never comes (nothing to lay out) must not keep the sheet closed.
   useEffect(() => {
@@ -260,8 +291,13 @@ export function Panel({
   }, [waiting, contentKey]);
 
   useEffect(() => {
-    offset.set(withTiming(hidden ? (landscape ? -target : target) : 0, { duration: SLIDE_MS }));
-  }, [hidden, target, landscape, offset]);
+    // Opening waits (the drawer stays off to the left), as the sheet does.
+    if (waiting) return;
+    const to = hidden ? (landscape ? -target : target) : 0;
+    if (slideTo.current === to) return;
+    slideTo.current = to;
+    offset.set(withTiming(to, { duration: SLIDE_MS }));
+  }, [hidden, target, landscape, offset, waiting]);
 
   // Keep a focused field visible: the sheet opens fully while the keyboard is up, growing as the keyboard starts to open
   // (on Android too: the keyboard controller reports it then, where React Native waits until it is up).
@@ -435,7 +471,9 @@ export function Panel({
   const contentPadding = { paddingBottom: insets.bottom + 16, paddingTop: landscape && headerless ? 12 : 0 };
   const content = (
     <PanelHeaderSlot.Provider value={setHeader}>
-      <PanelScrollContext.Provider value={panelScroll}>{children}</PanelScrollContext.Provider>
+      <PanelScrollContext.Provider value={panelScroll}>
+        <PanelReadyContext.Provider value={holdUntilReady ? markReady : null}>{children}</PanelReadyContext.Provider>
+      </PanelScrollContext.Provider>
     </PanelHeaderSlot.Provider>
   );
 

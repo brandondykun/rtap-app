@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
+import { useSyncConnection } from '@/stores/sync-connection';
 
 import type { MissionSummary } from '../repository';
 import { snapshotFile } from '../snapshot-files';
@@ -66,6 +67,48 @@ describe('MissionCard', () => {
     const backing = screen.getByTestId('mission-card-backing');
     expect(backing.props.className).toMatch(/\bbg-surface-sunken\b/);
     expect(within(backing).getByLabelText('Open FTIG').props.className).toContain('active:opacity-60');
+  });
+});
+
+describe('MissionCard, sync mark', () => {
+  it.each([
+    ['synced', 'Synced'],
+    ['waiting', 'Waiting to upload'],
+    ['fixing', 'Needs fixing'],
+  ] as const)('%s shows "%s" beside the counts', async (mark, text) => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark={mark} {...handlers()} />);
+    expect(screen.getByLabelText(text)).toBeTruthy();
+  });
+
+  it('pulses Waiting to upload while connected (uploading now)', async () => {
+    useSyncConnection.setState({ connected: true });
+    try {
+      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
+      expect(screen.getByTestId('sync-mark-pulse')).toBeTruthy();
+    } finally {
+      useSyncConnection.setState({ connected: false });
+    }
+  });
+
+  it('holds Waiting to upload still while offline', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="waiting" {...handlers()} />);
+    expect(screen.getByLabelText('Waiting to upload')).toBeTruthy();
+    expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
+  });
+
+  it('never pulses Synced or Needs fixing', async () => {
+    useSyncConnection.setState({ connected: true });
+    try {
+      await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark="fixing" {...handlers()} />);
+      expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
+    } finally {
+      useSyncConnection.setState({ connected: false });
+    }
+  });
+
+  it('shows nothing without a mark (a file that does not sync)', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} mark={null} {...handlers()} />);
+    for (const text of ['Synced', 'Waiting to upload', 'Needs fixing']) expect(screen.queryByText(text)).toBeNull();
   });
 });
 

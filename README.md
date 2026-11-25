@@ -125,6 +125,7 @@ Do not run Prettier over the repo.
 | `src/features/` | Feature code: `map`, `map-items`, `missions`, `menus`, `toolbar`, `measure`, `quick-plot`, `symbology`, `profile`, … |
 | `src/components/` | Shared UI (`ui/`) and the menu building blocks (`menu/`) |
 | `src/lib/db/` | PowerSync schema, the AppDb SQL seam, command context and sync configuration |
+| `src/lib/sync/` | The sync engine: connector, first copy, limits, problems, session |
 | `src/lib/geo/` | Coordinates, MGRS, north references and measurement; the only place geodesy libraries may be imported |
 | `src/lib/identity/` | The per-install device id and the callsign rules |
 | `src/stores/` | Zustand stores (settings, profile, presence, interaction, menus, drafts, …) |
@@ -326,6 +327,29 @@ Accounts talk to the Django API in `../api` (run it with its docker compose, por
 - **API types.** `src/lib/api/schema.d.ts` is generated from the API's OpenAPI schema, never hand-written. After the API's
   serializers or views change, run `npm run gen:api` (needs `uv` and the `api/` checkout) and commit the result. It also
   regenerates `src/features/account/password/common-passwords.json`, Django's common-password list.
+
+### Sync (local)
+
+Sync streams missions through PowerSync. To try it on a phone:
+
+1. In `../api`, run `docker compose up --build`. It starts Postgres, the API on port 8080 and PowerSync on port 8090
+   (8081 is Metro's). See `../api/powersync/README.md`.
+2. Put your Mac's LAN address in two places: `EXPO_PUBLIC_API_URL=http://<lan-ip>:8080` in this repo's `.env`, and
+   `POWERSYNC_URL=http://<lan-ip>:8090` in `../api/.env`. The API hands that second URL to the app. Restart Metro with
+   `--clear` and the compose stack after changing them.
+3. Sign in, then turn on a subscription: Dev menu, "Test subscription: Off" turns it on (it stays on until you tap it
+   again; development API only), or grant one in the API's admin (Subscriptions).
+
+Sync needs a signed-in account with an active subscription. It is per account file: only the open account's file
+connects. When the subscription ends, sync pauses and everything stays on the device. Turning the test subscription
+off stops this device at once; other devices stop within 5 minutes, when their sync pass runs out.
+
+Activity's Recent changes lists who changed what in the open mission over the last 30 days: the server's event log,
+your changes still waiting to upload, and, for a mission that never synced, this device's own log.
+
+To start over with the dev fixtures: run `../api/scripts/reset-dev-data.sh` (synced
+devices empty too), then on one device Dev → Fresh install, Dev → Reset to fixtures while signed out, sign in and add
+the device's missions. With the test subscription on they upload, and other devices on the account download them.
 
 ### Crash reporting (Sentry)
 

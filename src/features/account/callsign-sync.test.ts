@@ -31,6 +31,7 @@ const user = (preferred_callsign: string): User => ({
   public_id: 'VPR123',
   preferred_callsign,
   date_joined: '2026-11-19T00:00:00Z',
+  subscription: null,
 });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const fetchMock = jest.fn();

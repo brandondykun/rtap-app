@@ -89,10 +89,10 @@ describe('MissionsHeader', () => {
     expect(screen.getByTestId('missions-title-row').props.className).not.toContain('items-baseline');
   });
 
-  it('ON THIS PHONE and a sort button that toggles Recent and Oldest', async () => {
+  it('ON THIS DEVICE and a sort button that toggles Recent and Oldest', async () => {
     const p = { onSort: jest.fn() };
     await renderWithProviders(<MissionsSortRow sort="recent" {...p} />);
-    expect(screen.getByText('ON THIS PHONE')).toBeTruthy();
+    expect(screen.getByText('ON THIS DEVICE')).toBeTruthy();
     expect(screen.getByText('Recent')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
     expect(p.onSort).toHaveBeenCalledWith('oldest');
@@ -109,17 +109,17 @@ describe('MissionsHeader', () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} query="" />);
     expect(screen.getByLabelText('Search by name')).toBeTruthy();
-    expect(screen.queryByText('ON THIS PHONE')).toBeNull();
+    expect(screen.queryByText('ON THIS DEVICE')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(p.onQuery).toHaveBeenCalledWith(null);
   });
 
-  it('no missions: no count, no controls, no ON THIS PHONE', async () => {
+  it('no missions: no count, no controls, no ON THIS DEVICE', async () => {
     await renderWithProviders(<MissionsHeader {...props()} count={0} showControls={false} />);
     expect(screen.getByText('MISSIONS')).toBeTruthy();
     expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('ON THIS PHONE')).toBeNull();
+    expect(screen.queryByText('ON THIS DEVICE')).toBeNull();
     expect(screen.queryByRole('button', { name: 'New mission' })).toBeNull();
   });
 });

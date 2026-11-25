@@ -1,4 +1,4 @@
-import { createContext } from 'react';
+import { createContext, useContext, useEffect } from 'react';
 import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
 
 import type { MenuHeaderProps } from './MenuHeader';
@@ -49,3 +49,17 @@ export type PanelScroller = {
 };
 
 export const PanelScrollerContext = createContext<PanelScroller | null>(null);
+
+/** Set by the Panel for a menu that holds its opening (`holdUntilReady`): says the menu is ready. Null otherwise. */
+export const PanelReadyContext = createContext<(() => void) | null>(null);
+
+/**
+ * For a menu whose definition has `holdUntilReady`: the panel stays closed until `ready` (its first data loaded and drawn),
+ * then opens once, so nothing is built while it moves. A no-op outside a Panel.
+ */
+export function usePanelReady(ready: boolean): void {
+  const release = useContext(PanelReadyContext);
+  useEffect(() => {
+    if (ready) release?.();
+  }, [ready, release]);
+}

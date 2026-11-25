@@ -7,6 +7,7 @@ describe('menu icons', () => {
     const icons = Object.fromEntries(Object.values(MENU_REGISTRY).map((m) => [m.id, m.icon]));
     expect(icons).toEqual({
       'app.root': 'menu',
+      activity: 'history',
       settings: 'cog-outline',
       layers: 'layers-outline',
       overlays: 'layers-triple-outline',

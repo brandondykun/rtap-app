@@ -71,6 +71,13 @@ describe('readFixtureTables', () => {
     expect(ids).toEqual([...ids].sort());
     expect(t.mapItems[0]).toMatchObject({ created_by: 'device-test', kind: 'point' });
   });
+
+  it("on a synced file reads only the tables' own columns", async () => {
+    const ctx = makeTestContext({ synced: true });
+    await seed(ctx, 'Alpha');
+    const t = await readFixtureTables(ctx.db);
+    expect(Object.keys(t.missions[0]).sort()).toEqual(['created_at', 'created_by', 'id', 'name', 'updated_at']);
+  });
 });
 
 describe('resetToFixtures', () => {

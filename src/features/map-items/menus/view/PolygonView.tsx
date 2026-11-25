@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { polygonTypeInfo } from '@/features/symbology/polygon-types';
@@ -13,7 +14,7 @@ import { ShapeActions } from './ShapeActions';
 import { PolygonSample } from '../PolygonSample';
 
 /** The condensed read-only view of a polygon: what it is, where, actions, its points, notes. */
-export function PolygonView({ item, hidden, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; onEditNotes: () => void; onDelete: () => void }) {
+export function PolygonView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes: () => void; onDelete: () => void }) {
   const { colors } = useTheme();
   const summary = polygonSummary(item);
   if (!summary) return null;
@@ -30,6 +31,7 @@ export function PolygonView({ item, hidden, onEditNotes, onDelete }: { item: Map
         rest={summary.subtitle.slice(summary.typeLabel.length)}
         hidden={hidden}
       />
+      {status}
       <PolygonCard summary={summary} />
       <ShapeActions id={item.id} lengths={!circle} hidden={hidden} onDelete={onDelete} />
       {circle ? null : <ItemPoints points={summary.points} />}

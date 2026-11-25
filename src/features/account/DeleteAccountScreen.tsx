@@ -32,8 +32,8 @@ const STEPS: readonly Step[] = [
     key: 'after',
     title: 'AFTER 30 DAYS',
     tone: 'muted',
-    text: 'Your account is permanently deleted. Maps on this phone are kept.',
-    short: 'The account is permanently deleted. Maps on this phone are kept.',
+    text: 'Your account is permanently deleted. Maps on this device are kept.',
+    short: 'The account is permanently deleted. Maps on this device are kept.',
   },
 ];
 

@@ -1,7 +1,9 @@
+import { recordChange } from '@/features/history/device-log';
+import { recordLink, selectLinks, type LinkRow } from '@/features/history/link-changes';
 import { writeViewState } from '@/features/missions/commands';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
-import { insertRows, updateRow } from '@/lib/db/insert-rows';
+import { deleteRows, insertRows, updateRow } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import { err, ok, type Result } from '@/lib/result';
@@ -42,9 +44,20 @@ export async function createOverlay(
     await ctx.db.writeTransaction(async (tx) => {
       if (await nameTaken(tx, input.missionId, name, null)) throw new NameTaken();
       const last = await tx.getOptional<{ n: number | null }>('SELECT MAX(sort_order) AS n FROM overlays WHERE mission_id = ?', [input.missionId]);
+      const sortOrder = (last?.n ?? -1) + 1;
       await insertRows(tx, Tables.overlays, [
-        { id, mission_id: input.missionId, name, sort_order: (last?.n ?? -1) + 1, created_by: ctx.actorId(), created_at: now, updated_at: now },
+        { id, mission_id: input.missionId, name, sort_order: sortOrder, created_by: ctx.actorId(), created_at: now, updated_at: now },
       ]);
+      await recordChange(tx, ctx, {
+        missionId: input.missionId,
+        subject: 'overlay',
+        subjectId: id,
+        action: 'created',
+        fields: ['name', 'sort_order'],
+        values: { name, sort_order: sortOrder },
+        subjectName: name,
+        at: now,
+      });
     });
     return ok({ id });
   } catch (e) {
@@ -59,9 +72,15 @@ export async function renameOverlay(ctx: CommandContext, id: string, input: stri
   if (!name) return err('invalid_name', `An overlay name is 1 to ${MAX_OVERLAY_NAME} characters`);
   try {
     await ctx.db.writeTransaction(async (tx) => {
-      const overlay = await tx.getOptional<{ mission_id: string }>('SELECT mission_id FROM overlays WHERE id = ?', [id]);
+      const overlay = await tx.getOptional<{ mission_id: string; name: string }>('SELECT mission_id, name FROM overlays WHERE id = ?', [id]);
+      // Its own name again: nothing changes, so nothing is written or logged (like renameMission).
+      if (overlay?.name === name) return;
       if (overlay && (await nameTaken(tx, overlay.mission_id, name, id))) throw new NameTaken();
-      await updateRow(tx, Tables.overlays, id, { name, updated_at: ctx.now() });
+      const now = ctx.now();
+      await updateRow(tx, Tables.overlays, id, { name, updated_at: now });
+      if (overlay) {
+        await recordChange(tx, ctx, { missionId: overlay.mission_id, subject: 'overlay', subjectId: id, action: 'updated', fields: ['name'], values: { name }, subjectName: overlay.name, at: now });
+      }
     });
     return ok(undefined);
   } catch (e) {
@@ -74,14 +93,27 @@ export async function renameOverlay(ctx: CommandContext, id: string, input: stri
 export async function deleteOverlay(ctx: CommandContext, id: string): Promise<Result<void, 'write_failed'>> {
   try {
     await ctx.db.writeTransaction(async (tx) => {
-      await tx.execute('DELETE FROM map_item_overlays WHERE overlay_id = ?', [id]);
+      const overlay = await tx.getOptional<{ mission_id: string; name: string }>('SELECT mission_id, name FROM overlays WHERE id = ?', [id]);
+      const now = ctx.now();
+      if (overlay) {
+        // Logged before the delete, while the names can still be read: its links, then the overlay.
+        for (const link of await selectLinks(tx, 'l.overlay_id = ?', [id])) await recordLink(tx, ctx, link, 'deleted', now);
+        await recordChange(tx, ctx, { missionId: overlay.mission_id, subject: 'overlay', subjectId: id, action: 'deleted', subjectName: overlay.name, at: now });
+      }
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'overlay_id = ?', [id], now);
       await tx.execute('DELETE FROM overlay_view_state WHERE overlay_id = ?', [id]);
-      await tx.execute('DELETE FROM overlays WHERE id = ?', [id]);
+      await deleteRows(tx, ctx.synced, Tables.overlays, 'id = ?', [id], now);
     });
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));
   }
+}
+
+/** Logs links (by id, oldest first) as made or removed; they must still be in the table. */
+async function logLinks(tx: AppDbTx, ctx: CommandContext, ids: readonly string[], action: 'created' | 'deleted', at: number): Promise<void> {
+  const links: LinkRow[] = await selectLinks(tx, 'l.id IN (SELECT value FROM json_each(?))', [JSON.stringify(ids)]);
+  for (const link of links) await recordLink(tx, ctx, link, action, at);
 }
 
 /** Puts an item in an overlay, or takes it out. Already so: nothing changes. */
@@ -93,9 +125,14 @@ export async function setItemInOverlay(
     await ctx.db.writeTransaction(async (tx) => {
       const link = await tx.getOptional<{ id: string }>('SELECT id FROM map_item_overlays WHERE map_item_id = ? AND overlay_id = ?', [input.itemId, input.overlayId]);
       if (input.inOverlay && !link) {
-        await insertRows(tx, Tables.mapItemOverlays, [{ id: newId(), mission_id: input.missionId, map_item_id: input.itemId, overlay_id: input.overlayId, created_at: ctx.now() }]);
+        const now = ctx.now();
+        const id = newId();
+        await insertRows(tx, Tables.mapItemOverlays, [{ id, mission_id: input.missionId, map_item_id: input.itemId, overlay_id: input.overlayId, created_at: now }]);
+        await logLinks(tx, ctx, [id], 'created', now);
       } else if (!input.inOverlay && link) {
-        await tx.execute('DELETE FROM map_item_overlays WHERE id = ?', [link.id]);
+        const now = ctx.now();
+        await logLinks(tx, ctx, [link.id], 'deleted', now);
+        await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'id = ?', [link.id], now);
       }
     });
     return ok(undefined);
@@ -113,11 +150,9 @@ export async function addItemToOverlays(
   try {
     const now = ctx.now();
     await ctx.db.writeTransaction(async (tx) => {
-      await insertRows(
-        tx,
-        Tables.mapItemOverlays,
-        input.overlayIds.map((overlayId) => ({ id: newId(), mission_id: input.missionId, map_item_id: input.itemId, overlay_id: overlayId, created_at: now })),
-      );
+      const rows = input.overlayIds.map((overlayId) => ({ id: newId(), mission_id: input.missionId, map_item_id: input.itemId, overlay_id: overlayId, created_at: now }));
+      await insertRows(tx, Tables.mapItemOverlays, rows);
+      await logLinks(tx, ctx, rows.map((r) => r.id), 'created', now);
     });
     return ok(undefined);
   } catch (e) {
@@ -128,7 +163,12 @@ export async function addItemToOverlays(
 /** Takes an item out of every overlay: back in the base. */
 export async function moveItemToBase(ctx: CommandContext, itemId: string): Promise<Result<void, 'write_failed'>> {
   try {
-    await ctx.db.execute('DELETE FROM map_item_overlays WHERE map_item_id = ?', [itemId]);
+    await ctx.db.writeTransaction(async (tx) => {
+      const links = await selectLinks(tx, 'l.map_item_id = ?', [itemId]);
+      const now = ctx.now();
+      for (const link of links) await recordLink(tx, ctx, link, 'deleted', now);
+      await deleteRows(tx, ctx.synced, Tables.mapItemOverlays, 'map_item_id = ?', [itemId], now);
+    });
     return ok(undefined);
   } catch (e) {
     return err('write_failed', String(e));

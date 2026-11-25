@@ -173,6 +173,15 @@ describe('MapScreen', () => {
     expect(useGpsAverage.getState().phase).toBe('averaging');
   });
 
+  it('offers Activity on a mission that stays on this device, with no account: its own recent changes', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    await screen.findByTestId('map-view');
+    expect(screen.getByLabelText('Activity')).toBeTruthy();
+  });
+
   it('tilts the map into 3D from the toolbar and back to flat', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'Op Iron' });

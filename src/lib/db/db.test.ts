@@ -1,6 +1,6 @@
 import { newId } from './new-id';
-import { appSchema, Tables } from './schema';
-import { LOCAL_ONLY_TABLES, SYNCED_TABLES } from './sync-config';
+import { appSchema, makeSchema, Tables } from './schema';
+import { deviceTable, LOCAL_ONLY_TABLES, READ_ONLY_SYNCED_TABLES, SYNCED_TABLE_NAMES, SYNCED_TABLES } from './sync-config';
 import { createTestDatabase } from './test-database';
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -51,9 +51,52 @@ describe('database', () => {
     });
   });
 
-  it('classifies every table as synced or local-only', () => {
-    const tables = appSchema.tables.map((t) => t.name).sort();
-    expect([...SYNCED_TABLES, ...LOCAL_ONLY_TABLES].sort()).toEqual(tables);
+  it('classifies every table: each shared table has a local-only and a synced table, the rest are local-only', () => {
+    for (const synced of [false, true]) {
+      const tables = makeSchema(synced).tables.map((t) => t.name).sort();
+      expect([...SYNCED_TABLES, ...Object.values(SYNCED_TABLE_NAMES), ...READ_ONLY_SYNCED_TABLES, ...LOCAL_ONLY_TABLES].sort()).toEqual(tables);
+    }
+  });
+
+  it('names the synced tables as the server sends them', () => {
+    expect(SYNCED_TABLE_NAMES).toEqual({
+      missions: 'synced_missions',
+      map_items: 'synced_map_items',
+      overlays: 'synced_overlays',
+      map_item_overlays: 'synced_map_item_overlays',
+    });
+    expect(deviceTable('synced_map_items')).toBe('map_items');
+    expect(deviceTable('map_items')).toBeNull();
+    expect(deviceTable('item_view_state')).toBeNull();
+    expect(deviceTable('toString')).toBeNull();
+  });
+
+  it('switches only view names: every table keeps its name, columns and indexes in both schemas', () => {
+    // A local-only table removed, renamed or made synced loses its rows, so the two schemas differ in view names only.
+    const strip = (synced: boolean) => makeSchema(synced).tables.map((t) => ({ ...t.toJSON(), view_name: undefined }));
+    expect(strip(true)).toEqual(strip(false));
+    for (const synced of [false, true]) {
+      const byName = Object.fromEntries(makeSchema(synced).tables.map((t) => [t.name, t]));
+      for (const name of SYNCED_TABLES) {
+        expect(byName[name].localOnly).toBe(true);
+        expect(byName[SYNCED_TABLE_NAMES[name]].localOnly).toBe(false);
+        expect(byName[SYNCED_TABLE_NAMES[name]].toJSON().columns).toEqual(byName[name].toJSON().columns);
+        expect(byName[SYNCED_TABLE_NAMES[name]].indexes.map((i) => i.toJSON(byName[name]))).toEqual(
+          byName[name].indexes.map((i) => i.toJSON(byName[name])),
+        );
+      }
+      for (const name of LOCAL_ONLY_TABLES) expect(byName[name].localOnly).toBe(true);
+    }
+  });
+
+  it('the plain names reach the local tables until a file syncs, then the synced ones', () => {
+    const views = (synced: boolean) => Object.fromEntries(makeSchema(synced).tables.map((t) => [t.name, t.viewName]));
+    expect(views(false)).toMatchObject({ missions: 'missions', synced_missions: 'inactive_synced_missions' });
+    expect(views(true)).toMatchObject({ missions: 'inactive_local_missions', synced_missions: 'missions' });
+    for (const name of LOCAL_ONLY_TABLES) {
+      expect(views(false)[name]).toBe(name);
+      expect(views(true)[name]).toBe(name);
+    }
   });
 
   it('keeps every column of the old schema, with its type', () => {
@@ -65,12 +108,9 @@ describe('database', () => {
     }
   });
 
-  it('keeps every table local-only on the device for now', () => {
-    expect(appSchema.tables.length).toBeGreaterThan(0);
-    expect(appSchema.tables.every((t) => t.localOnly)).toBe(true);
-  });
-
   it('keeps view state local', () => {
-    expect(LOCAL_ONLY_TABLES).toEqual(expect.arrayContaining([Tables.itemViewState, Tables.missionViewState]));
+    expect(LOCAL_ONLY_TABLES).toEqual(
+      expect.arrayContaining([Tables.itemViewState, Tables.missionViewState, Tables.overlayViewState, Tables.syncProblems]),
+    );
   });
 });

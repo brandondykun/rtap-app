@@ -20,11 +20,16 @@
   "accent-header-line",
   "on-accent",
   "success",
+  "success-subtle",
   "danger",
   "danger-subtle",
   "on-danger-subtle",
   "danger-card",
   "danger-card-border",
+  "fixing-card",
+  "fixing-card-border",
+  "danger-badge",
+  "on-danger-badge",
   "toast-info",
   "toast-info-border",
   "toast-info-text",
@@ -49,5 +54,6 @@
   "self",
   "map-label-bg",
   "map-label-text",
-  "point-symbol-halo"
+  "point-symbol-halo",
+  "unseen"
 ]

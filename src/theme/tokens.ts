@@ -19,11 +19,13 @@ export const palette = {
   'orange-950': '#431407',
   'green-300': '#86efac',
   'green-400': '#4ade80',
+  'green-950': '#052e16',
   'red-50': '#fef2f2',
   'red-200': '#fecaca',
   'red-300': '#fca5a5',
   'red-400': '#f87171',
   'red-500': '#ef4444',
+  'red-900': '#7f1d1d',
   'red-950': '#450a0a',
   'yellow-400': '#facc15',
   'fuchsia-500': '#d946ef',
@@ -70,6 +72,8 @@ const dark = {
   'accent-header-line': 'amber-800',
   'on-accent': 'neutral-950',
   success: 'green-400',
+  /** Fill behind a success state (Activity's Synced badge), as accent-subtle is to accent. */
+  'success-subtle': 'green-950',
   danger: 'red-500',
   /** Fill behind a destructive action (Delete), as accent-subtle is to accent. */
   'danger-subtle': 'red-950',
@@ -78,6 +82,12 @@ const dark = {
   /** A card that warns (Delete account's timeline): a faint red wash and a dim red edge over the dark screen. */
   'danger-card': { color: 'red-950', alpha: 0.35 },
   'danger-card-border': { color: 'red-500', alpha: 0.35 },
+  /** A row to fix (Activity's Needs fixing): danger-card, dulled, as it sits in a list of them. */
+  'fixing-card': { color: 'red-950', alpha: 0.2 },
+  'fixing-card-border': { color: 'red-500', alpha: 0.25 },
+  /** A small red count or mark (Needs fixing's count, a row to fix's "!"): dark red, softer than danger, with light red on it. */
+  'danger-badge': 'red-900',
+  'on-danger-badge': 'red-200',
   /**
    * The info toast: deep sky blue edged in bright sky, its icon on a faint sky tile, its countdown sky over a dim track.
    * The error toast is danger-subtle edged in danger, its title on-danger-subtle, with the red counterparts below.
@@ -112,6 +122,8 @@ const dark = {
   neutral: 'green-300',
   unknown: 'yellow-300',
   self: 'sky-400',
+  /** New in Activity (someone else's change not seen yet): its rows' dots and the toolbar's. Not a value color. */
+  unseen: 'sky-400',
   'map-label-bg': { color: 'neutral-950', alpha: 0.85 },
   'map-label-text': 'stone-50',
   /** Halo around control-measure point symbols (build-time only); their lines use `friendly`. */

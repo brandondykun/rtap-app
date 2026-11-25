@@ -2,6 +2,9 @@ import { Text, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Icon } from '@/components/ui/Icon';
+import type { SyncMark } from '@/features/sync/repository';
+import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
+import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { formatLastOpened } from '../format';
@@ -19,14 +22,20 @@ export type CardProps = {
   onRename: () => void;
   onDelete: () => void;
   onOpenActions: (row: SwipeableMethods) => void;
+  /** Its sync mark; null (or left out) on a file that doesn't sync. */
+  mark?: SyncMark | null;
 };
 
 /**
  * A mission in the list: thumbnail, name, when it was opened and where, and its counts. The last-opened mission sorts
- * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron.
+ * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron. A synced file's missions
+ * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
+ * it uploads.
  */
-export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onOpenActions, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
+export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onOpenActions, mark = null, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
+  // Connected, a mission's waiting changes are uploading now: its mark pulses, as in Activity.
+  const connected = useSyncConnection((s) => s.connected);
   const opened = formatLastOpened(mission.lastOpenedAt, now);
   const square = mission.lastOpenedAt !== null && mission.camera ? mgrsSquare(mission.camera.center) : null;
   return (
@@ -62,7 +71,10 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
             </>
           ) : null}
         </Text>
-        {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
+        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+          {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
+          {mark ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
+        </View>
       </View>
       <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
     </MissionSwipeRow>

@@ -114,12 +114,12 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
   );
 }
 
-/** ON THIS PHONE and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
+/** ON THIS DEVICE and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
 export function MissionsSortRow({ sort, onSort }: { sort: MissionSort; onSort: (sort: MissionSort) => void }) {
   const { colors } = useTheme();
   return (
     <View testID="missions-sort-row" className="flex-row items-center gap-3 pt-1">
-      <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS PHONE</Text>
+      <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS DEVICE</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}

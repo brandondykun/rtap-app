@@ -1,8 +1,10 @@
 import { clearMissionState } from '@/features/account/phone-switch';
 import { deleteAllSnapshots } from '@/features/missions/snapshot-files';
 import { forgetTokens } from '@/lib/api/client';
-import { DEFAULT_DB_FILE, getAppDatabase, getOpenDatabaseFile, switchAppDatabase } from '@/lib/db/app-database';
+import { stopSyncUntilReload } from '@/features/sync/sync-controller';
+import { DEFAULT_DB_FILE, deleteDatabaseFile, getAppDatabase, getOpenDatabaseFile, switchAppDatabase } from '@/lib/db/app-database';
 import { createPowerSyncAppDb } from '@/lib/db/powersync-db';
+import { isFileSynced } from '@/lib/db/synced-files';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_LAYERS_VIEW, useLayersView } from '@/stores/layers-view';
 import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
@@ -13,11 +15,13 @@ import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { clearMissionData } from './commands';
 
 /**
- * Development only: the phone as if the app were just installed. Empties the missions file of every account on the
- * phone (each in its own write), deletes every thumbnail, forgets the session's tokens on the phone (the server isn't
- * told) and puts every persisted store back to its defaults. rtap.db is left open, as a new install opens it. The caller
- * reloads the JS next, so the app starts again on the welcome screen. A file that won't open or clear is skipped and
- * named in `failed`.
+ * Development only: the phone as if the app were just installed. Stops sync first, for good until the reload. The file
+ * of an account that syncs is deleted, as an uninstall would (deleting its rows through the synced tables would queue
+ * deletes for the server, and every phone of that account would lose its missions); every other account's file is
+ * emptied, each in its own write. Deletes every thumbnail, forgets the session's tokens on the phone (the server isn't
+ * told) and puts every persisted store back to its defaults. rtap.db is left open, as a new install opens it. The
+ * caller reloads the JS next, so the app starts again on the welcome screen. A file that won't open, clear or delete is
+ * skipped and named in `failed`.
  */
 export async function freshInstall(): Promise<{ failed: string[] }> {
   const failed: string[] = [];
@@ -30,22 +34,30 @@ export async function freshInstall(): Promise<{ failed: string[] }> {
     }
   };
 
-  // The open file first, then rtap.db made the open one, so no file is ever opened twice at once.
+  // Nothing uploads from here on: not the deletes, nor one account's queue with another's pass.
+  await stopSyncUntilReload().catch((error: unknown) => console.error('[dev] fresh install: could not stop sync', error));
+
+  // The open file first, then rtap.db made the open one, so no file is ever opened twice at once. Deleting the open
+  // file opens rtap.db in its place.
   const wasOpen = getOpenDatabaseFile();
-  await clear(wasOpen, () => clearMissionData(getAppDatabase()));
+  await clear(wasOpen, () => (isFileSynced(wasOpen) ? deleteDatabaseFile(wasOpen) : clearMissionData(getAppDatabase())));
   if (wasOpen !== DEFAULT_DB_FILE) {
     await clear(DEFAULT_DB_FILE, async () => {
+      if (isFileSynced(DEFAULT_DB_FILE)) return deleteDatabaseFile(DEFAULT_DB_FILE);
       await switchAppDatabase(DEFAULT_DB_FILE);
       await clearMissionData(getAppDatabase());
     });
   }
+  // rtap.db deleted while another file was open: a new, empty one opens.
+  if (getOpenDatabaseFile() !== DEFAULT_DB_FILE) await clear(DEFAULT_DB_FILE, () => switchAppDatabase(DEFAULT_DB_FILE));
   clearMissionState();
   const others = new Set(usePhoneAccounts.getState().accounts.map((a) => a.file));
   others.delete(wasOpen);
   others.delete(DEFAULT_DB_FILE);
   for (const file of others) {
     await clear(file, async () => {
-      const { db, close } = createPowerSyncAppDb(file);
+      if (isFileSynced(file)) return deleteDatabaseFile(file);
+      const { db, close } = createPowerSyncAppDb(file, { synced: false });
       try {
         await clearMissionData(db);
       } finally {

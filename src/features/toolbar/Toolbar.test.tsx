@@ -1,5 +1,5 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import { useState } from 'react';
 import * as Reanimated from 'react-native-reanimated';
 import { Dimensions, ScrollView, StyleSheet } from 'react-native';
@@ -28,6 +28,41 @@ describe('Toolbar', () => {
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onMenu={() => {}} />);
     expect(screen.queryByTestId('menu-dot')).toBeNull();
     expect(screen.getByLabelText('Menu')).toBeTruthy();
+  });
+
+  it('has no Activity button unless given one (the file syncs or has problems)', async () => {
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onMenu={() => {}} />);
+    expect(screen.queryByLabelText(/^Activity/)).toBeNull();
+  });
+
+  it('puts Activity after Menu, before the divider, opening it on a tap', async () => {
+    const onActivity = jest.fn();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onMenu={() => {}} onActivity={onActivity} />);
+    const lead = within(screen.getByTestId('toolbar-lead'));
+    expect(lead.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Menu', 'Activity']);
+    expect(screen.queryByTestId('activity-dot')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Activity'));
+    expect(onActivity).toHaveBeenCalled();
+  });
+
+  it('badges Activity amber while changes wait, red while one needs fixing, blue with new changes, none once synced', async () => {
+    const colors = themeColors('dark');
+    const dot = () => StyleSheet.flatten(screen.getByTestId('activity-dot').props.style).backgroundColor;
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="waiting" />);
+    expect(screen.getByLabelText('Activity, changes waiting')).toBeTruthy();
+    expect(dot()).toBe(colors.accent);
+    await screen.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="fixing" />);
+    expect(screen.getByLabelText('Activity, needs fixing')).toBeTruthy();
+    expect(dot()).toBe(colors.danger);
+    await screen.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="new" />);
+    expect(screen.getByLabelText('Activity, new changes')).toBeTruthy();
+    expect(dot()).toBe(colors.unseen);
+    await screen.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onActivity={() => {}} activity="synced" />);
+    expect(screen.queryByTestId('activity-dot')).toBeNull();
+    expect(screen.getByLabelText('Activity')).toBeTruthy();
   });
 
   it('shows the tool labels, or only icons when toolbar text is off (labels stay for accessibility)', async () => {

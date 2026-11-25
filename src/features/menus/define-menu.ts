@@ -20,6 +20,11 @@ export type MenuDefinition<I extends MenuId> = {
   ownScroll?: boolean;
   /** Portrait: the sheet fitted to the content only ever grows while the menu is open (Layers: switching tabs never shrinks it). */
   growOnly?: boolean;
+  /**
+   * The panel stays closed until the menu calls `usePanelReady(true)` (or MEASURE_WAIT_MS passes), so a menu that loads
+   * and draws a lot (Activity's list) does it before the panel moves, not during, which drops frames.
+   */
+  holdUntilReady?: boolean;
 };
 
 /** Declares a menu once; its params schema lives in `params.ts` under the same id. */

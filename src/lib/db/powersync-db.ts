@@ -1,13 +1,36 @@
+import { open } from '@op-engineering/op-sqlite';
+import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import { PowerSyncDatabase } from '@powersync/react-native';
+import { File } from 'expo-file-system';
+import { NativeModules } from 'react-native';
+
+import { quietOffline } from '@/lib/sync/powersync-logger';
 
 import { type AppDb, fromPowerSync } from './app-db';
-import { appSchema } from './schema';
+import { makeSchema } from './schema';
+
+export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; close: () => Promise<void> };
 
 /**
- * Opens one on-device database file (PowerSync over op-sqlite, local-only tables). PowerSync initialises in the
- * background and queries wait for it. `app-database.ts` decides which file is open; this keeps no state.
+ * Opens one on-device database file (PowerSync over op-sqlite), with the synced schema when the file syncs. PowerSync
+ * initialises in the background and queries wait for it. `app-database.ts` decides which file is open and whether it
+ * syncs; this keeps no state.
  */
-export function createPowerSyncAppDb(file: string): { db: AppDb; close: () => Promise<void> } {
-  const powerSync = new PowerSyncDatabase({ schema: appSchema, database: { dbFilename: file } });
-  return { db: fromPowerSync(powerSync), close: () => powerSync.close() };
+export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean }): PowerSyncAppDb {
+  const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file }, logger: quietOffline() });
+  return { db: fromPowerSync(powerSync), powerSync, close: () => powerSync.close() };
+}
+
+/**
+ * Deletes a closed database file from the phone (Fresh install) and returns whether it is gone. Found where PowerSync
+ * opens it: op-sqlite's default place, or the older one its native helper names for files made before op-sqlite. SQLite
+ * removes the -wal and -shm files when the last connection closes cleanly.
+ */
+export function deletePowerSyncDbFile(file: string): boolean {
+  const helper = NativeModules.NativePowerSyncHelper as { resolveDefaultDatabaseLocation?: (name: string) => string | null } | undefined;
+  const location = helper?.resolveDefaultDatabaseLocation?.(file) ?? undefined;
+  const db = open({ name: file, ...(location ? { location } : {}) });
+  const path = db.getDbPath();
+  db.delete();
+  return !new File(path.startsWith('file://') ? path : `file://${path}`).exists;
 }

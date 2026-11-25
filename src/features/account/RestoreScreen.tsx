@@ -9,6 +9,7 @@ import { afterSignIn, type SignInFrom } from './after-sign-in';
 import { deviceLabel } from './device-label';
 import { clearRestorePassword, restorePassword } from './restore-handoff';
 import { finish, request, WRONG_CREDENTIALS } from './request';
+import { useCombineConfirm } from './use-combine-confirm';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
@@ -46,6 +47,7 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useCombineConfirm();
   useEffect(() => () => clearRestorePassword(), []);
 
   const showFailure = (f: ApiFailure) => {
@@ -66,7 +68,7 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
     if ('data' in result) {
       clearRestorePassword();
       // The screens it was reached through are still open under it.
-      await finish(() => afterSignIn(result.data, from, screens), setFormError);
+      await finish(() => afterSignIn(result.data, from, screens, confirm), setFormError);
     } else {
       showFailure(result.failure);
     }
@@ -133,6 +135,7 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
           </View>
         </>
       ) : null}
+      {dialog}
     </AuthScreen>
   );
 }

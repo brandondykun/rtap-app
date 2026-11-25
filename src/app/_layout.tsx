@@ -1,6 +1,6 @@
 import '../global.css';
 
-import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, useFonts } from '@expo-google-fonts/jetbrains-mono';
+import { JetBrainsMono_500Medium, JetBrainsMono_700Bold, JetBrainsMono_800ExtraBold, useFonts } from '@expo-google-fonts/jetbrains-mono';
 import { DarkTheme, ThemeProvider as NavigationThemeProvider, Stack, type Theme as NavigationTheme } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -11,7 +11,9 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
+import { useMeRefresh } from '@/features/account/use-me-refresh';
 import { isLandscape } from '@/features/map/layout';
+import { useSync } from '@/features/sync/use-sync';
 import { useAppCommandContext } from '@/lib/db/app-command-context';
 import { setInitialDatabaseFile } from '@/lib/db/app-database';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
@@ -78,7 +80,7 @@ function ThemedStack() {
 export default wrapRoot(RootLayout);
 
 function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ JetBrainsMono_500Medium, JetBrainsMono_700Bold });
+  const [fontsLoaded, fontError] = useFonts({ JetBrainsMono_500Medium, JetBrainsMono_700Bold, JetBrainsMono_800ExtraBold });
   // A font failure falls back to the system font rather than blocking the app.
   const ready = fontsLoaded || fontError !== null;
   const { width, height } = useWindowDimensions();
@@ -86,6 +88,8 @@ function RootLayout() {
   const hideStatusBar = Platform.OS === 'android' && isLandscape(width, height);
 
   useCallsignFlush();
+  useMeRefresh();
+  useSync();
   const commandContext = useAppCommandContext();
 
   useEffect(() => {

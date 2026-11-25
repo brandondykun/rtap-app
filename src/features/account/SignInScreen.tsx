@@ -11,6 +11,7 @@ import { afterSignIn, type SignInFrom } from './after-sign-in';
 import { deviceLabel } from './device-label';
 import { finish, request, WRONG_CREDENTIALS } from './request';
 import { handOffRestorePassword } from './restore-handoff';
+import { useCombineConfirm } from './use-combine-confirm';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
@@ -41,6 +42,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useCombineConfirm();
 
   /** Back, and Continue without an account: on to the missions from the welcome, closed from the menu. */
   const leave = () => (from === 'welcome' ? router.replace('/') : router.back());
@@ -65,7 +67,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
     setBusy(true);
     const result = await request(() => api.POST('/api/v1/auth/login/', { body: { email: address, password, device_label: deviceLabel() } }));
     if ('data' in result) {
-      await finish(() => afterSignIn(result.data, from), setFormError);
+      await finish(() => afterSignIn(result.data, from, 1, confirm), setFormError);
       setBusy(false);
       return;
     }
@@ -162,6 +164,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
           <AuthButton title="Continue without an account" variant="secondary" onPress={leave} />
         </>
       )}
+      {dialog}
     </AuthScreen>
   );
 }

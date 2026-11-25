@@ -59,7 +59,8 @@ export function MenuHost({ landscape, missionId }: { landscape: boolean; mission
         restoreScrollY={recallForEntry<number>(top, 'scrollY')}
         onScrollY={(y) => rememberForEntry(top, 'scrollY', y)}
         ownScroll={definition.ownScroll}
-        growOnly={definition.growOnly}>
+        growOnly={definition.growOnly}
+        holdUntilReady={definition.holdUntilReady}>
         <Component key={`${top.id}:${JSON.stringify(top.params)}`} params={top.params as MenuParams<MenuId>} missionId={missionId} />
       </Panel>
     </View>

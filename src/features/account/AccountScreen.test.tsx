@@ -43,6 +43,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',
+  subscription: null,
 };
 const tokens = (n: number) => ({
   access: `access-${n}`,
@@ -73,12 +74,12 @@ beforeEach(async () => {
 });
 
 describe('AccountScreen', () => {
-  it('in portrait: the callsign card, then email with CONFIRMED, the public ID, Free, the actions, and Delete pinned low', async () => {
+  it('in portrait: the callsign card, then email with CONFIRMED, the public ID, No subscription, the actions, and Delete pinned low', async () => {
     await renderWithProviders(<AccountScreen />);
     expect(screen.getByTestId('auth-portrait')).toBeTruthy();
     expect(screen.getByText('◆ SIGNED IN')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
-    expect(screen.getByText('Your maps stay on this phone when you sign out.')).toBeTruthy();
+    expect(screen.getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
     const callsignCard = screen.getByTestId('callsign-card');
     expect(within(callsignCard).getByText('VIPER 1')).toBeTruthy();
     expect(within(callsignCard).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
@@ -90,8 +91,7 @@ describe('AccountScreen', () => {
     expect(within(details).getByText('VPR123')).toBeTruthy();
     expect(within(details).getByText('Teammates use it to find you.')).toBeTruthy();
     expect(within(details).getByRole('button', { name: 'Copy public ID' })).toBeTruthy();
-    expect(within(details).getByText('Free')).toBeTruthy();
-    // Subscriptions are not built yet: nothing to upgrade to.
+    expect(within(details).getByText('No subscription')).toBeTruthy();
     expect(screen.queryByText('UPGRADE')).toBeNull();
     const actions = screen.getByTestId('account-actions');
     expect(within(actions).getByRole('button', { name: 'Change password' })).toBeTruthy();
@@ -102,12 +102,24 @@ describe('AccountScreen', () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
+  it('shows Team and when the subscription ends', async () => {
+    const expires = new Date(2099, 11, 7, 14, 5);
+    const withSub = { ...USER, subscription: { plan: 'team' as const, source: 'admin' as const, expires_at: expires.toISOString() } };
+    useAccount.setState({ user: withSub });
+    fetchMock.mockImplementation(async () => json(200, withSub));
+    await renderWithProviders(<AccountScreen />);
+    const details = screen.getByTestId('account-details');
+    expect(within(details).getByText('Team')).toBeTruthy();
+    expect(within(details).getByText('Active until 7 Dec 2099, 14:05')).toBeTruthy();
+    await waitFor(() => expect(calls()).toHaveLength(1));
+  });
+
   it('in landscape: the callsign card on the left; details, actions and Delete on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<AccountScreen />);
     expect(screen.getByTestId('auth-landscape')).toBeTruthy();
     const left = screen.getByTestId('auth-aside');
-    expect(within(left).getByText('Your maps stay on this phone when you sign out.')).toBeTruthy();
+    expect(within(left).getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
     expect(within(left).getByTestId('callsign-card')).toBeTruthy();
     // The callsign card takes the RTAP mark's place.
     expect(screen.queryByTestId('auth-mark')).toBeNull();
@@ -117,7 +129,7 @@ describe('AccountScreen', () => {
     expect(within(form).getByText('VPR123')).toBeTruthy();
     // The public ID's hint follows its label.
     expect(within(form).getByText('PUBLIC ID · teammates use it to find you')).toBeTruthy();
-    expect(within(form).getByText('Free')).toBeTruthy();
+    expect(within(form).getByText('No subscription')).toBeTruthy();
     expect(within(form).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(within(form).getByRole('button', { name: 'Delete account' })).toBeTruthy();
     await waitFor(() => expect(calls()).toHaveLength(1));

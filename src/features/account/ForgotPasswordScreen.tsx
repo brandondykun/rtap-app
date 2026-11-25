@@ -9,6 +9,7 @@ import { afterSignIn, type SignInFrom } from './after-sign-in';
 import { deviceLabel } from './device-label';
 import { passwordStrength } from './password/strength';
 import { finish, request } from './request';
+import { useCombineConfirm } from './use-combine-confirm';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
@@ -50,6 +51,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
   const [refusedPassword, setRefusedPassword] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { confirm, dialog } = useCombineConfirm();
   const [resending, setResending] = useState(false);
   const [wait, setWait] = useState(0);
 
@@ -137,7 +139,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
     );
     if ('data' in result) {
       // Signed in; the screens it was reached through are still open under it.
-      await finish(() => afterSignIn(result.data, from, screens), setFormError);
+      await finish(() => afterSignIn(result.data, from, screens, confirm), setFormError);
     } else {
       const f = result.failure;
       if (f.kind === 'api' && f.code === 'invalid_code') {
@@ -272,6 +274,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
         <AuthButton title="Reset password" variant="primary" icon="arrow-right" onPress={() => void reset()} disabled={!ready} busy={busy} />
         <FormError message={formError} />
       </View>
+      {dialog}
     </AuthScreen>
   );
 }

@@ -1,0 +1,244 @@
+import { combineLatest, distinctUntilChanged, map, of, type Observable } from 'rxjs';
+
+import { type ItemCategory, itemCategory } from '@/features/symbology/categories';
+import { affiliationOf, type Affiliation } from '@/features/symbology/presets';
+import type { AppDb } from '@/lib/db/app-db';
+import { Tables } from '@/lib/db/schema';
+import { deviceTable } from '@/lib/db/sync-config';
+import { PROTECTS_SQL, type SyncProblem } from '@/lib/sync/problems';
+
+/**
+ * What a mission or item shows about its sync: `waiting` (changed here, not yet uploaded), `synced`, or `fixing` (the
+ * server refused it, or a pre-check found it would; it stays on the device until the person fixes it).
+ */
+export type SyncMark = 'synced' | 'waiting' | 'fixing';
+
+export type ActivityRow = {
+  /** The row's id: an item's, an overlay's (also for an item's overlay link) or a mission's. */
+  itemId: string;
+  category: ItemCategory | 'overlay' | 'mission';
+  name: string;
+  problem: SyncProblem | null;
+  /** A queued delete: what was deleted (its name and kind are gone), told by its table. Null for any other row. */
+  deleted: DeletedKind | null;
+  /** A problem's row is no longer on the phone (deleted since, or refused and taken off): there is nothing to open. */
+  gone: boolean;
+  /** A problem that keeps the only copy of its rows (see `PROTECTS_SQL`): it can't be dismissed. */
+  protects: boolean;
+  /** A unit's affiliation, for its icon's color (a problem's row); null for anything else. */
+  affiliation?: Affiliation | null;
+};
+
+/** An item, an overlay, or an item's place in an overlay (`link`). */
+export type DeletedKind = 'item' | 'overlay' | 'link';
+
+const DELETED_KIND: Record<string, DeletedKind> = { [Tables.mapItems]: 'item', [Tables.overlays]: 'overlay', [Tables.mapItemOverlays]: 'link' };
+
+/**
+ * Sync state is read from `ps_crud` (PowerSync's upload queue, one row per queued change) and `sync_problems`.
+ * Waiting and synced show only when the open file is synced (`synced`, passed by the caller, which knows the file);
+ * problems show on any file, since a file's pre-check records them before it syncs. A file that isn't synced and has no
+ * problems shows nothing.
+ *
+ * Watch behaviour (verified in repository.test.ts): PowerSync's `db.watch` re-fires on `ps_crud` changes, including
+ * the deletes when an upload completes, so no SDK upload-status fallback is needed.
+ *
+ * A queued PATCH carries no mission_id, so it finds its mission by joining the visible tables on id. A queued DELETE
+ * has no row left to join, so the synced tables track the previous mission_id (`trackPrevious`, in schema.ts) and it
+ * reads `$.old.mission_id`. A deleted item or overlay waits as a row named '' (its name is gone), its `deleted` telling
+ * what it was. A queued DELETE of
+ * a mission needs no mark.
+ */
+
+type StateRow = {
+  /** The device table name. */
+  table: string;
+  id: string;
+  missionId: string | null;
+  category: ItemCategory | 'overlay' | 'mission';
+  name: string;
+  deleted?: boolean;
+  gone?: boolean;
+  protects?: boolean;
+  affiliation?: Affiliation | null;
+};
+
+type WaitingRaw = {
+  type: string;
+  id: string;
+  op: string;
+  mission_id: string | null;
+  kind: string | null;
+  sidc: string | null;
+  name: string | null;
+};
+
+type ProblemRaw = {
+  id: string;
+  table_name: string;
+  mission_id: string;
+  code: string;
+  field: string | null;
+  detail: string | null;
+  created_at: number;
+  kind: string | null;
+  sidc: string | null;
+  name: string | null;
+  present: number;
+  protects: number;
+};
+
+// The visible row of a queued or problem row, by its device table, and its display name (an overlay link shows as its
+// overlay).
+const JOINS = (typeCol: string, idCol: string) => `
+  LEFT JOIN missions ms ON ${typeCol} IN ('synced_missions', 'missions') AND ms.id = ${idCol}
+  LEFT JOIN map_items mi ON ${typeCol} IN ('synced_map_items', 'map_items') AND mi.id = ${idCol}
+  LEFT JOIN overlays ov ON ${typeCol} IN ('synced_overlays', 'overlays') AND ov.id = ${idCol}
+  LEFT JOIN map_item_overlays lk ON ${typeCol} IN ('synced_map_item_overlays', 'map_item_overlays') AND lk.id = ${idCol}
+  LEFT JOIN overlays lov ON lov.id = lk.overlay_id`;
+
+/**
+ * The upload queue (`ps_crud c`) with each queued row's visible row joined: `ms`, `mi`, `ov`, `lk` (and `lov`, a link's
+ * overlay). Select `QUEUED_MISSION_ID` from it for the mission a queued row belongs to.
+ */
+export const QUEUE_FROM = `ps_crud c ${JOINS(`json_extract(c.data, '$.type')`, `json_extract(c.data, '$.id')`)}`;
+
+/** A queued row's mission: its data's (a PUT), its old row's (a DELETE), or its visible row's (a PATCH). */
+export const QUEUED_MISSION_ID = `COALESCE(json_extract(c.data, '$.data.mission_id'), json_extract(c.data, '$.old.mission_id'), mi.mission_id, ov.mission_id, lk.mission_id, ms.id)`;
+
+const WAITING_SQL = `
+  SELECT json_extract(c.data, '$.type') AS type, json_extract(c.data, '$.id') AS id, json_extract(c.data, '$.op') AS op,
+    ${QUEUED_MISSION_ID} AS mission_id,
+    mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name
+  FROM ${QUEUE_FROM}`;
+
+// Whether a problem keeps the only copy reads a synced file's originals, which a file not synced yet doesn't have.
+const PROBLEMS_SQL = (synced: boolean) => `
+  SELECT p.id, p.table_name, p.mission_id, p.code, p.field, p.detail, p.created_at,
+    mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name,
+    COALESCE(ms.id, mi.id, ov.id, lk.id) IS NOT NULL AS present, ${synced ? PROTECTS_SQL : '0'} AS protects
+  FROM sync_problems p ${JOINS('p.table_name', 'p.id')}
+  -- Acknowledged (Got it): kept, no longer shown.
+  WHERE p.acknowledged_at IS NULL`;
+
+export const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
+
+function categoryOf(table: string, kind: string | null, sidc: string | null): ItemCategory | 'overlay' | 'mission' {
+  if (table === Tables.missions) return 'mission';
+  if (table === Tables.mapItems) return itemCategory({ kind: kind ?? 'point', sidc });
+  return 'overlay';
+}
+
+type State = { waiting: StateRow[]; problems: (StateRow & { problem: SyncProblem })[]; missionIds: string[] };
+
+function observeWaiting(db: AppDb): Observable<StateRow[]> {
+  return db.watch<WaitingRaw>(WAITING_SQL, [], ['ps_crud', ...VISIBLE_TABLES]).pipe(
+    map((rows) => {
+      const seen = new Set<string>();
+      const out: StateRow[] = [];
+      for (const r of rows) {
+        const table = deviceTable(r.type);
+        // A deleted mission is gone from the list; any other delete is placed by its old mission_id.
+        if (!table || (r.op === 'DELETE' && table === Tables.missions) || seen.has(r.id)) continue;
+        seen.add(r.id);
+        out.push({ table, id: r.id, missionId: r.mission_id, category: categoryOf(table, r.kind, r.sidc), name: r.name ?? '', deleted: r.op === 'DELETE' });
+      }
+      return out;
+    }),
+  );
+}
+
+function observeProblems(db: AppDb, synced: boolean): Observable<State['problems']> {
+  return db.watch<ProblemRaw>(PROBLEMS_SQL(synced), [], [Tables.syncProblems, Tables.syncRestoredRows, ...VISIBLE_TABLES]).pipe(
+    map((rows) =>
+      rows.map((r) => ({
+        table: r.table_name,
+        id: r.id,
+        missionId: r.mission_id,
+        category: categoryOf(r.table_name, r.kind, r.sidc),
+        name: r.name ?? '',
+        affiliation: categoryOf(r.table_name, r.kind, r.sidc) === 'unit' && r.sidc ? affiliationOf(r.sidc) : null,
+        gone: !r.present,
+        protects: !!r.protects,
+        problem: {
+          rowId: r.id,
+          table: r.table_name,
+          missionId: r.mission_id,
+          code: r.code,
+          field: r.field,
+          detail: r.detail,
+          createdAt: r.created_at,
+        },
+      })),
+    ),
+  );
+}
+
+const key = (state: State) =>
+  JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category, p.affiliation, p.gone, p.protects]), state.missionIds]);
+
+function observeState(db: AppDb, synced: boolean): Observable<State> {
+  const missionIds = synced ? db.watch<{ id: string }>('SELECT id FROM missions', [], [Tables.missions]).pipe(map((rows) => rows.map((r) => r.id))) : of([]);
+  return combineLatest([synced ? observeWaiting(db) : of([]), observeProblems(db, synced), missionIds]).pipe(
+    map(([waiting, problems, ids]) => ({ waiting, problems, missionIds: ids })),
+    distinctUntilChanged((a, b) => key(a) === key(b)),
+  );
+}
+
+/** Each mission's mark; `fixing` beats `waiting`. Empty when the file isn't synced and has no problems. */
+export function observeMissionMarks(db: AppDb, synced: boolean): Observable<Map<string, SyncMark>> {
+  return observeState(db, synced).pipe(
+    map((state) => {
+      const marks = new Map<string, SyncMark>();
+      for (const id of state.missionIds) marks.set(id, 'synced');
+      for (const row of state.waiting) if (row.missionId) marks.set(row.missionId, 'waiting');
+      for (const row of state.problems) marks.set(row.problem.missionId, 'fixing');
+      return marks;
+    }),
+  );
+}
+
+/** One row's mark and problem: null mark when there is nothing to show. */
+export function observeItemMark(db: AppDb, itemId: string, synced: boolean): Observable<{ mark: SyncMark | null; problem: SyncProblem | null }> {
+  return observeState(db, synced).pipe(
+    map((state) => {
+      const problem = state.problems.find((p) => p.id === itemId)?.problem ?? null;
+      if (problem) return { mark: 'fixing' as const, problem };
+      if (!synced) return { mark: null, problem: null };
+      return { mark: state.waiting.some((w) => w.id === itemId) ? ('waiting' as const) : ('synced' as const), problem: null };
+    }),
+  );
+}
+
+/** A mission's changes still to upload and rows to fix, for its activity sheet. */
+export function observeMissionActivity(
+  db: AppDb,
+  missionId: string,
+  synced: boolean,
+): Observable<{ fixing: ActivityRow[]; waiting: ActivityRow[] }> {
+  return observeState(db, synced).pipe(
+    map((state) => {
+      const fixing = state.problems.filter((p) => p.problem.missionId === missionId).map((p): ActivityRow => ({ itemId: p.id, category: p.category, name: p.name, problem: p.problem, deleted: null, gone: p.gone ?? false, protects: p.protects ?? false, affiliation: p.affiliation ?? null }));
+      const fixingIds = new Set(fixing.map((r) => r.itemId));
+      const queued = state.waiting.filter((w) => w.missionId === missionId && !fixingIds.has(w.id));
+      const waiting = queued.map((w): ActivityRow => ({
+        itemId: w.id,
+        category: w.category,
+        name: w.name,
+        problem: null,
+        deleted: w.deleted ? (DELETED_KIND[w.table] ?? null) : null,
+        gone: false,
+        protects: false,
+      }));
+      return { fixing, waiting };
+    }),
+  );
+}
+
+/** A mission's badge: null when there is nothing to show. */
+export function observeMissionBadge(db: AppDb, missionId: string, synced: boolean): Observable<SyncMark | null> {
+  return observeMissionMarks(db, synced).pipe(
+    map((marks) => marks.get(missionId) ?? null),
+    distinctUntilChanged(),
+  );
+}

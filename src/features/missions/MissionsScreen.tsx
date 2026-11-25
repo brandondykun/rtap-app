@@ -4,6 +4,7 @@ import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-nati
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { map } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Reveal } from '@/components/ui/Reveal';
@@ -11,6 +12,7 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
+import { observeMissionMarks, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
@@ -31,6 +33,7 @@ import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './missio
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
+const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -53,6 +56,13 @@ export function MissionsScreen() {
   const idsKey = (missions ?? []).map((m) => m.id).join(',');
   const counts = useObservable(() => observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : []), NO_COUNT_MAP, [ctx, idsKey]);
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
+  // Every mission's sync mark from one subscription (never one per card); none on a file that doesn't sync.
+  const marks = useObservable<ReadonlyMap<string, SyncMark>>(
+    // No marks is the same NO_MARKS as the start, so a file that doesn't sync never re-renders the list for them.
+    () => observeMissionMarks(ctx.db, ctx.synced).pipe(map((m) => (m.size === 0 ? NO_MARKS : m))),
+    NO_MARKS,
+    [ctx],
+  );
   const sort = useSettings((s) => s.missionSort);
   const setSort = useSettings((s) => s.setMissionSort);
   const [search, setQuery] = useState<string | null>(null);
@@ -122,6 +132,7 @@ export function MissionsScreen() {
   const cardProps = (m: MissionSummary) => ({
     mission: m,
     counts: countsOf(m.id),
+    mark: marks.get(m.id) ?? null,
     now,
     lastOpened: m.id === lastOpenedId,
     onOpen: () => openMission(m.id),

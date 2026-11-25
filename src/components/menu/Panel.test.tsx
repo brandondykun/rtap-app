@@ -3,6 +3,7 @@ import { useContext, useEffect } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { KeyboardController, KeyboardEvents } from 'react-native-keyboard-controller';
+import * as Reanimated from 'react-native-reanimated';
 import * as SafeArea from 'react-native-safe-area-context';
 
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -11,7 +12,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import { KEYBOARD_BAR_HEIGHT } from './KeyboardBar';
 import { MenuHeader } from './MenuHeader';
 import { HEADER_SHADOW, Panel } from './Panel';
-import { PanelScrollContext, PanelScrollerContext } from './panel-header-slot';
+import { PanelScrollContext, PanelScrollerContext, usePanelReady } from './panel-header-slot';
 import { detentHeights, drawerWidth, FOCUSED_FIELD_MARGIN, MINIMIZED_BAR_HEIGHT, minimizedBarSize, SHEET_CHROME_HEIGHT, SHEET_EDGE_HEIGHT } from './panel-geometry';
 
 const Theme = ({ children }: { children: ReactNode }) => <ThemeProvider theme="dark">{children}</ThemeProvider>;
@@ -47,6 +48,20 @@ describe('Panel', () => {
     expect(screen.getByTestId('menu-panel-handle')).toBeTruthy();
     await measure();
     expect(onFrameChange).toHaveBeenLastCalledWith({ side: 'bottom', size: detentHeights(metrics()).half });
+  });
+
+  it('opens the bottom sheet by sliding it up at its full height, never growing its height', async () => {
+    const timing = jest.spyOn(Reanimated, 'withTiming');
+    await render(
+      <Panel landscape={false} detents={['peek', 'half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={jest.fn()}>
+        <Text>content</Text>
+      </Panel>,
+    );
+    timing.mockClear();
+    await measure();
+    // One animation: the slide from below to 0. The height is set at once, not eased to the detent's.
+    expect(timing.mock.calls.map(([to]) => to)).toEqual([0]);
+    timing.mockRestore();
   });
 
   it('opens a left drawer in landscape', async () => {
@@ -373,6 +388,56 @@ describe('Panel', () => {
       } finally {
         jest.useRealTimers();
       }
+    });
+
+    describe('a menu that holds its opening until it is ready', () => {
+      // Stands in for Activity: ready once its data is loaded and drawn.
+      const Loading = ({ ready }: { ready: boolean }) => {
+        usePanelReady(ready);
+        return <Text>content</Text>;
+      };
+      const held = (onFrameChange: jest.Mock, landscape: boolean, ready: boolean) => (
+        <Panel landscape={landscape} detents={['peek', 'half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={onFrameChange} holdUntilReady>
+          <Loading ready={ready} />
+        </Panel>
+      );
+
+      it('portrait: stays closed, even measured, until the menu is ready, then opens once', async () => {
+        const onFrameChange = jest.fn();
+        await render(held(onFrameChange, false, false));
+        await measure(180);
+        expect(onFrameChange).not.toHaveBeenCalled();
+        await screen.rerender(held(onFrameChange, false, true));
+        await measure(400);
+        expect(onFrameChange.mock.calls).toEqual([[{ side: 'bottom', size: 400 + SHEET_CHROME_HEIGHT }]]);
+      });
+
+      it('landscape: the drawer stays off to the left until the menu is ready, then slides in once', async () => {
+        const timing = jest.spyOn(Reanimated, 'withTiming');
+        const onFrameChange = jest.fn();
+        try {
+          await render(held(onFrameChange, true, false));
+          expect(onFrameChange).not.toHaveBeenCalled();
+          expect(timing).not.toHaveBeenCalled();
+          await screen.rerender(held(onFrameChange, true, true));
+          expect(onFrameChange.mock.calls).toEqual([[{ side: 'left', size: drawerWidth(metrics()) }]]);
+          expect(timing.mock.calls.map(([to]) => to)).toEqual([0]);
+        } finally {
+          timing.mockRestore();
+        }
+      });
+
+      it.each([false, true])('opens anyway when the menu never says it is ready (landscape: %s)', async (landscape) => {
+        jest.useFakeTimers();
+        try {
+          const onFrameChange = jest.fn();
+          await render(held(onFrameChange, landscape, false));
+          await act(async () => jest.advanceTimersByTime(250));
+          expect(onFrameChange).toHaveBeenCalledWith(landscape ? { side: 'left', size: drawerWidth(metrics()) } : { side: 'bottom', size: detentHeights(metrics()).half });
+        } finally {
+          jest.useRealTimers();
+        }
+      });
     });
 
     it('holds its height when the menu changes until the new content is measured', async () => {
