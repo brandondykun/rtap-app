@@ -385,15 +385,15 @@ describe('Recent changes', () => {
 
   it('a new change at the top does not hold the rows in view (which would push the header up)', async () => {
     await openActivity(await recentFile(true));
-    await screen.findByText('No changes yet.');
+    await screen.findByText('No changes yet');
     // FlashList hands its scroll view the setting only while it is on.
     expect(screen.getByTestId('menu-panel-scroll').props.maintainVisibleContentPosition).toBeUndefined();
   });
 
-  it('says No changes yet. when the mission has no history', async () => {
+  it('says No changes yet when the mission has no history', async () => {
     syncingAccount();
     await openActivity(await recentFile(true));
-    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(await screen.findByText('No changes yet')).toBeTruthy();
     expect(screen.getByLabelText('Everything is synced')).toBeTruthy();
     expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
   });
@@ -409,6 +409,15 @@ describe('Recent changes', () => {
     await deviceLog(recent.db, [{ subjectId: 'u1', name: 'Alpha', at: Date.now() - MIN }]);
     await openActivity(recent);
     expect(await screen.findByLabelText('You moved Alpha')).toBeTruthy();
+    expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
+  });
+
+  it('on a mission older than 30 days with no recent changes, says none in the last 30 days, not none yet', async () => {
+    await openActivity(await recentFile(false, 31 * DAY));
+    expect(await screen.findByText('No changes in the last 30 days')).toBeTruthy();
+    expect(screen.getByText("Older changes aren't kept.")).toBeTruthy();
+    expect(screen.queryByText('No changes yet')).toBeNull();
+    // Said once: not again at the list's end.
     expect(screen.queryByText("Changes older than 30 days aren't kept.")).toBeNull();
   });
 
@@ -432,13 +441,13 @@ describe('Recent changes', () => {
     useAccount.setState({ user: subscribed('a') });
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
     await openActivity(await recentFile(true));
-    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(await screen.findByText('No changes yet')).toBeTruthy();
     expect(screen.queryByText(/syncing stopped/)).toBeNull();
     screen.unmount();
 
     useAccount.setState(DEFAULT_ACCOUNT);
     await openActivity(await recentFile(false));
-    expect(await screen.findByText('No changes yet.')).toBeTruthy();
+    expect(await screen.findByText('No changes yet')).toBeTruthy();
     expect(screen.queryByText(/syncing stopped/)).toBeNull();
   });
 
@@ -472,7 +481,7 @@ describe('Recent changes', () => {
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
     const spy = jest.spyOn(historyRepository, 'observeHistory');
     await openActivity(await recentFile(true));
-    await screen.findByText('No changes yet.');
+    await screen.findByText('No changes yet');
     expect(spy).toHaveBeenLastCalledWith(expect.anything(), M1, expect.objectContaining({ selfPublicId: 'PUB-a' }));
   });
 

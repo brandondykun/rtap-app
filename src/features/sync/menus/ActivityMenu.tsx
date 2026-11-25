@@ -300,8 +300,8 @@ export function ActivityView(props: ActivityViewProps) {
           <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">Recent changes</Text>
         ) : null}
         {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}
-        {recent.loaded && recent.rows.length === 0 && !recent.missionOlderThanWindow ? <Text className="text-sm text-text-muted">No changes yet.</Text> : null}
       </View>
+      {recent.loaded && recent.rows.length === 0 ? <EmptyHistory olderThanWindow={recent.missionOlderThanWindow} /> : null}
     </View>
   );
 
@@ -310,7 +310,7 @@ export function ActivityView(props: ActivityViewProps) {
     <View className="items-center py-3">
       <ActivityIndicator testID="history-loading-more" size="small" color={colors['text-muted']} />
     </View>
-  ) : recent.loaded && recent.missionOlderThanWindow ? (
+  ) : recent.loaded && recent.missionOlderThanWindow && recent.rows.length > 0 ? (
     <View className="px-4 pt-3">
       <Text className="text-sm text-text-muted">Changes older than 30 days aren&apos;t kept.</Text>
     </View>
@@ -430,6 +430,23 @@ function DayHeading({ label }: { label: string }) {
     <View accessibilityRole="header" className="flex-row items-center gap-3 px-4 pb-1 pt-4">
       <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">{label}</Text>
       <View className="h-px flex-1 bg-border" />
+    </View>
+  );
+}
+
+/**
+ * Nothing to list: none yet, or, on a mission older than the 30 days kept, none lately (there may be older ones, which
+ * aren't kept), so it doesn't claim the mission never changed.
+ */
+function EmptyHistory({ olderThanWindow }: { olderThanWindow: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="history-empty" className="items-center gap-2 px-8 py-12">
+      <Icon name="history" size={32} color={colors['text-muted']} />
+      <Text className="text-center text-lg font-semibold text-text">{olderThanWindow ? 'No changes in the last 30 days' : 'No changes yet'}</Text>
+      <Text className="text-center text-base text-text-muted">
+        {olderThanWindow ? "Older changes aren't kept." : 'Changes to this mission will show here.'}
+      </Text>
     </View>
   );
 }

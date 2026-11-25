@@ -5,7 +5,7 @@ import { problemMessage } from '@/lib/sync/problem-messages';
 import type { SyncProblem } from '@/lib/sync/problems';
 
 /** Development only: the Activity preview's states, in the order its chips show them. */
-export const PREVIEW_STATES = ['synced', 'uploading', 'offline', 'fixing', 'local', 'stopped', 'loading', 'empty'] as const;
+export const PREVIEW_STATES = ['synced', 'uploading', 'offline', 'fixing', 'local', 'stopped', 'loading', 'empty', 'quiet'] as const;
 export type PreviewState = (typeof PREVIEW_STATES)[number];
 
 export const PREVIEW_LABELS: Record<PreviewState, string> = {
@@ -17,6 +17,7 @@ export const PREVIEW_LABELS: Record<PreviewState, string> = {
   stopped: 'Syncing stopped',
   loading: 'Loading more',
   empty: 'Empty',
+  quiet: 'Empty, older mission',
 };
 
 const MIN = 60_000;
@@ -162,7 +163,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
   const waiting = reason ? WAITING_TOTAL : 0;
   const { entries: all, seen } = numbered(sampleEntries(now, waiting > 0), now);
   // A file that never synced has only this phone's own changes.
-  const entries = state === 'empty' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
+  const entries = state === 'empty' || state === 'quiet' ? [] : state === 'local' ? all.filter((x) => x.self) : all;
   return {
     status: activityStatus({ loaded: true, fixing: fix.length, waiting, synced, notSyncing: state === 'stopped' }),
     localOnly: state === 'local',

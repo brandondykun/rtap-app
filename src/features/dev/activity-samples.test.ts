@@ -16,6 +16,7 @@ describe('activitySample', () => {
       stopped: 'Waiting to upload',
       loading: 'Everything is synced',
       empty: 'Everything is synced',
+      quiet: 'Everything is synced',
     });
   });
 
@@ -58,8 +59,9 @@ describe('activitySample', () => {
     expect(activitySample('synced', NOW).waitingLine).toBe('');
   });
 
-  it('empty has no rows and no 30-day line; loading more shows the spinner', () => {
+  it('empty has no rows on a new mission, and on an older one (quiet); loading more shows the spinner', () => {
     expect(activitySample('empty', NOW).history).toMatchObject({ rows: [], missionOlderThanWindow: false });
+    expect(activitySample('quiet', NOW).history).toMatchObject({ rows: [], missionOlderThanWindow: true });
     expect(activitySample('loading', NOW).history.more).toBe(true);
   });
 });
