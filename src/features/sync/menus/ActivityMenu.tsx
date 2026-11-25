@@ -6,6 +6,7 @@ import { from, map, switchMap } from 'rxjs';
 import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
+import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { pruneDeviceLog } from '@/features/history/device-log';
@@ -135,12 +136,12 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     const timer = setInterval(() => setClock(Date.now()), CLOCK_TICK_MS);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => {
-    void pruneDeviceLog(ctx.db, Date.now()).catch((error: unknown) => console.error('[history] prune failed', error));
-  }, [ctx]);
+  // Once per opening, before the history is first read: pruned after, it would redraw the list while the panel opens.
+  const [pruned] = useState(() => pruneDeviceLog(ctx.db, Date.now()).catch((error: unknown) => console.error('[history] prune failed', error)));
   const recent = useObservable<Recent>(
     () =>
-      observeHistory(ctx.db, missionId, { limit: page.limit, selfPublicId, now: page.now }).pipe(
+      from(pruned).pipe(
+        switchMap(() => observeHistory(ctx.db, missionId, { limit: page.limit, selfPublicId, now: page.now })),
         // Which of its items are still on the phone: a deleted one's rows have nothing to open.
         switchMap((h) => {
           const ids = [...new Set(h.rows.filter((r) => r.subject === 'map_item').map((r) => r.subjectId))];
@@ -188,7 +189,13 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     };
   }, [ctx, notSyncing]);
 
+  // The panel opens once the first page of changes and the status are loaded and drawn (`holdUntilReady`): built while
+  // it moves, the rows would drop its frames.
+  const ready = recent.loaded && activity.loaded;
+  usePanelReady(ready);
+
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
+  if (!ready) return null;
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
@@ -580,4 +587,4 @@ const HistoryListRow = memo(function HistoryListRow({
   );
 });
 
-export const activityMenu = defineMenu({ id: 'activity', family: 'app', title: 'Activity', icon: 'history', component: ActivityMenu, ownScroll: true });
+export const activityMenu = defineMenu({ id: 'activity', family: 'app', title: 'Activity', icon: 'history', component: ActivityMenu, ownScroll: true, holdUntilReady: true });
