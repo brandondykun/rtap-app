@@ -70,15 +70,18 @@ const DELETED_TITLES: Record<DeletedKind, string> = { item: 'Deleted item', over
 /** Why changes wait, which says what the line under the header tells: see `waitingLine`. */
 export type WaitingReason = 'uploading' | 'offline' | 'stopped';
 
+/** What the line under the header says: why changes wait, on a line of its own in color when it's a state, then when they upload. */
+export type WaitingLine = { lead: string | null; text: string };
+
 /**
  * The line under the header while changes wait, saying when they'll upload. Empty when none waits, and while they're
  * uploading (a second or two): a line popping in and out would shift the list, so their marks pulse instead.
  */
-export function waitingLine(count: number, reason: WaitingReason): string {
-  if (count <= 0 || reason === 'uploading') return '';
+export function waitingLine(count: number, reason: WaitingReason): WaitingLine | null {
+  if (count <= 0 || reason === 'uploading') return null;
   const changes = `${count} change${count === 1 ? '' : 's'}`;
-  if (reason === 'stopped') return `${changes} will upload when your subscription is back on.`;
-  return `Not connected. ${changes} will upload when you're back online.`;
+  if (reason === 'stopped') return { lead: null, text: `${changes} will upload when your subscription is back on.` };
+  return { lead: 'Not connected.', text: `${changes} will upload when you're back online.` };
 }
 
 const isItem = (category: ActivityRow['category']): category is ItemCategory => category !== 'overlay' && category !== 'mission';
@@ -242,7 +245,7 @@ export type ActivityViewProps = {
   /** Hides a problem that can't be dismissed and needs nothing from the person (a row refused even restored): Got it. */
   onAcknowledge: (row: FixingRow) => void;
   /** How much waits to upload (see `waitingLine`); the changes themselves are marked in Recent changes. */
-  waitingLine: string;
+  waitingLine: WaitingLine | null;
   /** Changes are uploading right now: their Waiting to upload marks pulse. */
   uploading?: boolean;
   stoppedNote: string | null;
@@ -288,10 +291,9 @@ export function ActivityView(props: ActivityViewProps) {
       ) : null}
       {/* Set off a little from the header above; close to the day heading below, which brings its own space. */}
       {props.waitingLine ? (
-        <View className="px-4 pb-1 pt-2">
-          <Text testID="activity-waiting-summary" className="text-sm text-text-muted">
-            {props.waitingLine}
-          </Text>
+        <View testID="activity-waiting-summary" className="px-4 pb-1 pt-2">
+          {props.waitingLine.lead ? <Text className="text-sm font-semibold text-accent">{props.waitingLine.lead}</Text> : null}
+          <Text className="text-sm text-text-muted">{props.waitingLine.text}</Text>
         </View>
       ) : null}
       {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from Needs fixing. */}

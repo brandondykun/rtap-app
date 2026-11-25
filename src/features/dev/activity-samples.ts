@@ -169,7 +169,7 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
     localOnly: state === 'local',
     fixing: fix,
     canDismiss: synced,
-    waitingLine: reason ? waitingLine(waiting, reason) : '',
+    waitingLine: reason ? waitingLine(waiting, reason) : null,
     uploading: reason === 'uploading',
     stoppedNote: state === 'stopped' ? stoppedNote(now - 2 * DAY) : null,
     history: {

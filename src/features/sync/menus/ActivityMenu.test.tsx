@@ -91,7 +91,8 @@ describe('ActivityMenu', () => {
 
     // Alpha counts once, under Needs fixing; Bravo, Charlie, PL Red and the overlay Phase 1 wait. No list of them: their
     // changes are marked in Recent changes.
-    expect(screen.getByTestId('activity-waiting-summary').props.children).toBe("Not connected. 4 changes will upload when you're back online.");
+    expect(within(screen.getByTestId('activity-waiting-summary')).getByText('Not connected.')).toBeTruthy();
+    expect(within(screen.getByTestId('activity-waiting-summary')).getByText("4 changes will upload when you're back online.")).toBeTruthy();
     expect(screen.queryByTestId('menu-section-Waiting to upload')).toBeNull();
     // Needs fixing beats waiting in the header's badge.
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Needs fixing');
@@ -120,7 +121,7 @@ describe('ActivityMenu', () => {
     await emptyUploadQueue(ctx.db);
     for (const [table, id] of [['map_item_overlays', 'k1'], ['overlays', 'o1'], ['map_items', 'u1']]) await ctx.db.execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
     await openActivity(ctx);
-    expect((await screen.findByTestId('activity-waiting-summary')).props.children).toBe("Not connected. 3 changes will upload when you're back online.");
+    expect(within(await screen.findByTestId('activity-waiting-summary')).getByText("3 changes will upload when you're back online.")).toBeTruthy();
   });
 
   it("tells screen readers a problem's fix as well as what happened", async () => {
@@ -495,9 +496,9 @@ describe('Recent changes', () => {
 
 describe('waitingLine', () => {
   it('counts the changes and says why they wait', () => {
-    expect(waitingLine(4, 'uploading')).toBe('');
-    expect(waitingLine(1, 'offline')).toBe("Not connected. 1 change will upload when you're back online.");
-    expect(waitingLine(2, 'stopped')).toBe('2 changes will upload when your subscription is back on.');
-    expect(waitingLine(0, 'offline')).toBe('');
+    expect(waitingLine(4, 'uploading')).toBeNull();
+    expect(waitingLine(1, 'offline')).toEqual({ lead: 'Not connected.', text: "1 change will upload when you're back online." });
+    expect(waitingLine(2, 'stopped')).toEqual({ lead: null, text: '2 changes will upload when your subscription is back on.' });
+    expect(waitingLine(0, 'offline')).toBeNull();
   });
 });

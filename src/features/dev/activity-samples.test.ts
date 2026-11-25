@@ -49,14 +49,14 @@ describe('activitySample', () => {
     const { fixing, waitingLine } = activitySample('fixing', NOW);
     expect(fixing.map((r) => r.message.fix)).toContain('Shorten its name to sync it.');
     expect(fixing.filter((r) => r.protects)).toHaveLength(1);
-    expect(waitingLine).toBe("Not connected. 4 changes will upload when you're back online.");
+    expect(waitingLine).toEqual({ lead: 'Not connected.', text: "4 changes will upload when you're back online." });
   });
 
   it('says why changes wait', () => {
     // Uploading: no line (it would pop in and out); the marks pulse instead.
-    expect(activitySample('uploading', NOW)).toMatchObject({ waitingLine: '', uploading: true });
-    expect(activitySample('stopped', NOW).waitingLine).toBe('4 changes will upload when your subscription is back on.');
-    expect(activitySample('synced', NOW).waitingLine).toBe('');
+    expect(activitySample('uploading', NOW)).toMatchObject({ waitingLine: null, uploading: true });
+    expect(activitySample('stopped', NOW).waitingLine).toEqual({ lead: null, text: '4 changes will upload when your subscription is back on.' });
+    expect(activitySample('synced', NOW).waitingLine).toBeNull();
   });
 
   it('empty has no rows on a new mission, and on an older one (quiet); loading more shows the spinner', () => {
