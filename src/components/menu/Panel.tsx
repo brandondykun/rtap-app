@@ -242,15 +242,26 @@ export function Panel({
     onFrameRef.current = onFrameChange;
   });
 
+  /** Where the slide was last sent, so opening (which slides the sheet itself) isn't restarted by the slide below. */
+  const slideTo = useRef<number | null>(null);
+
   useEffect(() => {
     if (waiting) return;
     // Ease out: the sheet starts moving at once and settles, which reads as quick. The drawer's width is never animated
     // (see `size`): it takes a new width at once, on rotation or a window resize.
-    size.set(landscape ? target : withTiming(target, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    if (landscape) size.set(target);
+    else if (size.get() === 0 && !hidden) {
+      // Opening: laid out once at its height and slid up from below the screen. Growing it from nothing would re-lay out
+      // the sheet and its content every frame (a list draws more rows as it grows), and frames drop.
+      size.set(target);
+      offset.set(target);
+      offset.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
+      slideTo.current = 0;
+    } else size.set(withTiming(target, { duration: 220, easing: Easing.out(Easing.cubic) }));
     if (!hidden) onFrameRef.current({ side: landscape ? 'left' : 'bottom', size: target });
     // Minimized in portrait the reopen bar runs along the bottom, under the grid readouts.
     else onFrameRef.current(landscape ? null : { side: 'bottom', size: minimizedBarSize(insets.bottom) });
-  }, [target, landscape, hidden, waiting, size, insets.bottom]);
+  }, [target, landscape, hidden, waiting, size, offset, insets.bottom]);
 
   // A measurement that never comes (nothing to lay out) must not keep the sheet closed.
   useEffect(() => {
@@ -260,7 +271,10 @@ export function Panel({
   }, [waiting, contentKey]);
 
   useEffect(() => {
-    offset.set(withTiming(hidden ? (landscape ? -target : target) : 0, { duration: SLIDE_MS }));
+    const to = hidden ? (landscape ? -target : target) : 0;
+    if (slideTo.current === to) return;
+    slideTo.current = to;
+    offset.set(withTiming(to, { duration: SLIDE_MS }));
   }, [hidden, target, landscape, offset]);
 
   // Keep a focused field visible: the sheet opens fully while the keyboard is up, growing as the keyboard starts to open

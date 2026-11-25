@@ -3,6 +3,7 @@ import { useContext, useEffect } from 'react';
 import type { ReactElement, ReactNode } from 'react';
 import { Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { KeyboardController, KeyboardEvents } from 'react-native-keyboard-controller';
+import * as Reanimated from 'react-native-reanimated';
 import * as SafeArea from 'react-native-safe-area-context';
 
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -47,6 +48,20 @@ describe('Panel', () => {
     expect(screen.getByTestId('menu-panel-handle')).toBeTruthy();
     await measure();
     expect(onFrameChange).toHaveBeenLastCalledWith({ side: 'bottom', size: detentHeights(metrics()).half });
+  });
+
+  it('opens the bottom sheet by sliding it up at its full height, never growing its height', async () => {
+    const timing = jest.spyOn(Reanimated, 'withTiming');
+    await render(
+      <Panel landscape={false} detents={['peek', 'half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={jest.fn()}>
+        <Text>content</Text>
+      </Panel>,
+    );
+    timing.mockClear();
+    await measure();
+    // One animation: the slide from below to 0. The height is set at once, not eased to the detent's.
+    expect(timing.mock.calls.map(([to]) => to)).toEqual([0]);
+    timing.mockRestore();
   });
 
   it('opens a left drawer in landscape', async () => {
