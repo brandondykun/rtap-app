@@ -45,6 +45,16 @@ describe('Activity preview', () => {
     expect(screen.getByTestId('menu-header-status').props.accessibilityLabel).toBe('Waiting to upload');
   });
 
+  it.each([
+    ['Not synced', 'This mission stays on this device. Subscribe to sync it.'],
+    ['Offline', "4 changes will upload when you're back online."],
+    ['Syncing stopped', /^Your team's changes stop at/],
+  ])('%s: its note sits in the one block of notes, spaced like the others', async (chip, text) => {
+    await renderWithProviders(<DevActivityRoute />);
+    await fireEvent.press(await screen.findByRole('button', { name: chip }));
+    expect(within(await screen.findByTestId('activity-notes')).getByText(text)).toBeTruthy();
+  });
+
   it('Close goes back', async () => {
     await renderWithProviders(<DevActivityRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));

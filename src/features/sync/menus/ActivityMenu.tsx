@@ -5,7 +5,6 @@ import { from, map, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
-import { MenuSection } from '@/components/menu/MenuSection';
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -274,12 +273,6 @@ export function ActivityView(props: ActivityViewProps) {
   const header = (
     <View className="pt-3">
       <MenuHeader title="Activity" leading={props.leading} status={props.status} />
-      {/* Synced is the badge alone; a file that doesn't sync also says why, and how to change that. */}
-      {props.localOnly ? (
-        <MenuSection>
-          <Text className="text-sm text-text-muted">This mission stays on this device. Subscribe to sync it.</Text>
-        </MenuSection>
-      ) : null}
       {fixing.length > 0 ? (
         <View testID="menu-section-Needs fixing" className="gap-3 px-4 pb-4">
           <View accessible accessibilityRole="header" accessibilityLabel={`Needs fixing, ${fixing.length}`} className="flex-row items-center gap-2">
@@ -293,17 +286,22 @@ export function ActivityView(props: ActivityViewProps) {
           ))}
         </View>
       ) : null}
-      {/* Set off a little from the header above; close to the day heading below, which brings its own space. */}
-      {props.waitingLine ? (
-        <View testID="activity-waiting-summary" className="px-4 pb-1 pt-2">
-          {props.waitingLine.lead ? <Text className="text-sm font-semibold text-accent">{props.waitingLine.lead}</Text> : null}
-          <Text className="text-sm text-text-muted">{props.waitingLine.text}</Text>
+      {/* What else is true, in one place above the list, all spaced alike: set off a little from what's above, close to
+          the day heading below, which brings its own space. Synced says nothing here (the badge alone); a file that
+          doesn't sync says why and how to change that; changes waiting say when they'll upload; syncing stopped says
+          where the team's changes stop. */}
+      {props.localOnly || props.waitingLine || props.stoppedNote ? (
+        <View testID="activity-notes" className="gap-2 px-4 pb-1 pt-2">
+          {props.localOnly ? <Text className="text-sm text-text-muted">This mission stays on this device. Subscribe to sync it.</Text> : null}
+          {props.waitingLine ? (
+            <View testID="activity-waiting-summary">
+              {props.waitingLine.lead ? <Text className="text-sm font-semibold text-accent">{props.waitingLine.lead}</Text> : null}
+              <Text className="text-sm text-text-muted">{props.waitingLine.text}</Text>
+            </View>
+          ) : null}
+          {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}
         </View>
       ) : null}
-      {/* A section whose rows follow in the list, under day headings (the first named Recent changes after Needs fixing). */}
-      <View testID="menu-section-Recent changes" className="gap-2 px-4">
-        {props.stoppedNote ? <Text className="text-sm text-text-muted">{props.stoppedNote}</Text> : null}
-      </View>
       {recent.loaded && recent.rows.length === 0 ? <EmptyHistory olderThanWindow={recent.missionOlderThanWindow} /> : null}
     </View>
   );
