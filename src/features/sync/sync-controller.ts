@@ -60,6 +60,10 @@ let held: { reason: 'unavailable' } | { reason: 'lost'; expiresAt: string | null
 let limits: SyncLimits | null = null;
 /** The pre-check problems last shown, so a run repeated for the same file doesn't show them again until foreground. */
 let shownPrecheck: string | null = null;
+/** When the connection's latest pass expires (ms), null when not connected or none yet. */
+let passExpiresAt: number | null = null;
+/** A pass this close to expiring counts as expired when the app comes back: it would expire as the stream starts. */
+const PASS_MARGIN_MS = 10_000;
 let running: Promise<void> | null = null;
 let runAgain = false;
 
@@ -67,6 +71,7 @@ let runAgain = false;
 async function disconnect(d: SyncDeps = deps): Promise<void> {
   generation += 1;
   connectedFile = null;
+  passExpiresAt = null;
   await d.disconnect();
 }
 
@@ -92,6 +97,9 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     onProblems: (problems: SyncProblem[]) => void toastProblems(db, problems, limits).catch(logError),
     onLimits: (next: SyncLimits) => {
       limits = next;
+    },
+    onPass: (expiresAt: number) => {
+      passExpiresAt = expiresAt;
     },
   };
 }
@@ -217,10 +225,14 @@ export function requestSync(): Promise<void> {
   return running;
 }
 
-/** The app came to the foreground: a held controller tries again, and pre-check problems are shown again. */
-export function syncOnForeground(): Promise<void> {
+/** The app came to the foreground: a held controller tries again, pre-check problems are shown again, and a connection whose pass expired meanwhile reconnects. */
+export async function syncOnForeground(): Promise<void> {
   if (held?.reason !== 'stopped') held = null;
   shownPrecheck = null;
+  // In the background the app can't renew its pass, and PowerSync reconnects with the one it kept: once that has expired
+  // the server refuses it, and PowerSync waits 5 s before it fetches a new one. Reconnecting drops the kept pass, so the
+  // new connection starts with a fresh one.
+  if (connectedFile !== null && passExpiresAt !== null && passExpiresAt - PASS_MARGIN_MS <= deps.state().now) await disconnect().catch(logError);
   return requestSync();
 }
 

@@ -30,6 +30,8 @@ export type ConnectorHooks = {
   onProblems(problems: SyncProblem[]): void;
   /** The upload limits that came with a new pass. */
   onLimits(limits: SyncLimits): void;
+  /** A new pass, good until `expiresAt` (ms). */
+  onPass?(expiresAt: number): void;
 };
 
 /** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
@@ -101,7 +103,9 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const { data, error, response } = await api.POST('/api/v1/sync/token/');
       if (data) {
         hooks.onLimits(data.limits);
-        return { endpoint: data.endpoint, token: data.token, expiresAt: new Date(data.expires_at) };
+        const expiresAt = new Date(data.expires_at);
+        hooks.onPass?.(expiresAt.getTime());
+        return { endpoint: data.endpoint, token: data.token, expiresAt };
       }
       const failure = toFailure(error, response);
       const code = failure.kind === 'api' ? failure.code : failure.kind;

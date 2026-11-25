@@ -202,6 +202,37 @@ it('a subscribed account connects its own file: checked, switched, copied, then 
   expect(m.commandContext.getAppCommandContext().actorId()).toBe('PUB-a');
 });
 
+describe('back in the foreground', () => {
+  /** Connected, with the pass PowerSync fetched (it lasts 5 minutes from NOW). */
+  async function connected() {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 3_600_000)), 'a.db');
+    await m.appDatabase.switchOpenFileToSynced('a.db');
+    const started = start(m);
+    await started.settle();
+    await started.connectors[0].fetchCredentials();
+    mockLog.length = 0;
+    return { m, ...started };
+  }
+
+  it('after the pass expired, reconnects, so PowerSync starts with a new pass instead of the expired one', async () => {
+    const { m, deps } = await connected();
+    clockAhead = 301_000;
+    await m.controller.syncOnForeground();
+    expect(withoutDisconnects(mockLog)).toEqual(['connect a.db']);
+    expect(mockLog[0]).toBe('disconnect');
+    expect(deps.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('with the pass still good, leaves the connection alone', async () => {
+    const { m, deps } = await connected();
+    clockAhead = 60_000;
+    await m.controller.syncOnForeground();
+    expect(mockLog).toEqual([]);
+    expect(deps.connect).toHaveBeenCalledTimes(1);
+  });
+});
+
 it('a file switched to synced whose copy was cut short is copied before it connects', async () => {
   const m = load();
   signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
