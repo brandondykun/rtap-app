@@ -344,8 +344,8 @@ function ActorAvatar({ row, initials: text }: { row: HistoryRow; initials: strin
     <View className={`h-9 w-9 items-center justify-center rounded-lg ${row.self ? 'border border-border bg-surface-input' : 'bg-surface-raised'}`}>
       {text ? <Text className="font-mono-bold text-sm text-text">{text}</Text> : <Icon name="account-outline" size={18} color={colors['text-muted']} />}
       {/* The panel-colored ring cuts the badge out of the avatar's corner. */}
-      <View testID="history-row-badge" className="absolute -bottom-1 -right-1 h-[18px] w-[18px] items-center justify-center rounded-full bg-surface">
-        <Icon name={HISTORY_ICONS[row.category]} size={12} color={badge} />
+      <View testID="history-row-badge" className="absolute -bottom-1.5 -right-1.5 h-4 w-4 items-center justify-center rounded-full bg-surface">
+        <Icon name={HISTORY_ICONS[row.category]} size={10} color={badge} />
       </View>
     </View>
   );
@@ -417,7 +417,7 @@ const HistoryListRow = memo(function HistoryListRow({ row, initials: avatar, tim
   );
   const className = 'flex-row items-center gap-3 py-3';
   return (
-    <View testID="history-row" className={`mx-4 ${last ? '' : 'border-b border-border'}`}>
+    <View testID="history-row" className={`mx-4 ${last ? '' : 'border-b border-border-subtle'}`}>
       {item ? (
         <Pressable
           accessibilityRole="button"
