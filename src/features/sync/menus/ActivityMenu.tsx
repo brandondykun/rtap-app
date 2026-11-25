@@ -266,12 +266,13 @@ export function ActivityView(props: ActivityViewProps) {
           </View>
         </MenuSection>
       ) : null}
+      {/* Set off a little from the header above; close to the day heading below, which brings its own space. */}
       {props.waitingLine ? (
-        <MenuSection>
+        <View className="px-4 pb-1 pt-2">
           <Text testID="activity-waiting-summary" className="text-sm text-text-muted">
             {props.waitingLine}
           </Text>
-        </MenuSection>
+        </View>
       ) : null}
       {/* A section whose rows follow in the list, under day headings; its own label only sets it apart from Needs fixing. */}
       <View testID="menu-section-Recent changes" className="gap-2 px-4">
