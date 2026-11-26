@@ -22,6 +22,8 @@ type Props = {
   query: string | null;
   onQuery: (query: string | null) => void;
   onNew: () => void;
+  /** Scan to join: opens the scanner for a mission's code. Left out while signed out. */
+  onScan?: () => void;
   /** Dev-only buttons. */
   extra?: ReactNode;
   /** Landscape: a little closer to the top of the screen (in line with RTAP in the account column). */
@@ -29,7 +31,7 @@ type Props = {
 };
 
 /** MISSIONS and how many, search and New, and the search field while searching: the pinned top of the missions. */
-export function MissionsHeader({ count, showControls, query, onQuery, onNew, extra, landscape = false }: Props) {
+export function MissionsHeader({ count, showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
   // The last search, shown in the field while it closes.
@@ -70,6 +72,15 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, ext
               <Icon name="magnify" size={26} color={colors.text} />
             </Pressable>
           </Animated.View>
+        ) : null}
+        {onScan && !searching ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Scan to join"
+            onPress={onScan}
+            className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-raised active:opacity-60">
+            <Icon name="qrcode-scan" size={22} color={colors.text} />
+          </Pressable>
         ) : null}
         {showControls ? (
           <Pressable

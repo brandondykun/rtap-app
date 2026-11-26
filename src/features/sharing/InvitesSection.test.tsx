@@ -1,0 +1,140 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { DEFAULT_ACCOUNT, useAccount, type AccountState } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
+import { useToast } from '@/stores/toast';
+import { renderWithProviders } from '@/test-utils/render';
+
+import * as api from './api';
+import { InvitesSection } from './InvitesSection';
+
+jest.mock('./api', () => {
+  const actual = jest.requireActual('./api');
+  return {
+    ...actual,
+    myInvites: jest.fn(),
+    myRequests: jest.fn(),
+    acceptInvite: jest.fn(),
+    declineInvite: jest.fn(),
+    cancelRequest: jest.fn(),
+  };
+});
+const mocked = api as jest.Mocked<typeof api>;
+
+const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: '2026-11-19T00:00:00Z', subscription: null } as unknown as NonNullable<AccountState['user']>;
+const INVITE = {
+  id: 'i1',
+  mission: { id: 'm1', name: 'Op Northfield', member_count: 3 },
+  invited_user: { public_id: 'VPR123', callsign: 'VIPER' },
+  invited_by: { public_id: 'HAWK-2345', callsign: 'HAWK' },
+  invited_by_callsign: 'HAWK',
+  created_at: '2026-11-25T00:00:00Z',
+} as unknown as api.Invite;
+const WAITING = { id: 'r1', mission_id: 'm2', mission_name: 'Op Cobra', member_count: 2, state: 'pending', created_at: 'x' } as api.JoinRequest;
+const DECLINED = { id: 'r2', mission_id: 'm3', mission_name: 'Op Anvil', member_count: 5, state: 'declined', created_at: 'x' } as api.JoinRequest;
+
+const ok = <T,>(value: T) => ({ ok: true as const, value });
+
+function server(invites: api.Invite[], requests: api.JoinRequest[]) {
+  mocked.myInvites.mockResolvedValue(ok(invites) as never);
+  mocked.myRequests.mockResolvedValue(ok(requests) as never);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER });
+  useInvitesStore.setState({ invites: [], requests: [] });
+  useToast.setState({ toast: null });
+});
+
+async function loaded() {
+  await useInvitesStore.getState().refresh();
+}
+
+describe('InvitesSection', () => {
+  it('lists each invite with its mission, inviter callsign, member count and Accept / Decline', async () => {
+    server([INVITE], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    const card = screen.getByTestId('invite-card');
+    expect(within(card).getByText('Op Northfield')).toBeTruthy();
+    expect(within(card).getByText(/HAWK/)).toBeTruthy();
+    expect(within(card).getByText(/3 members/)).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Accept' })).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Decline' })).toBeTruthy();
+  });
+
+  it('requests show Waiting for approval with Cancel, and Declined with Dismiss', async () => {
+    server([], [WAITING, DECLINED]);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    const [waiting, declined] = screen.getAllByTestId('request-card');
+    expect(within(waiting).getByText('Waiting for approval')).toBeTruthy();
+    expect(within(waiting).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(within(declined).getByText('Declined')).toBeTruthy();
+    expect(within(declined).getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+
+    mocked.cancelRequest.mockResolvedValue(ok(undefined) as never);
+    server([], [DECLINED]);
+    await fireEvent.press(within(waiting).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(1));
+    expect(mocked.cancelRequest).toHaveBeenCalledWith('r1');
+  });
+
+  it('accepting refetches the lists; the mission itself arrives through sync', async () => {
+    server([INVITE], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    mocked.acceptInvite.mockResolvedValue(ok({ mission_id: 'm1' }) as never);
+    server([], []);
+    await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(screen.queryByTestId('invite-card')).toBeNull());
+    expect(mocked.acceptInvite).toHaveBeenCalledWith('i1');
+  });
+
+  it('declining sends the decline', async () => {
+    server([INVITE], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    mocked.declineInvite.mockResolvedValue(ok(undefined) as never);
+    server([], []);
+    await fireEvent.press(screen.getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(mocked.declineInvite).toHaveBeenCalledWith('i1'));
+  });
+
+  it('accepting without a subscription shows the server message and keeps the invite', async () => {
+    server([INVITE], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    mocked.acceptInvite.mockResolvedValue({ ok: false, error: { code: 'subscription_required', message: 'A subscription is needed to join shared missions.' } });
+    await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
+    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'A subscription is needed to join shared missions.', kind: 'error' }));
+    expect(screen.getByTestId('invite-card')).toBeTruthy();
+  });
+
+  it('shows nothing when nothing waits', async () => {
+    server([], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    expect(screen.queryByTestId('invites-section')).toBeNull();
+  });
+});
+
+describe('invites store', () => {
+  it('signed out: nothing is fetched and nothing is kept', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
+    useInvitesStore.setState({ invites: [INVITE], requests: [WAITING] });
+    await useInvitesStore.getState().refresh();
+    expect(mocked.myInvites).not.toHaveBeenCalled();
+    expect(mocked.myRequests).not.toHaveBeenCalled();
+    expect(useInvitesStore.getState()).toMatchObject({ invites: [], requests: [] });
+  });
+
+  it('a failed fetch keeps what was shown', async () => {
+    useInvitesStore.setState({ invites: [INVITE], requests: [] });
+    mocked.myInvites.mockResolvedValue({ ok: false, error: { code: 'network', message: 'offline' } });
+    mocked.myRequests.mockResolvedValue({ ok: false, error: { code: 'network', message: 'offline' } });
+    await useInvitesStore.getState().refresh();
+    expect(useInvitesStore.getState().invites).toEqual([INVITE]);
+  });
+});

@@ -11,6 +11,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
+import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
 import { isLandscape } from '@/features/map/layout';
 import { useSync } from '@/features/sync/use-sync';
@@ -89,6 +90,7 @@ function RootLayout() {
 
   useCallsignFlush();
   useMeRefresh();
+  useInvitesRefresh();
   useSync();
   const commandContext = useAppCommandContext();
 

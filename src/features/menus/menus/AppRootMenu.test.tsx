@@ -4,6 +4,7 @@ import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { renderWithProviders } from '@/test-utils/render';
@@ -15,6 +16,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useInvitesStore.setState({ invites: [], requests: [] });
   useMenu.setState(INITIAL_MENU);
   useInteraction.setState(INITIAL_INTERACTION);
   useAccount.setState(DEFAULT_ACCOUNT);
@@ -32,6 +34,18 @@ const SIGNED_IN = {
 const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
 
 describe('AppRootMenu', () => {
+  it('badges Switch mission with the number of waiting invites, and only invites', async () => {
+    useInvitesStore.setState({ invites: [{ id: 'i1' }, { id: 'i2' }] as never, requests: [{ id: 'r1' }] as never });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.getByTestId('invites-badge')).toHaveTextContent('2');
+  });
+
+  it('no badge while no invite waits', async () => {
+    useInvitesStore.setState({ invites: [], requests: [{ id: 'r1' }] as never });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.queryByTestId('invites-badge')).toBeNull();
+  });
+
   it('switches mission by going back to the list, leaving the menu open for the picture', async () => {
     // The router acts after the next render: closing first would slide the map back to full width
     // and drop the panel before the leaving picture is cropped. The mission screen closes the menu

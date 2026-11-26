@@ -5,6 +5,9 @@ import * as SafeArea from 'react-native-safe-area-context';
 import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 
 import { placePoint } from '@/features/map-items/commands';
+import * as sharingApi from '@/features/sharing/api';
+import { openScanner } from '@/features/sharing/open-scanner';
+import { useInvitesStore } from '@/stores/invites';
 import { addNotice } from '@/features/sharing/notices';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
@@ -37,6 +40,13 @@ jest.mock('@/features/account/phone-switch', () => {
 });
 const mockOpenAccount = openAccountOnPhone as jest.Mock;
 
+jest.mock('@/features/sharing/open-scanner', () => ({ openScanner: jest.fn() }));
+jest.mock('@/features/sharing/api', () => ({
+  ...jest.requireActual('@/features/sharing/api'),
+  myInvites: jest.fn(async () => ({ ok: true, value: [] })),
+  myRequests: jest.fn(async () => ({ ok: true, value: [] })),
+}));
+
 const mockSeed = jest.fn(async (..._args: unknown[]) => ({ ok: true as const, value: { missionId: 'seeded' } }));
 jest.mock('@/features/dev/commands', () => ({ PERF_SEED_COUNT: 5000, seedPerformanceMission: (...a: unknown[]) => mockSeed(...a) }));
 
@@ -64,6 +74,7 @@ beforeEach(() => {
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
+  useInvitesStore.setState({ invites: [], requests: [] });
   mockFocus.focused = true;
 });
 
@@ -512,5 +523,46 @@ describe('MissionsScreen', () => {
       await fireEvent(screen.getByLabelText('Open Op Iron'), 'accessibilityAction', { nativeEvent: { actionName: 'rename' } });
       expect(mockRouter.push).toHaveBeenCalledWith(renameRoute(id));
     });
+  });
+});
+
+describe('MissionsScreen invites', () => {
+  const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: 'x', subscription: null };
+  const invite = { id: 'i1', mission: { id: 'm1', name: 'Op Northfield', member_count: 3 }, invited_by_callsign: 'HAWK' };
+
+  it('fetches when Missions opens and shows the invites section at the top', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
+    (sharingApi.myInvites as jest.Mock).mockResolvedValueOnce({ ok: true, value: [invite] });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    const section = await screen.findByTestId('invites-section');
+    expect(within(section).getByText('Op Northfield')).toBeTruthy();
+    expect(sharingApi.myInvites).toHaveBeenCalled();
+  });
+
+  it('signed out: no fetch, no section', async () => {
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    await screen.findByTestId('missions-scroll');
+    expect(sharingApi.myInvites).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('invites-section')).toBeNull();
+  });
+
+  it('pull-to-refresh fetches again', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Cobra' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    const list = await screen.findByTestId('missions-scroll');
+    (sharingApi.myInvites as jest.Mock).mockClear();
+    await act(async () => {
+      list.props.refreshControl.props.onRefresh();
+    });
+    expect(sharingApi.myInvites).toHaveBeenCalledTimes(1);
+  });
+
+  it('Scan to join opens the scanner for a mission code, when signed in', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Scan to join' }));
+    expect(openScanner).toHaveBeenCalledWith('mission');
   });
 });

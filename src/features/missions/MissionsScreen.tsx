@@ -12,6 +12,9 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
+import { InvitesSection } from '@/features/sharing/InvitesSection';
+import { openScanner } from '@/features/sharing/open-scanner';
+import { useInvites } from '@/features/sharing/use-invites';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
@@ -20,6 +23,7 @@ import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { retryRestore } from '@/lib/sync/first-copy';
+import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -85,6 +89,21 @@ export function MissionsScreen() {
       setNow(Date.now());
     }, []),
   );
+
+  // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground) and on pull-down.
+  const signedIn = useAccount((s) => s.user !== null);
+  const { refresh: refreshInvites } = useInvites();
+  const [refreshing, setRefreshing] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshInvites();
+    }, [refreshInvites]),
+  );
+  const pullToRefresh = () => {
+    setRefreshing(true);
+    void refreshInvites().finally(() => setRefreshing(false));
+  };
+  const openScan = signedIn ? () => openScanner('mission') : undefined;
 
   const openCreate = () => router.push('/missions/new');
   const openMission = (missionId: string) => router.push({ pathname: '/missions/[missionId]', params: { missionId } });
@@ -160,6 +179,7 @@ export function MissionsScreen() {
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
+      onScan={openScan}
       landscape={landscape}
       extra={
         __DEV__ ? <MissionsDevMenu onOpenMission={openMission} /> : null
@@ -189,14 +209,18 @@ export function MissionsScreen() {
 
   // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
   const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
-  const noticeCards =
-    notices.length === 0 ? null : (
-      <View testID="missions-notices" className="gap-2 pb-2">
-        {notices.map((n) => (
-          <NoticeCard key={n.id} text={n.text} onDismiss={() => void dismissNotice(ctx.db, n.id, Date.now()).catch(logNoticeError)} />
-        ))}
-      </View>
-    );
+  const noticeCards = (
+    <>
+      <InvitesSection />
+      {notices.length === 0 ? null : (
+        <View testID="missions-notices" className="gap-2 pb-2">
+          {notices.map((n) => (
+            <NoticeCard key={n.id} text={n.text} onDismiss={() => void dismissNotice(ctx.db, n.id, Date.now()).catch(logNoticeError)} />
+          ))}
+        </View>
+      )}
+    </>
+  );
   const missionsPart = (
     // Landscape: a right edge at the safe area, so the divider under the MISSIONS row meets a line instead of stopping short.
     <View testID="missions-part" className={landscape ? 'flex-1 border-r border-border-subtle' : 'flex-1'}>
@@ -205,7 +229,7 @@ export function MissionsScreen() {
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
           {noticeCards}
-          <EmptyState onCreate={openCreate} />
+          <EmptyState onCreate={openCreate} onScan={openScan} />
         </View>
       ) : (
         <FlatList
@@ -213,6 +237,8 @@ export function MissionsScreen() {
           data={missions === null ? [] : listed}
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
+          refreshing={refreshing}
+          onRefresh={pullToRefresh}
           // Searching, the keyboard covers most of the screen: dragging the missions puts it away.
           keyboardDismissMode="on-drag"
           onScroll={listScroll.onScroll}
@@ -307,7 +333,7 @@ function SwipeHint() {
   );
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
+function EmptyState({ onCreate, onScan }: { onCreate: () => void; onScan?: () => void }) {
   return (
     <View className="flex-1 items-center justify-center gap-3 px-4 pb-8">
       <Text className="text-lg font-semibold text-text">No missions yet</Text>
@@ -317,6 +343,11 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       <Pressable accessibilityRole="button" onPress={onCreate} className="active:opacity-60 mt-2 rounded-xl bg-accent px-6 py-3">
         <Text className="font-bold text-on-accent">Create mission</Text>
       </Pressable>
+      {onScan ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Scan to join" onPress={onScan} className="active:opacity-60 rounded-xl border border-border px-6 py-3">
+          <Text className="font-bold text-text">Scan to join</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

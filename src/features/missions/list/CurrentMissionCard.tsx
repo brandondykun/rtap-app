@@ -5,6 +5,7 @@ import { map } from 'rxjs';
 import { Icon } from '@/components/ui/Icon';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { useInviteCount } from '@/features/sharing/use-invites';
 import { useInteraction } from '@/stores/interaction';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -29,6 +30,8 @@ export function CurrentMissionCard({ missionId, onSwitch }: { missionId: string;
   const lastChange = useObservable(() => observeMissionLastChange(ctx.db, missionId), null, [ctx, missionId]);
   // Re-renders only when the square changes, not on every camera frame.
   const square = useInteraction((s) => (s.cameraCenter ? mgrsSquare(s.cameraCenter) : null));
+  // Invitations wait on the Missions list this button goes to.
+  const invites = useInviteCount();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), NOW_TICK_MS);
@@ -68,6 +71,11 @@ export function CurrentMissionCard({ missionId, onSwitch }: { missionId: string;
         className="flex-row items-center justify-center gap-3 rounded-xl border border-border bg-surface-raised py-3 active:opacity-60">
         <Icon name="swap-horizontal" size={22} color={colors.accent} />
         <Text className="text-lg font-bold text-text">Switch mission</Text>
+        {invites > 0 ? (
+          <View testID="invites-badge" className="h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5">
+            <Text className="text-sm font-bold text-on-accent">{invites}</Text>
+          </View>
+        ) : null}
       </Pressable>
     </View>
   );
