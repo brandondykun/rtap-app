@@ -119,6 +119,16 @@ describe('ScanScreen', () => {
     expect(mockRequestPermission).not.toHaveBeenCalled();
   });
 
+  it('denied once but can ask again (Android): says so and offers Allow camera, which asks again', async () => {
+    mockPermission = { granted: false, canAskAgain: true, status: 'denied' };
+    await renderWithProviders(<ScanScreen want="mission" />);
+    expect(screen.getByText('Camera access is off. Allow it to scan codes.')).toBeTruthy();
+    expect(screen.queryByLabelText('Open Settings')).toBeNull();
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Allow camera'));
+    expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+  });
+
   it('Close goes back', async () => {
     await renderWithProviders(<ScanScreen want="mission" />);
     await fireEvent.press(screen.getByLabelText('Close'));

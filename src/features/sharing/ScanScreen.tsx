@@ -13,6 +13,8 @@ import { NOT_AN_RTAP_CODE, parseCode, scanMessage, type ScannedCode } from './co
 import type { ScanWant } from './open-scanner';
 
 export const CAMERA_DENIED = 'Camera access is off. Turn it on in Settings to scan codes.';
+/** Denied, but the system will still ask (Android's first denial): the user asks again from here. */
+export const CAMERA_DENIED_ASK = 'Camera access is off. Allow it to scan codes.';
 const NO_MISSION = "Open the scanner from a mission's Team menu to invite someone.";
 
 const PROMPT: Record<ScanWant, string> = {
@@ -37,10 +39,11 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
   const last = useRef<string | null>(null);
   const busy = useRef(false);
 
-  const canAsk = permission !== null && !permission.granted && permission.canAskAgain;
+  // Asked by itself only on first use; once denied, the user asks again (Allow camera) or goes to Settings.
+  const firstUse = permission !== null && !permission.granted && permission.canAskAgain && permission.status === 'undetermined';
   useEffect(() => {
-    if (canAsk) void requestPermission();
-  }, [canAsk, requestPermission]);
+    if (firstUse) void requestPermission();
+  }, [firstUse, requestPermission]);
 
   const onScanned = async ({ data }: Pick<BarcodeScanningResult, 'data'>) => {
     if (busy.current || data === last.current) return;
@@ -59,7 +62,8 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
     router.back();
   };
 
-  const denied = permission !== null && !permission.granted && !permission.canAskAgain;
+  const denied = permission !== null && !permission.granted && permission.status === 'denied';
+  const settingsOnly = denied && !permission.canAskAgain;
   return (
     <View className="flex-1 bg-black">
       {permission?.granted ? (
@@ -81,13 +85,13 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         className="gap-3 rounded-2xl border border-border bg-surface p-4">
         {denied ? (
           <>
-            <Text className="text-base text-text">{CAMERA_DENIED}</Text>
+            <Text className="text-base text-text">{settingsOnly ? CAMERA_DENIED : CAMERA_DENIED_ASK}</Text>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Open Settings"
-              onPress={() => void Linking.openSettings()}
+              accessibilityLabel={settingsOnly ? 'Open Settings' : 'Allow camera'}
+              onPress={() => void (settingsOnly ? Linking.openSettings() : requestPermission())}
               className="min-h-10 items-center justify-center rounded-lg bg-accent px-4 active:opacity-60">
-              <Text className="font-bold text-on-accent">Open Settings</Text>
+              <Text className="font-bold text-on-accent">{settingsOnly ? 'Open Settings' : 'Allow camera'}</Text>
             </Pressable>
           </>
         ) : (
