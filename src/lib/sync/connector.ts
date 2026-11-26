@@ -148,30 +148,44 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         }
         for (const [i, entry] of crud.entries()) if (!notApplied.has(i)) await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [entry.id]);
 
-        // A refused row that was itself restored from the originals isn't restored again: its problem says the
-        // mission is kept on this phone, and keeps the originals. A restored mission refused with its rows is one problem.
-        const restoredRefused = new Map<number, { missionId: string; acknowledgedAt: number | null }>();
+        // A restored row (one that came from a file's originals) the server refused itself, or set aside, isn't restored
+        // again: its problem says it's kept on this phone, and keeps the originals. A restored mission refused with its
+        // rows is one problem, on the mission. A restored row refused only because it shared the batch (the refusal
+        // named another) did nothing wrong: it comes back again from its originals, below, with no problem.
+        const restoredOf = new Map<number, { missionId: string; restoredFrom: string; acknowledgedAt: number | null }>();
         for (const i of notApplied) {
           const entry = crud[i];
           if (entry.op !== UpdateType.PUT) continue;
-          const row = await tx.getOptional<{ mission_id: string; acknowledged_at: number | null }>(
-            `SELECT mission_id, acknowledged_at FROM ${Tables.syncRestoredRows} WHERE id = ?`,
+          const row = await tx.getOptional<{ mission_id: string; restored_from: string; acknowledged_at: number | null }>(
+            `SELECT mission_id, restored_from, acknowledged_at FROM ${Tables.syncRestoredRows} WHERE id = ?`,
             [entry.id],
           );
-          if (row) restoredRefused.set(i, { missionId: row.mission_id, acknowledgedAt: row.acknowledged_at });
+          if (row) restoredOf.set(i, { missionId: row.mission_id, restoredFrom: row.restored_from, acknowledgedAt: row.acknowledged_at });
         }
+        // A restored mission refused in this batch, by its id: the index of its own PUT.
+        const restoredMissions = new Map([...restoredOf.keys()].filter((i) => tableOf(crud[i]) === Tables.missions).map((i) => [crud[i].id, i]));
+        const restoredRefused = new Map<number, (typeof marked)[number]>();
+        for (const i of restoredOf.keys()) {
+          const reason = marked.find((m) => m.index === i);
+          if (!reason) continue;
+          // A row of a restored mission refused with it: the mission is the one refused.
+          const missionIndex = tableOf(crud[i]) === Tables.missions ? i : restoredMissions.get(missionOf(crud[i]) ?? '');
+          const target = missionIndex ?? i;
+          if (!restoredRefused.has(target)) restoredRefused.set(target, reason);
+        }
+        // Rows of a refused restored mission come back with it, when it's tried again: none is restored on its own.
         const refusedMissions = new Set([...restoredRefused.keys()].filter((i) => tableOf(crud[i]) === Tables.missions).map((i) => crud[i].id));
+        const keptHidden = (i: number) => restoredRefused.has(i) || (tableOf(crud[i]) !== Tables.missions && refusedMissions.has(missionOf(crud[i]) ?? ''));
         const toMark: { index: number; code: string; detail: string | null; missionId?: string; acknowledgedAt?: number | null }[] = marked.filter(
-          ({ index }) => !restoredRefused.has(index),
+          ({ index }) => !restoredOf.has(index),
         );
-        for (const [index, { missionId: fromMission, acknowledgedAt }] of restoredRefused) {
+        for (const [index, reason] of restoredRefused) {
           const entry = crud[index];
-          if (tableOf(entry) !== Tables.missions && refusedMissions.has(missionOf(entry) ?? '')) continue;
-          const reason = marked.find((m) => m.index === index) ?? marked[0];
-          toMark.push({ index, code: RESTORE_REFUSED, detail: reason?.detail ?? null, missionId: fromMission, acknowledgedAt });
+          const { missionId: fromMission, acknowledgedAt } = restoredOf.get(index)!;
+          toMark.push({ index, code: RESTORE_REFUSED, detail: reason.detail, missionId: fromMission, acknowledgedAt });
           // Most likely a bug (the pre-check passed it, and so did the server's first look): tell us, with nothing of
           // what the row says.
-          reportSuspect('[sync] a restored copy was refused again', { table: tableOf(entry), reason: reason?.code ?? 'unknown' });
+          reportSuspect('[sync] a restored copy was refused again', { table: tableOf(entry), reason: reason.code });
         }
 
         const createdAt = Date.now();
@@ -193,11 +207,19 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         await recordProblemsIn(tx, recorded);
 
         // Only rows this transaction created can come back from the originals: a PATCH or DELETE edits a row the
-        // server has. A mission among them comes back whole (restoreOriginals restores its rows with it).
+        // server has. A mission among them comes back whole (restoreOriginals restores its rows with it). An innocent
+        // restored row comes back from its own original, and stops being recorded as restored: sent again (the app
+        // killed before the transaction completed), it has no original and isn't restored twice.
         const toRestore: string[] = [];
         for (const i of [...notApplied].sort((a, b) => a - b)) {
           const entry = crud[i];
-          if (entry.op !== UpdateType.PUT || restoredRefused.has(i)) continue;
+          if (entry.op !== UpdateType.PUT || keptHidden(i)) continue;
+          const restoredRow = restoredOf.get(i);
+          if (restoredRow) {
+            await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE id = ?`, [entry.id]);
+            toRestore.push(restoredRow.restoredFrom);
+            continue;
+          }
           if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncRestoredRows} WHERE restored_from = ?`, [entry.id])) continue;
           toRestore.push(entry.id);
         }

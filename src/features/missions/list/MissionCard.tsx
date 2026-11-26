@@ -1,4 +1,4 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Icon } from '@/components/ui/Icon';
@@ -78,5 +78,37 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
       </View>
       <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
     </MissionSwipeRow>
+  );
+}
+
+/**
+ * A mission refused even restored, from its hidden originals: dimmed, it can't be opened (or edited or deleted) until it
+ * syncs. It says it's kept on this phone, with Try again (puts it back and uploads it again).
+ */
+export function RefusedMissionCard({ missionId, name, counts, onTryAgain }: { missionId: string; name: string; counts: CategoryCounts; onTryAgain: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="refused-mission-card" className="gap-3 rounded-2xl border border-border-subtle bg-surface p-3">
+      <View className="flex-row items-center gap-4 opacity-50">
+        <MissionThumb missionId={missionId} snapshot={null} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
+        <View className="flex-1 gap-1">
+          <Text numberOfLines={1} className="text-lg font-bold text-text">
+            {name}
+          </Text>
+          <Text className="text-sm text-text-muted">{"Didn't sync. It's saved on this phone."}</Text>
+          {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
+        </View>
+      </View>
+      <View className="flex-row justify-end">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Try again ${name}`}
+          onPress={onTryAgain}
+          className="h-10 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised px-4 active:opacity-60">
+          <Icon name="refresh" size={18} color={colors.text} />
+          <Text className="font-semibold text-text">Try again</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }

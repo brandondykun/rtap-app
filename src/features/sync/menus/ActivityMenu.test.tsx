@@ -201,21 +201,35 @@ describe('ActivityMenu', () => {
     expect(await screen.findByText('Recent changes · Today')).toBeTruthy();
   });
 
-  it('a restored copy refused again cannot be dismissed, only acknowledged (Got it), which hides it', async () => {
+  it('a restored copy refused again offers Try again, not Got it or Dismiss: it comes back and uploads, its problem kept until then', async () => {
     syncingAccount();
-    const ctx = await file(true);
-    await recordProblems(ctx.db, [{ ...tooLong('r1', 'missions'), code: RESTORE_REFUSED, field: null }]);
-    await openActivity(ctx);
+    const ctx = makeTestContext();
+    await insertRows(ctx.db, 'missions', [{ id: M1, name: 'One', created_at: 1, updated_at: 1 }]);
+    await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
+    await switchToSynced(ctx.db);
+    await copyMissions(ctx.db);
+    await emptyUploadQueue(ctx.db);
+    // Refused, restored, and refused again: the copy is taken off the phone.
+    await ctx.db.execute('DELETE FROM map_items WHERE id = ?', ['u1']);
+    await emptyUploadQueue(ctx.db);
+    const copy = (await restoreOriginals(ctx.db, ['u1'])).get('u1')!;
+    await emptyUploadQueue(ctx.db);
+    await ctx.db.execute('DELETE FROM ps_data__synced_map_items WHERE id = ?', [copy]);
+    await recordProblems(ctx.db, [{ ...tooLong(copy), code: RESTORE_REFUSED, field: null }]);
+    await openActivity({ ...ctx, synced: true });
     const fixing = within(await screen.findByTestId('menu-section-Needs fixing'));
-    expect(fixing.getByText("It will try again after the next app update. There's nothing you need to do.")).toBeTruthy();
+    expect(fixing.getByText("Tap Try again. If it still doesn't sync, we've been told and an update will fix it.")).toBeTruthy();
     expect(fixing.queryByRole('button', { name: /^Dismiss/ })).toBeNull();
+    expect(fixing.queryByRole('button', { name: /^Got it/ })).toBeNull();
 
-    await fireEvent.press(fixing.getByRole('button', { name: /^Got it/ }));
+    await fireEvent.press(fixing.getByRole('button', { name: /^Try again/ }));
 
+    // Back, under a new id, and waiting to upload: no longer listed to fix.
     await waitFor(() => expect(screen.queryByTestId('menu-section-Needs fixing')).toBeNull());
-    expect(await screen.findByLabelText('Everything is synced')).toBeTruthy();
-    // Still kept: it holds the only copy, and tries again after an update.
-    expect(await ctx.db.getAll('SELECT id FROM sync_problems')).toEqual([{ id: 'r1' }]);
+    const again = (await ctx.db.getOptional<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', ['u1']))!.id;
+    expect(await ctx.db.getOptional('SELECT id FROM map_items WHERE id = ?', [again])).not.toBeNull();
+    // Kept on the new copy until it uploads, so a second refusal still shows.
+    expect(await ctx.db.getAll('SELECT id, code FROM sync_problems')).toEqual([{ id: again, code: RESTORE_REFUSED }]);
   });
 
   it('a problem on a restored copy whose mission still has originals cannot be dismissed, whatever its code', async () => {

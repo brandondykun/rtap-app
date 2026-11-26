@@ -110,10 +110,10 @@ describe('problemMessage', () => {
     expect(problemMessage(p({ table, code: 'invalid_time', field }), n)).toEqual({ what, fix });
   });
 
-  it('restore_refused says it is saved on this phone and tries again by itself', () => {
+  it('restore_refused says it is saved on this phone and to tap Try again', () => {
     expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
-      what: `${lead} couldn't sync. It's saved on this device.`,
-      fix: "It will try again after the next app update. There's nothing you need to do.",
+      what: `${lead} didn't sync. It's saved on this phone.`,
+      fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it.",
     });
   });
 });

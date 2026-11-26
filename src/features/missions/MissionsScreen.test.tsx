@@ -7,7 +7,9 @@ import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-s
 import { placePoint } from '@/features/map-items/commands';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
-import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
+import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
+import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
+import { emptyUploadQueue, switchToSynced } from '@/lib/sync/test-fixtures';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
@@ -205,6 +207,44 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     await waitFor(() => expect(within(screen.getByLabelText('Open Op Iron')).getByLabelText('Waiting to upload')).toBeTruthy());
     expect(within(screen.getByLabelText('Open Op Cobra')).getByLabelText('Synced')).toBeTruthy();
+  });
+
+  it('a refused mission shows on Missions with Try again: dimmed, not openable, until it comes back', async () => {
+    const ctx = makeTestContext();
+    const alpha = await createMission(ctx, { name: 'Op Alpha' });
+    const bravo = await createMission(ctx, { name: 'Op Bravo' });
+    if (!alpha.ok || !bravo.ok) throw new Error('setup');
+    await placePoint(ctx, { missionId: alpha.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    // Alpha was opened last: its refused card still sorts first, by its original's times.
+    await markMissionOpened(ctx, alpha.value.id);
+    await switchToSynced(ctx.db);
+    await copyMissions(ctx.db);
+    await emptyUploadQueue(ctx.db);
+    // Alpha's first copy was refused and restored; the restored copy was refused too, and the download took both off.
+    const copy = (await restoreOriginals(ctx.db, [alpha.value.id])).get(alpha.value.id)!;
+    await emptyUploadQueue(ctx.db);
+    await ctx.db.execute('DELETE FROM ps_data__synced_map_items WHERE id IN (SELECT id FROM map_items WHERE mission_id IN (?, ?))', [alpha.value.id, copy]);
+    await ctx.db.execute('DELETE FROM ps_data__synced_missions WHERE id IN (?, ?)', [alpha.value.id, copy]);
+    await recordProblems(ctx.db, [{ rowId: copy, table: 'missions', missionId: alpha.value.id, code: RESTORE_REFUSED, field: null, detail: null, createdAt: 1 }]);
+    const synced = { ...ctx, synced: true };
+    await renderWithProviders(<MissionsScreen />, synced);
+
+    const card = await screen.findByTestId('refused-mission-card');
+    expect(within(card).getByText('Op Alpha')).toBeTruthy();
+    expect(within(card).getByText("Didn't sync. It's saved on this phone.")).toBeTruthy();
+    expect(within(card).getByLabelText('1 unit · 0 points · 0 lines · 0 polygons')).toBeTruthy();
+    // In the list where it was: first, before Op Bravo.
+    expect(screen.getAllByText(/^Op (Alpha|Bravo)$/).map((t) => t.props.children)).toEqual(['Op Alpha', 'Op Bravo']);
+    // It can't be opened until it syncs.
+    expect(screen.queryByLabelText('Open Op Alpha')).toBeNull();
+    await fireEvent.press(within(card).getByText('Op Alpha'));
+    expect(mockRouter.push).not.toHaveBeenCalled();
+
+    await fireEvent.press(within(card).getByRole('button', { name: 'Try again Op Alpha' }));
+
+    // Back under a new id, waiting to upload, as a mission like any other.
+    expect(await screen.findByLabelText('Open Op Alpha')).toBeTruthy();
+    expect(screen.queryByTestId('refused-mission-card')).toBeNull();
   });
 
   it('marks nothing on a file that does not sync', async () => {

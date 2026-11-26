@@ -112,10 +112,11 @@ const readOriginal = (tx: AppDbTx, table: SyncedTable, where: string, value: str
 
 /**
  * Writes these original rows back into the synced tables under new ids, for rows the server refused: a mission comes
- * back whole (its overlays, items and links), named `<name> (restored)`; any other row comes back on its own, with the
- * same fields. A link restored with its item or overlay names the restored one. Each restored row is recorded with the
- * mission it came from, whose originals are then kept until it's uploaded. Ids with no original are skipped. Returns
- * each restored row's new id, by its original's.
+ * back whole (its overlays, items and links), keeping its name; any other row comes back on its own, with the same
+ * fields. The restore is invisible to the person: only the ids change, and those are never shown. A link restored with
+ * its item or overlay names the restored one. Each restored row is recorded with the mission it came from, whose
+ * originals are then kept until it's uploaded. Ids with no original are skipped. Returns each restored row's new id, by
+ * its original's.
  */
 export async function restoreOriginals(db: AppDb, rowIds: string[]): Promise<Map<SqlValue, string>> {
   return db.writeTransaction((tx) => restoreOriginalsIn(tx, rowIds));
@@ -146,7 +147,7 @@ export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise
   for (const id of rowIds) missions.push(...(await readOriginal(tx, Tables.missions, 'id', id)));
   const restoredWhole = new Set(missions.map((m) => m.id));
   for (const mission of missions) {
-    const missionId = await restore(Tables.missions, mission, { name: `${mission.name} (restored)` }, mission.id);
+    const missionId = await restore(Tables.missions, mission, {}, mission.id);
     // CHILDREN order: items and overlays before the links that name them.
     for (const table of CHILDREN)
       for (const row of await readOriginal(tx, table, 'mission_id', mission.id)) await restore(table, row, { mission_id: missionId }, mission.id);
@@ -173,7 +174,7 @@ export async function retryRefusedRestores(db: AppDb, version: string): Promise<
   await db.writeTransaction(async (tx) => {
     const refused = await tx.getAll<{ id: string; restored_from: string | null; acknowledged_at: number | null }>(
       `SELECT p.id, r.restored_from, p.acknowledged_at FROM ${Tables.syncProblems} p LEFT JOIN ${Tables.syncRestoredRows} r ON r.id = p.id
-       WHERE p.code = ? AND (p.app_version IS NULL OR p.app_version != ?)`,
+       WHERE p.code = ? AND (p.app_version IS NULL OR p.app_version != ?) AND NOT ${WAITING_SQL}`,
       [RESTORE_REFUSED, version],
     );
     for (const p of refused) {
@@ -184,5 +185,36 @@ export async function retryRefusedRestores(db: AppDb, version: string): Promise<
       const copy = newIds.get(p.restored_from);
       if (copy && p.acknowledged_at !== null) await tx.execute(`UPDATE ${Tables.syncRestoredRows} SET acknowledged_at = ? WHERE id = ?`, [p.acknowledged_at, copy]);
     }
+  });
+}
+
+/** SQL true while a problem's (aliased `p`) row is being tried again: its PUT still waits to upload. */
+const WAITING_SQL = `EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = p.id AND json_extract(c.data, '$.op') = 'PUT')`;
+
+/**
+ * Try again on one row refused even restored (`restore_refused`), whatever the app version: it's restored again from
+ * its originals under a new id, to upload right away. Its problem moves to the new copy and stays until that uploads
+ * (the upload clears it), so refused again, it still shows. A row already being tried again (its copy still waiting to
+ * upload), one with no such problem, or one whose originals are gone isn't restored: returns false.
+ */
+export async function retryRestore(db: AppDb, rowId: string): Promise<boolean> {
+  return db.writeTransaction(async (tx) => {
+    const p = await tx.getOptional<{ id: string; restored_from: string | null; acknowledged_at: number | null }>(
+      `SELECT p.id, r.restored_from, p.acknowledged_at FROM ${Tables.syncProblems} p LEFT JOIN ${Tables.syncRestoredRows} r ON r.id = p.id
+       WHERE p.id = ? AND p.code = ? AND NOT ${WAITING_SQL}`,
+      [rowId, RESTORE_REFUSED],
+    );
+    if (!p?.restored_from) return false;
+    const copy = (await restoreOriginalsIn(tx, [p.restored_from])).get(p.restored_from);
+    if (!copy) return false;
+    if (p.acknowledged_at !== null) await tx.execute(`UPDATE ${Tables.syncRestoredRows} SET acknowledged_at = ? WHERE id = ?`, [p.acknowledged_at, copy]);
+    await tx.execute(
+      `INSERT INTO ${Tables.syncProblems} (id, table_name, mission_id, code, field, detail, created_at, app_version, acknowledged_at)
+       SELECT ?, table_name, mission_id, code, field, detail, created_at, app_version, acknowledged_at FROM ${Tables.syncProblems} WHERE id = ?`,
+      [copy, rowId],
+    );
+    await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE id = ?`, [rowId]);
+    await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE id = ?`, [rowId]);
+    return true;
   });
 }

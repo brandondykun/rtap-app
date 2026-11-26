@@ -7,7 +7,7 @@ import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector } from './connector';
-import { clearConfirmedOriginals, copyMissions, restoreOriginals } from './first-copy';
+import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRestore } from './first-copy';
 import { dismissProblem, pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
 
@@ -286,8 +286,10 @@ describe('uploadData', () => {
     expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
     expect(await problems(db)).toEqual([expect.objectContaining({ id: refusedRow.id, code: 'invalid_operation' })]);
     // The mission came back whole, as one restored copy.
-    const copies = await db.getAll<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'");
+    const copies = await db.getAll<{ id: string; name: string }>("SELECT id, name FROM missions WHERE id IN (SELECT id FROM sync_restored_rows WHERE table_name = 'missions')");
     expect(copies).toHaveLength(1);
+    // It keeps its name: the restore is invisible to the person.
+    expect(copies[0].name).toBe((await db.getOptional<{ name: string }>('SELECT name FROM inactive_local_missions WHERE id = ?', [missionId]))!.name);
     expect((await restored(db)).map((r) => r.restored_from)).toContain(missionId);
     // The refused transaction is gone; what's queued now is other missions' copies and the restored rows.
     const queuedIds = (await queue(db)).map((r) => JSON.parse(r.data).id as string);
@@ -301,7 +303,7 @@ describe('uploadData', () => {
     const missionId = first!.crud[0].id;
     answer = () => refusal(422, 'invalid_operation', 'Refused.', { index: 1 });
     await upload(db);
-    const copy = (await db.getOptional<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'"))!.id;
+    const copy = (await db.getOptional<{ id: string }>("SELECT id FROM sync_restored_rows WHERE table_name = 'missions'"))!.id;
     const restoredBefore = await restored(db);
     // Every other mission's copy uploads; the restored copy is next in the queue.
     answer = () => json(200, { set_aside: [] });
@@ -314,7 +316,7 @@ describe('uploadData', () => {
 
     // Not restored a second time.
     expect(await restored(db)).toEqual(restoredBefore);
-    expect(await db.getAll("SELECT id FROM missions WHERE name LIKE '% (restored)%'")).toEqual([{ id: copy }]);
+    expect(await db.getAll("SELECT id FROM missions WHERE id IN (SELECT id FROM sync_restored_rows WHERE table_name = 'missions')")).toEqual([{ id: copy }]);
     // One problem, on the restored mission, placed in the original mission.
     const expected = { rowId: copy, table: 'missions', missionId, code: 'restore_refused', detail: 'Refused again.', appVersion: '1.0.0+test', acknowledgedAt: null };
     expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining(expected)]);
@@ -359,6 +361,96 @@ describe('uploadData', () => {
     expect((await problems(db)).map((p) => p.id)).toEqual([copy]);
     await clearConfirmedOriginals(db);
     expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [original.id])).not.toBeNull();
+  });
+
+  /** Two items of one mission refused once and restored alone (as X' and Y'), their restored copies queued as one transaction. */
+  async function twoRestoredItems() {
+    const db = await copiedFile();
+    await emptyUploadQueue(db);
+    const originals = await db.getAll<{ id: string; mission_id: string }>(
+      'SELECT id, mission_id FROM map_items WHERE mission_id = (SELECT mission_id FROM map_items GROUP BY mission_id HAVING COUNT(*) > 1 ORDER BY mission_id LIMIT 1) ORDER BY id LIMIT 2',
+    );
+    for (const o of originals) await db.execute('DELETE FROM map_items WHERE id = ?', [o.id]);
+    await emptyUploadQueue(db);
+    const newIds = await restoreOriginals(db, originals.map((o) => o.id));
+    const tx = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const copies = tx!.crud.map((e) => e.id);
+    expect(copies).toEqual(originals.map((o) => newIds.get(o.id)));
+    return { db, originals, copies };
+  }
+
+  it('an innocent restored PUT in a refused range is restored again, not marked restore_refused', async () => {
+    const { db, originals, copies } = await twoRestoredItems();
+    answer = () => refusal(422, 'invalid_operation', 'Refused again.', { index: 0 });
+    const h = hooks();
+
+    await upload(db, createConnector(h));
+
+    // Only the named one is refused even restored.
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[copies[0], 'restore_refused']]);
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining({ rowId: copies[0], code: 'restore_refused' })]);
+    // The other comes back from its original under a new id, queued to upload, with no problem.
+    const again = (await restored(db)).filter((r) => r.restored_from === originals[1].id);
+    expect(again).toHaveLength(1);
+    expect(again[0].id).not.toBe(copies[1]);
+    expect(await db.getOptional('SELECT id FROM map_items WHERE id = ?', [again[0].id])).not.toBeNull();
+    expect((await queue(db)).map((r) => JSON.parse(r.data).id as string)).toEqual([again[0].id]);
+    // The named one is not restored again.
+    expect((await restored(db)).filter((r) => r.restored_from === originals[0].id).map((r) => r.id)).toEqual([copies[0]]);
+  });
+
+  it('an innocent restored PUT is restored again only once, even when its transaction is refused again', async () => {
+    const { db, originals } = await twoRestoredItems();
+    answer = () => refusal(422, 'invalid_operation', 'Refused again.', { index: 0 });
+    // As if the app was killed after the restore but before the transaction completed: the same batch comes again.
+    const powerSync = sqlTestPowerSync(db);
+    const neverCompletes = Object.create(powerSync) as typeof powerSync;
+    neverCompletes.getNextCrudTransaction = async () => {
+      const tx = await powerSync.getNextCrudTransaction();
+      return tx && Object.assign(Object.create(tx) as typeof tx, { complete: async () => {} });
+    };
+    const connector = createConnector(hooks());
+
+    await connector.uploadData(neverCompletes);
+    await connector.uploadData(neverCompletes);
+
+    expect((await restored(db)).filter((r) => r.restored_from === originals[1].id)).toHaveLength(1);
+  });
+
+  it('a refusal naming no operation still marks every restored PUT', async () => {
+    const { db, copies } = await twoRestoredItems();
+    const before = await restored(db);
+    answer = () => refusal(422, 'invalid_operation', "The upload isn't valid JSON.");
+
+    await upload(db);
+
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual(copies.map((id) => [id, 'restore_refused']).sort());
+    expect(await restored(db)).toEqual(before);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('Try again on a refused restore: the problem stays until the new copy uploads; refused again, it still shows', async () => {
+    const { db, copies } = await twoRestoredItems();
+    answer = () => refusal(422, 'invalid_operation', 'Refused again.', { index: 0 });
+    await upload(db);
+    answer = () => json(200, { set_aside: [] });
+    await upload(db);
+    expect((await problems(db)).map((p) => p.code)).toEqual(['restore_refused']);
+
+    // Refused again: still listed, on the new copy.
+    expect(await retryRestore(db, copies[0])).toBe(true);
+    const again = (await problems(db))[0].id as string;
+    expect(again).not.toBe(copies[0]);
+    answer = () => refusal(422, 'invalid_operation', 'Refused a third time.', { index: 0 });
+    await upload(db);
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[again, 'restore_refused']]);
+
+    // Uploaded: gone.
+    expect(await retryRestore(db, again)).toBe(true);
+    answer = () => json(200, { set_aside: [] });
+    await upload(db);
+    expect(await problems(db)).toEqual([]);
+    expect(await queue(db)).toEqual([]);
   });
 
   it('a problem on a restored row whose mission still has originals is never pruned or dismissed, whatever its code', async () => {
@@ -433,7 +525,7 @@ describe('uploadData', () => {
     await upload(db);
 
     expect((await restored(db)).map((r) => r.restored_from)).toEqual([row.id]);
-    expect(await db.getAll("SELECT id FROM missions WHERE name LIKE '% (restored)'")).toEqual([]);
+    expect(await db.getAll("SELECT id FROM sync_restored_rows WHERE table_name = 'missions'")).toEqual([]);
   });
 
   it('never restores for a refused PATCH or DELETE', async () => {

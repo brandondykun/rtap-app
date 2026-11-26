@@ -1,10 +1,10 @@
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { map } from 'rxjs';
+import { map, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Reveal } from '@/components/ui/Reveal';
@@ -12,12 +12,13 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { observeMissionMarks, type SyncMark } from '@/features/sync/repository';
+import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { retryRestore } from '@/lib/sync/first-copy';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -25,7 +26,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
-import { MissionCard } from './list/MissionCard';
+import { MissionCard, RefusedMissionCard } from './list/MissionCard';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
@@ -34,6 +35,7 @@ import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, t
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
+const NO_REFUSED: RefusedMission[] = [];
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -52,7 +54,11 @@ export function MissionsScreen() {
   useEffect(() => {
     if (!useProfile.getState().callsignPrompted) router.push('/callsign');
   }, [router]);
-  const missions = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
+  const visible = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
+  // Missions refused even restored: kept on this phone, hidden, and listed where they were until Try again succeeds.
+  const refused = useObservable<RefusedMission[]>(() => (ctx.synced ? observeRefusedMissions(ctx.db) : of(NO_REFUSED)), NO_REFUSED, [ctx]);
+  const refusedById = useMemo(() => new Map(refused.map((r) => [r.rowId, r])), [refused]);
+  const missions = useMemo(() => (visible === null ? null : withRefused(visible, refused)), [visible, refused]);
   const idsKey = (missions ?? []).map((m) => m.id).join(',');
   const counts = useObservable(() => observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : []), NO_COUNT_MAP, [ctx, idsKey]);
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
@@ -127,7 +133,8 @@ export function MissionsScreen() {
     () => ({ width: landscape ? insets.left + columnWidth(accountColumnWidth, accountProgress.get()) : width }),
     [landscape, insets.left, accountColumnWidth, width],
   );
-  const lastOpenedId = pinnedMission(all)?.id ?? null;
+  // A refused mission can't be opened, so it's never the one highlighted.
+  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => ({
     mission: m,
@@ -209,7 +216,14 @@ export function MissionsScreen() {
           ListFooterComponent={missions === null ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
-          renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
+          renderItem={({ item }) => {
+            const r = refusedById.get(item.id);
+            return r ? (
+              <RefusedMissionCard missionId={r.missionId} name={r.name} counts={r.counts} onTryAgain={() => void retryRestore(ctx.db, r.rowId).catch(logRetryError)} />
+            ) : (
+              <MissionCard {...cardProps(item)} />
+            );
+          }}
         />
       )}
       {landscape ? toastHost : null}
@@ -248,6 +262,21 @@ export function MissionsScreen() {
       />
     </View>
   );
+}
+
+const logRetryError = (error: unknown) => console.error('[sync] try again failed', error);
+
+/**
+ * The missions on the list: the visible ones, and each refused one (under its refused copy's id) where it was, by its
+ * original's times. A visible copy of a refused mission (the download hasn't taken it off yet) isn't listed twice.
+ */
+function withRefused(visible: MissionSummary[], refused: RefusedMission[]): MissionSummary[] {
+  if (refused.length === 0) return visible;
+  const hidden = new Set(refused.flatMap((r) => [r.rowId, r.missionId]));
+  return [
+    ...visible.filter((m) => !hidden.has(m.id)),
+    ...refused.map((r) => ({ id: r.rowId, name: r.name, createdAt: r.createdAt, lastOpenedAt: r.lastOpenedAt, camera: null, snapshot: null })),
+  ];
 }
 
 function SwipeHint() {

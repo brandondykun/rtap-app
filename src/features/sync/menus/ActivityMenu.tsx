@@ -22,7 +22,8 @@ import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
 import { problemMessage, type ProblemMessage } from '@/lib/sync/problem-messages';
-import { acknowledgeProblem, dismissProblem, RESTORE_REFUSED } from '@/lib/sync/problems';
+import { retryRestore } from '@/lib/sync/first-copy';
+import { dismissProblem, RESTORE_REFUSED } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -232,7 +233,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       localNote={ctx.synced ? null : localNote(localReason, activity.fixing.length)}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
-      onAcknowledge={(row) => void acknowledgeProblem(ctx.db, row.itemId, Date.now()).catch(logError)}
+      onTryAgain={(row) => void retryRestore(ctx.db, row.itemId).catch(logError)}
       waitingLine={waitingLine(activity.waiting.length, reason)}
       uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
@@ -278,8 +279,8 @@ export type ActivityViewProps = {
   fixing: FixingRow[];
   /** Forgets a problem; null when none can be (a file that doesn't sync). A row that `protects` never can. */
   onDismiss: ((row: FixingRow) => void) | null;
-  /** Hides a problem that can't be dismissed and needs nothing from the person (a row refused even restored): Got it. */
-  onAcknowledge: (row: FixingRow) => void;
+  /** Puts a row refused even restored back from the hidden originals and uploads it again (`retryRestore`): Try again. */
+  onTryAgain: (row: FixingRow) => void;
   /** How much waits to upload (see `waitingLine`); the changes themselves are marked in Recent changes. */
   waitingLine: WaitingLine | null;
   /** Changes are uploading right now: their Waiting to upload marks pulse. */
@@ -312,7 +313,7 @@ export function ActivityView(props: ActivityViewProps) {
             </View>
           </View>
           {fixing.map((row) => (
-            <FixingCard key={row.itemId} row={row} message={row.message} openItem={openItem} action={fixingAction(row, props.onDismiss, props.onAcknowledge)} />
+            <FixingCard key={row.itemId} row={row} message={row.message} openItem={openItem} action={fixingAction(row, props.onDismiss, props.onTryAgain)} />
           ))}
         </View>
       ) : null}
@@ -389,29 +390,29 @@ export function ActivityView(props: ActivityViewProps) {
   );
 }
 
-const logError = (error: unknown) => console.error('[sync] dismiss failed', error);
+const logError = (error: unknown) => console.error('[sync] dismiss or try again failed', error);
 
 /**
  * One row, with a thin line above it (like the Layers list): its kind's icon, its name, and for a problem what happened
- * and the fix (both read out as its hint), with its action (Dismiss, or Got it) when it has one. An item opens over Activity; a
+ * and the fix (both read out as its hint), with its action (Dismiss, or Try again) when it has one. An item opens over Activity; a
  * mission, an overlay, a deleted row or a problem's row no longer on the phone has nothing to open.
  */
 type RowAction = { text: string; icon: IconName; onPress: () => void };
 
 /**
- * What a problem's row offers: Got it for a row refused even restored (nothing to fix; it tries again by itself), else
+ * What a problem's row offers: Try again for a row refused even restored (nothing to fix; it may sync this time), else
  * Dismiss when it can be dismissed (not one that keeps the only copy, nor on a file that doesn't sync).
  */
-function fixingAction(row: FixingRow, onDismiss: ((row: FixingRow) => void) | null, onAcknowledge: (row: FixingRow) => void): RowAction | undefined {
-  if (row.problem?.code === RESTORE_REFUSED) return { text: 'Got it', icon: 'check', onPress: () => onAcknowledge(row) };
+function fixingAction(row: FixingRow, onDismiss: ((row: FixingRow) => void) | null, onTryAgain: (row: FixingRow) => void): RowAction | undefined {
+  if (row.problem?.code === RESTORE_REFUSED) return { text: 'Try again', icon: 'refresh', onPress: () => onTryAgain(row) };
   if (onDismiss && !row.protects) return { text: 'Dismiss', icon: 'close', onPress: () => onDismiss(row) };
   return undefined;
 }
 
 /**
  * One row to fix, as a card set apart from Recent changes: red-edged with a red mark on its icon, or plain when there is
- * nothing to do (a restored copy refused again, which tries again by itself). Its name (in mono, as on the map), what
- * happened and how to fix it, then Dismiss (or Got it). An item still on the phone opens over Activity.
+ * nothing to fix (a restored copy refused again, which only needs Try again). Its name (in mono, as on the map), what
+ * happened and how to fix it, then Dismiss (or Try again). An item still on the phone opens over Activity.
  */
 function FixingCard({ row, message, action, openItem }: { row: ActivityRow; message: ProblemMessage; action?: RowAction; openItem: OpenItem }) {
   const { colors } = useTheme();

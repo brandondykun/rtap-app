@@ -26,10 +26,11 @@ export type SyncProblem = {
 };
 
 /**
- * The code of a row restored from a file's originals and refused again: it isn't restored again until the app is
- * updated (`retryRefusedRestores`), so its originals (hidden, on this phone) are the only copy. Its problem keeps them:
- * a later problem for the same row never replaces it, and it is never pruned or dismissed, only acknowledged (no longer
- * listed, still kept). Only an applied delete of the restored copy (the person deleted it) clears it.
+ * The code of a row restored from a file's originals and refused again: it isn't restored again by itself until the app
+ * is updated (`retryRefusedRestores`), or the person taps Try again (`retryRestore`, which moves the problem to the new
+ * copy until it uploads), so its originals (hidden, on this phone) are the only copy. Its problem keeps them: a later
+ * problem for the same row never replaces it, and it is never pruned or dismissed. Only an applied upload of the row
+ * (a retried copy uploaded, or the person deleted it) clears it.
  */
 export const RESTORE_REFUSED = 'restore_refused';
 
@@ -109,8 +110,9 @@ export async function dismissProblem(db: AppDb, rowId: string): Promise<boolean>
 }
 
 /**
- * The person has seen a `restore_refused` problem (Activity's Got it): it's no longer listed, but still keeps its
- * originals and is still tried again after an update. Returns whether there was one to acknowledge.
+ * The person has seen a `restore_refused` problem (Activity's Got it, before Try again replaced it): it's no longer
+ * listed in Activity, but still keeps its originals and is still tried again after an update. Returns whether there was
+ * one to acknowledge.
  */
 export async function acknowledgeProblem(db: AppDb, rowId: string, now: number): Promise<boolean> {
   return db.writeTransaction(async (tx) => {
