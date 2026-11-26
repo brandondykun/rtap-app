@@ -10,7 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { inviteUser, requestToJoin } from './api';
 import { parseCode, scanMessage, type ScannedCode } from './codes';
-import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_NO_MISSION, SCAN_PROMPT, sharingMessage } from './messages';
+import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, sharingMessage } from './messages';
 import type { ScanWant } from './open-scanner';
 
 /**
@@ -102,7 +102,12 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         ) : (
           <>
             <Text className="text-base font-semibold text-text">{SCAN_PROMPT[want]}</Text>
-            {sending ? <ActivityIndicator testID="scan-sending" color={colors.accent} /> : null}
+            {sending ? (
+              <View className="flex-row items-center gap-2">
+                <ActivityIndicator testID="scan-sending" color={colors.accent} />
+                <Text className="text-sm text-text-muted">{SCAN_SENDING[want]}</Text>
+              </View>
+            ) : null}
             {message ? <Text className="text-sm text-danger">{message}</Text> : null}
           </>
         )}

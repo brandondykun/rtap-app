@@ -84,6 +84,21 @@ describe('ScanScreen', () => {
     expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK', kind: 'info' });
   });
 
+  it('while the invite is sent, says so with a spinner', async () => {
+    jest.mocked(api.inviteUser).mockImplementationOnce(() => new Promise(() => {}));
+    await renderWithProviders(<ScanScreen want="person" missionId={M} />);
+    await scan(PERSON);
+    expect(screen.getByTestId('scan-sending')).toBeTruthy();
+    expect(screen.getByText('Sending the invite…')).toBeTruthy();
+  });
+
+  it('while the request to join is sent, says so with a spinner', async () => {
+    jest.mocked(api.requestToJoin).mockImplementationOnce(() => new Promise(() => {}));
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan(MISSION);
+    expect(screen.getByText('Sending your request to join…')).toBeTruthy();
+  });
+
   it('reads a code once, though the camera reports it on every frame', async () => {
     jest.mocked(api.inviteUser).mockImplementationOnce(() => new Promise(() => {}));
     await renderWithProviders(<ScanScreen want="person" missionId={M} />);

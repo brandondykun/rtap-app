@@ -180,6 +180,13 @@ export const inviteSent = (who: string) => `Invite sent to ${who}`;
 
 /** Exact: a request to join was sent. */
 export const requestSent = (mission: string) => `Request sent to ${mission}`;
+/** Shown with a spinner while a scanned code's invite or request is sent. */
+export const SCAN_SENDING = {
+  person: 'Sending the invite…',
+  mission: 'Sending your request to join…',
+} as const;
+/** Shown with a spinner on Team while pending invites are fetched again (back from the scanner, or after a typed invite). */
+export const UPDATING_INVITES = 'Updating pending invites…';
 export const SCAN_PROMPT = {
   person: "Scan a person's code to invite them.",
   mission: "Scan a mission's code to request to join.",

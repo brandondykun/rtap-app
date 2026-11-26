@@ -31,6 +31,10 @@ export type TeamLists = {
   refreshing: boolean;
   /** Asks again now (pull-to-refresh, or after an action). */
   refresh: () => Promise<void>;
+  /** An approver's lists are being fetched again by `reload`: the screen shows it where the invites are. */
+  updating: boolean;
+  /** Asks again now without pull-to-refresh's spinner (back from the scanner, or after a typed invite), setting `updating`. */
+  reload: () => Promise<void>;
   /** Shows a new join code at once (after Reset). */
   setCode: (code: string) => void;
 };
@@ -99,6 +103,13 @@ export function useTeamLists(missionId: string, member: boolean, approver: boole
     setRefreshing(false);
   }, [fetchLists]);
 
+  const [updating, setUpdating] = useState(false);
+  const reload = useCallback(async () => {
+    setUpdating(true);
+    await fetchLists(true);
+    setUpdating(false);
+  }, [fetchLists]);
+
   const showCode = useCallback((value: string) => {
     hasCode.current = true;
     setCode(value);
@@ -113,6 +124,8 @@ export function useTeamLists(missionId: string, member: boolean, approver: boole
     codeFailed: member && codeFailed && code === null,
     refreshing,
     refresh,
+    updating: approver && updating,
+    reload,
     setCode: showCode,
   };
 }

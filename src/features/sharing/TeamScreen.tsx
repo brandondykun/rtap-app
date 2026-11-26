@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useIsFocused, useRouter } from 'expo-router';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/menu/MenuButton';
@@ -10,6 +10,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon } from '@/components/ui/Icon';
 import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { TextField } from '@/components/ui/TextField';
+import { Toast } from '@/components/ui/Toast';
+import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -35,6 +37,7 @@ import {
   RESET_CODE_CONFIRM,
   sharingMessage,
   TRY_AGAIN,
+  UPDATING_INVITES,
   type SharingAction,
 } from './messages';
 import { openScanner } from './open-scanner';
@@ -73,6 +76,17 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const active = ctx.synced && (access?.role === 'owner' || access?.role === 'member');
   const lists = useTeamLists(missionId, active, active && !!access?.canInvite);
   const name = mission?.name ?? '';
+  const focused = useIsFocused();
+  const { width, height } = useWindowDimensions();
+
+  // Back on top (from the scanner, after an invite): ask again at once rather than at the next timed refresh. Only the
+  // change from covered to on top counts; opening already asks.
+  const { reload } = lists;
+  const wasFocused = useRef(focused);
+  useEffect(() => {
+    if (focused && !wasFocused.current && active) void reload();
+    wasFocused.current = focused;
+  }, [focused, active, reload]);
 
   let body: ReactNode;
   if (!ctx.synced) {
@@ -106,6 +120,8 @@ export function TeamScreen({ missionId }: { missionId: string }) {
           {body}
         </View>
       </ScrollView>
+      {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
+      {focused ? <Toast top={insets.top + 8} landscape={isLandscape(width, height)} /> : null}
     </View>
   );
 }
@@ -145,6 +161,7 @@ const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: KEEP_A_COP
 function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists }: PanelProps) {
   const ctx = useCommandContext();
   const router = useRouter();
+  const { colors } = useTheme();
   const owner = access.role === 'owner';
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -229,8 +246,14 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           <MemberRow key={m.publicId} member={m} canRemove={owner && !m.isOwner} onRemove={() => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r))} onForceRemove={() => askConfirm({ kind: 'force', member: m })} />
         ))}
       </MenuSection>
-      {approver && lists.invites.length > 0 ? (
+      {approver && (lists.invites.length > 0 || lists.updating) ? (
         <MenuSection label={`Pending invites (${lists.invites.length})`}>
+          {lists.updating ? (
+            <View testID="team-invites-updating" className="min-h-10 flex-row items-center gap-2">
+              <ActivityIndicator color={colors['text-muted']} />
+              <Text className="text-sm text-text-muted">{UPDATING_INVITES}</Text>
+            </View>
+          ) : null}
           {lists.invites.map((i) => {
             const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
             return (
@@ -241,7 +264,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           })}
         </MenuSection>
       ) : null}
-      {approver ? <InviteSection missionId={missionId} onInvited={() => void lists.refresh()} /> : null}
+      {approver ? <InviteSection missionId={missionId} onInvited={() => void lists.reload()} /> : null}
       {access.role === 'member' ? (
         <MenuSection label="Leave">
           <MenuButton compact label="Leave mission" text="Leave mission" icon="logout" onPress={() => askConfirm({ kind: 'leave' })} />

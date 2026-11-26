@@ -6,7 +6,9 @@ import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
+import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { renderWithProviders } from '@/test-utils/render';
+import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
@@ -15,7 +17,8 @@ import { TeamScreen } from './TeamScreen';
 import { openScanner } from './open-scanner';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+let mockFocused = true;
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
 jest.mock('./open-scanner', () => ({ openScanner: jest.fn() }));
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
@@ -80,6 +83,17 @@ async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0) {
   return ctx;
 }
 
+/** Renders Team again (its providers too), as when its focus changes. */
+async function rerenderTeam(view: Awaited<ReturnType<typeof renderWithProviders>>) {
+  await view.rerender(
+    <CommandContextProvider value={view.ctx}>
+      <ThemeProvider theme="dark">
+        <TeamScreen missionId={M} />
+      </ThemeProvider>
+    </CommandContextProvider>,
+  );
+}
+
 async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
   const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
   await screen.findByTestId('team-mission-name');
@@ -98,6 +112,7 @@ const INVITE = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFocused = true;
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useToast.setState({ toast: null });
@@ -113,6 +128,40 @@ describe('TeamScreen', () => {
     expect(screen.getByTestId('team-mission-name')).toHaveTextContent('Op Northfield');
     await fireEvent.press(screen.getByLabelText('Back'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('back on top from the scanner: asks for the invites at once, saying so while it does, and shows the new one', async () => {
+    jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [] });
+    const view = await openTeam(await sharedMission('owner'));
+    await waitFor(() => expect(api.listMissionInvites).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId('team-invites-updating')).toBeNull();
+
+    mockFocused = false;
+    await rerenderTeam(view);
+    let answer: (v: Awaited<ReturnType<typeof api.listMissionInvites>>) => void = () => {};
+    jest.mocked(api.listMissionInvites).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    mockFocused = true;
+    await rerenderTeam(view);
+
+    expect(await screen.findByText('Updating pending invites…')).toBeTruthy();
+    expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
+    await act(async () => answer({ ok: true, value: [INVITE] }));
+    expect(await screen.findByLabelText('Cancel invite to HAWK')).toBeTruthy();
+    expect(screen.queryByTestId('team-invites-updating')).toBeNull();
+  });
+
+  it('opening asks once: no second fetch as the role loads', async () => {
+    await openTeam(await sharedMission('owner'));
+    await waitFor(() => expect(api.listMissionInvites).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(api.listMissionInvites).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('team-invites-updating')).toBeNull();
+  });
+
+  it('shows its own toasts while on top (an invite sent from the scanner)', async () => {
+    await openTeam(await sharedMission('owner'));
+    await act(async () => useToast.getState().show('Invite sent to HAWK.', 'info'));
+    expect(await screen.findByText('Invite sent to HAWK.')).toBeTruthy();
   });
 
   it('pulls to refresh requests, invites and the code', async () => {
