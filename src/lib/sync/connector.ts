@@ -4,8 +4,8 @@ import { api } from '@/lib/api/client';
 import { toFailure } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { type AppDb, type AppDbTx, fromPowerSync } from '@/lib/db/app-db';
-import { Tables } from '@/lib/db/schema';
-import { deviceTable } from '@/lib/db/sync-config';
+import { SERVER_OWNED_COLUMNS, Tables } from '@/lib/db/schema';
+import { deviceTable, READ_ONLY_SYNCED_TABLES, type SyncedTable } from '@/lib/db/sync-config';
 
 import { reportSuspect } from '@/lib/monitoring/sentry';
 
@@ -126,7 +126,12 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       if (!hooks.ownsFile()) throw new Error('Upload kept: the signed-in account does not own this file');
       const transaction = await database.getNextCrudTransaction();
       if (!transaction) return;
-      const { crud } = transaction;
+      // What the server owns (the members table, a mission's sharing settings) is never sent, even if written here.
+      const crud = transaction.crud.filter(isUploadable);
+      if (crud.length === 0) {
+        await transaction.complete();
+        return;
+      }
       const db = fromPowerSync(database);
       const outcome: Outcome = { setAside: [], refused: [] };
       await send(db, crud, 0, outcome);
@@ -245,13 +250,33 @@ function indexOf(data: unknown, count: number): number | null {
 /** The device table name of a queued change (`synced_map_items` → `map_items`). */
 const tableOf = (entry: CrudEntry) => deviceTable(entry.table) ?? entry.table;
 
+const READ_ONLY = new Set<string>(READ_ONLY_SYNCED_TABLES);
+
+/** The server-owned columns of a queued change's table (none for most). */
+const serverOwnedOf = (entry: CrudEntry): readonly string[] => SERVER_OWNED_COLUMNS[tableOf(entry) as SyncedTable] ?? [];
+
+/** A queued change's data without the columns the server owns. */
+function ownData(entry: CrudEntry): Record<string, unknown> | undefined {
+  const owned = serverOwnedOf(entry);
+  if (!entry.opData || owned.length === 0) return entry.opData;
+  return Object.fromEntries(Object.entries(entry.opData).filter(([key]) => !owned.includes(key)));
+}
+
+/** Whether a queued change is sent: not one to a read-only table, nor an edit of server-owned columns only. */
+function isUploadable(entry: CrudEntry): boolean {
+  if (READ_ONLY.has(entry.table)) return false;
+  if (entry.op !== UpdateType.PATCH) return true;
+  const data = ownData(entry);
+  return !data || Object.keys(data).length > 0;
+}
+
 /**
- * A queued change as the upload sends it. The SDK types a row's columns loosely; the server checks each one. A DELETE
+ * A queued change as the upload sends it (without server-owned columns). The SDK types a row's columns loosely; the server checks each one. A DELETE
  * sends its edit time, queued in its metadata (`deleteRows`), as `updated_at`; without one the server uses its clock.
  */
 function toOperation(entry: CrudEntry): OperationRequest {
   const deletedAt = entry.op === UpdateType.DELETE ? editTimeOf(entry.metadata) : null;
-  const data = deletedAt !== null ? { updated_at: deletedAt } : entry.opData;
+  const data = deletedAt !== null ? { updated_at: deletedAt } : ownData(entry);
   return { op: entry.op, type: tableOf(entry), id: entry.id, ...(data ? { data } : {}) } as OperationRequest;
 }
 

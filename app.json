@@ -73,6 +73,14 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "RTAP uses the camera to scan team and mission codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-build-properties",
         {
           "android": {

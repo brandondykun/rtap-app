@@ -13,6 +13,9 @@ export const Tables = {
   syncRestoredRows: 'sync_restored_rows',
   missionEvents: 'mission_events',
   activityLog: 'activity_log',
+  missionMembers: 'mission_members',
+  sharingNotices: 'sharing_notices',
+  departedMissions: 'departed_missions',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -25,6 +28,12 @@ const missions: TableDef = {
     created_by: column.text,
     created_at: column.integer,
     updated_at: column.integer,
+    /**
+     * Server-owned (synced files only; null in a local file): 1 while members other than the owner may invite and
+     * answer join requests, and the owner's public ID. Changed through the API, never uploaded (the connector strips them).
+     */
+    members_can_invite: column.integer,
+    owner_public_id: column.text,
   },
 };
 
@@ -194,6 +203,57 @@ const activityLog: TableDef = {
   indexes: { mission: ['mission_id'] },
 };
 
+/**
+ * A mission's members as the server keeps them: synced down only (changes go through the API, the connector never
+ * uploads them). Keyed `synced_mission_members`, read as `mission_members` in both schemas; a file that doesn't sync has
+ * none. The own row is sent while `departing`; others' departing rows are not. `departure_reason` is '' when unset,
+ * `joined_at` ISO text.
+ */
+const missionMembers: TableDef = {
+  columns: {
+    mission_id: column.text,
+    public_id: column.text,
+    callsign: column.text,
+    is_owner: column.integer,
+    /** `active` or `departing`. */
+    state: column.text,
+    departure_reason: column.text,
+    joined_at: column.text,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/**
+ * Notices for the top of Missions (a departure, a force remove, a leave on another phone), kept until dismissed. One
+ * per `(mission_id, departed_at)`, so none repeats; `departed_at` is the server's ISO text ('' when unknown). Never synced.
+ */
+const sharingNotices: TableDef = {
+  columns: {
+    mission_id: column.text,
+    mission_name: column.text,
+    /** A departure reason (`removed`, `mission_deleted`, `left`, `force_removed`), or '' when unknown. */
+    reason: column.text,
+    departed_at: column.text,
+    created_at: column.integer,
+    /** When the person dismissed it: no longer shown, still kept so it isn't added again. */
+    dismissed_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/**
+ * Missions this file has left (copied and acknowledged) that sync can't remove yet, e.g. while it isn't syncing: the
+ * list hides them. Dropped once sync no longer has the mission, or it is active again. Never synced.
+ */
+const departedMissions: TableDef = {
+  columns: {
+    mission_id: column.text,
+    departed_at: column.text,
+    created_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -207,9 +267,21 @@ const SHARED = {
 
 type SharedTable = keyof typeof SHARED;
 
-/** A shared table's columns, `id` first: the one list for code that copies its rows between tables. */
+/**
+ * Columns of a shared table the server owns: they come down with its rows (null in a file that doesn't sync) but are
+ * changed through the API, never uploaded (the connector strips them) nor copied.
+ */
+export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
+  [Tables.missions]: ['members_can_invite', 'owner_public_id'],
+};
+
+/**
+ * A shared table's columns the app writes, `id` first: the one list for code that copies its rows between tables.
+ * Server-owned columns aren't among them.
+ */
 export function sharedColumns(table: SharedTable): string[] {
-  return ['id', ...Object.keys(SHARED[table].columns)];
+  const owned = SERVER_OWNED_COLUMNS[table] ?? [];
+  return ['id', ...Object.keys(SHARED[table].columns).filter((c) => !owned.includes(c))];
 }
 
 /**
@@ -248,10 +320,17 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.syncCopiedMissions]: localOnly(syncCopiedMissions),
     [Tables.syncRestoredRows]: localOnly(syncRestoredRows),
     [Tables.activityLog]: localOnly(activityLog),
+    [Tables.sharingNotices]: localOnly(sharingNotices),
+    [Tables.departedMissions]: localOnly(departedMissions),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,
       viewName: Tables.missionEvents,
+      trackPrevious: false,
+    }),
+    [`synced_${Tables.missionMembers}`]: new Table(missionMembers.columns, {
+      indexes: missionMembers.indexes,
+      viewName: Tables.missionMembers,
       trackPrevious: false,
     }),
   });

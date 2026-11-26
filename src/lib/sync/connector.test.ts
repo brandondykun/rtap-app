@@ -152,6 +152,52 @@ describe('uploadData', () => {
     expect(h.onProblems).not.toHaveBeenCalled();
   });
 
+  it('never uploads the members table or the server-owned mission columns', async () => {
+    const db = await syncedFile();
+    const OTHER = '02222222-2222-4222-8222-222222222222';
+    await db.writeTransaction(async (tx) => {
+      // Nothing in the app writes these; if anything ever does, it stays on the phone.
+      await tx.execute(
+        `INSERT INTO mission_members (id, mission_id, public_id, callsign, is_owner, state, departure_reason, joined_at)
+         VALUES ('m1', ?, 'ABCD-EFGH', 'RAVEN', 1, 'active', '', '2026-11-25T00:00:00Z')`,
+        [MISSION],
+      );
+      await insertRows(tx, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2, members_can_invite: 1, owner_public_id: 'ABCD-EFGH' }]);
+      await tx.execute('UPDATE missions SET name = ?, members_can_invite = 1, owner_public_id = ? WHERE id = ?', ['Renamed', 'WXYZ-2345', MISSION]);
+      await tx.execute('UPDATE missions SET members_can_invite = 0 WHERE id = ?', [OTHER]);
+    });
+    answer = () => json(200, { set_aside: [] });
+
+    await upload(db);
+
+    expect(uploads).toHaveLength(1);
+    const sent = uploads[0];
+    expect(sent.map((o) => [o.op, o.type, o.id])).toEqual([
+      ['PUT', 'missions', OTHER],
+      ['PATCH', 'missions', MISSION],
+    ]);
+    expect(sent[0].data).toEqual(expect.objectContaining({ name: 'Other' }));
+    expect(sent[0].data).not.toHaveProperty('members_can_invite');
+    expect(sent[0].data).not.toHaveProperty('owner_public_id');
+    expect(sent[1].data).toEqual({ name: 'Renamed' });
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('completes a transaction of nothing but members rows without a request', async () => {
+    const db = await syncedFile();
+    await db.execute(
+      `INSERT INTO mission_members (id, mission_id, public_id, callsign, is_owner, state, departure_reason, joined_at)
+       VALUES ('m1', ?, 'ABCD-EFGH', 'RAVEN', 1, 'active', '', '2026-11-25T00:00:00Z')`,
+      [MISSION],
+    );
+    expect(await queue(db)).toHaveLength(1);
+
+    await upload(db);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await queue(db)).toEqual([]);
+  });
+
   it("sends a DELETE's edit time from its metadata as data.updated_at, and no data without usable metadata", async () => {
     const db = await syncedFile();
     const ids = ['21111111-1111-4111-8111-111111111111', '31111111-1111-4111-8111-111111111111', '41111111-1111-4111-8111-111111111111', '51111111-1111-4111-8111-111111111111'];

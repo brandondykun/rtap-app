@@ -1,5 +1,5 @@
 import { newId } from './new-id';
-import { appSchema, makeSchema, Tables } from './schema';
+import { appSchema, makeSchema, sharedColumns, Tables } from './schema';
 import { deviceTable, LOCAL_ONLY_TABLES, READ_ONLY_SYNCED_TABLES, SYNCED_TABLE_NAMES, SYNCED_TABLES } from './sync-config';
 import { createTestDatabase } from './test-database';
 
@@ -48,6 +48,9 @@ describe('database', () => {
       created_by: 'device-1',
       created_at: 1_700_000_000_000,
       updated_at: 1_700_000_000_000,
+      // Server-owned: only a synced file's missions have them.
+      members_can_invite: null,
+      owner_public_id: null,
     });
   });
 
@@ -108,7 +111,11 @@ describe('database', () => {
     }
   });
 
-  it('keeps view state local', () => {
+  it("copies never carry a mission's server-owned columns", () => {
+    expect(sharedColumns('missions')).toEqual(['id', 'name', 'created_by', 'created_at', 'updated_at']);
+  });
+
+    it('keeps view state local', () => {
     expect(LOCAL_ONLY_TABLES).toEqual(
       expect.arrayContaining([Tables.itemViewState, Tables.missionViewState, Tables.overlayViewState, Tables.syncProblems]),
     );

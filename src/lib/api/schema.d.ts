@@ -398,13 +398,13 @@ export interface paths {
         };
         /**
          * List a mission's pending invites
-         * @description Invites to this mission that haven't been answered yet, oldest first. Any active member can see them. A mission the user isn't in is 404.
+         * @description Invites to this mission that haven't been answered yet, oldest first. The owner can see them, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). A mission the user isn't in is 404.
          */
         get: operations["v1_missions_invites_list"];
         put?: never;
         /**
          * Invite a user
-         * @description Invite a user to this mission by their public ID. Any active member can invite. Refused when the user doesn't exist (`user_not_found`), is the caller, is already a member or already invited, or when the mission has no free seats (`mission_full`; members plus pending invites count against the site's seat cap). Needs sharing to be on (`sharing_disabled`); rate limited.
+         * @description Invite a user to this mission by their public ID. The owner can invite, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The caller needs a callsign (`callsign_required`). Refused when the user doesn't exist (`user_not_found`), is the caller, is already a member or already invited, or when the mission has no free seats (`mission_full`; members plus pending invites count against the site's seat cap). Needs sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_missions_invites_create"];
         delete?: never;
@@ -442,7 +442,7 @@ export interface paths {
         };
         /**
          * My invites
-         * @description Invites waiting for the signed-in user to accept or decline, oldest first, with the mission's name and who sent each one.
+         * @description Invites waiting for the signed-in user to accept or decline, oldest first, with the mission's name and who sent each one. Doesn't need a subscription, so someone without one still sees the invite.
          */
         get: operations["v1_invites_list"];
         put?: never;
@@ -464,7 +464,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invite
-         * @description Join the mission. Returns its id; the mission then reaches the device through sync. A cancelled invite, or a mission deleted in the meantime, is 404. Needs sharing to be on (`sharing_disabled`).
+         * @description Join the mission. Returns its id; the mission then reaches the device through sync. A cancelled invite, or a mission deleted in the meantime, is 404. Needs sharing to be on (`sharing_disabled`). The user needs a callsign (`callsign_required`).
          */
         post: operations["v1_invites_accept_create"];
         delete?: never;
@@ -553,6 +553,170 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/missions/{mission_id}/settings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a mission's settings
+         * @description Turn "members can invite" on or off. Owner only (`not_mission_owner`). Turning it off leaves pending invites and requests valid; members just can't send or answer new ones. The change reaches devices through sync.
+         */
+        patch: operations["v1_missions_settings_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/join-code/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A mission's join code
+         * @description The code shown as the mission's QR. Any active member can see it; every request to join still needs a member's approval.
+         */
+        get: operations["v1_missions_join_code_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/join-code/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset a mission's join code
+         * @description Make a new code; the old one stops working. Owner only (`not_mission_owner`). Pending requests stay.
+         */
+        post: operations["v1_missions_join_code_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My join requests
+         * @description Requests the signed-in user has sent, waiting for approval or declined, oldest first, for missions that still exist. Doesn't need a subscription.
+         */
+        get: operations["v1_join_requests_list"];
+        put?: never;
+        /**
+         * Request to join a mission
+         * @description Send the join code from a mission's QR. An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`, a mission with no free seat `mission_full` (members, pending invites and pending requests count). A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
+         */
+        post: operations["v1_join_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join-requests/{request_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Cancel or dismiss a join request
+         * @description Withdraw a request that is waiting for approval, or dismiss one that was declined.
+         */
+        delete: operations["v1_join_requests_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/join-requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A mission's pending join requests
+         * @description People waiting to be let in, oldest first. The owner can see them, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). A mission the user isn't in is 404.
+         */
+        get: operations["v1_missions_join_requests_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/join-requests/{request_id}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a join request
+         * @description Let the person in: they become an active member (the mission reaches their device through sync) and any invite to them is dropped. The owner can approve, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The approver needs a callsign (`callsign_required`). A request that was withdrawn or already answered is 404.
+         */
+        post: operations["v1_missions_join_requests_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/join-requests/{request_id}/decline/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a join request
+         * @description Turn the request down. The person sees it as declined and can dismiss it or ask again. Same permissions as approving, except it doesn't need a subscription.
+         */
+        post: operations["v1_missions_join_requests_decline_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/missions/{mission_id}/events/": {
         parameters: {
             query?: never;
@@ -582,7 +746,7 @@ export interface paths {
         };
         /**
          * My departures
-         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it.
+         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it (`pending: true`). Also lists memberships that ended in the last 30 days and are already acknowledged or were left (`pending: false`): another phone of the same account may not have copied that mission yet, so copy it if it isn't on this phone.
          */
         get: operations["v1_departures_list"];
         put?: never;
@@ -724,13 +888,17 @@ export interface components {
             reason: components["schemas"]["DepartureReasonEnum"];
             /** Format: date-time */
             departed_at: string;
+            /** @description True while the mission still syncs to the device (copy it, then acknowledge). False for an ended membership: copy the mission if it isn't on this phone yet. */
+            pending: boolean;
         };
         /**
          * @description * `removed` - Removed
          *     * `mission_deleted` - Mission Deleted
+         *     * `left` - Left
+         *     * `force_removed` - Force Removed
          * @enum {string}
          */
-        DepartureReasonEnum: "removed" | "mission_deleted";
+        DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
         Error: {
             code: components["schemas"]["ErrorCodeEnum"];
             detail: string;
@@ -752,6 +920,8 @@ export interface components {
          *     * `sharing_disabled` - sharing_disabled
          *     * `not_mission_owner` - not_mission_owner
          *     * `subscription_required` - subscription_required
+         *     * `callsign_required` - callsign_required
+         *     * `not_allowed_to_invite` - not_allowed_to_invite
          *     * `invalid_code` - invalid_code
          *     * `code_expired` - code_expired
          *     * `too_many_attempts` - too_many_attempts
@@ -764,6 +934,8 @@ export interface components {
          *     * `already_member` - already_member
          *     * `already_invited` - already_invited
          *     * `mission_full` - mission_full
+         *     * `join_code_invalid` - join_code_invalid
+         *     * `already_requested` - already_requested
          *     * `owner_cannot_leave` - owner_cannot_leave
          *     * `batch_too_large` - batch_too_large
          *     * `invalid_operation` - invalid_operation
@@ -779,7 +951,7 @@ export interface components {
          *     * `throttled` - throttled
          * @enum {string}
          */
-        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "subscription_required" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "owner_cannot_leave" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "sync_unavailable" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
+        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "subscription_required" | "callsign_required" | "not_allowed_to_invite" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "join_code_invalid" | "already_requested" | "owner_cannot_leave" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "sync_unavailable" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
         ErrorData: {
             /**
              * Format: date-time
@@ -830,6 +1002,8 @@ export interface components {
             readonly mission: components["schemas"]["InviteMission"];
             readonly invited_user: components["schemas"]["PublicUser"];
             readonly invited_by: components["schemas"]["PublicUser"];
+            /** @default  */
+            readonly invited_by_callsign: string;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -847,6 +1021,27 @@ export interface components {
             name: string;
             /** @description Active members. */
             readonly member_count: number;
+        };
+        JoinCode: {
+            /** @description The code in the mission's QR (`rtap:j1:<code>`). */
+            code: string;
+        };
+        /** @description A request I sent, with the mission's name and size. */
+        JoinRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly mission_id: string;
+            readonly mission_name: string;
+            /** @description Active members. */
+            readonly member_count: number;
+            readonly state: components["schemas"]["StateEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        JoinRequestCreateRequest: {
+            /** @description The code in a mission's QR. */
+            code: string;
         };
         Jwks: {
             keys: {
@@ -1074,6 +1269,15 @@ export interface components {
              */
             id: string;
         };
+        /** @description A pending request to join a mission, as its approvers see it. */
+        MissionJoinRequest: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly public_id: string;
+            readonly callsign: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
         MissionPatchDataRequest: {
             name?: string;
             /**
@@ -1121,6 +1325,10 @@ export interface components {
              * @description The row's client-generated UUID.
              */
             id: string;
+        };
+        MissionSettings: {
+            /** @description Whether any member (not just the owner) can invite people and answer requests. */
+            members_can_invite: boolean;
         };
         OperationRequest: components["schemas"]["MissionPutOperationRequest"] | components["schemas"]["MissionPatchOperationRequest"] | components["schemas"]["MissionDeleteOperationRequest"] | components["schemas"]["MapItemPutOperationRequest"] | components["schemas"]["MapItemPatchOperationRequest"] | components["schemas"]["MapItemDeleteOperationRequest"] | components["schemas"]["OverlayPutOperationRequest"] | components["schemas"]["OverlayPatchOperationRequest"] | components["schemas"]["OverlayDeleteOperationRequest"] | components["schemas"]["MapItemOverlayPutOperationRequest"] | components["schemas"]["MapItemOverlayPatchOperationRequest"] | components["schemas"]["MapItemOverlayDeleteOperationRequest"];
         OverlayDeleteOperationRequest: {
@@ -1209,6 +1417,10 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["Event"][];
         };
+        PatchedMissionSettingsRequest: {
+            /** @description Whether any member (not just the owner) can invite people and answer requests. */
+            members_can_invite?: boolean;
+        };
         PatchedUserRequest: {
             preferred_callsign?: string;
         };
@@ -1258,11 +1470,12 @@ export interface components {
             /** @description The operation's position in the batch. */
             index: number;
             /**
-             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone).
+             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone), edited_while_lapsed (a mission you don't own was edited while your subscription had ended).
              *
              *     * `row_deleted` - row_deleted
              *     * `mission_deleted` - mission_deleted
              *     * `linked_row_deleted` - linked_row_deleted
+             *     * `edited_while_lapsed` - edited_while_lapsed
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1270,15 +1483,22 @@ export interface components {
          * @description * `row_deleted` - row_deleted
          *     * `mission_deleted` - mission_deleted
          *     * `linked_row_deleted` - linked_row_deleted
+         *     * `edited_while_lapsed` - edited_while_lapsed
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed";
         /**
          * @description * `admin` - Admin
          *     * `dev` - Dev test grant
          * @enum {string}
          */
         SourceEnum: "admin" | "dev";
+        /**
+         * @description * `pending` - Pending
+         *     * `declined` - Declined
+         * @enum {string}
+         */
+        StateEnum: "pending" | "declined";
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -2617,6 +2837,435 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_settings_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMissionSettingsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMissionSettingsRequest"];
+                "multipart/form-data": components["schemas"]["PatchedMissionSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSettings"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_join_code_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_join_code_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCode"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_join_requests_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequest"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_join_requests_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRequestCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["JoinRequestCreateRequest"];
+                "multipart/form-data": components["schemas"]["JoinRequestCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinRequest"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_join_requests_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_join_requests_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionJoinRequest"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_join_requests_approve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteAccepted"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_join_requests_decline_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {
