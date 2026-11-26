@@ -376,6 +376,37 @@ describe('uploadData', () => {
     expect((await problems(db)).map((p) => p.id)).toEqual([copy]);
   });
 
+  it('a problem on a restored row that already uploaded can be dismissed', async () => {
+    const db = await copiedFile();
+    // Every mission's copy uploads but the first item's, refused: it's restored under a new id.
+    const first = await sqlTestPowerSync(db).getNextCrudTransaction();
+    const missionId = first!.crud[0].id;
+    const index = first!.crud.findIndex((e) => e.table === 'synced_map_items');
+    const original = first!.crud[index].id;
+    answer = () => refusal(422, 'invalid_operation', 'Refused.', { index });
+    await upload(db);
+    const [restoredItem] = await db.getAll<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [original]);
+    // The restored copy uploads clean, with everything else.
+    answer = () => json(200, { set_aside: [] });
+    while ((await queue(db)).length > 0) await upload(db);
+    // The person dismisses the first refusal: its row is back, restored.
+    expect(await dismissProblem(db, original)).toBe(true);
+    expect(await problems(db)).toEqual([]);
+    // Later, the person edits the restored item, but someone has deleted it: the edit is set aside.
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['Edited', restoredItem.id]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'row_deleted' }] });
+    await upload(db);
+    expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[restoredItem.id, 'row_deleted']]);
+    // The next download takes it off the phone.
+    await db.execute('DELETE FROM ps_data__synced_map_items WHERE id = ?', [restoredItem.id]);
+
+    expect(await dismissProblem(db, restoredItem.id)).toBe(true);
+
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_missions WHERE id = ?', [missionId])).toBeNull();
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).toBeNull();
+  });
+
   it('restores a refused row only once, even when its transaction is refused again', async () => {
     const db = await copiedFile();
     const tx = await sqlTestPowerSync(db).getNextCrudTransaction();

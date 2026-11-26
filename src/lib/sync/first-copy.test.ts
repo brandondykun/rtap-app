@@ -245,6 +245,28 @@ describe('clearConfirmedOriginals', () => {
     expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
   });
 
+  it('a problem on a restored row still waiting to upload keeps the originals; once the row uploads, it can be dismissed', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await emptyUploadQueue(db);
+    const copy = (await restoreOriginals(db, [item.id])).get(item.id)!;
+    await addProblem(db, copy, item.mission_id);
+
+    // Not confirmed by the server yet: its problem keeps the originals, the only copy if it's refused.
+    expect(await dismissProblem(db, copy)).toBe(false);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
+
+    // Uploaded clean: on the server, so its problem is like any other row's.
+    await emptyUploadQueue(db);
+    expect(await dismissProblem(db, copy)).toBe(true);
+    await clearConfirmedOriginals(db);
+    expect(await count(db, 'inactive_local_map_items')).toBe(0);
+  });
+
   it('keeps a mission’s originals while a row of its restored copy has a problem', async () => {
     const db = await switchedFile();
     await copyMissions(db);

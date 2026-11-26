@@ -74,11 +74,14 @@ const CHILD_TABLES = [Tables.overlays, Tables.mapItems, Tables.mapItemOverlays];
 
 /**
  * SQL true for a problem (aliased `p`) that keeps originals with no other copy: a `restore_refused` one, or any problem on
- * a restored row while the mission it was restored from still has originals (its code may have been recorded over by a
- * later change's, so the code alone can't tell).
+ * a restored row the server hasn't confirmed yet (its PUT still waits to upload) while the mission it was restored from
+ * still has originals. A restored row whose PUT uploaded clean is on the server: its lineage has ended, and a later
+ * problem on it (someone deleted it) is like any other row's.
  */
 export const PROTECTS_SQL = `(p.code = '${RESTORE_REFUSED}' OR EXISTS (
-  SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id AND (
+  SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id
+  AND EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = r.id AND json_extract(c.data, '$.op') = 'PUT')
+  AND (
     EXISTS (SELECT 1 FROM inactive_local_${Tables.missions} WHERE id = r.mission_id)
     ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM inactive_local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
 
