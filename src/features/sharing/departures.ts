@@ -24,11 +24,18 @@ const MEMBERS_TABLE = `synced_${Tables.missionMembers}`;
 const onPhone = async (db: AppDbTx, missionId: string) =>
   (await db.getOptional(`SELECT 1 FROM ${Tables.missions} WHERE id = ?`, [missionId])) !== null;
 
+/** Drops the mission's pending leave token (see `leaveToken`). */
+const clearPendingIn = (tx: AppDbTx, missionId: string) => tx.execute(`DELETE FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
+
 const missionName = async (db: AppDbTx, missionId: string) =>
   (await db.getOptional<{ name: string }>(`SELECT name FROM ${Tables.missions} WHERE id = ?`, [missionId]))?.name ?? null;
 
-/** Hides a departed mission from the list until sync no longer has it (or it is active again). */
+/**
+ * Hides a departed mission from the list until sync no longer has it (or it is active again). Its pending leave token
+ * goes too: that leave is over (left, or overtaken by a removal), and a later leave after a rejoin needs a fresh copy.
+ */
 async function hideIn(tx: AppDbTx, missionId: string, departedAt: string, now: number): Promise<void> {
+  await clearPendingIn(tx, missionId);
   if (await tx.getOptional(`SELECT 1 FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId])) return;
   await tx.execute(`INSERT INTO ${Tables.departedMissions} (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)`, [missionId, missionId, departedAt, now]);
 }
@@ -39,9 +46,11 @@ type Gone = { missionId: string; name: string; reason: Departure['reason'] | '';
 /** Whether a departure leaves a copy: not when force removed, nor when the user left without one. */
 const copies = (gone: Pick<Gone, 'reason' | 'keepCopy'>) => gone.reason !== 'force_removed' && gone.keepCopy;
 
-/** The departure's notice, inside a write. */
-const noteIn = (tx: AppDbTx, gone: Gone, now: number) =>
-  addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason: noticeReason(gone.reason || null, gone.keepCopy), departedAt: gone.departedAt, now });
+/** The departure's notice, inside a write. The mission's pending leave token goes: that leave is over. */
+async function noteIn(tx: AppDbTx, gone: Gone, now: number): Promise<void> {
+  await clearPendingIn(tx, gone.missionId);
+  await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason: noticeReason(gone.reason || null, gone.keepCopy), departedAt: gone.departedAt, now });
+}
 
 /**
  * The phone's side of a departure, in one write: the copy (made with the departure's token; none when `copies` says
@@ -120,12 +129,13 @@ export async function checkDepartures(db: AppDb, myPublicId: string, { syncing =
   return r.value;
 }
 
-/** Missions the account is active in again (rejoined): shown again, and their unknown-time notice settled. */
+/** Missions the account is active in again (rejoined): shown again, their pending leave token dropped, and their unknown-time notice settled. */
 const rejoinedIn = (db: AppDb, missionIds: string[]) =>
   db.writeTransaction(async (tx) => {
     const now = Date.now();
     for (const missionId of missionIds) {
       await tx.execute(`DELETE FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId]);
+      await clearPendingIn(tx, missionId);
       await settleUnknownNoticeIn(tx, missionId, now);
     }
   });
@@ -138,7 +148,10 @@ async function noteGone(db: AppDb, missionId: string, name: string, myPublicId: 
   // Only a watch of a syncing file sees a mission go.
   const listed = await checkDepartures(db, myPublicId, { syncing: true });
   if (listed?.some((d) => d.mission_id === missionId)) return;
-  await db.writeTransaction((tx) => addNoticeIn(tx, { missionId, missionName: name, reason: '', departedAt: '', now: Date.now() }));
+  await db.writeTransaction(async (tx) => {
+    await clearPendingIn(tx, missionId);
+    await addNoticeIn(tx, { missionId, missionName: name, reason: '', departedAt: '', now: Date.now() });
+  });
 }
 
 type MemberRow = { mission_id: string; state: string; departure_reason: string; departure_token: string | null; is_owner: number; name: string | null };
@@ -238,7 +251,8 @@ export const LEAVE_WITHOUT_COPY = 'Leave without a copy';
 /** What a failed leave says: what happened, and what to do next. */
 export const leaveMessages = {
   notOnPhone: "That mission isn't on this phone any more, so there's nothing to leave.",
-  signedOut: (name: string) => `You're signed out, so you're still in ${name}. Sign in, then tap Leave again.`,
+  signedOut: (name: string, copied = false) =>
+    `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this phone.' : ''} Sign in, then tap Leave again.`,
   offline: (name: string) => `You're offline, so you're still in ${name}. Connect to the internet, then tap Leave again.`,
   unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
   copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
@@ -287,7 +301,6 @@ async function leaveToken(db: AppDb, missionId: string, myPublicId: string): Pro
   return newId();
 }
 
-const clearPendingIn = (tx: AppDbTx, missionId: string) => tx.execute(`DELETE FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
 
 /**
  * Leaves a mission, as the user chose: with a copy (keeping the name) or without one. Leaving needs the server, so it is
@@ -333,19 +346,16 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     const { code } = r.error;
     const copied = copy !== null;
     if (NO_ANSWER_CODES.includes(code)) return failed(code, leaveMessages.noAnswer(name, copied));
+    if (SIGNED_OUT_CODES.includes(code)) return failed('signed_out', leaveMessages.signedOut(name, copied));
     if (code === 'not_found') {
       // Already gone (left or removed elsewhere): its departure, once listed, brings its own notice.
-      await db.writeTransaction(async (tx) => {
-        await clearPendingIn(tx, missionId);
-        await hideIn(tx, missionId, '', Date.now());
-      });
+      await db.writeTransaction((tx) => hideIn(tx, missionId, '', Date.now()));
       return failed(code, leaveMessages.notMember(name, copied));
     }
     return failed(code, leaveMessages.refused(name, refusalNextStep(r.error), copied));
   }
   const now = Date.now();
   await db.writeTransaction(async (tx) => {
-    await clearPendingIn(tx, missionId);
     await addNoticeIn(tx, { missionId, missionName: name, reason: noticeReason('left', keepCopy), departedAt: '', now, dismissed: true });
     await hideIn(tx, missionId, '', now);
   });

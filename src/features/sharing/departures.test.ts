@@ -655,6 +655,16 @@ describe('leave', () => {
     expect(await listed(db)).toEqual([copy]);
   });
 
+  it('signed out when asked to leave (the session was refused): says to sign in; the copy is kept', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'session_revoked', message: 'Your session ended.' } });
+    const result = await leave(db, M, ME, { keepCopy: true });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'signed_out', message: "You're signed out, so you're still in Op Northfield. Your copy is kept on this phone. Sign in, then tap Leave again." },
+    });
+  });
+
   it('not_found without a copy: hidden, and says so', async () => {
     const db = await sharedFile();
     jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
@@ -728,6 +738,61 @@ describe('leave', () => {
       const [first, second] = tokens();
       expect(second).toBe(first);
       expect(await mine(db)).toEqual([{ id: await copyOf(first) }]);
+      expect(await pending(db)).toEqual([]);
+    });
+
+    it('a leave never answered, then its departure handled: the pending token goes with it', async () => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
+      await leave(db, M, ME, { keepCopy: true });
+      expect(await pending(db)).toHaveLength(1);
+
+      jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: sentToken() })]));
+      await checkDepartures(db, ME);
+
+      expect(await pending(db)).toEqual([]);
+      expect(await mine(db)).toEqual([{ id: await copyOf(sentToken()) }]);
+    });
+
+    it('a refused leave, then removed: the pending token goes, so a later leave gets a fresh copy', async () => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
+      await leave(db, M, ME, { keepCopy: true });
+      const first = sentToken();
+
+      await member(db, ME, 'departing', 'removed', TOKEN2);
+      watch(db);
+      await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 1);
+      expect(await pending(db)).toEqual([]);
+
+      // Invited back, then left again with a copy: not the first leave's token.
+      await member(db, ME, 'active');
+      await until(async () => (await listed(db)).includes(M));
+      await leave(db, M, ME, { keepCopy: true });
+      expect(sentToken()).not.toBe(first);
+    });
+
+    it('a leave never answered, then sync takes the mission off before any check: the pending token goes too', async () => {
+      const db = await sharedFile();
+      watch(db);
+      await until(async () => (await listed(db)).length === 1);
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
+      await leave(db, M, ME, { keepCopy: true });
+      expect(await pending(db)).toHaveLength(1);
+      jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: sentToken() })]));
+
+      await syncRemoves(db);
+      await until(async () => (await pending(db)).length === 0);
+    });
+
+    it('a rejoin clears a pending token', async () => {
+      const db = await sharedFile();
+      await db.execute('INSERT INTO pending_leaves (id, mission_id, token, created_at) VALUES (?, ?, ?, ?)', [M, M, TOKEN, 1]);
+      await db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [M, M, '', 1]);
+
+      await checkDepartures(db, ME, { syncing: true });
+
+      expect(await listed(db)).toContain(M);
       expect(await pending(db)).toEqual([]);
     });
 
