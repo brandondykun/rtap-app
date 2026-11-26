@@ -12,10 +12,13 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
+import { sharingMessage } from '@/features/sharing/api';
+import { leave, leaveCopy } from '@/features/sharing/departures';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
+import { missionActions, observeMyMissionRoles, type MissionRole } from '@/features/sharing/roles';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -43,6 +46,7 @@ const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
 const NO_REFUSED: RefusedMission[] = [];
 const NO_NOTICES: Notice[] = [];
+const NO_ROLES: ReadonlyMap<string, MissionRole> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -92,6 +96,9 @@ export function MissionsScreen() {
 
   // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground) and on pull-down.
   const signedIn = useAccount((s) => s.user !== null);
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
+  // The user's role in every shared mission, from one query: only the owner renames or deletes; a member leaves.
+  const roles = useObservable(() => observeMyMissionRoles(ctx.db, myPublicId), NO_ROLES, [ctx, myPublicId]);
   const { refresh: refreshInvites } = useInvites();
   const [refreshing, setRefreshing] = useState(false);
   useFocusEffect(
@@ -135,6 +142,27 @@ export function MissionsScreen() {
     },
     [openRow],
   );
+  // Leave (a member's mission): the Team menu's leave flow, a copy kept, from the same confirmation.
+  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const leavingBusy = useRef(false);
+  const askLeave = useCallback(
+    (mission: MissionSummary) => {
+      openRow.current?.close();
+      setLeaveError(null);
+      setLeaving({ id: mission.id, name: mission.name });
+    },
+    [openRow],
+  );
+  const confirmLeave = async () => {
+    if (!leaving || !myPublicId || leavingBusy.current) return;
+    leavingBusy.current = true;
+    const result = await leave(ctx.db, leaving.id, myPublicId);
+    leavingBusy.current = false;
+    if (!result.ok) return setLeaveError(sharingMessage(result.error));
+    notifySuccess();
+    setLeaving(null);
+  };
   const confirmDelete = async () => {
     if (!pending || deleting.current) return;
     deleting.current = true;
@@ -160,17 +188,21 @@ export function MissionsScreen() {
   // A refused mission can't be opened, so it's never the one highlighted.
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
-  const cardProps = (m: MissionSummary) => ({
-    mission: m,
-    counts: countsOf(m.id),
-    mark: marks.get(m.id) ?? null,
-    now,
-    lastOpened: m.id === lastOpenedId,
-    onOpen: () => openMission(m.id),
-    onRename: () => openRename(m.id),
-    onDelete: () => askDelete(m, countsOf(m.id)),
-    onOpenActions: rowOpened,
-  });
+  const cardProps = (m: MissionSummary) => {
+    const actions = missionActions(roles.get(m.id) ?? 'local');
+    return {
+      mission: m,
+      counts: countsOf(m.id),
+      mark: marks.get(m.id) ?? null,
+      now,
+      lastOpened: m.id === lastOpenedId,
+      onOpen: () => openMission(m.id),
+      onRename: actions.rename ? () => openRename(m.id) : undefined,
+      onDelete: actions.remove === 'delete' ? () => askDelete(m, countsOf(m.id)) : undefined,
+      onLeave: actions.remove === 'leave' ? () => askLeave(m) : undefined,
+      onOpenActions: rowOpened,
+    };
+  };
 
   const header = (
     <MissionsHeader
@@ -302,6 +334,15 @@ export function MissionsScreen() {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPending(null)}
         error={deleteError}
+      />
+      <ConfirmDialog
+        visible={leaving !== null}
+        title="Leave mission"
+        message={leaving ? leaveCopy(leaving.name) : ''}
+        confirmLabel="Leave"
+        onConfirm={() => void confirmLeave()}
+        onCancel={() => setLeaving(null)}
+        error={leaveError}
       />
     </View>
   );

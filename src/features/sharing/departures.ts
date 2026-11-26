@@ -190,6 +190,9 @@ export async function departingInUpload(tx: AppDbTx, missionId: string, myPublic
   await hideIn(tx, missionId, '', now);
 }
 
+/** Leave's confirmation (Team, and a member's mission card). */
+export const leaveCopy = (mission: string) => `Leave ${mission}? Your copy is kept on this phone.`;
+
 /**
  * Leaves a mission: copies it (keeping its name), then asks the server. On success the original is hidden until sync
  * takes it off, with a notice kept dismissed (so the departure, once listed, isn't shown as a leave on another phone).

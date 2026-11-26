@@ -1,32 +1,45 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { firstValueFrom } from 'rxjs';
 
-import { notifySuccess } from '@/features/feedback/feedback';
+import { notifyError, notifySuccess } from '@/features/feedback/feedback';
+import { missionActions, observeMissionAccess } from '@/features/sharing/roles';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { useAccount } from '@/stores/account';
 
 import { renameMission } from './commands';
 import { MissionNameForm } from './MissionNameForm';
 import { findMission } from './repository';
 
+export const ONLY_OWNER_RENAMES = "Only the mission's owner can rename it.";
+
+/**
+ * The rename sheet. Only the owner renames a shared mission: for one the user doesn't own (reached by its route) it shows
+ * nothing editable and goes back, saying why.
+ */
 export function RenameMissionScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
   const router = useRouter();
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
 
   useEffect(() => {
     let live = true;
-    void findMission(ctx.db, missionId).then((mission) => {
+    void Promise.all([findMission(ctx.db, missionId), firstValueFrom(observeMissionAccess(ctx.db, missionId, myPublicId))]).then(([mission, access]) => {
       if (!live) return;
       // Deleted (or unknown) while the sheet opened: nothing to rename.
-      if (mission) setName(mission.name);
-      else router.back();
+      if (!mission) router.back();
+      else if (!missionActions(access.role).rename) {
+        notifyError(ONLY_OWNER_RENAMES);
+        router.back();
+      } else setName(mission.name);
     });
     return () => {
       live = false;
     };
-  }, [ctx, missionId, router]);
+  }, [ctx, missionId, myPublicId, router]);
 
   const submit = async () => {
     if (busy.current || name === null) return;

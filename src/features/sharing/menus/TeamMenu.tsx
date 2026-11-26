@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, sharingMessage, type SharingResult } from '../api';
 import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
-import { leave } from '../departures';
+import { leave, leaveCopy } from '../departures';
 import { openScanner } from '../open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
@@ -32,7 +32,6 @@ export const DEPARTING = "You're no longer in this mission.";
 export const NOT_A_PUBLIC_ID = "That isn't a public ID. It looks like ABCD-2345.";
 export const resetCodeCopy = 'Reset the code? The old code stops working.';
 export const forceRemoveCopy = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
-export const leaveCopy = (mission: string) => `Leave ${mission}? Your copy is kept on this phone.`;
 
 const showError = (result: SharingResult<unknown>): boolean => {
   if (!result.ok) useToast.getState().show(sharingMessage(result.error));

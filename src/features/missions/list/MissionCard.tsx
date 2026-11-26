@@ -19,8 +19,10 @@ export type CardProps = {
   counts: CategoryCounts;
   now: number;
   onOpen: () => void;
-  onRename: () => void;
-  onDelete: () => void;
+  /** Left out for a shared mission the user doesn't own (see MissionSwipeRow). */
+  onRename?: () => void;
+  onDelete?: () => void;
+  onLeave?: () => void;
   onOpenActions: (row: SwipeableMethods) => void;
   /** Its sync mark; null (or left out) on a file that doesn't sync. */
   mark?: SyncMark | null;
@@ -32,7 +34,7 @@ export type CardProps = {
  * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
  * it uploads.
  */
-export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onOpenActions, mark = null, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
+export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onLeave, onOpenActions, mark = null, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
   // Connected, a mission's waiting changes are uploading now: its mark pulses, as in Activity.
   const connected = useSyncConnection((s) => s.connected);
@@ -45,6 +47,7 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
       onPress={onOpen}
       onRename={onRename}
       onDelete={onDelete}
+      onLeave={onLeave}
       onOpenActions={onOpenActions}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
       <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />

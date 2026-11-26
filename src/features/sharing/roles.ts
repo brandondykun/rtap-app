@@ -1,4 +1,4 @@
-import { distinctUntilChanged, map, type Observable } from 'rxjs';
+import { distinctUntilChanged, map, of, type Observable } from 'rxjs';
 
 import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
@@ -55,3 +55,33 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
 
 /** A shared mission the user can only look at: they're a member (not its owner) and their subscription has ended. */
 export const isViewOnly = (role: MissionRole, lapsed: boolean): boolean => lapsed && role === 'member';
+
+/** No roles: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
+const NO_ROLES: ReadonlyMap<string, MissionRole> = new Map();
+
+/**
+ * The user's role in every mission they have a member row for, by mission id, from one query (for the Missions list,
+ * never one per card). A mission not in the map is `local`. Live: follows sync.
+ */
+export function observeMyMissionRoles(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionRole>> {
+  if (myPublicId === null) return of(NO_ROLES);
+  return db
+    .watch<{ mission_id: string; is_owner: number; state: string }>(
+      `SELECT mission_id, is_owner, state FROM ${Tables.missionMembers} WHERE public_id = ? ORDER BY mission_id`,
+      [myPublicId],
+      [MEMBERS_TABLE],
+    )
+    .pipe(
+      map((rows): ReadonlyMap<string, MissionRole> =>
+        rows.length === 0 ? NO_ROLES : new Map(rows.map((r) => [r.mission_id, r.state === 'departing' ? 'departing' : r.is_owner === 1 ? 'owner' : 'member'])),
+      ),
+      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, role]) => b.get(id) === role)),
+    );
+}
+
+/** What the user may do to a mission from its card: the owner (or a mission not shared) renames and deletes it, a member leaves it, a departing one offers neither. */
+export function missionActions(role: MissionRole): { rename: boolean; remove: 'delete' | 'leave' | null } {
+  if (role === 'owner' || role === 'local') return { rename: true, remove: 'delete' };
+  if (role === 'member') return { rename: false, remove: 'leave' };
+  return { rename: false, remove: null };
+}
