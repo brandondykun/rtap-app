@@ -698,7 +698,7 @@ describe('leave', () => {
       ['rate_limited', 'Too many tries. Wait 60 s.', 'Too many tries in a short time. Wait 60 seconds, then tap Leave again.', 60],
       ['owner_cannot_leave', "The owner can't leave; delete the mission instead.", "You own this mission, so you can't leave it. Delete it from your Missions list instead."],
       ['sharing_disabled', 'Sharing is currently unavailable.', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; tap Leave again later."],
-      ['permission_denied', "You can't do that.", "You can't do that. Try Leave again later."],
+      ['permission_denied', "You can't do that.", "RTAP couldn't do that. Update the app, then tap Leave again."],
     ])('%s', async (...[code, message, tail, waitSeconds]) => {
       const db = await sharedFile();
       jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code, message, ...(waitSeconds === undefined ? {} : { waitSeconds }) } });

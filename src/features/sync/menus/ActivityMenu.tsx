@@ -105,7 +105,7 @@ export function localNote(reason: LocalReason, fixing: number): string {
         ? 'Fix the problems above to start syncing. Until then, this mission stays on this device.'
         : 'This mission starts syncing once this device connects.';
     case 'other-account':
-      return 'This mission stays on this device.';
+      return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to sync and share it.";
   }
 }
 

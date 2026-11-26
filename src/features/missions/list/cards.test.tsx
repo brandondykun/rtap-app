@@ -122,11 +122,11 @@ describe('MissionCard, shared mark', () => {
     expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Shared mission, 4 members, you're the owner");
   });
 
-  it('a member: Member, and one member is singular; last opened is read first', async () => {
-    await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} shared={{ role: 'member', members: 1 }} {...handlers()} />);
+  it('a member: Member; last opened is read first', async () => {
+    await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} shared={{ role: 'member', members: 2 }} {...handlers()} />);
     expect(within(screen.getByTestId('mission-card-shared')).getByText('Member')).toBeTruthy();
-    expect(screen.getByText('Shared · 1')).toBeTruthy();
-    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Last opened. Shared mission, 1 member, you're a member");
+    expect(screen.getByText('Shared · 2')).toBeTruthy();
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Last opened. Shared mission, 2 members, you're a member");
   });
 
   it('a mission only on this phone: no mark', async () => {

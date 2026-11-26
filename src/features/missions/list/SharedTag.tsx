@@ -8,9 +8,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** The user's place in a shared mission as a card shows it; a departing mission (or one only on this phone) has none. */
 export type CardShare = { role: 'owner' | 'member'; members: number };
 
-/** The card's share from the list's map: null for a mission only on this phone, or one being left. */
+/**
+ * The card's share from the list's map: null for a mission only on this phone, one being left, or one with nobody else
+ * in it (every subscriber's own uploaded mission has the owner's member row; it isn't shared until someone joins).
+ */
 export const cardShare = (share: MissionShare | undefined): CardShare | null =>
-  share && (share.role === 'owner' || share.role === 'member') ? { role: share.role, members: share.members } : null;
+  share && (share.role === 'owner' || share.role === 'member') && share.members > 1 ? { role: share.role, members: share.members } : null;
 
 /** What a screen reader says after the mission's name: last opened, then shared. */
 export const cardHint = (lastOpened: boolean, shared: CardShare | null): string | undefined =>

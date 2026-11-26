@@ -49,9 +49,12 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     expect(sharingMessage(err('rate_limited'))).toBe('Too many tries in a short time. Wait a minute, then try again.');
   });
 
-  it("a code without app copy shows the server's line (never a bare code)", () => {
-    expect(hasAppCopy('permission_denied')).toBe(false);
-    expect(sharingMessage(err('permission_denied'))).toBe('server detail for permission_denied');
+  it('a code without app copy gets a general line with a next step (never the bare server line)', () => {
+    for (const code of ['permission_denied', 'invalid', 'something_new']) {
+      expect(hasAppCopy(code)).toBe(false);
+      expect(sharingMessage(err(code))).toBe("RTAP couldn't do that. Update the app, then try again.");
+    }
+    expect(sharingMessage(err('invalid'), 'acceptInvite')).toBe("RTAP couldn't do that. Update the app, then tap Accept again.");
   });
 });
 

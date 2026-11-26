@@ -63,7 +63,7 @@ async function member(db: AppDb, missionId: string, publicId: string, isOwner: b
 async function setup() {
   const ctx = makeTestContext({ synced: true });
   const ids: Record<string, string> = {};
-  for (const name of ['Op Shared', 'Op Mine', 'Op Local', 'Op Gone']) {
+  for (const name of ['Op Shared', 'Op Mine', 'Op Local', 'Op Gone', 'Op Solo']) {
     const r = await createMission(ctx, { name });
     if (!r.ok) throw new Error('setup');
     ids[name] = r.value.id;
@@ -72,6 +72,8 @@ async function setup() {
   await member(ctx.db, ids['Op Shared'], ME, false);
   await member(ctx.db, ids['Op Mine'], ME, true);
   await member(ctx.db, ids['Op Mine'], OWNER, false);
+  // Uploaded, with only this account in it: not shared with anyone yet.
+  await member(ctx.db, ids['Op Solo'], ME, true);
   await member(ctx.db, ids['Op Gone'], OWNER, true);
   await member(ctx.db, ids['Op Gone'], ME, false, 'departing');
   await renderWithProviders(<MissionsScreen />, ctx);
@@ -107,7 +109,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     expect(actionsOf('Op Gone')).toEqual([]);
   });
 
-  it('shared missions stand out: Shared · <n> with Owner or Member; a phone-only mission has no mark', async () => {
+  it('shared missions stand out: Shared · <n> with Owner or Member; a phone-only or owner-only mission has no mark', async () => {
     await setup();
     const tag = (name: string) => within(screen.getByLabelText(`Open ${name}`)).queryByTestId('mission-card-shared');
     await waitFor(() => expect(tag('Op Shared')).not.toBeNull());
@@ -115,6 +117,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     expect(within(tag('Op Shared')!).getByText('Member')).toBeTruthy();
     expect(within(tag('Op Mine')!).getByText('Owner')).toBeTruthy();
     expect(tag('Op Local')).toBeNull();
+    expect(tag('Op Solo')).toBeNull();
   });
 
   it('Leave asks with the Team copy; Keep a copy leaves through the leave flow with a copy', async () => {

@@ -187,6 +187,16 @@ describe('TeamMenu', () => {
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
   });
 
+  it('Force remove of someone already gone closes the confirm and says so in a toast', async () => {
+    jest.mocked(api.removeMember).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
+    await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
+    await fireEvent.press(screen.getByLabelText('Force remove'));
+    await waitFor(() => expect(screen.queryByText('Remove K9-BRAVO and delete Op Northfield from their phone?')).toBeNull());
+    expect(useToast.getState().toast).toMatchObject({ message: "They're no longer in this mission. There's nothing else to do." });
+  });
+
   it('a member with no callsign is shown, and named in Force remove, by public ID', async () => {
     const ctx = await sharedMission('owner');
     await serverMember(ctx.db, OWNER, '', true, '2026-11-20T00:00:00Z');
@@ -390,6 +400,18 @@ describe('TeamMenu', () => {
     expect(screen.queryByTestId('team-qr')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
     expect(api.getJoinCode).not.toHaveBeenCalled();
+  });
+
+  it("another account's missions open while signed in and subscribed: says why it doesn't sync and what to do", async () => {
+    const ctx = makeTestContext({ synced: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    useAccount.setState({ user: user(ME) });
+    usePhoneAccounts.setState({ accounts: [{ userId: 'u-other', publicId: OWNER, callsign: 'RAVEN', email: 'raven@test', file: 'raven.db' }], openUserId: 'u-other' });
+    await openTeam(ctx);
+
+    expect(
+      screen.getByText("This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to sync and share it."),
+    ).toBeTruthy();
   });
 
   it('a mission not uploaded yet in a syncing file: the owner view says it syncs first', async () => {

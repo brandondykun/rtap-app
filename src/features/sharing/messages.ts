@@ -1,6 +1,6 @@
 /**
  * Every line the app shows about sharing, in one place to review: what happened, then what to do next. Server refusals
- * get the app's own copy (`sharingMessage`), never a bare code; a code the app has no copy for shows the server's line.
+ * get the app's own copy (`sharingMessage`), never a bare code or the server's line.
  * The exact lines fixed by the sharing plan (callsign, notices, the lapsed banner, wrong-kind codes, confirms, Request
  * sent) are marked "exact".
  */
@@ -147,12 +147,16 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
   return null;
 }
 
-/** Whether the app has its own copy for a code (else the server's line is shown). */
+/** Whether the app has its own copy for a code (else the general line is shown). */
 export const hasAppCopy = (code: string): boolean => appCopy({ code, message: '' }, 'general') !== null;
 
-/** The line to show for a sharing failure while doing `action`: what happened and what to do next. */
+/**
+ * The line to show for a sharing failure while doing `action`: what happened and what to do next. A code the app has no
+ * copy for (`invalid`, `permission_denied`, one added to the server later) gets a general line: most likely this version
+ * sends something the server no longer takes.
+ */
 export function sharingMessage(err: SharingError, action: SharingAction = 'general'): string {
-  return appCopy(err, action) ?? err.message;
+  return appCopy(err, action) ?? `RTAP couldn't do that. Update the app, then ${AGAIN[action]}.`;
 }
 
 // Team
@@ -226,14 +230,10 @@ export const leaveMessages = {
   unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
 };
 
-/**
- * A refused leave's reason and next step, as whole sentences: the callsign line ends with "then tap Leave again"; a
- * code with app copy already names the next step; the server's line for any other is followed by "Try Leave again later."
- */
+/** A refused leave's reason and next step, as whole sentences: the callsign line ends with "then tap Leave again". */
 export function refusalNextStep(error: SharingError): string {
   if (error.code === 'callsign_required') return `${CALLSIGN_REQUIRED}, then tap Leave again.`;
-  if (hasAppCopy(error.code)) return sharingMessage(error, 'leave');
-  return `${error.message.trim().replace(/\.+$/, '')}. Try Leave again later.`;
+  return sharingMessage(error, 'leave');
 }
 
 // Departure notices (exact)

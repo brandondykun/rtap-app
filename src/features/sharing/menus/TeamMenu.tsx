@@ -180,7 +180,9 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       return runLeave(true);
     } else {
       const r = await removeMember(missionId, confirm.member.publicId, true);
-      if (!r.ok) return setConfirmError(sharingMessage(r.error, 'remove'));
+      // Already gone: nothing left to confirm, so the dialog closes and a toast says so.
+      if (!r.ok && r.error.code !== 'not_found') return setConfirmError(sharingMessage(r.error, 'remove'));
+      if (!r.ok) showError('remove', r);
     }
     setConfirm(null);
   };
