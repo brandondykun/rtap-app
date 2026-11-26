@@ -128,6 +128,9 @@ const dark = {
   'map-label-text': 'stone-50',
   /** Halo around control-measure point symbols (build-time only); their lines use `friendly`. */
   'point-symbol-halo': 'neutral-950',
+  /** QR codes (My code, a mission's code): dark modules on a light ground with its quiet zone, as cameras read best. */
+  'qr-module': 'neutral-950',
+  'qr-background': 'stone-50',
 } as const satisfies Record<string, TokenValue>;
 
 export type SemanticToken = keyof typeof dark;

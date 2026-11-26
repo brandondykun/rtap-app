@@ -1,0 +1,283 @@
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { MenuHost } from '@/features/menus/MenuHost';
+import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
+import { makeTestContext } from '@/lib/db/test-database';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { INITIAL_MENU, useMenu } from '@/stores/menu';
+import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
+import { useToast } from '@/stores/toast';
+import { renderWithProviders } from '@/test-utils/render';
+
+import * as api from '../api';
+import { CALLSIGN_REQUIRED } from '../api';
+import { openScanner } from '../open-scanner';
+
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
+jest.mock('../open-scanner', () => ({ openScanner: jest.fn() }));
+jest.mock('../api', () => {
+  const actual = jest.requireActual('../api');
+  const ok = (value: unknown) => jest.fn(async () => ({ ok: true, value }));
+  return {
+    ...actual,
+    getJoinCode: ok('join-code-0123456789ab'),
+    resetJoinCode: ok('join-code-new-456789ab'),
+    listJoinRequests: ok([]),
+    listMissionInvites: ok([]),
+    approveRequest: ok({}),
+    declineRequest: ok(undefined),
+    cancelInvite: ok(undefined),
+    inviteUser: ok({}),
+    removeMember: ok(undefined),
+    setMembersCanInvite: ok({ members_can_invite: true }),
+  };
+});
+
+const M = '01111111-1111-4111-8111-111111111111';
+const ME = 'MEME-2345';
+const OWNER = 'RAVN-2345';
+const BRAVO = 'BRAV-2345';
+const DAY = 86_400_000;
+
+type User = components['schemas']['User'];
+const user = (publicId: string): User => ({
+  id: 'u-me',
+  email: 'me@test',
+  email_confirmed: true,
+  public_id: publicId,
+  date_joined: '2026-01-01T00:00:00Z',
+  subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
+});
+
+/** Signed in and subscribed as `publicId`: the open account's file syncs. */
+function signIn(publicId = ME) {
+  useAccount.setState({ user: user(publicId) });
+  usePhoneAccounts.setState({ accounts: [{ userId: 'u-me', publicId, callsign: 'ME', email: 'me@test', file: 'me.db' }], openUserId: 'u-me' });
+}
+
+/** Writes rows as the sync service does: straight into the synced tables' storage. */
+async function serverMission(db: AppDb, membersCanInvite: number, owner: string) {
+  const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner };
+  await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);
+}
+async function serverMember(db: AppDb, publicId: string, callsign: string, isOwner: boolean, joinedAt: string) {
+  const data = { mission_id: M, public_id: publicId, callsign, is_owner: isOwner ? 1 : 0, state: 'active', departure_reason: '', joined_at: joinedAt };
+  await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
+}
+
+/** Op Northfield, shared: RAVEN owns it, K9-BRAVO is a member. `me` says which of them this phone is. */
+async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0) {
+  const ctx = makeTestContext({ synced: true });
+  await serverMission(ctx.db, membersCanInvite, OWNER);
+  await serverMember(ctx.db, OWNER, 'RAVEN', true, '2026-11-20T00:00:00Z');
+  await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z');
+  signIn(me === 'owner' ? OWNER : BRAVO);
+  return ctx;
+}
+
+async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
+  const view = await renderWithProviders(<MenuHost landscape={false} missionId={M} />, ctx);
+  await act(async () => useMenu.getState().openMenu('team', { missionId: M }));
+  await screen.findByText('Team · Op Northfield');
+  return view;
+}
+
+const REQUEST = { id: '0aaaaaaa-1111-4111-8111-111111111111', public_id: 'KNAL-2345', callsign: 'K9-ALPHA', created_at: '2026-11-24T00:00:00Z' };
+const INVITE = {
+  id: '0bbbbbbb-1111-4111-8111-111111111111',
+  mission: { id: M, name: 'Op Northfield', member_count: 2 },
+  invited_user: { public_id: 'HAWK-2345', preferred_callsign: 'HAWK' },
+  invited_by: { public_id: OWNER, preferred_callsign: 'RAVEN' },
+  invited_by_callsign: 'RAVEN',
+  created_at: '2026-11-24T00:00:00Z',
+};
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useMenu.setState(INITIAL_MENU);
+  useAccount.setState(DEFAULT_ACCOUNT);
+  usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
+  useToast.setState({ toast: null });
+  jest.mocked(api.listJoinRequests).mockResolvedValue({ ok: true, value: [REQUEST] });
+  jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [INVITE] });
+});
+
+describe('TeamMenu', () => {
+  it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {
+    await openTeam(await sharedMission('owner'));
+
+    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    expect(screen.getByLabelText('Reset code')).toBeTruthy();
+    expect(screen.getByLabelText('Members can invite')).toBeTruthy();
+
+    const requests = within(await screen.findByTestId('menu-section-Requests (1)'));
+    expect(requests.getByText('K9-ALPHA')).toBeTruthy();
+    expect(requests.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
+    expect(requests.getByLabelText('Decline K9-ALPHA')).toBeTruthy();
+
+    const members = within(screen.getByTestId('menu-section-Members (2)'));
+    expect(members.getByText('RAVEN (owner)')).toBeTruthy();
+    expect(members.getByText('K9-BRAVO')).toBeTruthy();
+    expect(members.queryByLabelText('More for RAVEN')).toBeNull();
+    await fireEvent.press(members.getByLabelText('More for K9-BRAVO'));
+    expect(members.getByLabelText('Remove K9-BRAVO')).toBeTruthy();
+    expect(members.getByLabelText('Force remove K9-BRAVO')).toBeTruthy();
+
+    const invites = within(screen.getByTestId('menu-section-Pending invites (1)'));
+    expect(invites.getByText('HAWK')).toBeTruthy();
+    expect(invites.getByLabelText('Cancel invite to HAWK')).toBeTruthy();
+
+    expect(screen.getByLabelText('Invite by scanning a code')).toBeTruthy();
+    expect(screen.getByLabelText('Invite by ID')).toBeTruthy();
+    expect(api.listJoinRequests).toHaveBeenCalledWith(M);
+    expect(api.listMissionInvites).toHaveBeenCalledWith(M);
+  });
+
+  it('hides approver controls when switch is off', async () => {
+    await openTeam(await sharedMission('member', 0));
+
+    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    expect(screen.getByText('RAVEN (owner)')).toBeTruthy();
+    expect(screen.getByText('K9-BRAVO')).toBeTruthy();
+    expect(screen.getByText('Members can invite: off')).toBeTruthy();
+    expect(screen.queryByLabelText('Reset code')).toBeNull();
+    expect(screen.queryByLabelText('Members can invite')).toBeNull();
+    expect(screen.queryByTestId('menu-section-Requests (1)')).toBeNull();
+    expect(screen.queryByTestId('menu-section-Pending invites (1)')).toBeNull();
+    expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
+    expect(screen.queryByLabelText(/^More for/)).toBeNull();
+    expect(api.listJoinRequests).not.toHaveBeenCalled();
+    expect(api.listMissionInvites).not.toHaveBeenCalled();
+  });
+
+  it('member with the switch on sees requests and Invite, but not Reset, the switch or Remove', async () => {
+    await openTeam(await sharedMission('member', 1));
+
+    expect(await screen.findByTestId('menu-section-Requests (1)')).toBeTruthy();
+    expect(screen.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
+    expect(screen.getByLabelText('Invite by scanning a code')).toBeTruthy();
+    expect(screen.getByText('Members can invite: on')).toBeTruthy();
+    expect(screen.queryByLabelText('Reset code')).toBeNull();
+    expect(screen.queryByLabelText(/^More for/)).toBeNull();
+  });
+
+  it('the switch going off while open hides the approver controls', async () => {
+    const ctx = await sharedMission('member', 1);
+    await openTeam(ctx);
+    expect(await screen.findByTestId('menu-section-Requests (1)')).toBeTruthy();
+
+    await act(async () => serverMission(ctx.db, 0, OWNER));
+    await waitFor(() => expect(screen.queryByTestId('menu-section-Requests (1)')).toBeNull());
+    expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
+  });
+
+  it('Force remove asks first, with the exact copy, then removes with force', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
+    await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
+
+    expect(screen.getByText('Remove K9-BRAVO and delete Op Northfield from their phone?')).toBeTruthy();
+    expect(api.removeMember).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Force remove'));
+    await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
+  });
+
+  it('Remove removes without force', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
+    await fireEvent.press(screen.getByLabelText('Remove K9-BRAVO'));
+    await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, false));
+  });
+
+  it('Reset code asks first, with the exact copy, then shows the new code', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Reset code'));
+
+    expect(screen.getByText('Reset the code? The old code stops working.')).toBeTruthy();
+    expect(api.resetJoinCode).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Reset'));
+    await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
+  });
+
+  it('Approve and Decline answer the request', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Approve K9-ALPHA'));
+    await waitFor(() => expect(api.approveRequest).toHaveBeenCalledWith(M, REQUEST.id));
+    await fireEvent.press(screen.getByLabelText('Decline K9-ALPHA'));
+    await waitFor(() => expect(api.declineRequest).toHaveBeenCalledWith(M, REQUEST.id));
+  });
+
+  it('the owner turns the switch on', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent(await screen.findByLabelText('Members can invite'), 'valueChange', true);
+    await waitFor(() => expect(api.setMembersCanInvite).toHaveBeenCalledWith(M, true));
+  });
+
+  it('Invite by scanning opens the scanner for a person code', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Invite by scanning a code'));
+    expect(openScanner).toHaveBeenCalledWith('person', M);
+  });
+
+  it('typed-ID invite trims and uppercases, then sends inviteUser', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Invite by ID'));
+    await fireEvent.changeText(screen.getByLabelText('Public ID'), '  hawk-2345 ');
+    await fireEvent.press(screen.getByLabelText('Send invite'));
+    await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345'));
+  });
+
+  it('a typed ID that is not a public ID sends nothing', async () => {
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Invite by ID'));
+    await fireEvent.changeText(screen.getByLabelText('Public ID'), 'nope');
+    await fireEvent.press(screen.getByLabelText('Send invite'));
+    expect(await screen.findByText(/isn't a public ID/)).toBeTruthy();
+    expect(api.inviteUser).not.toHaveBeenCalled();
+  });
+
+  it('callsign_required shows the callsign message', async () => {
+    jest.mocked(api.inviteUser).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
+    await openTeam(await sharedMission('owner'));
+    await fireEvent.press(await screen.findByLabelText('Invite by ID'));
+    await fireEvent.changeText(screen.getByLabelText('Public ID'), 'HAWK-2345');
+    await fireEvent.press(screen.getByLabelText('Send invite'));
+    expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
+  });
+
+  it('refreshes requests and invites every 15 s while open', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      await openTeam(await sharedMission('owner'));
+      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
+      await act(async () => jest.advanceTimersByTime(15_000));
+      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
+      expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a file that does not sync says why and how to fix it, instead of the controls', async () => {
+    const ctx = makeTestContext({ synced: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    await openTeam(ctx);
+
+    expect(screen.getByText('This mission stays on this device. Sign in and subscribe to sync it with your team.')).toBeTruthy();
+    expect(screen.queryByTestId('team-qr')).toBeNull();
+    expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
+    expect(api.getJoinCode).not.toHaveBeenCalled();
+  });
+
+  it('a mission not uploaded yet in a syncing file: the owner view says it syncs first', async () => {
+    const ctx = makeTestContext({ synced: true });
+    await serverMission(ctx.db, 0, ME);
+    signIn(ME);
+    await openTeam(ctx);
+
+    expect(screen.getByText('Syncing this mission first. Sharing starts once it has uploaded.')).toBeTruthy();
+    expect(screen.queryByTestId('team-qr')).toBeNull();
+    expect(api.getJoinCode).not.toHaveBeenCalled();
+  });
+});

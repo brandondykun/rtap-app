@@ -33,7 +33,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { problemNames } from '../problem-toast';
 import { observeMissionActivity, type ActivityRow, type DeletedKind } from '../repository';
-import { shouldSync, syncLimits } from '../sync-controller';
+import { shouldSync, syncLimits, type SyncState } from '../sync-controller';
 import { SyncMarkLabel } from '../ui/SyncMarkLabel';
 
 export type FixingRow = ActivityRow & { message: ProblemMessage };
@@ -85,6 +85,13 @@ export type WaitingLine = { lead: string | null; text: string };
  * account's missions are open.
  */
 export type LocalReason = 'signed-out' | 'no-subscription' | 'starting' | 'other-account';
+
+/** Why the open file doesn't sync, from the account's state (see `LocalReason`). */
+export function localReason(s: SyncState): LocalReason {
+  if (!s.user) return 'signed-out';
+  if (shouldSync(s)) return 'starting';
+  return activeSubscription(s.user, s.now) ? 'other-account' : 'no-subscription';
+}
 
 /** The note on a file that doesn't sync: that its mission stays on this device, and what would sync it. */
 export function localNote(reason: LocalReason, fixing: number): string {
@@ -218,19 +225,13 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   usePanelReady(ready);
 
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
-  const localReason: LocalReason = !user
-    ? 'signed-out'
-    : shouldSync({ user, openAccount: phoneAccount, now: clock })
-      ? 'starting'
-      : activeSubscription(user, clock)
-        ? 'other-account'
-        : 'no-subscription';
+  const why = localReason({ user, openAccount: phoneAccount, now: clock });
   if (!ready) return null;
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
       status={activityStatus({ loaded: activity.loaded, fixing: activity.fixing.length, waiting: activity.waiting.length, synced: ctx.synced, notSyncing })}
-      localNote={ctx.synced ? null : localNote(localReason, activity.fixing.length)}
+      localNote={ctx.synced ? null : localNote(why, activity.fixing.length)}
       fixing={activity.fixing}
       onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
       onTryAgain={(row) => void retryRestore(ctx.db, row.itemId).catch(logError)}

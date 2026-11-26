@@ -55,5 +55,7 @@
   "map-label-bg",
   "map-label-text",
   "point-symbol-halo",
-  "unseen"
+  "unseen",
+  "qr-module",
+  "qr-background"
 ]

@@ -1,0 +1,127 @@
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { useToast } from '@/stores/toast';
+import { renderWithProviders } from '@/test-utils/render';
+
+import * as api from './api';
+import { CALLSIGN_REQUIRED } from './api';
+import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './codes';
+import { ScanScreen } from './ScanScreen';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+
+type Scanned = { data: string; type: string };
+let mockOnScanned: ((r: Scanned) => void) | undefined;
+let mockPermission: { granted: boolean; canAskAgain: boolean; status: string } | null;
+const mockRequestPermission = jest.fn(async () => mockPermission);
+jest.mock('expo-camera', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    CameraView: (props: { onBarcodeScanned?: (r: Scanned) => void }) => {
+      mockOnScanned = props.onBarcodeScanned;
+      return <View testID="camera" />;
+    },
+    useCameraPermissions: () => [mockPermission, mockRequestPermission],
+  };
+});
+jest.mock('./api', () => {
+  const actual = jest.requireActual('./api');
+  return {
+    ...actual,
+    inviteUser: jest.fn(async () => ({ ok: true, value: { invited_user: { public_id: 'HAWK-2345', preferred_callsign: 'HAWK' } } })),
+    requestToJoin: jest.fn(async () => ({ ok: true, value: { mission_name: 'Op Northfield' } })),
+  };
+});
+
+const M = '01111111-1111-4111-8111-111111111111';
+const PERSON = 'rtap:u1:HAWK-2345';
+const MISSION = 'rtap:j1:abcdefghijklmnopqrstuv';
+
+const scan = (data: string) => act(async () => mockOnScanned?.({ data, type: 'qr' }));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockOnScanned = undefined;
+  mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
+  useToast.setState({ toast: null });
+});
+
+describe('ScanScreen', () => {
+  it('from Invite, given a mission code: shows the wrong-kind message and sends nothing', async () => {
+    await renderWithProviders(<ScanScreen want="person" missionId={M} />);
+    await scan(MISSION);
+    expect(await screen.findByText(WRONG_KIND_MISSION)).toBeTruthy();
+    expect(api.inviteUser).not.toHaveBeenCalled();
+    expect(api.requestToJoin).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('from Scan to join, given a person code: shows the wrong-kind message and sends nothing', async () => {
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan(PERSON);
+    expect(await screen.findByText(WRONG_KIND_PERSON)).toBeTruthy();
+    expect(api.requestToJoin).not.toHaveBeenCalled();
+  });
+
+  it('anything else is not an RTAP code', async () => {
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan('https://example.com');
+    expect(await screen.findByText(NOT_AN_RTAP_CODE)).toBeTruthy();
+    expect(api.requestToJoin).not.toHaveBeenCalled();
+  });
+
+  it('a person code from Invite invites them, toasts and goes back', async () => {
+    await renderWithProviders(<ScanScreen want="person" missionId={M} />);
+    await scan(PERSON);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(api.inviteUser).toHaveBeenCalledTimes(1);
+    expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345');
+    expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK', kind: 'info' });
+  });
+
+  it('reads a code once, though the camera reports it on every frame', async () => {
+    jest.mocked(api.inviteUser).mockImplementationOnce(() => new Promise(() => {}));
+    await renderWithProviders(<ScanScreen want="person" missionId={M} />);
+    await scan(PERSON);
+    await scan(PERSON);
+    expect(api.inviteUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('a mission code from Scan to join requests to join, toasts Request sent and goes back', async () => {
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan(MISSION);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(api.requestToJoin).toHaveBeenCalledWith('abcdefghijklmnopqrstuv');
+    expect(useToast.getState().toast).toMatchObject({ message: 'Request sent to Op Northfield', kind: 'info' });
+  });
+
+  it('callsign_required shows the callsign message and stays open', async () => {
+    jest.mocked(api.requestToJoin).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan(MISSION);
+    expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('asks for the camera on first use', async () => {
+    mockPermission = { granted: false, canAskAgain: true, status: 'undetermined' };
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await waitFor(() => expect(mockRequestPermission).toHaveBeenCalled());
+    expect(screen.queryByTestId('camera')).toBeNull();
+  });
+
+  it('camera access denied: says how to turn it on', async () => {
+    mockPermission = { granted: false, canAskAgain: false, status: 'denied' };
+    await renderWithProviders(<ScanScreen want="mission" />);
+    expect(screen.getByText('Camera access is off. Turn it on in Settings to scan codes.')).toBeTruthy();
+    expect(screen.getByLabelText('Open Settings')).toBeTruthy();
+    expect(mockRequestPermission).not.toHaveBeenCalled();
+  });
+
+  it('Close goes back', async () => {
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockRouter.back).toHaveBeenCalled();
+  });
+});

@@ -14,6 +14,7 @@ import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { saveCallsign } from './callsign-sync';
+import { MyCodeCard } from './MyCodeCard';
 import { refreshMe } from './refresh-me';
 import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
@@ -206,6 +207,8 @@ function SignedIn({ user }: { user: User }) {
     </View>
   );
 
+  const myCode = <MyCodeCard publicId={user.public_id} />;
+
   const actions = (
     <View testID="account-actions" className="overflow-hidden rounded-2xl border border-border bg-surface-sunken">
       <ActionRow title="Change password" icon="lock-outline" chevron onPress={() => router.push('/account/change-password')} />
@@ -242,6 +245,7 @@ function SignedIn({ user }: { user: User }) {
         onBack={() => router.back()}>
         <View className="gap-3">
           {details}
+          {myCode}
           {actions}
         </View>
         {deleteButton}
@@ -253,6 +257,7 @@ function SignedIn({ user }: { user: User }) {
       <View className="gap-3">
         {callsignCard}
         {details}
+        {myCode}
         {actions}
       </View>
     </AuthScreen>

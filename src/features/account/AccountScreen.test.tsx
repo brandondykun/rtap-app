@@ -102,6 +102,14 @@ describe('AccountScreen', () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
+  it('shows My code: the QR code and the public ID under it', async () => {
+    await renderWithProviders(<AccountScreen />);
+    const card = within(screen.getByTestId('my-code-card'));
+    expect(card.getByText('MY CODE')).toBeTruthy();
+    expect(card.getByTestId('my-code-qr')).toBeTruthy();
+    expect(card.getByText('VPR123')).toBeTruthy();
+  });
+
   it('shows Team and when the subscription ends', async () => {
     const expires = new Date(2099, 11, 7, 14, 5);
     const withSub = { ...USER, subscription: { plan: 'team' as const, source: 'admin' as const, expires_at: expires.toISOString() } };
@@ -126,7 +134,7 @@ describe('AccountScreen', () => {
     const form = screen.getByTestId('auth-form');
     expect(within(form).queryByTestId('callsign-card')).toBeNull();
     expect(within(form).getByText('CONFIRMED')).toBeTruthy();
-    expect(within(form).getByText('VPR123')).toBeTruthy();
+    expect(within(within(form).getByTestId('account-details')).getByText('VPR123')).toBeTruthy();
     // The public ID's hint follows its label.
     expect(within(form).getByText('PUBLIC ID · teammates use it to find you')).toBeTruthy();
     expect(within(form).getByText('No subscription')).toBeTruthy();
@@ -151,7 +159,7 @@ describe('AccountScreen', () => {
     fetchMock.mockImplementation(async () => json(200, { ...USER, email_confirmed: false, public_id: 'VPR999' }));
     useAccount.setState({ user: USER });
     await renderWithProviders(<AccountScreen />);
-    expect(await screen.findByText('VPR999')).toBeTruthy();
+    expect(await within(screen.getByTestId('account-details')).findByText('VPR999')).toBeTruthy();
     const req = calls()[0];
     expect(req.method).toBe('GET');
     expect(req.url).toBe('http://api.test/api/v1/me/');
@@ -163,7 +171,7 @@ describe('AccountScreen', () => {
     fetchMock.mockImplementation(offline);
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
-    expect(screen.getByText('VPR123')).toBeTruthy();
+    expect(within(screen.getByTestId('account-details')).getByText('VPR123')).toBeTruthy();
     expect(screen.getByText('CONFIRMED')).toBeTruthy();
     expect(screen.queryByText(NO_CONNECTION)).toBeNull();
     expect(useAccount.getState().user).toEqual(USER);
