@@ -1,0 +1,285 @@
+/**
+ * Every line the app shows about sharing, in one place to review: what happened, then what to do next. Server refusals
+ * get the app's own copy (`sharingMessage`), never a bare code or the server's line.
+ * The exact lines fixed by the sharing plan (callsign, notices, the lapsed banner, wrong-kind codes, confirms, Request
+ * sent) are marked "exact".
+ */
+
+/** What went wrong: the server's code (or `offline`, `unavailable`, `rate_limited`, `unknown`) and the server's line. */
+export type SharingError = { code: string; message: string; waitSeconds?: number };
+
+/** What the user was doing, so the next step names the right button. */
+export type SharingAction =
+  | 'general'
+  | 'invite'
+  | 'join'
+  | 'acceptInvite'
+  | 'declineInvite'
+  | 'cancelRequest'
+  | 'approve'
+  | 'declineRequest'
+  | 'cancelInvite'
+  | 'remove'
+  | 'resetCode'
+  | 'setSwitch'
+  | 'loadTeam'
+  | 'leave';
+
+/** How to try the action again, after "then …". */
+const AGAIN: Record<SharingAction, string> = {
+  general: 'try again',
+  invite: 'send the invite again',
+  join: 'scan the code again',
+  acceptInvite: 'tap Accept again',
+  declineInvite: 'tap Decline again',
+  cancelRequest: 'try again',
+  approve: 'tap Approve again',
+  declineRequest: 'tap Decline again',
+  cancelInvite: 'tap Cancel again',
+  remove: 'try again',
+  resetCode: 'tap Reset again',
+  setSwitch: 'change the switch again',
+  loadTeam: 'tap Try again',
+  leave: 'tap Leave again',
+};
+
+/** Exact: `callsign_required`, and the callsign field's hint while signed in. */
+export const CALLSIGN_REQUIRED = 'Set a callsign so your team can see who you are';
+
+const SESSION_ENDED_CODES = ['not_authenticated', 'session_revoked', 'token_invalid'];
+
+/** "30 seconds", "1 second", "5 minutes"; "a minute" when the server didn't say. */
+function waitFor(seconds: number | undefined): string {
+  if (seconds === undefined) return 'a minute';
+  if (seconds <= 90) return `${seconds} ${seconds === 1 ? 'second' : 'seconds'}`;
+  return `${Math.ceil(seconds / 60)} minutes`;
+}
+
+/** The app's copy for a code, or null when it has none. */
+function appCopy(err: SharingError, action: SharingAction): string | null {
+  const again = AGAIN[action];
+  const loading = action === 'loadTeam';
+  if (SESSION_ENDED_CODES.includes(err.code)) return `Your sign-in has ended on this phone. Sign in again, then ${again}.`;
+  switch (err.code) {
+    case 'offline':
+      return loading ? `You're offline. Connect to the internet, then ${again}.` : `You're offline, so nothing was sent. Connect to the internet, then ${again}.`;
+    case 'unavailable':
+      return "Sharing isn't available in this version of RTAP. Update the app to share missions.";
+    case 'unknown':
+      return loading
+        ? `Something went wrong on the server. Wait a moment, then ${again}.`
+        : `Something went wrong on the server, so it didn't go through. Wait a moment, then ${again}.`;
+    case 'rate_limited':
+      return `Too many tries in a short time. Wait ${waitFor(err.waitSeconds)}, then ${again}.`;
+    case 'subscription_required':
+      return `Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, ${again}.`;
+    case 'sharing_disabled':
+      return `Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; ${again} later.`;
+    case 'account_disabled':
+      return "This account has been disabled, so it can't share. Contact support if you think that's a mistake.";
+    case 'account_pending_deletion':
+      return `This account is set to be deleted, so it can't share. Sign in again and keep the account, then ${again}.`;
+    case 'email_not_confirmed':
+      return `Your email isn't confirmed yet, so you can't share. Enter the code we emailed you, then ${again}.`;
+    case 'callsign_required':
+      return CALLSIGN_REQUIRED;
+    case 'not_allowed_to_invite':
+      return 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can invite.';
+    case 'not_mission_owner':
+      return action === 'cancelInvite'
+        ? "Only the person who sent this invite or the mission's owner can cancel it. Ask one of them to."
+        : "Only the mission's owner can do that. Ask the owner to do it.";
+    case 'user_not_found':
+      return `No account has that ID. Check it with your teammate, then ${again}.`;
+    case 'cannot_invite_self':
+      return "That's your own ID. Scan or type your teammate's ID instead.";
+    case 'already_invited':
+      return 'They already have an invite to this mission. Ask them to accept it on their Missions list.';
+    case 'already_requested':
+      return "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions.";
+    case 'join_code_invalid':
+      return "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that.";
+    case 'owner_cannot_leave':
+      return "You own this mission, so you can't leave it. Delete it from your Missions list instead.";
+    case 'already_member':
+      switch (action) {
+        case 'invite':
+          return "They're already in this mission, so there's nothing to send.";
+        case 'approve':
+          return "They're already in this mission, so there's nothing to approve.";
+        case 'join':
+        case 'acceptInvite':
+          return "You're already in that mission. It shows on your Missions list once it syncs.";
+        default:
+          return "They're already in this mission, so there's nothing else to do.";
+      }
+    case 'mission_full':
+      switch (action) {
+        case 'invite':
+          return `This mission has no free seats, so the invite wasn't sent. Someone has to leave or be removed first, then ${again}.`;
+        case 'approve':
+          return `This mission has no free seats, so they weren't added. Someone has to leave or be removed first, then ${again}.`;
+        case 'join':
+          return `That mission has no free seats, so your request wasn't sent. Ask its owner to make room, then ${again}.`;
+        case 'acceptInvite':
+          return `That mission has no free seats, so you couldn't join. Ask its owner to make room, then ${again}.`;
+        default:
+          return `This mission has no free seats. Someone has to leave or be removed first, then ${again}.`;
+      }
+    case 'not_found':
+      switch (action) {
+        case 'acceptInvite':
+        case 'declineInvite':
+          return 'That invite is no longer open: it was cancelled or already answered. The list is up to date now.';
+        case 'cancelRequest':
+          return 'That request is already gone. The list is up to date now.';
+        case 'approve':
+        case 'declineRequest':
+          return 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.';
+        case 'cancelInvite':
+          return 'That invite is already gone: it was answered or cancelled. The list is up to date now.';
+        case 'remove':
+          return "They're no longer in this mission. There's nothing else to do.";
+        default:
+          return "This mission isn't shared with you any more: it was deleted, or you're no longer in it. Your Missions list catches up when it syncs.";
+      }
+  }
+  return null;
+}
+
+/** Whether the app has its own copy for a code (else the general line is shown). */
+export const hasAppCopy = (code: string): boolean => appCopy({ code, message: '' }, 'general') !== null;
+
+/**
+ * The line to show for a sharing failure while doing `action`: what happened and what to do next. A code the app has no
+ * copy for (`invalid`, `permission_denied`, one added to the server later) gets a general line: most likely this version
+ * sends something the server no longer takes.
+ */
+export function sharingMessage(err: SharingError, action: SharingAction = 'general'): string {
+  return appCopy(err, action) ?? `RTAP couldn't do that. Update the app, then ${AGAIN[action]}.`;
+}
+
+// Team
+
+/** What the Team menu couldn't load, as the start of its error line. */
+export function teamLoadFailed(code: boolean, lists: boolean, err: SharingError): string {
+  const what = code && lists ? 'the mission code, join requests and invites' : code ? 'the mission code' : 'join requests and invites';
+  return `Couldn't load ${what}. ${sharingMessage(err, 'loadTeam')}`;
+}
+export const TRY_AGAIN = 'Try again';
+export const NOT_UPLOADED = "This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.";
+export const DEPARTING = "You're no longer in this mission, so there's no team to show. Go back to Missions; a notice there says what happened.";
+export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it again; it looks like ABCD-2345.";
+/** Exact. */
+export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
+/** Exact. */
+export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
+export const inviteSent = (who: string) => `Invite sent to ${who}`;
+
+// The scanner
+
+/** Exact: a request to join was sent. */
+export const requestSent = (mission: string) => `Request sent to ${mission}`;
+export const SCAN_PROMPT = {
+  person: "Scan a person's code to invite them.",
+  mission: "Scan a mission's code to request to join.",
+} as const;
+/** Exact. */
+export const WRONG_KIND_MISSION = "That's a mission code. Scan a person's code to invite them.";
+/** Exact. */
+export const WRONG_KIND_PERSON = "That's a person's code. Scan a mission's code to request to join.";
+/** Exact. */
+export const NOT_AN_RTAP_CODE = "That isn't an RTAP code. Scan a code shown in the RTAP app.";
+export const SCAN_NO_MISSION = "There's no mission to invite them to. Open the scanner from a mission's Team menu to invite someone.";
+export const CAMERA_DENIED = "Camera access is off, so codes can't be scanned. Tap Open Settings, turn on Camera, then come back.";
+/** Denied, but the system will still ask (Android's first denial). */
+export const CAMERA_DENIED_ASK = "Camera access is off, so codes can't be scanned. Tap Allow camera to turn it on.";
+
+// Invites and requests on Missions
+
+/** Exact. */
+export const WAITING_FOR_APPROVAL = 'Waiting for approval';
+/** Exact. */
+export const REQUEST_DECLINED = 'Declined';
+export const inviteAccepted = (mission: string) => `You joined ${mission}. It shows on your Missions list once it syncs.`;
+
+// Leave
+
+/** Exact: Leave's confirmation (Team, and a member's mission card): the title, the line, and the two ways to leave. */
+export const leaveTitle = (mission: string) => `Leave ${mission}?`;
+export const LEAVE_MESSAGE = "You won't see your team's changes any more.";
+export const KEEP_A_COPY = 'Keep a copy';
+export const LEAVE_WITHOUT_COPY = 'Leave without a copy';
+
+/** What a failed leave says: what happened, and what to do next. */
+export const leaveMessages = {
+  notOnPhone: "That mission isn't on this phone any more, so there's nothing to leave.",
+  signedOut: (name: string, copied = false) =>
+    `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this phone.' : ''} Sign in, then tap Leave again.`,
+  offline: (name: string) => `You're offline, so you're still in ${name}. Connect to the internet, then tap Leave again.`,
+  unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
+  copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
+  /** `nextStep`: the refusal's reason and what to do about it, as whole sentences (`refusalNextStep`). */
+  refused: (name: string, nextStep: string, copied: boolean) =>
+    `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this phone.' : ''} ${nextStep}`,
+  noAnswer: (name: string, copied: boolean) =>
+    `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
+  /** The server answered with an error of its own (5xx): it may have applied the leave. */
+  serverError: (name: string, copied: boolean) =>
+    `RTAP's server had a problem, so we can't tell whether you left ${name}.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, wait a moment, then tap Leave again.`,
+  /** The server check before leaving refused (account disabled, rate limited…): `nextStep` says why and what to do. */
+  stillIn: (name: string, nextStep: string) => `You're still in ${name}. ${nextStep}`,
+  notMember: (name: string, copied: boolean) =>
+    `You're no longer in ${name}, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
+  /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
+  unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
+};
+
+/** A refused leave's reason and next step, as whole sentences: the callsign line ends with "then tap Leave again". */
+export function refusalNextStep(error: SharingError): string {
+  if (error.code === 'callsign_required') return `${CALLSIGN_REQUIRED}, then tap Leave again.`;
+  return sharingMessage(error, 'leave');
+}
+
+// Departure notices (exact)
+
+/**
+ * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
+ * `left_here_no_copy` (left on this phone, with or without a copy, its answer not heard), or '' when unknown.
+ */
+export function noticeLine(reason: string, name: string): string {
+  switch (reason) {
+    case 'removed':
+      return `You were removed from ${name}. Your copy is kept on this phone.`;
+    case 'mission_deleted':
+      return `${name} was deleted by its owner. Your copy is kept on this phone.`;
+    case 'left':
+      return `You left ${name} on another phone and kept a copy.`;
+    case 'left_no_copy':
+      return `You left ${name} on another phone without keeping a copy.`;
+    case 'left_here':
+      return `You left ${name}. Your copy is kept on this phone.`;
+    case 'left_here_no_copy':
+      return `You left ${name}.`;
+    case 'force_removed':
+      return `${name} was removed from this phone by its owner.`;
+    default:
+      return `${name} is no longer on this phone.`;
+  }
+}
+
+// A shared mission the user can only look at
+
+/** Exact. */
+export const VIEW_ONLY_TEXT = 'Your subscription has ended. This shared mission is view-only.';
+export const MAKE_A_COPY = 'Make a copy';
+export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
+
+// The shared mark on mission cards
+
+export type ShareRole = 'owner' | 'member';
+export const sharedCount = (members: number) => `Shared · ${members}`;
+export const SHARE_ROLE_LABEL: Record<ShareRole, string> = { owner: 'Owner', member: 'Member' };
+/** What a screen reader says for the mark. */
+export const sharedLabel = (role: ShareRole, members: number) =>
+  `Shared mission, ${members} ${members === 1 ? 'member' : 'members'}, you're ${role === 'owner' ? 'the owner' : 'a member'}`;

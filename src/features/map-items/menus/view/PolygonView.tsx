@@ -14,7 +14,7 @@ import { ShapeActions } from './ShapeActions';
 import { PolygonSample } from '../PolygonSample';
 
 /** The condensed read-only view of a polygon: what it is, where, actions, its points, notes. */
-export function PolygonView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes: () => void; onDelete: () => void }) {
+export function PolygonView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes?: () => void; onDelete?: () => void }) {
   const { colors } = useTheme();
   const summary = polygonSummary(item);
   if (!summary) return null;

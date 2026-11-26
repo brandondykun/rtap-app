@@ -26,10 +26,11 @@ export type SyncProblem = {
 };
 
 /**
- * The code of a row restored from a file's originals and refused again: it isn't restored again until the app is
- * updated (`retryRefusedRestores`), so its originals (hidden, on this phone) are the only copy. Its problem keeps them:
- * a later problem for the same row never replaces it, and it is never pruned or dismissed, only acknowledged (no longer
- * listed, still kept). Only an applied delete of the restored copy (the person deleted it) clears it.
+ * The code of a row restored from a file's originals and refused again: it isn't restored again by itself until the app
+ * is updated (`retryRefusedRestores`), or the person taps Try again (`retryRestore`, which moves the problem to the new
+ * copy until it uploads), so its originals (hidden, on this phone) are the only copy. Its problem keeps them: a later
+ * problem for the same row never replaces it, and it is never pruned or dismissed. Only an applied upload of the row
+ * (a retried copy uploaded, or the person deleted it) clears it.
  */
 export const RESTORE_REFUSED = 'restore_refused';
 
@@ -74,11 +75,14 @@ const CHILD_TABLES = [Tables.overlays, Tables.mapItems, Tables.mapItemOverlays];
 
 /**
  * SQL true for a problem (aliased `p`) that keeps originals with no other copy: a `restore_refused` one, or any problem on
- * a restored row while the mission it was restored from still has originals (its code may have been recorded over by a
- * later change's, so the code alone can't tell).
+ * a restored row the server hasn't confirmed yet (its PUT still waits to upload) while the mission it was restored from
+ * still has originals. A restored row whose PUT uploaded clean is on the server: its lineage has ended, and a later
+ * problem on it (someone deleted it) is like any other row's.
  */
 export const PROTECTS_SQL = `(p.code = '${RESTORE_REFUSED}' OR EXISTS (
-  SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id AND (
+  SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id
+  AND EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = r.id AND json_extract(c.data, '$.op') = 'PUT')
+  AND (
     EXISTS (SELECT 1 FROM inactive_local_${Tables.missions} WHERE id = r.mission_id)
     ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM inactive_local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
 
@@ -106,8 +110,9 @@ export async function dismissProblem(db: AppDb, rowId: string): Promise<boolean>
 }
 
 /**
- * The person has seen a `restore_refused` problem (Activity's Got it): it's no longer listed, but still keeps its
- * originals and is still tried again after an update. Returns whether there was one to acknowledge.
+ * The person has seen a `restore_refused` problem (Activity's Got it, before Try again replaced it): it's no longer
+ * listed in Activity, but still keeps its originals and is still tried again after an update. Returns whether there was
+ * one to acknowledge.
  */
 export async function acknowledgeProblem(db: AppDb, rowId: string, now: number): Promise<boolean> {
   return db.writeTransaction(async (tx) => {

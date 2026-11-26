@@ -112,6 +112,30 @@ describe('MissionCard, sync mark', () => {
   });
 });
 
+describe('MissionCard, shared mark', () => {
+  it('a shared mission the user owns: Shared · <n> and Owner, read out after the name', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} shared={{ role: 'owner', members: 4 }} {...handlers()} />);
+    const tag = screen.getByTestId('mission-card-shared');
+    expect(within(tag).getByText('Shared · 4')).toBeTruthy();
+    expect(within(tag).getByText('Owner')).toBeTruthy();
+    expect(tag.props.accessibilityLabel).toBe("Shared mission, 4 members, you're the owner");
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Shared mission, 4 members, you're the owner");
+  });
+
+  it('a member: Member; last opened is read first', async () => {
+    await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} shared={{ role: 'member', members: 2 }} {...handlers()} />);
+    expect(within(screen.getByTestId('mission-card-shared')).getByText('Member')).toBeTruthy();
+    expect(screen.getByText('Shared · 2')).toBeTruthy();
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Last opened. Shared mission, 2 members, you're a member");
+  });
+
+  it('a mission only on this phone: no mark', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    expect(screen.queryByTestId('mission-card-shared')).toBeNull();
+    expect(screen.queryByText(/^Shared/)).toBeNull();
+  });
+});
+
 describe('MissionCard, last opened', () => {
   it('last opened: amber border, warm fill, LAST OPENED badge and amber chevron', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);

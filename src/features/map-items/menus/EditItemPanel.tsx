@@ -5,6 +5,7 @@ import { MenuHeader } from '@/components/menu/MenuHeader';
 import { PanelScrollContext } from '@/components/menu/panel-header-slot';
 import { notifyError, notifySuccess } from '@/features/feedback/feedback';
 import { ItemOverlaysSection } from '@/features/overlays/ItemOverlaysSection';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import { ItemSyncStatus } from '@/features/sync/ui/ItemSyncStatus';
 import { itemCategory, type ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
@@ -28,7 +29,8 @@ type Props = { category: ItemCategory; itemId: string; missionId: string; form: 
 
 /**
  * Item view: every item opens as a condensed view (Edit unlocks the form). Save or Cancel locks it again. Tapping the
- * notes edits just them, in place in the view, with Cancel / Save in the header.
+ * notes edits just them, in place in the view, with Cancel / Save in the header. In a view-only shared mission (lapsed
+ * member) Edit, Save, Delete, the notes and the overlay chips are off.
  */
 export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   const { noun, title } = ITEM_COPY[category];
@@ -46,6 +48,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   const item = useObservable<MapItemSnapshot | null | undefined>(() => observeItem(ctx.db, itemId), peekMissionItem(ctx.db, missionId, itemId), [ctx, itemId]);
   const hiddenIds = useObservable(() => observeHiddenItemIds(ctx.db), NO_IDS, [ctx]);
   const ready = useDraft((s) => s.mode === 'edit' && s.itemId === itemId);
+  const { viewOnly } = useMissionAccess(missionId);
   const valid = useDraft((s) => adapter.canSave(s));
   // Opens view-only; Edit unlocks the form, Save or Cancel locks it again.
   const locked = useDraft((s) => s.locked);
@@ -96,7 +99,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
     wasLocked.current = locked;
   }, [ready, locked, panelScroll]);
 
-  const canSave = ready && (!locked || notesEditing) && valid;
+  const canSave = ready && (!locked || notesEditing) && valid && !viewOnly;
 
   const save = async () => {
     if (busy.current || !canSave) return;
@@ -124,7 +127,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   };
 
   const remove = async () => {
-    if (busy.current) return;
+    if (busy.current || viewOnly) return;
     busy.current = true;
     leaving.current = true;
     let result;
@@ -150,6 +153,9 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   const hidden = hiddenIds.includes(itemId);
   // Its sync line, under its name in the view.
   const sync = <ItemSyncStatus itemId={itemId} />;
+  // View-only: no handlers, so the notes don't open for editing and Delete shows disabled.
+  const onEditNotes = viewOnly ? undefined : () => useDraft.getState().editNotes();
+  const onDelete = viewOnly ? undefined : () => void remove();
 
   return (
     <View>
@@ -163,7 +169,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
         <MenuHeader
           title={title}
           leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: closeMenu }}
-          trailing={{ label: 'Edit', icon: 'pencil', onPress: () => useDraft.getState().setLocked(false), disabled: !ready }}
+          trailing={{ label: 'Edit', icon: 'pencil', onPress: () => useDraft.getState().setLocked(false), disabled: !ready || viewOnly }}
         />
       ) : (
         <MenuHeader
@@ -175,13 +181,13 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
       {ready ? locked ? item ? (
         <>
           {category === 'line' ? (
-            <LineView item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <LineView item={item} hidden={hidden} status={sync} onEditNotes={onEditNotes} onDelete={onDelete} />
           ) : category === 'polygon' ? (
-            <PolygonView item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <PolygonView item={item} hidden={hidden} status={sync} onEditNotes={onEditNotes} onDelete={onDelete} />
           ) : (
-            <ItemView category={category} item={item} hidden={hidden} status={sync} onEditNotes={() => useDraft.getState().editNotes()} onDelete={() => void remove()} />
+            <ItemView category={category} item={item} hidden={hidden} status={sync} onEditNotes={onEditNotes} onDelete={onDelete} />
           )}
-          <ItemOverlaysSection missionId={missionId} itemId={itemId} />
+          <ItemOverlaysSection missionId={missionId} itemId={itemId} disabled={viewOnly} />
         </>
       ) : null : (
         // A little room between the header's Cancel / Save and the first field.

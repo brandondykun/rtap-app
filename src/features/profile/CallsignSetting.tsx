@@ -1,21 +1,24 @@
 import { router } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 
-import { saveCallsign } from '@/features/account/callsign-sync';
+import { callsignRefusal, saveCallsign } from '@/features/account/callsign-sync';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
-import { CALLSIGN_MAX, CALLSIGN_RULE } from '@/lib/identity/callsign';
+import { CALLSIGN_MAX } from '@/lib/identity/callsign';
+import { useAccount } from '@/stores/account';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { useCallsignDraft } from './use-callsign-draft';
 
 /**
- * The Settings menu's callsign field: saved when the edit finishes (or the menu closes), shown back as stored. About
- * callsigns opens the callsign sheet, which explains it and can set it too.
+ * The Settings menu's callsign field: saved when the edit finishes (or the menu closes), shown back as stored. While
+ * signed in it can't be emptied (it says one is needed). About callsigns opens the callsign sheet, which explains it and
+ * can set it too.
  */
 export function CallsignSetting() {
   const { colors } = useTheme();
   const { text, invalid: error, change, commit } = useCallsignDraft(saveCallsign);
+  const signedIn = useAccount((s) => s.user !== null);
 
   return (
     <View className="gap-1">
@@ -32,7 +35,7 @@ export function CallsignSetting() {
         maxLength={CALLSIGN_MAX + 4}
         returnKeyType="done"
       />
-      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? CALLSIGN_RULE : 'How your team will see you once missions are shared.'}</Text>
+      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? callsignRefusal(text, signedIn) : 'How your team will see you once missions are shared.'}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="About callsigns"

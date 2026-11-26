@@ -13,8 +13,8 @@ import { rangeFieldsForSidc, ringRadiusM } from '../../unit-ranges';
 
 const NO_IDS: string[] = [];
 
-/** Center / Hide / Ring / Delete tiles. Delete asks for a second tap, then hands off to `onDelete`. */
-export function ItemActions({ item, hidden, onDelete }: { item: MapItemSnapshot; hidden: boolean; onDelete: () => void }) {
+/** Center / Hide / Ring / Delete tiles. Delete asks for a second tap, then hands off to `onDelete` (none: Delete is off). */
+export function ItemActions({ item, hidden, onDelete }: { item: MapItemSnapshot; hidden: boolean; onDelete?: () => void }) {
   const ctx = useCommandContext();
   const ringIds = useObservable(() => observeRingItemIds(ctx.db), NO_IDS, [ctx]);
   const { armed, arm, disarm } = useArmed();
@@ -44,7 +44,9 @@ export function ItemActions({ item, hidden, onDelete }: { item: MapItemSnapshot;
         accessibilityLabel={armed ? 'Tap again to delete' : undefined}
         tone="danger"
         active={armed}
+        disabled={!onDelete}
         onPress={() => {
+          if (!onDelete) return;
           if (!armed) return arm();
           disarm();
           onDelete();

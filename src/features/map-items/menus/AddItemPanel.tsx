@@ -5,6 +5,7 @@ import { MenuHeader } from '@/components/menu/MenuHeader';
 import { notifyError, notifySuccess } from '@/features/feedback/feedback';
 import { addItemToOverlays } from '@/features/overlays/commands';
 import { NewItemOverlaysSection } from '@/features/overlays/ItemOverlaysSection';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import type { ItemCategory } from '@/features/symbology/categories';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import type { LatLon } from '@/lib/geo/types';
@@ -53,7 +54,9 @@ export function AddItemPanel({
   // before that item's menu fills it. (A plain effect's clean-up would run after, wiping the item and leaving it loading.)
   useLayoutEffect(() => () => useDraft.getState().clear(), []);
 
-  const canAdd = useDraft((s) => adapter.canSave(s));
+  // A view-only shared mission (lapsed member) takes nothing new, even with this menu already open.
+  const { viewOnly } = useMissionAccess(missionId);
+  const canAdd = useDraft((s) => adapter.canSave(s)) && !viewOnly;
 
   const add = async () => {
     if (busy.current || !canAdd) return;

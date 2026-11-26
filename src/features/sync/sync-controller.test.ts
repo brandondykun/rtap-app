@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { copyId, lapseGeneration } from '@/features/sharing/copy-mission';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
@@ -71,7 +72,7 @@ const user = (id: string, sub: User['subscription']): User => ({
   email_confirmed: true,
   public_id: `PUB-${id}`,
   date_joined: '2026-01-01T00:00:00Z',
-  subscription: sub,
+  subscription: sub, subscription_ended_at: null,
 });
 const account = (id: string, file: string): PhoneAccount => ({ userId: id, publicId: `PUB-${id}`, callsign: '', email: `${id}@test`, file });
 
@@ -156,7 +157,11 @@ const ITEM = '11111111-1111-4111-8111-111111111111';
 beforeEach(() => {
   mockLog.length = 0;
   mockFiles.clear();
-  answers = { '/api/v1/sync/token/': () => json(200, pass()), '/api/v1/sync/upload/': () => json(200, { set_aside: [] }) };
+  answers = {
+    '/api/v1/sync/token/': () => json(200, pass()),
+    '/api/v1/sync/upload/': () => json(200, { set_aside: [] }),
+    '/api/v1/departures/': () => json(200, []),
+  };
   fetchMock.mockClear();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
@@ -479,7 +484,8 @@ describe('missions not copied yet are copied whether or not the file can sync no
     await settle();
 
     expect(deps.connect).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // No pass asked for (a lapsed account's departures still are).
+    expect(fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname).filter((p) => p !== '/api/v1/departures/')).toEqual([]);
     expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
     expect(await count(db(m), 'SELECT id FROM map_items')).toBe(rows.map_items.length);
   });
@@ -556,3 +562,120 @@ it('stopped for Fresh install: disconnects, and nothing connects again until the
   expect(deps.connect).toHaveBeenCalledTimes(1);
 });
 
+
+describe('edits set aside as made while lapsed', () => {
+  const CACHED = '2026-10-01T00:00:00Z';
+  const FRESH = '2026-11-20T10:00:00Z';
+  const lapsedCopy = (endedAt: string) => copyId('lapsed', 'PUB-a', MISSION, lapseGeneration(endedAt));
+
+  /** Signed in with `/me` last saying the subscription ended at CACHED; an edit to Alpha the server sets aside as lapsed. */
+  async function lapsedUpload(refreshMe: (m: Modules) => Promise<void>) {
+    const m = load();
+    signIn(m, { ...user('a', subscription(NOW + 600_000)), subscription_ended_at: CACHED }, 'a.db');
+    await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
+    const { settle, connectors, deps } = start(m);
+    deps.refreshMe.mockImplementation(() => refreshMe(m));
+    await settle();
+    const ps = mockSql.sqlTestPowerSync(mockFiles.get('a.db')!);
+    await connectors[0].uploadData(ps);
+    await db(m).execute("UPDATE missions SET name = 'Alpha 2' WHERE id = ?", [MISSION]);
+    answers['/api/v1/sync/upload/'] = () => json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+    await connectors[0].uploadData(ps);
+    return { m, deps };
+  }
+
+  it('/me is asked for first: the copy is for the lapse it says now', async () => {
+    const { m, deps } = await lapsedUpload(async (mm) => {
+      const current = mm.account.useAccount.getState().user!;
+      mm.account.useAccount.setState({ user: { ...current, subscription_ended_at: FRESH } });
+    });
+
+    expect(deps.refreshMe).toHaveBeenCalled();
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(FRESH)}'`)).toBe(1);
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(CACHED)}'`)).toBe(0);
+  });
+
+  it("/me can't be asked for (offline): the copy is made anyway, for the lapse the phone knows", async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const { m, deps } = await lapsedUpload(async () => {
+      throw new Error('offline');
+    });
+
+    expect(deps.refreshMe).toHaveBeenCalled();
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(CACHED)}'`)).toBe(1);
+    warn.mockRestore();
+  });
+});
+
+describe('departures', () => {
+  const calls = (path: string) => fetchMock.mock.calls.filter(([input]) => new URL((input as Request).url).pathname === path).length;
+  async function until(check: () => boolean | Promise<boolean>) {
+    const end = Date.now() + 4000;
+    while (!(await check())) {
+      if (Date.now() > end) throw new Error('timed out');
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  it('are checked on start, once, and again on each foreground', async () => {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+    const { settle } = start(m);
+    await settle();
+    await settle();
+    expect(calls('/api/v1/departures/')).toBe(1);
+
+    await m.controller.syncOnForeground();
+    expect(calls('/api/v1/departures/')).toBe(2);
+  });
+
+  it("are checked for a lapsed account's file too, which doesn't sync", async () => {
+    const m = load();
+    signIn(m, user('a', null), 'a.db');
+    const { settle, deps } = start(m);
+    await settle();
+    expect(deps.connect).not.toHaveBeenCalled();
+    expect(calls('/api/v1/departures/')).toBe(1);
+  });
+
+  it("a lapsed account's file keeps a departed mission hidden, whatever its frozen member row says", async () => {
+    const m = load();
+    signIn(m, user('a', null), 'a.db');
+    await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
+    await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
+      'r-me',
+      JSON.stringify({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'active', departure_reason: '', joined_at: '2026-11-01T00:00:00Z' }),
+    ]);
+    await db(m).execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [MISSION, MISSION, '', 1]);
+    let answered!: () => void;
+    const done = new Promise<void>((r) => (answered = r));
+    answers['/api/v1/departures/'] = () => {
+      setTimeout(answered, 50);
+      return json(200, []);
+    };
+    const { settle } = start(m);
+    await settle();
+    await done;
+
+    expect(await count(db(m), 'SELECT id FROM departed_missions')).toBe(1);
+  });
+
+  it('a connected file copies and acknowledges a departing own row', async () => {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+    answers['/api/v1/departures/01111111-1111-4111-8111-111111111111/ack/'] = () => new Response(null, { status: 204 });
+    const { settle } = start(m);
+    await settle();
+
+    const data = (d: Record<string, unknown>) => JSON.stringify(d);
+    await db(m).execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [MISSION, data({ name: 'Op Northfield', created_at: 1, updated_at: 1 })]);
+    await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
+      'r-me',
+      data({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'departing', departure_reason: 'removed', departure_token: '9b3f0c1e-0a51-4d7e-8f2a-5c6d7e8f9a0b', joined_at: '2026-11-01T00:00:00Z' }),
+    ]);
+
+    await until(() => calls('/api/v1/departures/01111111-1111-4111-8111-111111111111/ack/') === 1);
+    expect(await count(db(m), "SELECT id FROM missions WHERE name = 'Op Northfield'")).toBe(2);
+    expect(await count(db(m), 'SELECT id FROM departed_missions')).toBe(1);
+  });
+});

@@ -31,7 +31,7 @@ const user = (preferred_callsign: string): User => ({
   public_id: 'VPR123',
   preferred_callsign,
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null,
+  subscription: null, subscription_ended_at: null,
 });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const fetchMock = jest.fn();
@@ -178,13 +178,15 @@ describe('saveCallsign', () => {
     expect(await sentBodies()).toEqual([{ preferred_callsign: 'EAGLE 2' }]);
   });
 
-  it('signed in and clearing the callsign clears it on the account', async () => {
+  it('signed in, clearing the callsign is refused: nothing changes or is sent', async () => {
     echoServer(user('VIPER 1'));
     signIn(user('VIPER 1'));
-    saveCallsign('');
-    await waitFor(() => expect(useAccount.getState().pendingCallsigns).toEqual({}));
-    expect(await sentBodies()).toEqual([{ preferred_callsign: '' }]);
-    expect(useProfile.getState().callsign).toBeNull();
+    useProfile.getState().setCallsign('VIPER 1');
+    expect(saveCallsign('  ')).toBe(false);
+    await flushPendingCallsign();
+    expect(useAccount.getState().pendingCallsigns).toEqual({});
+    expect(await sentBodies()).toEqual([]);
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
   });
 
   it('offline: the phone changes at once and it stays pending until a request succeeds', async () => {

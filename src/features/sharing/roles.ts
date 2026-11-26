@@ -1,0 +1,95 @@
+import { distinctUntilChanged, map, of, type Observable } from 'rxjs';
+
+import type { AppDb } from '@/lib/db/app-db';
+import { Tables } from '@/lib/db/schema';
+
+/**
+ * The user's place in a mission: its `owner`, an active `member`, `departing` (removed or the mission deleted, the
+ * phone still to copy it), or `local`: not shared, or in a file that doesn't sync (no member rows).
+ *
+ * A mission in a syncing file that hasn't uploaded yet (no member rows) is also `local`: the owner, not shared yet. Tell
+ * it apart from a non-syncing file by the file's sync state, not the role.
+ */
+export type MissionRole = 'owner' | 'member' | 'departing' | 'local';
+
+/** An active member of a mission, as sync sends it. */
+export type Member = { publicId: string; callsign: string; isOwner: boolean; joinedAt: string };
+
+export type MissionAccess = { role: MissionRole; canInvite: boolean; members: Member[] };
+
+type Row = { public_id: string; callsign: string; is_owner: number; state: string; joined_at: string; members_can_invite: number | null };
+
+// Owner first, then by join time. The mission's switch comes along on every row (null in a file that doesn't sync).
+const ACCESS_SQL = `
+  SELECT public_id, callsign, is_owner, state, joined_at,
+         (SELECT members_can_invite FROM ${Tables.missions} WHERE id = ?) AS members_can_invite
+  FROM ${Tables.missionMembers}
+  WHERE mission_id = ?
+  ORDER BY is_owner DESC, joined_at, public_id`;
+
+/** The synced table's stored name: the view's name wouldn't wake the watch when sync writes rows. */
+const MEMBERS_TABLE = `synced_${Tables.missionMembers}`;
+
+/** The access a set of member rows gives `myPublicId` (null when signed out: then nothing is shared with this phone). */
+function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
+  const mine = myPublicId === null ? undefined : rows.find((r) => r.public_id === myPublicId);
+  const members = rows
+    .filter((r) => r.state === 'active')
+    .map((r) => ({ publicId: r.public_id, callsign: r.callsign, isOwner: r.is_owner === 1, joinedAt: r.joined_at }));
+  if (!mine) return { role: 'local', canInvite: false, members: [] };
+  const role: MissionRole = mine.state === 'departing' ? 'departing' : mine.is_owner === 1 ? 'owner' : 'member';
+  const canInvite = role === 'owner' || (role === 'member' && mine.members_can_invite === 1);
+  return { role, canInvite, members };
+}
+
+/**
+ * The user's role in a mission, whether they may invite and answer join requests (the owner always; a member while the
+ * mission's "Members can invite" is on), and its active members, owner first. Live: follows sync.
+ */
+export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: string | null): Observable<MissionAccess> {
+  return db.watch<Row>(ACCESS_SQL, [missionId, missionId], [MEMBERS_TABLE, Tables.missions]).pipe(
+    map((rows) => accessOf(rows, myPublicId)),
+    distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+  );
+}
+
+/** A shared mission the user can only look at: they're a member (not its owner) and their subscription has ended. */
+export const isViewOnly = (role: MissionRole, lapsed: boolean): boolean => lapsed && role === 'member';
+
+/** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
+export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number };
+
+/** None: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
+const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
+
+const roleOf = (r: { is_owner: number; state: string }): Exclude<MissionRole, 'local'> =>
+  r.state === 'departing' ? 'departing' : r.is_owner === 1 ? 'owner' : 'member';
+
+/**
+ * Every mission the user has a member row for, by mission id, with their role and its active member count, from one
+ * query (for the Missions list, never one per card). A mission not in the map is only on this phone. Live: follows sync.
+ */
+export function observeMySharedMissions(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionShare>> {
+  if (myPublicId === null) return of(NO_SHARES);
+  return db
+    .watch<{ mission_id: string; is_owner: number; state: string; members: number }>(
+      `SELECT me.mission_id, me.is_owner, me.state,
+              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members
+       FROM ${Tables.missionMembers} me WHERE me.public_id = ? ORDER BY me.mission_id`,
+      [myPublicId],
+      [MEMBERS_TABLE],
+    )
+    .pipe(
+      map((rows): ReadonlyMap<string, MissionShare> =>
+        rows.length === 0 ? NO_SHARES : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members }])),
+      ),
+      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, s]) => b.get(id)?.role === s.role && b.get(id)?.members === s.members)),
+    );
+}
+
+/** What the user may do to a mission from its card: the owner (or a mission not shared) renames and deletes it, a member leaves it, a departing one offers neither. */
+export function missionActions(role: MissionRole): { rename: boolean; remove: 'delete' | 'leave' | null } {
+  if (role === 'owner' || role === 'local') return { rename: true, remove: 'delete' };
+  if (role === 'member') return { rename: false, remove: 'leave' };
+  return { rename: false, remove: null };
+}

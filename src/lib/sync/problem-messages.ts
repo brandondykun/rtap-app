@@ -50,9 +50,10 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
     case 'invalid_time':
       return { what: `${lead} has a damaged date.`, fix: remake(p) };
     case 'restore_refused':
-      // A row restored from a file's originals and refused again: its originals stay on the phone, hidden, and it's tried
-      // again after the next app update (retryRefusedRestores). Most likely a bug, already reported to us.
-      return { what: `${lead} couldn't sync. It's saved on this device.`, fix: "It will try again after the next app update. There's nothing you need to do." };
+      // A row restored from a file's originals and refused again: its originals stay on the phone, hidden. Try again
+      // (retryRestore) restores it once more, and so does the next app update (retryRefusedRestores). Most likely a bug,
+      // already reported to us.
+      return { what: `${lead} didn't sync. It's saved on this phone.`, fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it." };
     case 'operation_too_large':
       // The server refused the change: it's dropped from the upload queue and its row is marked here until the person
       // makes it smaller (a later change that fits uploads and clears the mark).
@@ -61,6 +62,13 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       return { what: `Your change to "${item}" wasn't saved: someone deleted it.`, fix: 'Add it again if you still need it.' };
     case 'mission_deleted':
       return { what: `Your change wasn't saved: "${names.mission}" was deleted.`, fix: 'Your copy is kept on this device.' };
+    case 'edited_while_lapsed':
+      // Set aside by the server (a shared mission edited while the subscription had ended): the connector copied the
+      // mission first, so the changes are in its lapsed copy, named "<name> (copy)".
+      return {
+        what: 'Changed while your subscription had ended.',
+        fix: `Your changes are in ${names.mission} (copy); shared missions can't be changed without a subscription.`,
+      };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
   }

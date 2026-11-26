@@ -5,8 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
-import { saveCallsign } from '@/features/account/callsign-sync';
-import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
+import { callsignRefusal, saveCallsign } from '@/features/account/callsign-sync';
+import { CALLSIGN_MAX, normalizeCallsign } from '@/lib/identity/callsign';
+import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -24,7 +25,8 @@ const POINTS: { icon: IconName; text: string }[] = [
 
 /**
  * The callsign sheet (a modal route): opened once on first launch, and from Settings' "About callsigns". Being shown
- * counts as answered, so swiping it away is the same as Not now.
+ * counts as answered, so swiping it away is the same as Not now. Save needs a valid callsign; signed in, an empty field
+ * says one is needed (signed out it shows the rule).
  */
 export function CallsignScreen() {
   const router = useRouter();
@@ -32,6 +34,7 @@ export function CallsignScreen() {
   const { colors } = useTheme();
   const [text, setText] = useState(() => useProfile.getState().callsign ?? '');
   const valid = normalizeCallsign(text) !== null;
+  const signedIn = useAccount((s) => s.user !== null);
   const invalid = text.trim() !== '' && !valid;
 
   useEffect(() => useProfile.getState().dismissCallsignPrompt(), []);
@@ -77,7 +80,7 @@ export function CallsignScreen() {
             clearable
           />
           <Text testID="callsign-rule" className={`text-sm ${invalid ? 'text-danger' : 'text-text-muted'}`}>
-            {CALLSIGN_RULE}
+            {callsignRefusal(text, signedIn)}
           </Text>
         </View>
         <View className="flex-row gap-3">

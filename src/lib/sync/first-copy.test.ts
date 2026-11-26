@@ -5,7 +5,7 @@ import type { AppDb } from '@/lib/db/app-db';
 import { createSqlTestDb, reopenSqlTestDb } from '@/lib/db/sql-test-db';
 import { SYNCED_TABLES } from '@/lib/db/sync-config';
 
-import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRefusedRestores } from './first-copy';
+import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRefusedRestores, retryRestore } from './first-copy';
 import { acknowledgeProblem, dismissProblem, recordProblems, RESTORE_REFUSED } from './problems';
 import { emptyUploadQueue, fixtureRows, seedFixtures, switchToSynced } from './test-fixtures';
 
@@ -245,13 +245,35 @@ describe('clearConfirmedOriginals', () => {
     expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
   });
 
+  it('a problem on a restored row still waiting to upload keeps the originals; once the row uploads, it can be dismissed', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await emptyUploadQueue(db);
+    const copy = (await restoreOriginals(db, [item.id])).get(item.id)!;
+    await addProblem(db, copy, item.mission_id);
+
+    // Not confirmed by the server yet: its problem keeps the originals, the only copy if it's refused.
+    expect(await dismissProblem(db, copy)).toBe(false);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
+
+    // Uploaded clean: on the server, so its problem is like any other row's.
+    await emptyUploadQueue(db);
+    expect(await dismissProblem(db, copy)).toBe(true);
+    await clearConfirmedOriginals(db);
+    expect(await count(db, 'inactive_local_map_items')).toBe(0);
+  });
+
   it('keeps a mission’s originals while a row of its restored copy has a problem', async () => {
     const db = await switchedFile();
     await copyMissions(db);
     const { id } = richestMission();
     await restoreOriginals(db, [id]);
     await emptyUploadQueue(db);
-    const restored = (await db.getOptional<{ id: string }>("SELECT id FROM missions WHERE name LIKE '% (restored)'"))!.id;
+    const restored = (await db.getOptional<{ id: string }>("SELECT id FROM sync_restored_rows WHERE table_name = 'missions'"))!.id;
     const [child] = await db.getAll<{ id: string }>('SELECT id FROM map_items WHERE mission_id = ? LIMIT 1', [restored]);
     await addProblem(db, child.id, restored);
 
@@ -284,7 +306,7 @@ describe('restoreOriginals', () => {
     expect({ ...restored[0], id: original.id }).toEqual(original);
   });
 
-  it('brings back a refused mission, named (restored), with its overlays, items and links under new ids', async () => {
+  it('brings back a refused mission, keeping its name, with its overlays, items and links under new ids', async () => {
     const db = await switchedFile();
     await copyMissions(db);
     const { id, items, overlays, links } = richestMission();
@@ -292,9 +314,11 @@ describe('restoreOriginals', () => {
 
     await restoreOriginals(db, [id]);
 
-    const restored = await db.getOptional<{ id: string; name: string }>('SELECT id, name FROM missions WHERE name = ?', [`${name} (restored)`]);
+    const restored = await db.getOptional<{ id: string; name: string }>('SELECT id, name FROM missions WHERE id = (SELECT id FROM sync_restored_rows WHERE restored_from = ?)', [id]);
     expect(restored).not.toBeNull();
     expect(restored!.id).not.toBe(id);
+    // A restored mission keeps its name: the restore is invisible to the person.
+    expect(restored!.name).toBe(name);
     const children = async (table: string) => plain(await db.getAll<Record<string, string>>(`SELECT * FROM ${table} WHERE mission_id = ?`, [restored!.id]));
     const newItems = await children('map_items');
     const newOverlays = await children('overlays');
@@ -385,5 +409,91 @@ describe('retryRefusedRestores', () => {
     await retryRefusedRestores(db, 'v2');
     const row = await db.getOptional<{ acknowledged_at: number | null }>('SELECT acknowledged_at FROM sync_restored_rows WHERE restored_from = ? ORDER BY restored_at DESC LIMIT 1', [item.id]);
     expect(row?.acknowledged_at).toBe(5);
+  });
+});
+
+describe('retryRestore', () => {
+  /** An item copied, refused, restored, and its restored copy refused too. */
+  async function refusedTwice() {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const [item] = await db.getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
+    await db.execute('DELETE FROM map_items WHERE id = ?', [item.id]);
+    await emptyUploadQueue(db);
+    const copy = (await restoreOriginals(db, [item.id])).get(item.id)!;
+    await db.execute('DELETE FROM map_items WHERE id = ?', [copy]);
+    await emptyUploadQueue(db);
+    await recordProblems(db, [
+      { rowId: copy, table: 'map_items', missionId: item.mission_id, code: RESTORE_REFUSED, field: null, detail: 'Refused.', createdAt: 1, appVersion: 'v1' },
+    ]);
+    return { db, item, copy };
+  }
+
+  const problemRows = (db: AppDb) => db.getAll<Record<string, unknown>>('SELECT id, code, mission_id, detail, app_version FROM sync_problems ORDER BY id');
+
+  it('Try again restores a restore_refused row: a new copy, queued to upload, its problem kept on it until it uploads', async () => {
+    const { db, item, copy } = await refusedTwice();
+
+    expect(await retryRestore(db, copy)).toBe(true);
+
+    const again = await db.getAll<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [item.id]);
+    expect(again).toHaveLength(1);
+    expect(again[0].id).not.toBe(copy);
+    expect(await db.getOptional('SELECT id FROM map_items WHERE id = ?', [again[0].id])).not.toBeNull();
+    expect(await queued(db)).toBe(1);
+    // Kept on the new copy: refused again, it still shows; its upload clears it.
+    expect(await problemRows(db)).toEqual([{ id: again[0].id, code: RESTORE_REFUSED, mission_id: item.mission_id, detail: 'Refused.', app_version: 'v1' }]);
+    await clearConfirmedOriginals(db);
+    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [item.id])).not.toBeNull();
+  });
+
+  it('Try again pressed twice makes one copy', async () => {
+    const { db, item, copy } = await refusedTwice();
+    expect(await retryRestore(db, copy)).toBe(true);
+    const [again] = await db.getAll<{ id: string }>('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [item.id]);
+
+    // The old row, or the new copy still waiting to upload.
+    expect(await retryRestore(db, copy)).toBe(false);
+    expect(await retryRestore(db, again.id)).toBe(false);
+
+    expect(await db.getAll('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [item.id])).toHaveLength(1);
+    expect(await queued(db)).toBe(1);
+  });
+
+  it('does nothing for a row with no restore_refused problem', async () => {
+    const { db, item } = await refusedTwice();
+    expect(await retryRestore(db, item.id)).toBe(false);
+    expect(await queued(db)).toBe(0);
+  });
+
+  it('a whole mission comes back with its rows, keeping its name', async () => {
+    const db = await switchedFile();
+    await copyMissions(db);
+    await emptyUploadQueue(db);
+    const { id, items } = richestMission();
+    const name = (await db.getOptional<{ name: string }>('SELECT name FROM inactive_local_missions WHERE id = ?', [id]))!.name;
+    const copy = (await restoreOriginals(db, [id])).get(id)!;
+    await emptyUploadQueue(db);
+    for (const table of ['map_item_overlays', 'map_items', 'overlays', 'missions'])
+      await db.execute(`DELETE FROM ps_data__synced_${table} WHERE id IN (SELECT id FROM sync_restored_rows)`);
+    await recordProblems(db, [{ rowId: copy, table: 'missions', missionId: id, code: RESTORE_REFUSED, field: null, detail: null, createdAt: 1 }]);
+
+    expect(await retryRestore(db, copy)).toBe(true);
+
+    const [mission] = await db.getAll<{ id: string; name: string }>('SELECT id, name FROM missions WHERE id IN (SELECT id FROM sync_restored_rows)');
+    expect(mission.name).toBe(name);
+    expect(await db.getAll('SELECT id FROM map_items WHERE mission_id = ?', [mission.id])).toHaveLength(items);
+    expect((await problemRows(db)).map((p) => p.id)).toEqual([mission.id]);
+  });
+
+  it('after an update, a row being tried again (still waiting to upload) is not restored a second time', async () => {
+    const { db, item, copy } = await refusedTwice();
+    await retryRestore(db, copy);
+
+    await retryRefusedRestores(db, 'v2');
+
+    expect(await db.getAll('SELECT id FROM sync_restored_rows WHERE restored_from = ?', [item.id])).toHaveLength(1);
+    expect(await queued(db)).toBe(1);
   });
 });

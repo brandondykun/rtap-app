@@ -1,11 +1,13 @@
 import { combineLatest, distinctUntilChanged, map, of, type Observable } from 'rxjs';
 
+import type { CategoryCounts } from '@/features/missions/repository';
+import { POINT_SIDCS } from '@/features/symbology/point-types';
 import { type ItemCategory, itemCategory } from '@/features/symbology/categories';
 import { affiliationOf, type Affiliation } from '@/features/symbology/presets';
 import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 import { deviceTable } from '@/lib/db/sync-config';
-import { PROTECTS_SQL, type SyncProblem } from '@/lib/sync/problems';
+import { PROTECTS_SQL, RESTORE_REFUSED, type SyncProblem } from '@/lib/sync/problems';
 
 /**
  * What a mission or item shows about its sync: `waiting` (changed here, not yet uploaded), `synced`, or `fixing` (the
@@ -112,14 +114,21 @@ const WAITING_SQL = `
     mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name
   FROM ${QUEUE_FROM}`;
 
+/**
+ * SQL true for a problem (aliased `p`) on a row refused even restored that is being tried again (Try again, or after an
+ * update): its new copy waits to upload. It's listed as waiting, not to fix; its problem stays until the upload clears
+ * it, so refused again, it shows again.
+ */
+const RETRYING_SQL = `(p.code = '${RESTORE_REFUSED}' AND EXISTS (SELECT 1 FROM ps_crud rc WHERE json_extract(rc.data, '$.id') = p.id AND json_extract(rc.data, '$.op') = 'PUT'))`;
+
 // Whether a problem keeps the only copy reads a synced file's originals, which a file not synced yet doesn't have.
 const PROBLEMS_SQL = (synced: boolean) => `
   SELECT p.id, p.table_name, p.mission_id, p.code, p.field, p.detail, p.created_at,
     mi.kind AS kind, mi.sidc AS sidc, COALESCE(mi.name, ov.name, lov.name, ms.name) AS name,
     COALESCE(ms.id, mi.id, ov.id, lk.id) IS NOT NULL AS present, ${synced ? PROTECTS_SQL : '0'} AS protects
   FROM sync_problems p ${JOINS('p.table_name', 'p.id')}
-  -- Acknowledged (Got it): kept, no longer shown.
-  WHERE p.acknowledged_at IS NULL`;
+  -- Acknowledged (Got it, in earlier versions): kept, no longer shown.
+  WHERE p.acknowledged_at IS NULL AND NOT ${RETRYING_SQL}`;
 
 export const VISIBLE_TABLES = [Tables.missions, Tables.mapItems, Tables.overlays, Tables.mapItemOverlays];
 
@@ -149,7 +158,7 @@ function observeWaiting(db: AppDb): Observable<StateRow[]> {
 }
 
 function observeProblems(db: AppDb, synced: boolean): Observable<State['problems']> {
-  return db.watch<ProblemRaw>(PROBLEMS_SQL(synced), [], [Tables.syncProblems, Tables.syncRestoredRows, ...VISIBLE_TABLES]).pipe(
+  return db.watch<ProblemRaw>(PROBLEMS_SQL(synced), [], [Tables.syncProblems, Tables.syncRestoredRows, 'ps_crud', ...VISIBLE_TABLES]).pipe(
     map((rows) =>
       rows.map((r) => ({
         table: r.table_name,
@@ -241,4 +250,73 @@ export function observeMissionBadge(db: AppDb, missionId: string, synced: boolea
     map((marks) => marks.get(missionId) ?? null),
     distinctUntilChanged(),
   );
+}
+
+/** A whole mission refused even restored, as the Missions list shows it: from its hidden originals. */
+export type RefusedMission = {
+  /** The refused restored copy's id: its problem's, for Try again (`retryRestore`). */
+  rowId: string;
+  /** The original mission's id. */
+  missionId: string;
+  name: string;
+  counts: CategoryCounts;
+  /** The original's times, so it sorts with the other missions where it was. */
+  createdAt: number;
+  lastOpenedAt: number | null;
+};
+
+type RefusedRaw = {
+  row_id: string;
+  mission_id: string;
+  name: string;
+  created_at: number;
+  last_opened_at: number | null;
+  symbols: number | null;
+  points: number | null;
+  lines: number | null;
+  polygons: number | null;
+};
+
+const POINT_SIDC_LIST = POINT_SIDCS.map(() => '?').join(', ');
+
+/**
+ * Every whole mission refused even restored (`restore_refused` on table `missions`), read from its hidden originals
+ * (`inactive_local_*`) through `sync_restored_rows`: its name, counts (as `observeMissionCategoryCounts` counts them) and
+ * the original's times. Acknowledged or not, it stays listed until Try again succeeds; one being tried again (its copy
+ * waiting to upload) is on the list as itself instead.
+ */
+export function observeRefusedMissions(db: AppDb): Observable<RefusedMission[]> {
+  return db
+    .watch<RefusedRaw>(
+      `SELECT p.id AS row_id, o.id AS mission_id, o.name, o.created_at,
+         (SELECT MAX(v.last_opened_at) FROM ${Tables.missionViewState} v WHERE v.mission_id = o.id) AS last_opened_at,
+         (SELECT SUM(CASE WHEN i.kind = 'point' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS symbols,
+         (SELECT SUM(CASE WHEN i.kind = 'point' AND i.sidc IN (${POINT_SIDC_LIST}) THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS points,
+         (SELECT SUM(CASE WHEN i.kind = 'line' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS lines,
+         (SELECT SUM(CASE WHEN i.kind = 'polygon' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS polygons
+       FROM ${Tables.syncProblems} p
+       JOIN ${Tables.syncRestoredRows} r ON r.id = p.id
+       JOIN inactive_local_${Tables.missions} o ON o.id = r.restored_from
+       WHERE p.code = '${RESTORE_REFUSED}' AND p.table_name = '${Tables.missions}' AND NOT ${RETRYING_SQL}
+       ORDER BY p.id`,
+      [...POINT_SIDCS],
+      [Tables.syncProblems, Tables.syncRestoredRows, Tables.missionViewState, 'ps_crud'],
+    )
+    .pipe(
+      map((rows) =>
+        rows.map((r) => {
+          const symbols = r.symbols ?? 0;
+          const points = r.points ?? 0;
+          return {
+            rowId: r.row_id,
+            missionId: r.mission_id,
+            name: r.name,
+            counts: { units: Math.max(0, symbols - points), points, lines: r.lines ?? 0, polygons: r.polygons ?? 0 },
+            createdAt: r.created_at,
+            lastOpenedAt: r.last_opened_at ?? null,
+          };
+        }),
+      ),
+      distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+    );
 }

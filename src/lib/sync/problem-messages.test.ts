@@ -77,6 +77,13 @@ describe('problemMessage', () => {
     });
   });
 
+  it('edited_while_lapsed says the changes are in the copy, named after the mission', () => {
+    const m = problemMessage(p({ code: 'edited_while_lapsed', field: null, detail: 'Edited while lapsed.' }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      "Changed while your subscription had ended. Your changes are in Op Northfield (copy); shared missions can't be changed without a subscription.",
+    );
+  });
+
   it('shows the server detail for any other code', () => {
     expect(problemMessage(p({ code: 'weird', field: null, detail: 'Nope.' }), names)).toEqual({
       what: 'Nope.',
@@ -110,10 +117,10 @@ describe('problemMessage', () => {
     expect(problemMessage(p({ table, code: 'invalid_time', field }), n)).toEqual({ what, fix });
   });
 
-  it('restore_refused says it is saved on this phone and tries again by itself', () => {
+  it('restore_refused says it is saved on this phone and to tap Try again', () => {
     expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
-      what: `${lead} couldn't sync. It's saved on this device.`,
-      fix: "It will try again after the next app update. There's nothing you need to do.",
+      what: `${lead} didn't sync. It's saved on this phone.`,
+      fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it.",
     });
   });
 });

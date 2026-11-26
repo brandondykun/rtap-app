@@ -1,10 +1,10 @@
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { map } from 'rxjs';
+import { map, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Reveal } from '@/components/ui/Reveal';
@@ -12,20 +12,32 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { observeMissionMarks, type SyncMark } from '@/features/sync/repository';
+import { leave } from '@/features/sharing/departures';
+import { KEEP_A_COPY, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/messages';
+import { InvitesSection } from '@/features/sharing/InvitesSection';
+import { openScanner } from '@/features/sharing/open-scanner';
+import { useInvites } from '@/features/sharing/use-invites';
+import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
+import { missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
+import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { retryRestore } from '@/lib/sync/first-copy';
+import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
+import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
-import { MissionCard } from './list/MissionCard';
+import { MissionCard, RefusedMissionCard } from './list/MissionCard';
+import { NoticeCard } from './list/NoticeCard';
+import { cardShare } from './list/SharedTag';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
@@ -34,6 +46,9 @@ import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, t
 
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
+const NO_REFUSED: RefusedMission[] = [];
+const NO_NOTICES: Notice[] = [];
+const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -52,7 +67,13 @@ export function MissionsScreen() {
   useEffect(() => {
     if (!useProfile.getState().callsignPrompted) router.push('/callsign');
   }, [router]);
-  const missions = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
+  const visible = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
+  // Missions refused even restored: kept on this phone, hidden, and listed where they were until Try again succeeds.
+  const refused = useObservable<RefusedMission[]>(() => (ctx.synced ? observeRefusedMissions(ctx.db) : of(NO_REFUSED)), NO_REFUSED, [ctx]);
+  // Shared missions this phone no longer has, and why, until dismissed. Departed missions themselves are left off the list.
+  const notices = useObservable<Notice[]>(() => observeNotices(ctx.db), NO_NOTICES, [ctx]);
+  const refusedById = useMemo(() => new Map(refused.map((r) => [r.rowId, r])), [refused]);
+  const missions = useMemo(() => (visible === null ? null : withRefused(visible, refused)), [visible, refused]);
   const idsKey = (missions ?? []).map((m) => m.id).join(',');
   const counts = useObservable(() => observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : []), NO_COUNT_MAP, [ctx, idsKey]);
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
@@ -74,6 +95,25 @@ export function MissionsScreen() {
       setNow(Date.now());
     }, []),
   );
+
+  // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground) and on pull-down.
+  const signedIn = useAccount((s) => s.user !== null);
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
+  // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
+  // or deletes; a member leaves.
+  const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
+  const { refresh: refreshInvites } = useInvites();
+  const [refreshing, setRefreshing] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      void refreshInvites();
+    }, [refreshInvites]),
+  );
+  const pullToRefresh = () => {
+    setRefreshing(true);
+    void refreshInvites().finally(() => setRefreshing(false));
+  };
+  const openScan = signedIn ? () => openScanner('mission') : undefined;
 
   const openCreate = () => router.push('/missions/new');
   const openMission = (missionId: string) => router.push({ pathname: '/missions/[missionId]', params: { missionId } });
@@ -105,6 +145,40 @@ export function MissionsScreen() {
     },
     [openRow],
   );
+  // Leave (a member's mission): the Team menu's leave flow, with or without a copy, from the same confirmation.
+  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
+  const [leaveError, setLeaveError] = useState<string | null>(null);
+  const leavingBusy = useRef(false);
+  const askLeave = useCallback(
+    (mission: MissionSummary) => {
+      openRow.current?.close();
+      setLeaveError(null);
+      setLeaving({ id: mission.id, name: mission.name });
+    },
+    [openRow],
+  );
+  const confirmLeave = async (keepCopy: boolean) => {
+    if (!leaving || leavingBusy.current) return;
+    leavingBusy.current = true;
+    setLeaveError(null);
+    let result: Awaited<ReturnType<typeof leave>>;
+    try {
+      result = await leave(ctx.db, leaving.id, myPublicId, { keepCopy });
+    } catch (error) {
+      console.error('[sharing] leave', error);
+      return setLeaveError(leaveMessages.unexpected(leaving.name));
+    } finally {
+      leavingBusy.current = false;
+    }
+    // No longer in it (the mission is now hidden): nothing to confirm, so the dialog closes and a toast says so.
+    if (!result.ok && result.error.code === 'not_found') {
+      useToast.getState().show(result.error.message, 'info');
+      return setLeaving(null);
+    }
+    if (!result.ok) return setLeaveError(result.error.message);
+    notifySuccess();
+    setLeaving(null);
+  };
   const confirmDelete = async () => {
     if (!pending || deleting.current) return;
     deleting.current = true;
@@ -127,19 +201,26 @@ export function MissionsScreen() {
     () => ({ width: landscape ? insets.left + columnWidth(accountColumnWidth, accountProgress.get()) : width }),
     [landscape, insets.left, accountColumnWidth, width],
   );
-  const lastOpenedId = pinnedMission(all)?.id ?? null;
+  // A refused mission can't be opened, so it's never the one highlighted.
+  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
-  const cardProps = (m: MissionSummary) => ({
-    mission: m,
-    counts: countsOf(m.id),
-    mark: marks.get(m.id) ?? null,
-    now,
-    lastOpened: m.id === lastOpenedId,
-    onOpen: () => openMission(m.id),
-    onRename: () => openRename(m.id),
-    onDelete: () => askDelete(m, countsOf(m.id)),
-    onOpenActions: rowOpened,
-  });
+  const cardProps = (m: MissionSummary) => {
+    const share = shares.get(m.id);
+    const actions = missionActions(share?.role ?? 'local');
+    return {
+      mission: m,
+      counts: countsOf(m.id),
+      mark: marks.get(m.id) ?? null,
+      shared: cardShare(share),
+      now,
+      lastOpened: m.id === lastOpenedId,
+      onOpen: () => openMission(m.id),
+      onRename: actions.rename ? () => openRename(m.id) : undefined,
+      onDelete: actions.remove === 'delete' ? () => askDelete(m, countsOf(m.id)) : undefined,
+      onLeave: actions.remove === 'leave' ? () => askLeave(m) : undefined,
+      onOpenActions: rowOpened,
+    };
+  };
 
   const header = (
     <MissionsHeader
@@ -148,6 +229,7 @@ export function MissionsScreen() {
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
+      onScan={openScan}
       landscape={landscape}
       extra={
         __DEV__ ? <MissionsDevMenu onOpenMission={openMission} /> : null
@@ -177,6 +259,18 @@ export function MissionsScreen() {
 
   // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
   const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
+  const noticeCards = (
+    <>
+      <InvitesSection />
+      {notices.length === 0 ? null : (
+        <View testID="missions-notices" className="gap-2 pb-2">
+          {notices.map((n) => (
+            <NoticeCard key={n.id} text={n.text} onDismiss={() => void dismissNotice(ctx.db, n.id, Date.now()).catch(logNoticeError)} />
+          ))}
+        </View>
+      )}
+    </>
+  );
   const missionsPart = (
     // Landscape: a right edge at the safe area, so the divider under the MISSIONS row meets a line instead of stopping short.
     <View testID="missions-part" className={landscape ? 'flex-1 border-r border-border-subtle' : 'flex-1'}>
@@ -184,7 +278,8 @@ export function MissionsScreen() {
       <View testID="missions-header-divider" className={`h-px ${listScroll.scrolled && !noMissions ? 'bg-border-subtle' : 'bg-transparent'}`} />
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
-          <EmptyState onCreate={openCreate} />
+          {noticeCards}
+          <EmptyState onCreate={openCreate} onScan={openScan} />
         </View>
       ) : (
         <FlatList
@@ -192,15 +287,20 @@ export function MissionsScreen() {
           data={missions === null ? [] : listed}
           keyExtractor={(m) => m.id}
           keyboardShouldPersistTaps="handled"
+          refreshing={refreshing}
+          onRefresh={pullToRefresh}
           // Searching, the keyboard covers most of the screen: dragging the missions puts it away.
           keyboardDismissMode="on-drag"
           onScroll={listScroll.onScroll}
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={
             missions === null ? null : (
-              <Reveal testID="missions-sort-reveal" shown={query === null}>
-                <MissionsSortRow sort={sort} onSort={setSort} />
-              </Reveal>
+              <>
+                {query === null ? noticeCards : null}
+                <Reveal testID="missions-sort-reveal" shown={query === null}>
+                  <MissionsSortRow sort={sort} onSort={setSort} />
+                </Reveal>
+              </>
             )
           }
           ListEmptyComponent={
@@ -209,7 +309,14 @@ export function MissionsScreen() {
           ListFooterComponent={missions === null ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
-          renderItem={({ item }) => <MissionCard {...cardProps(item)} />}
+          renderItem={({ item }) => {
+            const r = refusedById.get(item.id);
+            return r ? (
+              <RefusedMissionCard missionId={r.missionId} name={r.name} counts={r.counts} onTryAgain={() => void retryRestore(ctx.db, r.rowId).catch(logRetryError)} />
+            ) : (
+              <MissionCard {...cardProps(item)} />
+            );
+          }}
         />
       )}
       {landscape ? toastHost : null}
@@ -246,8 +353,36 @@ export function MissionsScreen() {
         onCancel={() => setPending(null)}
         error={deleteError}
       />
+      <ConfirmDialog
+        visible={leaving !== null}
+        title={leaving ? leaveTitle(leaving.name) : ''}
+        message={LEAVE_MESSAGE}
+        confirmLabel={KEEP_A_COPY}
+        tone="accent"
+        secondaryLabel={LEAVE_WITHOUT_COPY}
+        onSecondary={() => void confirmLeave(false)}
+        onConfirm={() => void confirmLeave(true)}
+        onCancel={() => setLeaving(null)}
+        error={leaveError}
+      />
     </View>
   );
+}
+
+const logRetryError = (error: unknown) => console.error('[sync] try again failed', error);
+const logNoticeError = (error: unknown) => console.error('[sharing] dismiss failed', error);
+
+/**
+ * The missions on the list: the visible ones, and each refused one (under its refused copy's id) where it was, by its
+ * original's times. A visible copy of a refused mission (the download hasn't taken it off yet) isn't listed twice.
+ */
+function withRefused(visible: MissionSummary[], refused: RefusedMission[]): MissionSummary[] {
+  if (refused.length === 0) return visible;
+  const hidden = new Set(refused.flatMap((r) => [r.rowId, r.missionId]));
+  return [
+    ...visible.filter((m) => !hidden.has(m.id)),
+    ...refused.map((r) => ({ id: r.rowId, name: r.name, createdAt: r.createdAt, lastOpenedAt: r.lastOpenedAt, camera: null, snapshot: null })),
+  ];
 }
 
 function SwipeHint() {
@@ -260,7 +395,7 @@ function SwipeHint() {
   );
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
+function EmptyState({ onCreate, onScan }: { onCreate: () => void; onScan?: () => void }) {
   return (
     <View className="flex-1 items-center justify-center gap-3 px-4 pb-8">
       <Text className="text-lg font-semibold text-text">No missions yet</Text>
@@ -270,6 +405,11 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
       <Pressable accessibilityRole="button" onPress={onCreate} className="active:opacity-60 mt-2 rounded-xl bg-accent px-6 py-3">
         <Text className="font-bold text-on-accent">Create mission</Text>
       </Pressable>
+      {onScan ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Scan to join" onPress={onScan} className="active:opacity-60 rounded-xl border border-border px-6 py-3">
+          <Text className="font-bold text-text">Scan to join</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }

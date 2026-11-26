@@ -1,0 +1,190 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import * as sharingApi from '@/features/sharing/api';
+import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
+import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
+import { makeTestContext } from '@/lib/db/test-database';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
+import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { useToast } from '@/stores/toast';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { createMission } from './commands';
+import { MissionsScreen } from './MissionsScreen';
+
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  useIsFocused: () => true,
+  useFocusEffect: (effect: () => void) => (jest.requireActual('react') as typeof import('react')).useEffect(effect, [effect]),
+}));
+jest.mock('@/features/sharing/open-scanner', () => ({ openScanner: jest.fn() }));
+jest.mock('@/features/sharing/api', () => ({
+  ...jest.requireActual('@/features/sharing/api'),
+  myInvites: jest.fn(async () => ({ ok: true, value: [] })),
+  myRequests: jest.fn(async () => ({ ok: true, value: [] })),
+  leaveMission: jest.fn(async () => ({ ok: true, value: undefined })),
+  reachServer: jest.fn(async () => ({ ok: true, value: undefined })),
+}));
+
+const consoleError = console.error;
+beforeAll(() => {
+  jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    if (typeof args[0] === 'string' && args[0].includes('Some of the callbacks in the gesture are worklets')) return;
+    consoleError(...args);
+  });
+});
+
+const ME = 'MEME-2345';
+const OWNER = 'RAVN-2345';
+type User = components['schemas']['User'];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  useSettings.setState(DEFAULT_SETTINGS);
+  useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
+  useToast.setState({ toast: null });
+  useInvitesStore.setState({ invites: [], requests: [] });
+  useAccount.setState({
+    ...DEFAULT_ACCOUNT,
+    user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null } as User,
+  });
+});
+
+async function member(db: AppDb, missionId: string, publicId: string, isOwner: boolean, state = 'active') {
+  const data = { mission_id: missionId, public_id: publicId, callsign: publicId, is_owner: isOwner ? 1 : 0, state, departure_reason: '', joined_at: '2026-11-20T00:00:00Z' };
+  await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`${missionId}-${publicId}`, JSON.stringify(data)]);
+}
+
+/** Op Shared (RAVEN's, this account a member), Op Mine (this account's, shared), Op Local (not shared), Op Gone (departing). */
+async function setup() {
+  const ctx = makeTestContext({ synced: true });
+  const ids: Record<string, string> = {};
+  for (const name of ['Op Shared', 'Op Mine', 'Op Local', 'Op Gone', 'Op Solo']) {
+    const r = await createMission(ctx, { name });
+    if (!r.ok) throw new Error('setup');
+    ids[name] = r.value.id;
+  }
+  await member(ctx.db, ids['Op Shared'], OWNER, true);
+  await member(ctx.db, ids['Op Shared'], ME, false);
+  await member(ctx.db, ids['Op Mine'], ME, true);
+  await member(ctx.db, ids['Op Mine'], OWNER, false);
+  // Uploaded, with only this account in it: not shared with anyone yet.
+  await member(ctx.db, ids['Op Solo'], ME, true);
+  await member(ctx.db, ids['Op Gone'], OWNER, true);
+  await member(ctx.db, ids['Op Gone'], ME, false, 'departing');
+  await renderWithProviders(<MissionsScreen />, ctx);
+  await screen.findByLabelText('Open Op Shared');
+  // The roles arrive with the members query.
+  await waitFor(() => expect(screen.getByLabelText('Leave Op Shared')).toBeTruthy());
+  return { ctx, ids };
+}
+
+const actionsOf = (name: string) => (screen.getByLabelText(`Open ${name}`).props.accessibilityActions ?? []).map((a: { name: string }) => a.name);
+
+describe('MissionsScreen: what each role may do to a mission', () => {
+  it("a member's mission offers Leave, not Delete, and no Rename", async () => {
+    await setup();
+    expect(screen.queryByLabelText('Delete Op Shared')).toBeNull();
+    expect(screen.queryByLabelText('Edit Op Shared')).toBeNull();
+    expect(actionsOf('Op Shared')).toEqual(['leave']);
+  });
+
+  it('the owner and a local mission keep Edit and Delete', async () => {
+    await setup();
+    for (const name of ['Op Mine', 'Op Local']) {
+      expect(screen.getByLabelText(`Edit ${name}`)).toBeTruthy();
+      expect(screen.getByLabelText(`Delete ${name}`)).toBeTruthy();
+      expect(screen.queryByLabelText(`Leave ${name}`)).toBeNull();
+      expect(actionsOf(name)).toEqual(['rename', 'delete']);
+    }
+  });
+
+  it('a departing mission offers neither', async () => {
+    await setup();
+    for (const label of ['Edit', 'Delete', 'Leave']) expect(screen.queryByLabelText(`${label} Op Gone`)).toBeNull();
+    expect(actionsOf('Op Gone')).toEqual([]);
+  });
+
+  it('shared missions stand out: Shared · <n> with Owner or Member; a phone-only or owner-only mission has no mark', async () => {
+    await setup();
+    const tag = (name: string) => within(screen.getByLabelText(`Open ${name}`)).queryByTestId('mission-card-shared');
+    await waitFor(() => expect(tag('Op Shared')).not.toBeNull());
+    expect(within(tag('Op Shared')!).getByText('Shared · 2')).toBeTruthy();
+    expect(within(tag('Op Shared')!).getByText('Member')).toBeTruthy();
+    expect(within(tag('Op Mine')!).getByText('Owner')).toBeTruthy();
+    expect(tag('Op Local')).toBeNull();
+    expect(tag('Op Solo')).toBeNull();
+  });
+
+  it('Leave asks with the Team copy; Keep a copy leaves through the leave flow with a copy', async () => {
+    const { ctx, ids } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    expect(screen.getByText('Leave Op Shared?')).toBeTruthy();
+    expect(screen.getByText("You won't see your team's changes any more.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(ids['Op Shared'], expect.any(String), true));
+    // The copy (keeping the name) is the user's own; the original stays until sync takes it, hidden.
+    await waitFor(async () => expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
+  });
+
+  it('Leave without a copy leaves with none, and the mission goes from the list', async () => {
+    const { ctx, ids } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave without a copy' }));
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(ids['Op Shared'], expect.any(String), false));
+    await waitFor(() => expect(screen.queryByLabelText('Open Op Shared')).toBeNull());
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(0);
+  });
+
+  it('Leave offline keeps the dialog with what to do, and makes no copy', async () => {
+    jest.mocked(sharingApi.reachServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    const { ctx } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    expect(await screen.findByText("You're offline, so you're still in Op Shared. Connect to the internet, then tap Leave again.")).toBeTruthy();
+    expect(sharingApi.leaveMission).not.toHaveBeenCalled();
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(1);
+  });
+
+  it('a Leave that throws says so, and Leave can be tapped again', async () => {
+    jest.mocked(sharingApi.reachServer).mockRejectedValueOnce(new Error('boom'));
+    await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    expect(
+      await screen.findByText("Something went wrong while leaving Op Shared, so it may not have finished. If Op Shared is still on your Missions list, tap Leave again."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledTimes(1));
+  });
+
+  it('Leave answered not_found: the dialog closes and a toast says so; no second copy', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    const { ctx } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
+    expect(useToast.getState().toast).toMatchObject({
+      message: "You're no longer in Op Shared, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Shared is off your Missions list now; there's nothing else to do.",
+    });
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1);
+  });
+
+  it('a refused Leave keeps the dialog with the reason; the copy is kept', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
+    const { ctx } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    expect(
+      await screen.findByText(
+        `Leaving Op Shared didn't work, so you're still in the shared mission. Your copy is kept on this phone. ${CALLSIGN_REQUIRED}, then tap Leave again.`,
+      ),
+    ).toBeTruthy();
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(2);
+  });
+});

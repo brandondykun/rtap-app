@@ -9,6 +9,8 @@ import { renderWithProviders } from '@/test-utils/render';
 import { bannerTop, EDGE, topLeftStackTop } from '../layout';
 import { MapTopLeft } from './MapTopLeft';
 
+jest.mock('expo-router', () => ({ useRouter: () => ({ replace: jest.fn() }) }));
+
 beforeEach(() => {
   usePresence.setState(INITIAL_PRESENCE);
   useMeasure.setState(INITIAL_MEASURE);
@@ -22,6 +24,17 @@ describe('MapTopLeft', () => {
     await act(async () => usePresence.getState().setLocationStatus('denied'));
     expect(screen.getByTestId('map-top-left')).toHaveStyle({ top: topLeftStackTop(), left: EDGE });
     expect(screen.getByTestId('location-banner')).toHaveStyle({ marginTop: bannerTop() - topLeftStackTop() });
+  });
+
+  it('leads with the view-only banner, under the logo row, and keeps it while a panel is open', async () => {
+    const first = await renderWithProviders(<MapTopLeft panel={null} viewOnlyMissionId="m1" />);
+    await act(async () => usePresence.getState().setLocationStatus('denied'));
+    expect(screen.getByTestId('view-only-banner')).toBeTruthy();
+    expect(screen.getByTestId('location-banner')).toHaveStyle({ marginTop: 0 });
+    await first.unmount();
+    await renderWithProviders(<MapTopLeft panel={{ side: 'left', size: 320 }} viewOnlyMissionId="m1" />);
+    expect(screen.getByTestId('view-only-banner')).toBeTruthy();
+    expect(screen.queryByTestId('location-banner')).toBeNull();
   });
 
   it('hides the notice while a panel is open and moves right of a left drawer', async () => {

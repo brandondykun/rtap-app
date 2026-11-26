@@ -14,6 +14,7 @@ import { useMenu } from '@/stores/menu';
 
 import { createOverlay, deleteOverlay, MAX_OVERLAY_NAME, renameOverlay, setOverlayHidden } from './commands';
 import { setBaseHidden } from '@/features/missions/commands';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
 
 import type { Overlay } from './repository';
 import { useBaseHidden, useMissionOverlays } from './use-mission-overlays';
@@ -21,7 +22,8 @@ import { useBaseHidden, useMissionOverlays } from './use-mission-overlays';
 
 /**
  * The mission's overlays: add one by name, show or hide each, tap one to rename it, delete one (its items stay, back in the
- * base unless in another overlay). Opened from Layers, whose Back it returns to.
+ * base unless in another overlay). Opened from Layers, whose Back it returns to. In a view-only shared mission (lapsed
+ * member) they can only be shown or hidden.
  */
 /** Under "There is already an overlay named …". */
 const NAME_TAKEN_DETAIL = 'Choose a different name.';
@@ -36,9 +38,10 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
   const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState<Overlay | null>(null);
+  const { viewOnly } = useMissionAccess(missionId);
 
   const add = async () => {
-    if (!newName.trim()) return;
+    if (!newName.trim() || viewOnly) return;
     const r = await createOverlay(ctx, { missionId, name: newName });
     if (!r.ok) {
       if (r.error === 'name_taken') notifyError(`There is already an overlay named ${newName.trim()}.`, NAME_TAKEN_DETAIL);
@@ -48,7 +51,7 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
     setNewName('');
   };
   const saveRename = async () => {
-    if (!renaming) return;
+    if (!renaming || viewOnly) return;
     const r = await renameOverlay(ctx, renaming.id, renaming.name);
     if (!r.ok) {
       if (r.error === 'name_taken') notifyError(`There is already an overlay named ${renaming.name.trim()}.`, NAME_TAKEN_DETAIL);
@@ -59,7 +62,7 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
     Keyboard.dismiss();
   };
   const confirmDelete = async () => {
-    if (!deleting) return;
+    if (!deleting || viewOnly) return;
     const r = await deleteOverlay(ctx, deleting.id);
     if (!r.ok) return notifyError('Could not delete the overlay.');
     setDeleting(null);
@@ -86,12 +89,13 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
               value={newName}
               onChangeText={setNewName}
               placeholder="e.g. Phase 1"
+              editable={!viewOnly}
               maxLength={MAX_OVERLAY_NAME}
               returnKeyType="done"
               onSubmitEditing={() => void add()}
             />
           </View>
-          <MenuButton label="Add overlay" text="Add" icon="plus" disabled={!newName.trim()} onPress={() => void add()} />
+          <MenuButton label="Add overlay" text="Add" icon="plus" disabled={!newName.trim() || viewOnly} onPress={() => void add()} />
         </View>
       </MenuSection>
       <MenuSection label={`Overlays · ${overlays.length + 1}`}>
@@ -113,7 +117,7 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
             }}
           />
             {overlays.map((o) =>
-              renaming?.id === o.id ? (
+              renaming?.id === o.id && !viewOnly ? (
                 <View key={o.id} testID={`overlay-rename-${o.id}`} className="flex-row items-center gap-2 border-t border-border py-2">
                   <View className="flex-1">
                     <TextField
@@ -133,10 +137,13 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
                 <MenuListItem
                   key={o.id}
                   title={o.name}
-                  subtitle={`${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'} · tap to rename`}
+                  subtitle={`${o.itemCount} ${o.itemCount === 1 ? 'item' : 'items'}${viewOnly ? '' : ' · tap to rename'}`}
                   dimmed={o.hidden}
-                  onPress={() => setRenaming({ id: o.id, name: o.name })}
-                  secondary={{ icon: 'trash-can-outline', label: `Delete ${o.name}`, onPress: () => setDeleting(o) }}
+                  // View-only: no renaming, and no Delete (its column stays empty, so the eyes line up).
+                  onPress={() => {
+                    if (!viewOnly) setRenaming({ id: o.id, name: o.name });
+                  }}
+                  secondary={viewOnly ? null : { icon: 'trash-can-outline', label: `Delete ${o.name}`, onPress: () => setDeleting(o) }}
                   trailing={{
                     icon: o.hidden ? 'eye-off-outline' : 'eye-outline',
                     label: o.hidden ? `Show ${o.name}` : `Hide ${o.name}`,

@@ -12,7 +12,7 @@ import { activitySample, PREVIEW_LABELS, PREVIEW_STATES, sampleStatus, type Prev
 
 /**
  * Development builds only (its route renders it under `__DEV__`): the Activity menu as drawn, on sample data, in each of
- * its states. Nothing is read from or written to the database; Dismiss and Got it only hide a row here, and rows open nothing.
+ * its states. Nothing is read from or written to the database; Dismiss and Try again only hide a row here, and rows open nothing.
  */
 export function ActivityPreview() {
   const insets = useSafeAreaInsets();
@@ -53,7 +53,7 @@ export function ActivityPreview() {
           // As in the app: once nothing is left to fix, the badge says what else is true.
           status={sampleStatus(state, fixing.length)}
           onDismiss={sample.canDismiss ? (r) => setDismissed((d) => new Set([...d, r.itemId])) : null}
-          onAcknowledge={(r) => setDismissed((d) => new Set([...d, r.itemId]))}
+          onTryAgain={(r) => setDismissed((d) => new Set([...d, r.itemId]))}
           openItem={() => {}}
           selfInitials={selfInitials}
           listProps={null}

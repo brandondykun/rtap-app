@@ -157,7 +157,7 @@ function fixing(): FixingRow[] {
   ];
 }
 
-export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'onAcknowledge' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
+export type ActivitySample = Omit<ActivityViewProps, 'leading' | 'listProps' | 'onDismiss' | 'onTryAgain' | 'openItem' | 'selfInitials'> & { canDismiss: boolean };
 
 /** The header's badge in one state with `fixing` rows to fix (fewer once some are dismissed in the preview). */
 export function sampleStatus(state: PreviewState, fixing: number): ActivityViewProps['status'] {

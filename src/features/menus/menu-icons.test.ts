@@ -8,6 +8,7 @@ describe('menu icons', () => {
     expect(icons).toEqual({
       'app.root': 'menu',
       activity: 'history',
+      team: 'account-group-outline',
       settings: 'cog-outline',
       layers: 'layers-outline',
       overlays: 'layers-triple-outline',

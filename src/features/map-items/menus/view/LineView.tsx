@@ -13,7 +13,7 @@ import { NotesPreview } from './NotesPreview';
 import { ShapeActions } from './ShapeActions';
 
 /** The condensed read-only view of a line: what it is, actions, its points, notes. No data card: lines need no numbers at a glance. */
-export function LineView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes: () => void; onDelete: () => void }) {
+export function LineView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes?: () => void; onDelete?: () => void }) {
   const { colors } = useTheme();
   const points = parseLineGeometry(item.geometry);
   if (!points) return null;

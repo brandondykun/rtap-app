@@ -2,11 +2,15 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { map } from 'rxjs';
 
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { AccountsNoteCard } from '@/features/account/AccountsNoteCard';
 import { CurrentMissionCard } from '@/features/missions/list/CurrentMissionCard';
+import { observeMissionAccess } from '@/features/sharing/roles';
+import { useObservable } from '@/hooks/use-observable';
+import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -54,6 +58,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
   };
   const version = Constants.expoConfig?.version;
   const email = useAccount((s) => s.user?.email ?? null);
+  const teamSubtitle = useTeamSubtitle(missionId);
   // Sign in and Account open over the menu, so back returns to it; signing in closes it.
   const signIn = () => router.push('/account/sign-in?from=menu');
   const openAccount = () => {
@@ -69,6 +74,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
       <CurrentMissionCard missionId={missionId} onSwitch={switchMission} />
       <LinkGroup
         links={[
+          { icon: 'account-group-outline', title: 'Team', subtitle: teamSubtitle, onPress: () => openMenu('team', { missionId }) },
           { icon: 'account-circle-outline', title: 'Account', subtitle: email ?? 'Sign in or create an account', onPress: openAccount },
           { icon: 'cog-outline', title: 'Settings', subtitle: 'Grid format, units, display', onPress: () => openMenu('settings', {}) },
           {
@@ -84,6 +90,14 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
       />
     </View>
   );
+}
+
+/** The Team row's line: how many are in the mission once it has teammates, else the invitation to share it. */
+function useTeamSubtitle(missionId: string): string {
+  const ctx = useCommandContext();
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
+  const count = useObservable(() => observeMissionAccess(ctx.db, missionId, myPublicId).pipe(map((a) => a.members.length)), 0, [ctx, missionId, myPublicId]);
+  return count > 1 ? `${count} members` : 'Share this mission';
 }
 
 export const appRootMenu = defineMenu({ id: 'app.root', family: 'app', title: 'Menu', icon: 'menu', component: AppRootMenu });

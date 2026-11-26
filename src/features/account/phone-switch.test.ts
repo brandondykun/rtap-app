@@ -32,7 +32,7 @@ const user = (id: string, email: string, callsign: string): User => ({
   public_id: id.slice(0, 6).toUpperCase(),
   preferred_callsign: callsign,
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null,
+  subscription: null, subscription_ended_at: null,
 });
 const signIn = (u: User): AuthResponse => ({
   user: u,

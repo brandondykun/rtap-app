@@ -54,13 +54,15 @@ type SummaryRow = { id: string; name: string; created_at: number; last_opened_at
 const summaryKey = (rows: readonly SummaryRow[]) =>
   rows.map((r) => [r.id, r.name, r.last_opened_at, r.camera, r.snapshot].join('\u0000')).join('\u0001');
 
+/** The missions on the list: all but departed ones still on the phone (their copies show instead). */
 export function observeMissionSummaries(db: AppDb): Observable<MissionSummary[]> {
   return db
     .watch<SummaryRow>(
       `SELECT m.id, m.name, m.created_at, s.last_opened_at, s.camera, s.snapshot
-       FROM missions m LEFT JOIN mission_view_state s ON s.mission_id = m.id`,
+       FROM missions m LEFT JOIN mission_view_state s ON s.mission_id = m.id
+       WHERE m.id NOT IN (SELECT mission_id FROM ${Tables.departedMissions})`,
       [],
-      [Tables.missions, Tables.missionViewState],
+      [Tables.missions, Tables.missionViewState, Tables.departedMissions],
     )
     .pipe(
       distinctUntilChanged((a, b) => summaryKey(a) === summaryKey(b)),

@@ -13,6 +13,10 @@ export const Tables = {
   syncRestoredRows: 'sync_restored_rows',
   missionEvents: 'mission_events',
   activityLog: 'activity_log',
+  missionMembers: 'mission_members',
+  sharingNotices: 'sharing_notices',
+  departedMissions: 'departed_missions',
+  pendingLeaves: 'pending_leaves',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -25,6 +29,12 @@ const missions: TableDef = {
     created_by: column.text,
     created_at: column.integer,
     updated_at: column.integer,
+    /**
+     * Server-owned (synced files only; null in a local file): 1 while members other than the owner may invite and
+     * answer join requests, and the owner's public ID. Changed through the API, never uploaded (the connector strips them).
+     */
+    members_can_invite: column.integer,
+    owner_public_id: column.text,
   },
 };
 
@@ -194,6 +204,76 @@ const activityLog: TableDef = {
   indexes: { mission: ['mission_id'] },
 };
 
+/**
+ * A mission's members as the server keeps them: synced down only (changes go through the API, the connector never
+ * uploads them). Keyed `synced_mission_members`, read as `mission_members` in both schemas; a file that doesn't sync has
+ * none. The own row is sent while `departing`; others' departing rows are not. `departure_reason` is '' when unset,
+ * `departure_token` (the departure's UUID, naming its copy) null when not departing, `joined_at` ISO text.
+ */
+const missionMembers: TableDef = {
+  columns: {
+    mission_id: column.text,
+    public_id: column.text,
+    callsign: column.text,
+    is_owner: column.integer,
+    /** `active` or `departing`. */
+    state: column.text,
+    departure_reason: column.text,
+    departure_token: column.text,
+    joined_at: column.text,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/**
+ * Notices for the top of Missions (a departure, a force remove, a leave on another phone), kept until dismissed. One
+ * per `(mission_id, departed_at)`, so none repeats; `departed_at` is the server's ISO text ('' when unknown). Never synced.
+ */
+const sharingNotices: TableDef = {
+  columns: {
+    mission_id: column.text,
+    mission_name: column.text,
+    /** A departure reason (`removed`, `mission_deleted`, `left`, `force_removed`), `left_no_copy`, or '' when unknown. */
+    reason: column.text,
+    departed_at: column.text,
+    created_at: column.integer,
+    /** When the person dismissed it: no longer shown, still kept so it isn't added again. */
+    dismissed_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/**
+ * Missions this file has left (copied and acknowledged) that sync can't remove yet, e.g. while it isn't syncing: the
+ * list hides them. Dropped once sync no longer has the mission, or it is active again. Never synced.
+ */
+const departedMissions: TableDef = {
+  columns: {
+    mission_id: column.text,
+    departed_at: column.text,
+    created_at: column.integer,
+  },
+  indexes: { mission: ['mission_id'] },
+};
+
+/**
+ * A leave not confirmed by the server yet (asked, refused, or no answer), by mission (`id` is the mission's id): its
+ * departure token, reused by the next Leave of the mission while its copy is still on the phone, so a retry refreshes
+ * that copy instead of making another (and matches the token the server may already have recorded); a departure with
+ * this token is this phone's leave, and its notice says so. Also reused when no copy was ever made with it (`copied`).
+ * Kept when the server says the account isn't a member (that may be this leave's earlier try, whose departure is still
+ * to come); dropped when the leave is over: it succeeded, its departure is noted, or the account rejoined. Never synced.
+ */
+const pendingLeaves: TableDef = {
+  columns: {
+    mission_id: column.text,
+    token: column.text,
+    /** 1 once a copy was made with the token (it may since have been deleted), else 0; null in rows from before it. */
+    copied: column.integer,
+    created_at: column.integer,
+  },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -207,9 +287,21 @@ const SHARED = {
 
 type SharedTable = keyof typeof SHARED;
 
-/** A shared table's columns, `id` first: the one list for code that copies its rows between tables. */
+/**
+ * Columns of a shared table the server owns: they come down with its rows (null in a file that doesn't sync) but are
+ * changed through the API, never uploaded (the connector strips them) nor copied.
+ */
+export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
+  [Tables.missions]: ['members_can_invite', 'owner_public_id'],
+};
+
+/**
+ * A shared table's columns the app writes, `id` first: the one list for code that copies its rows between tables.
+ * Server-owned columns aren't among them.
+ */
 export function sharedColumns(table: SharedTable): string[] {
-  return ['id', ...Object.keys(SHARED[table].columns)];
+  const owned = SERVER_OWNED_COLUMNS[table] ?? [];
+  return ['id', ...Object.keys(SHARED[table].columns).filter((c) => !owned.includes(c))];
 }
 
 /**
@@ -248,10 +340,18 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.syncCopiedMissions]: localOnly(syncCopiedMissions),
     [Tables.syncRestoredRows]: localOnly(syncRestoredRows),
     [Tables.activityLog]: localOnly(activityLog),
+    [Tables.sharingNotices]: localOnly(sharingNotices),
+    [Tables.departedMissions]: localOnly(departedMissions),
+    [Tables.pendingLeaves]: localOnly(pendingLeaves),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,
       viewName: Tables.missionEvents,
+      trackPrevious: false,
+    }),
+    [`synced_${Tables.missionMembers}`]: new Table(missionMembers.columns, {
+      indexes: missionMembers.indexes,
+      viewName: Tables.missionMembers,
       trackPrevious: false,
     }),
   });

@@ -4,6 +4,7 @@ import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { renderWithProviders } from '@/test-utils/render';
@@ -15,6 +16,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useInvitesStore.setState({ invites: [], requests: [] });
   useMenu.setState(INITIAL_MENU);
   useInteraction.setState(INITIAL_INTERACTION);
   useAccount.setState(DEFAULT_ACCOUNT);
@@ -28,10 +30,23 @@ const SIGNED_IN = {
   public_id: 'VPR123',
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
+  subscription_ended_at: null,
 };
 const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
 
 describe('AppRootMenu', () => {
+  it('badges Switch mission with the number of waiting invites, and only invites', async () => {
+    useInvitesStore.setState({ invites: [{ id: 'i1' }, { id: 'i2' }] as never, requests: [{ id: 'r1' }] as never });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.getByTestId('invites-badge')).toHaveTextContent('2');
+  });
+
+  it('no badge while no invite waits', async () => {
+    useInvitesStore.setState({ invites: [], requests: [{ id: 'r1' }] as never });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.queryByTestId('invites-badge')).toBeNull();
+  });
+
   it('switches mission by going back to the list, leaving the menu open for the picture', async () => {
     // The router acts after the next render: closing first would slide the map back to full width
     // and drop the panel before the leaving picture is cropped. The mission screen closes the menu
@@ -53,6 +68,14 @@ describe('AppRootMenu', () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     await fireEvent.press(screen.getByText('Switch mission'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+  });
+
+  it('a Team row: Share this mission until it has teammates; it opens the Team menu for this mission in place of the menu', async () => {
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    const team = screen.getByRole('button', { name: 'Team' });
+    expect(screen.getByText('Share this mission')).toBeTruthy();
+    await fireEvent.press(team);
+    expect(useMenu.getState().stack.map((e) => [e.id, e.params])).toEqual([['team', { missionId: 'm1' }]]);
   });
 
   it('opens the About page', async () => {
@@ -83,6 +106,32 @@ describe('AppRootMenu', () => {
     expect(await card.findByLabelText('1 unit · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(await card.findByTestId('current-mission-saved')).toHaveTextContent(/^Saved .+ · 18S UJ$/);
     expect(card.getByRole('button', { name: 'Switch mission' })).toBeTruthy();
+  });
+
+  it('the current mission card carries the shared mark once the mission has teammates; none while only on this phone or only uploaded', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Mission 1' });
+    if (!m.ok) throw new Error('setup');
+    useAccount.setState({ user: SIGNED_IN });
+    const view = await renderWithProviders(<AppRootMenu params={{}} missionId={m.value.id} />, ctx);
+    const card = within(screen.getByTestId('current-mission-card'));
+    expect(await card.findByText('Mission 1')).toBeTruthy();
+    expect(card.queryByTestId('mission-card-shared')).toBeNull();
+    const join = async (publicId: string, owner: 0 | 1) => {
+      const data = { mission_id: m.value.id, public_id: publicId, callsign: publicId, is_owner: owner, state: 'active', departure_reason: '', joined_at: '2026-11-20T00:00:00Z' };
+      await ctx.db.execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
+    };
+    // Uploaded: the server's only row is the owner's. Nobody else is in it, so it isn't marked shared.
+    await join(SIGNED_IN.public_id, 1);
+    await waitFor(async () => expect((await ctx.db.getAll('SELECT 1 FROM mission_members')).length).toBe(1));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(card.queryByTestId('mission-card-shared')).toBeNull();
+    await join('HAWK-2345', 0);
+    await join('VIPR-2345', 0);
+    expect(await card.findByText('Shared · 3')).toBeTruthy();
+    const tag = card.getByTestId('mission-card-shared');
+    expect(within(tag).getByText('Owner')).toBeTruthy();
+    view.unmount();
   });
 
   it('names the app in the header and says what Settings and About hold', async () => {
