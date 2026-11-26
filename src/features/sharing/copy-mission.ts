@@ -53,10 +53,19 @@ const KEPT_ON_UPDATE = ['id', 'created_at', 'created_by'];
 const readRows = (tx: AppDbTx, table: SyncedTable, where: string, value: string) =>
   tx.getAll<Row>(`SELECT ${sharedColumns(table).join(', ')} FROM ${table} WHERE ${where} = ? ORDER BY id`, [value]);
 
-/** Inserts the rows not there yet and updates the ones that are (`existing`: ids already in the table). */
-async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing: Set<string>): Promise<void> {
-  await insertRows(tx, table, rows.filter((r) => !existing.has(r.id)));
-  for (const row of rows.filter((r) => existing.has(r.id))) {
+/** A row's edit time: its `updated_at`, or `created_at` for a link (never edited, only made or deleted). */
+const editTime = (row: Record<string, SqlValue>) => Number(row.updated_at ?? row.created_at ?? 0);
+
+/**
+ * Writes copy rows against what the copy already has (`existing`: each row's id and edit time). A row there is updated
+ * only when its original was edited after it (newer edit time), so edits made to the copy are kept. A row not there is
+ * inserted, unless the copy mission was made before (`firstCopiedAt`) and its original hasn't changed since: then the
+ * user deleted it from the copy, and it stays deleted.
+ */
+async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing: Map<string, number>, firstCopiedAt: number | null): Promise<void> {
+  const missing = rows.filter((r) => !existing.has(r.id) && (firstCopiedAt === null || editTime(r) > firstCopiedAt));
+  await insertRows(tx, table, missing);
+  for (const row of rows.filter((r) => existing.has(r.id) && editTime(r) > existing.get(r.id)!)) {
     const fields = Object.fromEntries(Object.entries(row).filter(([column]) => !KEPT_ON_UPDATE.includes(column)));
     await updateRow(tx, table, row.id, fields);
   }
@@ -65,14 +74,20 @@ async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing
 /**
  * Copies a mission as this phone shows it (the visible tables, so edits still waiting to upload are included) into a
  * mission owned by the user, inside a write the caller holds; returns the copy's mission id. Links name the copied
- * items and overlays. Every row is stamped with the user (`created_by`, `updated_by`) and `updated_at` = `now`, so the
- * copy wins latest-edit-wins merges. A new copy mission is created at `now`; its overlays, items and links keep their
- * originals' `created_at`, so their order stays.
+ * items and overlays. Every row is stamped with the user (`created_by`, `updated_by`) but keeps its original's
+ * `updated_at`: a copy is no newer than what it copies, so in latest-edit-wins merges (on the server, and here) it never
+ * replaces a later edit to the copy, e.g. one made on the account's other phone before this phone's copy uploads. A new
+ * copy mission is created at `now`; its overlays, items and links keep their originals' `created_at`.
  *
  * Departure copies keep the mission's name (the original goes away); manual and lapsed copies are "<name> (copy)".
- * Departure and lapsed copies have deterministic ids (`copyId`) and upsert: a copy already there (made before on this
- * phone, or synced from the account's other phone) is updated, its `created_at`/`created_by` kept. Rows the copy has
- * that the original no longer does are left alone. Throws when the mission isn't on the phone.
+ * Departure and lapsed copies have deterministic ids (`copyId`) and upsert when the copy is already there (made before on
+ * this phone, or synced from the account's other phone):
+ * - a copy row is updated only when its original's `updated_at` is newer than its own (its `created_at`/`created_by`
+ *   kept), so edits made to the copy stay;
+ * - a copy row that's missing is inserted only when its original changed since the copy mission was made (its
+ *   `created_at`); otherwise the user deleted it from the copy and it stays deleted;
+ * - rows the copy has that the original no longer does are left alone.
+ * Throws when the mission isn't on the phone.
  */
 export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOptions): Promise<string> {
   const { purpose, userPublicId, now } = opts;
@@ -82,13 +97,19 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
   const idFor = (originalId: string) => (purpose === 'manual' ? Promise.resolve(newId()) : copyId(purpose, userPublicId, originalId));
   const copyMissionId = await idFor(missionId);
   const name = purpose === 'departure' ? mission.name : `${mission.name} (copy)`;
-  const existingMission = await tx.getOptional(`SELECT 1 FROM ${Tables.missions} WHERE id = ?`, [copyMissionId]);
+  const existingMission = await tx.getOptional<{ created_at: number | null; updated_at: number | null }>(
+    `SELECT created_at, updated_at FROM ${Tables.missions} WHERE id = ?`,
+    [copyMissionId],
+  );
   await upsertRows(
     tx,
     Tables.missions,
-    [{ ...mission, id: copyMissionId, name, created_by: userPublicId, created_at: now, updated_at: now }],
-    new Set(existingMission ? [copyMissionId] : []),
+    [{ ...mission, id: copyMissionId, name, created_by: userPublicId, created_at: now }],
+    new Map(existingMission ? [[copyMissionId, editTime(existingMission)]] : []),
+    null,
   );
+  // When the copy was first made (on this phone or another), if it was: rows missing since then were deleted from it.
+  const firstCopiedAt = existingMission ? Number(existingMission.created_at ?? 0) : null;
 
   // Every copied overlay and item, original id to copy's: links name the copies.
   const copies = new Map<SqlValue, string>();
@@ -98,7 +119,6 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
       const copy: Row = { ...row, id: await idFor(row.id), mission_id: copyMissionId };
       if ('created_by' in row) copy.created_by = userPublicId;
       if ('updated_by' in row) copy.updated_by = userPublicId;
-      if ('updated_at' in row) copy.updated_at = now;
       if (table === Tables.mapItemOverlays) {
         const item = copies.get(row.map_item_id);
         const overlay = copies.get(row.overlay_id);
@@ -110,11 +130,16 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
       }
       rows.push(copy);
     }
+    const timeColumn = sharedColumns(table).includes('updated_at') ? 'updated_at' : 'created_at';
     // Fresh ids for a manual copy: nothing of it is there yet.
-    const existing = purpose !== 'manual'
-      ? new Set((await tx.getAll<{ id: string }>(`SELECT id FROM ${table} WHERE mission_id = ?`, [copyMissionId])).map((r) => r.id))
-      : new Set<string>();
-    await upsertRows(tx, table, rows, existing);
+    const existing = new Map(
+      purpose === 'manual'
+        ? []
+        : (await tx.getAll<{ id: string; t: number | null }>(`SELECT id, ${timeColumn} AS t FROM ${table} WHERE mission_id = ?`, [copyMissionId])).map(
+            (r) => [r.id, Number(r.t ?? 0)] as const,
+          ),
+    );
+    await upsertRows(tx, table, rows, existing, firstCopiedAt);
   }
   return copyMissionId;
 }

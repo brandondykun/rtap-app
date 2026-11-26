@@ -64,7 +64,7 @@ describe('copyMission', () => {
     expect(copyMissionId).toBe(await copyId('departure', USER, id));
     const copy = await missionRows(db, copyMissionId);
     const name = String(rows.missions.find((m) => m.id === id)!.name);
-    expect(copy.mission).toEqual([{ ...original.mission[0], id: copyMissionId, name, created_by: USER, created_at: NOW, updated_at: NOW }]);
+    expect(copy.mission).toEqual([{ ...original.mission[0], id: copyMissionId, name, created_by: USER, created_at: NOW }]);
 
     const expectChildren = async (originals: Row[], copies: Row[], stamp: Row) => {
       const expected = await Promise.all(
@@ -74,8 +74,9 @@ describe('copyMission', () => {
         expected.sort((a, b) => String(a.id).localeCompare(String(b.id))),
       );
     };
-    await expectChildren(original.overlays, copy.overlays, { created_by: USER, updated_at: NOW });
-    await expectChildren(original.items, copy.items, { created_by: USER, updated_by: USER, updated_at: NOW });
+    // Each copied row keeps its original's edit time: a copy never outranks a later edit in latest-edit-wins merges.
+    await expectChildren(original.overlays, copy.overlays, { created_by: USER });
+    await expectChildren(original.items, copy.items, { created_by: USER, updated_by: USER });
     const remappedLinks = await Promise.all(
       original.links.map(async (l) => ({
         ...l,
@@ -107,14 +108,17 @@ describe('copyMission', () => {
     expect((await missionRows(phoneA, a)).items.length).toBeGreaterThan(0);
   });
 
-  it('a second departure copy on the same phone updates the copy instead of duplicating it, keeping its extra rows', async () => {
+  it('a second departure copy on the same phone updates instead of duplicating, keeping edits made to the copy and its extra rows', async () => {
     const db = await seeded({ synced: true });
     const { id, rows } = richestMission();
     const copyMissionId = await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
     const before = { missions: await count(db, 'missions'), items: await count(db, 'map_items'), links: await count(db, 'map_item_overlays') };
 
     const item = rows.map_items.find((r) => r.mission_id === id)!;
-    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['Renamed', item.id]);
+    const itemCopy = await copyId('departure', USER, String(item.id));
+    // The user works in the copy after it's made.
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['Edited in copy', NOW + 1000, itemCopy]);
+    await db.execute('UPDATE missions SET name = ?, updated_at = ? WHERE id = ?', ['Renamed copy', NOW + 1000, copyMissionId]);
     // A row only the copy has (added there since): kept.
     await insertRows(db, 'map_items', [{ ...item, id: 'extra-item', mission_id: copyMissionId }]);
 
@@ -124,14 +128,50 @@ describe('copyMission', () => {
     expect(await count(db, 'missions')).toBe(before.missions);
     expect(await count(db, 'map_items')).toBe(before.items + 1);
     expect(await count(db, 'map_item_overlays')).toBe(before.links);
-    const copied = await db.getOptional<Row>('SELECT * FROM map_items WHERE id = ?', [await copyId('departure', USER, String(item.id))]);
-    expect(copied).toMatchObject({ name: 'Renamed', updated_at: NOW + 5000, updated_by: USER, mission_id: copyMissionId });
-    // The copy's mission keeps when it was first made.
-    expect(await db.getOptional<Row>('SELECT created_at, updated_at FROM missions WHERE id = ?', [copyMissionId])).toEqual({
+    expect(await db.getOptional<Row>('SELECT name, updated_at FROM map_items WHERE id = ?', [itemCopy])).toEqual({ name: 'Edited in copy', updated_at: NOW + 1000 });
+    expect(await db.getOptional<Row>('SELECT name, created_at, updated_at FROM missions WHERE id = ?', [copyMissionId])).toEqual({
+      name: 'Renamed copy',
       created_at: NOW,
-      updated_at: NOW + 5000,
+      updated_at: NOW + 1000,
     });
     expect(await db.getOptional('SELECT 1 FROM map_items WHERE id = ?', ['extra-item'])).not.toBeNull();
+  });
+
+  it('a newer edit to the original still reaches the copy', async () => {
+    const db = await seeded({ synced: true });
+    const { id, rows } = richestMission();
+    await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+    const item = rows.map_items.find((r) => r.mission_id === id)!;
+    const itemCopy = await copyId('departure', USER, String(item.id));
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['Older copy edit', NOW + 1000, itemCopy]);
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['Renamed', NOW + 2000, item.id]);
+
+    await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW + 5000 });
+
+    expect(await db.getOptional<Row>('SELECT name, updated_at, updated_by FROM map_items WHERE id = ?', [itemCopy])).toEqual({
+      name: 'Renamed',
+      updated_at: NOW + 2000,
+      updated_by: USER,
+    });
+  });
+
+  it('a row deleted from the copy is not re-inserted on re-copy unless its original changed since', async () => {
+    const db = await seeded({ synced: true });
+    const { id, rows } = richestMission();
+    const copyMissionId = await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+    const [kept, changed] = rows.map_items.filter((r) => r.mission_id === id);
+    const keptCopy = await copyId('departure', USER, String(kept.id));
+    const changedCopy = await copyId('departure', USER, String(changed.id));
+    await db.execute('DELETE FROM map_items WHERE id IN (?, ?)', [keptCopy, changedCopy]);
+    await db.execute('UPDATE map_items SET notes = ?, updated_at = ? WHERE id = ?', ['changed since', NOW + 2000, changed.id]);
+
+    await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW + 5000 });
+
+    expect(await db.getOptional('SELECT 1 FROM map_items WHERE id = ?', [keptCopy])).toBeNull();
+    expect(await db.getOptional<Row>('SELECT notes, mission_id FROM map_items WHERE id = ?', [changedCopy])).toEqual({
+      notes: 'changed since',
+      mission_id: copyMissionId,
+    });
   });
 
   it('a manual copy is named "<name> (copy)" with fresh ids each time', async () => {
