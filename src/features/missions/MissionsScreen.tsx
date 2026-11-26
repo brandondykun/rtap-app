@@ -157,7 +157,7 @@ export function MissionsScreen() {
   const confirmLeave = async () => {
     if (!leaving || !myPublicId || leavingBusy.current) return;
     leavingBusy.current = true;
-    const result = await leave(ctx.db, leaving.id, myPublicId);
+    const result = await leave(ctx, leaving.id, myPublicId);
     leavingBusy.current = false;
     if (!result.ok) return setLeaveError(sharingMessage(result.error));
     notifySuccess();

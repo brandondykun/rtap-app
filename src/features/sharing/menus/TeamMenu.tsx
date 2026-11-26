@@ -155,7 +155,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       lists.setCode(r.value);
     } else if (confirm.kind === 'leave') {
       // The copy is made first and stays if leaving fails. Left, the copy is the mission to be in.
-      const r = await leave(ctx.db, missionId, myPublicId);
+      const r = await leave(ctx, missionId, myPublicId);
       if (!r.ok) return setConfirmError(sharingMessage(r.error));
       setConfirm(null);
       closeMenu();
@@ -228,8 +228,11 @@ function confirmMessage(confirm: Confirm | null, missionName: string): string {
   if (!confirm) return '';
   if (confirm.kind === 'reset') return resetCodeCopy;
   if (confirm.kind === 'leave') return leaveCopy(missionName);
-  return forceRemoveCopy(confirm.member.callsign, missionName);
+  return forceRemoveCopy(memberName(confirm.member), missionName);
 }
+
+/** A member's name: their callsign, or their public ID when they have none. */
+const memberName = (member: Member) => member.callsign || member.publicId;
 
 /** The mission's QR code, for someone to scan and ask to join; the owner can reset it. */
 function CodeSection({ code, owner, onReset }: { code: string | null; owner: boolean; onReset: () => void }) {
@@ -287,15 +290,16 @@ function PersonRow({ title, children }: { title: string; children?: ReactNode })
 /** A member; the owner's ⋯ on anyone else shows Remove (they keep a copy) and Force remove (deleted from their phone). */
 function MemberRow({ member, canRemove, onRemove, onForceRemove }: { member: Member; canRemove: boolean; onRemove: () => void; onForceRemove: () => void }) {
   const [open, setOpen] = useState(false);
+  const who = memberName(member);
   return (
     <View className="gap-2">
-      <PersonRow title={member.isOwner ? `${member.callsign} (owner)` : member.callsign}>
-        {canRemove ? <MenuButton compact iconOnly active={open} label={`More for ${member.callsign}`} icon="dots-horizontal" onPress={() => setOpen((o) => !o)} /> : null}
+      <PersonRow title={member.isOwner ? `${who} (owner)` : who}>
+        {canRemove ? <MenuButton compact iconOnly active={open} label={`More for ${who}`} icon="dots-horizontal" onPress={() => setOpen((o) => !o)} /> : null}
       </PersonRow>
       {canRemove && open ? (
         <View className="flex-row justify-end gap-2">
-          <MenuButton compact label={`Remove ${member.callsign}`} text="Remove" icon="account-remove-outline" onPress={onRemove} />
-          <MenuButton compact label={`Force remove ${member.callsign}`} text="Force remove" icon="delete-outline" onPress={onForceRemove} />
+          <MenuButton compact label={`Remove ${who}`} text="Remove" icon="account-remove-outline" onPress={onRemove} />
+          <MenuButton compact label={`Force remove ${who}`} text="Force remove" icon="delete-outline" onPress={onForceRemove} />
         </View>
       ) : null}
     </View>

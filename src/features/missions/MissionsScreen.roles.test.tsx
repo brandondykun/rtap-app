@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import * as sharingApi from '@/features/sharing/api';
+import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
@@ -116,11 +117,21 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await waitFor(() => expect(screen.queryByText('Leave Op Shared? Your copy is kept on this phone.')).toBeNull());
   });
 
-  it('a refused Leave keeps the dialog with the reason', async () => {
+  it('a Leave with no answer keeps the dialog with the reason, and says the copy stays', async () => {
     jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await setup();
     await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
     await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
-    expect(await screen.findByText('No connection. Try again.')).toBeTruthy();
+    expect(await screen.findByText('No connection. Try again. A copy is kept on this phone.')).toBeTruthy();
+  });
+
+  it('a refused Leave keeps the dialog with the reason, and no second card', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
+    const { ctx } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(1);
+    await waitFor(() => expect(screen.getAllByLabelText('Open Op Shared')).toHaveLength(1));
   });
 });

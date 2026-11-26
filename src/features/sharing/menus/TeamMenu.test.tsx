@@ -186,6 +186,20 @@ describe('TeamMenu', () => {
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
   });
 
+  it('a member with no callsign is shown, and named in Force remove, by public ID', async () => {
+    const ctx = await sharedMission('owner');
+    await serverMember(ctx.db, OWNER, '', true, '2026-11-20T00:00:00Z');
+    await serverMember(ctx.db, BRAVO, '', false, '2026-11-21T00:00:00Z');
+    await openTeam(ctx);
+
+    const members = within(await screen.findByTestId('menu-section-Members (2)'));
+    expect(await members.findByText(`${OWNER} (owner)`)).toBeTruthy();
+    expect(members.getByText(BRAVO)).toBeTruthy();
+    await fireEvent.press(members.getByLabelText(`More for ${BRAVO}`));
+    await fireEvent.press(members.getByLabelText(`Force remove ${BRAVO}`));
+    expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their phone?`)).toBeTruthy();
+  });
+
   it('Leave (members only) asks first, with the exact copy, copies, leaves, and opens the copy', async () => {
     const ctx = await sharedMission('member');
     await openTeam(ctx);
@@ -208,7 +222,7 @@ describe('TeamMenu', () => {
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
     await fireEvent.press(screen.getByLabelText('Leave'));
 
-    expect(await screen.findByText('No connection. Try again.')).toBeTruthy();
+    expect(await screen.findByText('No connection. Try again. A copy is kept on this phone.')).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M)])).toEqual({ n: 1 });
   });

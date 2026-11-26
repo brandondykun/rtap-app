@@ -86,6 +86,16 @@ export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
   );
 }
 
+/**
+ * The account is in the mission again (rejoined): its notice whose time was never known belongs to the departure before,
+ * and would otherwise take the next departure's place (silencing it once dismissed). Dismissed, it goes; still shown, it
+ * keeps showing but is settled with `now` as its time, so the next departure gets a notice of its own.
+ */
+export async function settleUnknownNoticeIn(tx: AppDbTx, missionId: string, now: number): Promise<void> {
+  await tx.execute(`DELETE FROM ${Tables.sharingNotices} WHERE mission_id = ? AND departed_at = '' AND dismissed_at IS NOT NULL`, [missionId]);
+  await tx.execute(`UPDATE ${Tables.sharingNotices} SET departed_at = ? WHERE mission_id = ? AND departed_at = ''`, [new Date(now).toISOString(), missionId]);
+}
+
 /** `addNoticeIn` in a write of its own. */
 export const addNotice = (db: AppDb, n: NewNotice) => db.writeTransaction((tx) => addNoticeIn(tx, n));
 

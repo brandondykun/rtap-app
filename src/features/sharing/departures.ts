@@ -1,16 +1,20 @@
 import type { Subscription } from 'rxjs';
 
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
+import type { CommandContext } from '@/lib/db/command-context';
 import { Tables } from '@/lib/db/schema';
 
-import { ackDeparture, type Departure, leaveMission, myDepartures, type SharingResult } from './api';
+import { deleteMission } from '@/features/missions/commands';
+
+import { ackDeparture, type Departure, leaveMission, myDepartures, type SharingError, type SharingResult } from './api';
 import { copyId, copyMission, copyMissionIn } from './copy-mission';
-import { addNoticeIn, type NoticeReason } from './notices';
+import { addNoticeIn, type NoticeReason, settleUnknownNoticeIn } from './notices';
 
 /**
  * Departures: a shared mission this account no longer has keeps a copy on every phone (copy, notice, then acknowledge),
- * and the original is hidden until sync takes it off. The copy is the step's done mark: found, it isn't made again, so a
- * crash between copy and acknowledgement repeats only the acknowledgement.
+ * and the original is hidden until sync takes it off. The copy is made every time (an upsert: rows deleted from it stay
+ * deleted, edits to it are kept), never skipped because it's there: it may be from an earlier departure, before the
+ * account rejoined and went on working in the mission. A crash between copy and acknowledgement repeats both.
  */
 
 /** The synced member table's stored name: the view's name wouldn't wake a watch when sync writes rows. */
@@ -34,15 +38,14 @@ export const COPY_FAILED = "Couldn't copy the mission to this phone, so you have
 type Gone = { missionId: string; name: string; reason: NoticeReason; departedAt: string };
 
 /**
- * The phone's side of a departure, in one write: the copy (unless it's there, or the owner deleted it from this phone),
- * the notice, and the original hidden. Nothing when the mission isn't on the phone.
+ * The phone's side of a departure, in one write: the copy (unless the owner deleted the mission from this phone), the
+ * notice, and the original hidden. Nothing when the mission isn't on the phone.
  */
 async function keepCopy(db: AppDb, gone: Gone, myPublicId: string): Promise<boolean> {
   const now = Date.now();
-  const copied = await onPhone(db, await copyId('departure', myPublicId, gone.missionId));
   return db.writeTransaction(async (tx) => {
     if (!(await onPhone(tx, gone.missionId))) return false;
-    if (!copied && gone.reason !== 'force_removed') await copyMissionIn(tx, gone.missionId, { purpose: 'departure', userPublicId: myPublicId, now });
+    if (gone.reason !== 'force_removed') await copyMissionIn(tx, gone.missionId, { purpose: 'departure', userPublicId: myPublicId, now });
     await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason: gone.reason, departedAt: gone.departedAt, now });
     await hideIn(tx, gone.missionId, gone.departedAt, now);
     return true;
@@ -98,14 +101,26 @@ export async function checkDepartures(db: AppDb, myPublicId: string, { syncing =
   }
   if (!syncing) return r.value;
   const listed = r.value.map((d) => d.mission_id);
-  await db.execute(
-    `DELETE FROM ${Tables.departedMissions}
-     WHERE mission_id NOT IN (SELECT value FROM json_each(?))
-       AND mission_id IN (SELECT mission_id FROM ${Tables.missionMembers} WHERE public_id = ? AND state = 'active')`,
-    [JSON.stringify(listed), myPublicId],
+  const rejoined = await db.getAll<{ mission_id: string }>(
+    `SELECT DISTINCT mission_id FROM ${Tables.missionMembers}
+     WHERE public_id = ? AND state = 'active' AND mission_id NOT IN (SELECT value FROM json_each(?))
+       AND (mission_id IN (SELECT mission_id FROM ${Tables.departedMissions})
+         OR mission_id IN (SELECT mission_id FROM ${Tables.sharingNotices} WHERE departed_at = ''))`,
+    [myPublicId, JSON.stringify(listed)],
   );
+  if (rejoined.length > 0) await rejoinedIn(db, rejoined.map((m) => m.mission_id));
   return r.value;
 }
+
+/** Missions the account is active in again (rejoined): shown again, and their unknown-time notice settled. */
+const rejoinedIn = (db: AppDb, missionIds: string[]) =>
+  db.writeTransaction(async (tx) => {
+    const now = Date.now();
+    for (const missionId of missionIds) {
+      await tx.execute(`DELETE FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId]);
+      await settleUnknownNoticeIn(tx, missionId, now);
+    }
+  });
 
 /**
  * A mission that left sync without this phone seeing it go (a force remove, a leave or acknowledgement on the
@@ -149,9 +164,9 @@ export function watchDepartures(db: AppDb, myPublicId: string): () => void {
         const gone: Gone = { missionId: r.mission_id, name: r.name ?? names.get(r.mission_id) ?? '', reason: r.departure_reason as NoticeReason, departedAt: '' };
         await handlePending(db, gone, myPublicId);
       } else if (r.state === 'active' && previous !== null && previous.get(r.mission_id)?.state !== 'active') {
-        // In again (rejoined): shown, and a later departure handled anew.
+        // In again (rejoined): shown, and a later departure handled (and noted) anew.
         handled.delete(r.mission_id);
-        await db.execute(`DELETE FROM ${Tables.departedMissions} WHERE mission_id = ?`, [r.mission_id]);
+        await rejoinedIn(db, [r.mission_id]);
       }
     }
     if (previous !== null) {
@@ -190,26 +205,50 @@ export async function departingInUpload(tx: AppDbTx, missionId: string, myPublic
   await hideIn(tx, missionId, '', now);
 }
 
+/**
+ * A leave the server refused while the account is still a member: it answered with an error, other than `not_found`
+ * (no longer a member: the copy is then the departure's copy, kept) or `unknown` (an answer it couldn't read). No
+ * answer (offline, unavailable, rate limited) may still have left.
+ */
+const stillMember = (error: SharingError) => !['offline', 'unavailable', 'rate_limited', 'not_found', 'unknown'].includes(error.code);
+
+/** Added to a failed leave's error when its copy stays. */
+export const COPY_KEPT = 'A copy is kept on this phone.';
+
 /** Leave's confirmation (Team, and a member's mission card). */
 export const leaveCopy = (mission: string) => `Leave ${mission}? Your copy is kept on this phone.`;
 
 /**
  * Leaves a mission: copies it (keeping its name), then asks the server. On success the original is hidden until sync
  * takes it off, with a notice kept dismissed (so the departure, once listed, isn't shown as a leave on another phone).
- * On failure the copy stays; with no copy (it couldn't be made) the server isn't asked. Returns the copy's id.
+ * Refused while still a member, a copy this call made is deleted again; on any other failure (no answer: it may have
+ * left) the copy stays and the error says so. With no copy (it couldn't be made) the server isn't asked. Returns the
+ * copy's id.
  */
-export async function leave(db: AppDb, missionId: string, myPublicId: string): Promise<SharingResult<string>> {
+export async function leave(ctx: CommandContext, missionId: string, myPublicId: string): Promise<SharingResult<string>> {
+  const { db } = ctx;
   const name = await missionName(db, missionId);
   let copy: string;
+  let copyWasThere: boolean;
   try {
     if (name === null) throw new Error(`No mission ${missionId} to leave`);
+    copyWasThere = await onPhone(db, await copyId('departure', myPublicId, missionId));
     copy = await copyMission(db, missionId, { purpose: 'departure', userPublicId: myPublicId, now: Date.now() });
   } catch (error) {
     console.error('[sharing] leave: copy failed', error);
     return { ok: false, error: { code: 'copy_failed', message: COPY_FAILED } };
   }
   const r = await leaveMission(missionId);
-  if (!r.ok) return r;
+  if (!r.ok) {
+    if (!copyWasThere && stillMember(r.error)) {
+      // Still in the mission: the copy would only be a second card (and a new mission to upload). Deleted the normal
+      // way, so its queued creates are followed by their deletes.
+      const dropped = await deleteMission(ctx, copy);
+      if (dropped.ok) return r;
+      console.error('[sharing] leave: copy not deleted', dropped.error);
+    }
+    return { ok: false, error: { ...r.error, message: `${r.error.message} ${COPY_KEPT}` } };
+  }
   const now = Date.now();
   await db.writeTransaction(async (tx) => {
     await addNoticeIn(tx, { missionId, missionName: name, reason: 'left', departedAt: '', now, dismissed: true });
