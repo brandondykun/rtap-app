@@ -35,9 +35,10 @@ const missionName = async (db: AppDbTx, missionId: string) =>
 /**
  * Hides a departed mission from the list until sync no longer has it (or it is active again). Its pending leave token
  * goes too: that leave is over (left, or overtaken by a removal), and a later leave after a rejoin needs a fresh copy.
+ * Unless `keepPending`: a leave answered `not_found` may be its own earlier try, whose departure is still to be noted.
  */
-async function hideIn(tx: AppDbTx, missionId: string, departedAt: string, now: number): Promise<void> {
-  await clearPendingIn(tx, missionId);
+async function hideIn(tx: AppDbTx, missionId: string, departedAt: string, now: number, { keepPending = false } = {}): Promise<void> {
+  if (!keepPending) await clearPendingIn(tx, missionId);
   if (await tx.getOptional(`SELECT 1 FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId])) return;
   await tx.execute(`INSERT INTO ${Tables.departedMissions} (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)`, [missionId, missionId, departedAt, now]);
 }
@@ -280,16 +281,18 @@ export type LeaveChoice = { keepCopy: boolean };
 const failed = (code: string, message: string) => ({ ok: false as const, error: { code, message } });
 
 /**
- * The token for a Leave of the mission: the pending one (a leave not confirmed yet) while its copy is still on the
- * phone, so a retry refreshes it and matches what the server may have recorded; else a fresh one (a copy
- * the user deleted never blocks a retry).
+ * The token for a Leave of the mission, and whether a copy was made with it: the pending one (a leave not confirmed
+ * yet), so a retry matches what the server may have recorded and its departure is known as this phone's, while its
+ * copy is still on the phone or no copy was ever made with it; else a fresh one (a copy the user deleted never blocks
+ * a retry).
  */
-async function leaveToken(db: AppDb, missionId: string, myPublicId: string): Promise<string> {
-  const pending = await db.getOptional<{ token: string }>(`SELECT token FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
-  if (pending && (await onPhone(db, await copyId('departure', myPublicId, missionId, pending.token)))) return pending.token;
-  return newId();
+async function leaveToken(db: AppDb, missionId: string, myPublicId: string): Promise<{ token: string; copied: boolean }> {
+  const pending = await db.getOptional<{ token: string; copied: number | null }>(`SELECT token, copied FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
+  if (pending && (pending.copied === 0 || (await onPhone(db, await copyId('departure', myPublicId, missionId, pending.token))))) {
+    return { token: pending.token, copied: pending.copied !== 0 };
+  }
+  return { token: newId(), copied: false };
 }
-
 
 /**
  * Leaves a mission, as the user chose: with a copy (keeping the name) or without one. A mission hidden after a departure
@@ -317,11 +320,21 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     return failed(code, leaveMessages.stillIn(name, refusalNextStep(reached.error)));
   }
 
-  const token = await leaveToken(db, missionId, myPublicId);
-  /** The token kept as pending (dropped when the leave is over), so its departure, once heard of, is known as this phone's. */
+  const pending = await leaveToken(db, missionId, myPublicId);
+  const { token } = pending;
+  /**
+   * The token kept as pending (dropped when the leave is over), so its departure, once heard of, is known as this
+   * phone's; with whether a copy was ever made with it (a retry without a copy doesn't forget an earlier one).
+   */
   const keepPendingIn = async (tx: AppDbTx, now: number) => {
     await clearPendingIn(tx, missionId);
-    await tx.execute(`INSERT INTO ${Tables.pendingLeaves} (id, mission_id, token, created_at) VALUES (?, ?, ?, ?)`, [missionId, missionId, token, now]);
+    await tx.execute(`INSERT INTO ${Tables.pendingLeaves} (id, mission_id, token, copied, created_at) VALUES (?, ?, ?, ?, ?)`, [
+      missionId,
+      missionId,
+      token,
+      pending.copied || keepCopy ? 1 : 0,
+      now,
+    ]);
   };
   let copy: string | null = null;
   if (keepCopy) {
@@ -349,8 +362,9 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     if (SERVER_ERROR_CODES.includes(code)) return failed(code, leaveMessages.serverError(name, copied));
     if (SIGNED_OUT_CODES.includes(code)) return failed('signed_out', leaveMessages.signedOut(name, copied));
     if (code === 'not_found') {
-      // Already gone (left or removed elsewhere): its departure, once listed, brings its own notice.
-      await db.writeTransaction((tx) => hideIn(tx, missionId, '', Date.now()));
+      // Already gone (left or removed elsewhere, or by this leave's earlier try that got no answer): its departure, once
+      // listed, brings its own notice. The pending token stays, so a departure made with it reads as this phone's leave.
+      await db.writeTransaction((tx) => hideIn(tx, missionId, '', Date.now(), { keepPending: true }));
       return failed(code, leaveMessages.notMember(name, copied));
     }
     return failed(code, leaveMessages.refused(name, refusalNextStep(r.error), copied));

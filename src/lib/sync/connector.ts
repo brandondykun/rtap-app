@@ -57,6 +57,12 @@ export type ConnectorHooks = {
    * the transaction completes: keep the edits (the lapsed copy). Without it, only the problems are recorded.
    */
   onEditedWhileLapsed?(tx: AppDbTx, missionId: string): Promise<void>;
+  /**
+   * Before the upload's write, when the server set operations aside as `edited_while_lapsed` and `onEditedWhileLapsed`
+   * keeps them: brings up to date what the copy depends on (the account's `/me`), outside the write so no network call
+   * holds it. A failure (offline) is logged and the copy is made with what the phone already knows.
+   */
+  beforeEditedWhileLapsed?(): Promise<void>;
 };
 
 /** The set-aside reason of an edit made while the subscription had ended: kept in a copy (`onEditedWhileLapsed`). */
@@ -184,6 +190,9 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const db = fromPowerSync(database);
       const outcome: Outcome = { setAside: [], refused: [], departing: new Map() };
       await send(db, crud, 0, outcome);
+      if (hooks.onEditedWhileLapsed && hooks.beforeEditedWhileLapsed && outcome.setAside.some((s) => s.reason === EDITED_WHILE_LAPSED)) {
+        await hooks.beforeEditedWhileLapsed().catch((error) => console.warn('[sync] before keeping lapsed edits', error));
+      }
 
       // Problems and restores land together, before the transaction completes: if the app dies in between, the
       // transaction is sent again, refused again, and nothing is restored twice.

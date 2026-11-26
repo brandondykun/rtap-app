@@ -536,13 +536,13 @@ describe('leave', () => {
     expect(await mine(db)).toEqual([]);
   });
 
-  it('each leave sends a fresh token', async () => {
+  it('a leave without a copy tried again sends the same token (it may be what the server recorded)', async () => {
     const db = await sharedFile();
     jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
     await leave(db, M, ME, { keepCopy: false });
     await leave(db, M, ME, { keepCopy: false });
     const [first, second] = jest.mocked(api.leaveMission).mock.calls.map((c) => c[1]);
-    expect(first).not.toBe(second);
+    expect(second).toBe(first);
   });
 
   it("offline: says so, makes no copy and doesn't try to leave", async () => {
@@ -800,19 +800,50 @@ describe('leave', () => {
       expect(await mine(db)).toEqual([{ id: await copyOf(second) }]);
     });
 
-    it('applied but unanswered, then tried again: the same token as the first attempt; not_found clears it', async () => {
+    it.each<[boolean, string]>([
+      [true, 'You left Op Northfield. Your copy is kept on this phone.'],
+      [false, 'You left Op Northfield.'],
+    ])(
+      'applied but unanswered (keep a copy: %s), tried again and answered not_found, then its departure listed: the same token, this phone left, one copy',
+      async (keepCopy, line) => {
+        const db = await sharedFile();
+        jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
+        await leave(db, M, ME, { keepCopy });
+        // The server did apply it: the account is no longer a member.
+        jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+
+        await leave(db, M, ME, { keepCopy });
+
+        const [first, second] = tokens();
+        expect(second).toBe(first);
+        // Hidden, and the token kept: the departure it made is still to come.
+        expect(await listed(db)).toEqual(keepCopy ? [await copyOf(first)] : []);
+        expect(await pending(db)).toEqual([{ mission_id: M, token: first }]);
+
+        jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: first, keepCopy })]));
+        await checkDepartures(db, ME);
+
+        expect(await notices(db)).toEqual([line]);
+        expect(await listed(db)).toEqual(keepCopy ? [await copyOf(first)] : []);
+        expect(await mine(db)).toEqual(keepCopy ? [{ id: await copyOf(first) }] : []);
+        expect(await pending(db)).toEqual([]);
+      },
+    );
+
+    it('a copy made on an earlier try and then deleted: a fresh token, even after a try without a copy', async () => {
       const db = await sharedFile();
-      jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(refused).mockResolvedValueOnce(refused);
       await leave(db, M, ME, { keepCopy: true });
-      // The server did apply it: the account is no longer a member.
-      jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
-
-      await leave(db, M, ME, { keepCopy: true });
-
+      await leave(db, M, ME, { keepCopy: false });
       const [first, second] = tokens();
       expect(second).toBe(first);
-      expect(await mine(db)).toEqual([{ id: await copyOf(first) }]);
-      expect(await pending(db)).toEqual([]);
+      expect(await deleteMission(ctxOf(db), await copyOf(first))).toEqual({ ok: true, value: undefined });
+
+      await leave(db, M, ME, { keepCopy: true });
+
+      const third = sentToken();
+      expect(third).not.toBe(first);
+      expect(await mine(db)).toEqual([{ id: await copyOf(third) }]);
     });
 
     it('a leave never answered, then its departure handled: the pending token goes with it', async () => {

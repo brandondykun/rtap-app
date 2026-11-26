@@ -267,6 +267,8 @@ const pendingLeaves: TableDef = {
   columns: {
     mission_id: column.text,
     token: column.text,
+    /** 1 once a copy was made with the token (it may since have been deleted), else 0; null in rows from before it. */
+    copied: column.integer,
     created_at: column.integer,
   },
 };

@@ -714,6 +714,61 @@ describe('uploadData', () => {
     expect((await queue(db)).map((r) => JSON.parse(r.data).id)).toEqual([OTHER]);
   });
 
+  it('edited_while_lapsed: brings /me up to date first, outside the upload write, then keeps the edits', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+    const order: string[] = [];
+    const h = {
+      ...hooks(),
+      beforeEditedWhileLapsed: jest.fn(async () => {
+        // Not inside a write: another write goes through meanwhile.
+        await db.writeTransaction(async () => {});
+        order.push('before');
+      }),
+      onEditedWhileLapsed: jest.fn(async () => {
+        order.push('keep');
+      }),
+    };
+
+    await upload(db, createConnector(h));
+
+    expect(order).toEqual(['before', 'keep']);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('edited_while_lapsed: /me not brought up to date (offline) still keeps the edits and completes', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const h = { ...hooks(), beforeEditedWhileLapsed: jest.fn(async () => Promise.reject(new Error('offline'))), onEditedWhileLapsed: jest.fn(async () => {}) };
+
+    await upload(db, createConnector(h));
+
+    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION);
+    expect((await problems(db)).map((r) => r.code)).toEqual(['edited_while_lapsed']);
+    expect(await queue(db)).toEqual([]);
+    warn.mockRestore();
+  });
+
+  it('nothing set aside as edited_while_lapsed: /me is not asked for', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [] });
+    const h = { ...hooks(), beforeEditedWhileLapsed: jest.fn(async () => {}), onEditedWhileLapsed: jest.fn(async () => {}) };
+
+    await upload(db, createConnector(h));
+
+    expect(h.beforeEditedWhileLapsed).not.toHaveBeenCalled();
+  });
+
   it('edited_while_lapsed without a hook still records the problem and completes', async () => {
     const db = await syncedFile();
     await insertRows(db, 'map_items', [item(ITEM, 'A')]);
