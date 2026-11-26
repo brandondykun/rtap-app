@@ -12,9 +12,11 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import * as api from '../api';
 import { CALLSIGN_REQUIRED } from '../api';
+import { copyId } from '../copy-mission';
 import { openScanner } from '../open-scanner';
 
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('../open-scanner', () => ({ openScanner: jest.fn() }));
 jest.mock('../api', () => {
   const actual = jest.requireActual('../api');
@@ -30,6 +32,7 @@ jest.mock('../api', () => {
     cancelInvite: ok(undefined),
     inviteUser: ok({}),
     removeMember: ok(undefined),
+    leaveMission: ok(undefined),
     setMembersCanInvite: ok({ members_can_invite: true }),
   };
 });
@@ -181,6 +184,39 @@ describe('TeamMenu', () => {
     expect(api.removeMember).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Force remove'));
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
+  });
+
+  it('Leave (members only) asks first, with the exact copy, copies, leaves, and opens the copy', async () => {
+    const ctx = await sharedMission('member');
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+
+    expect(screen.getByText('Leave Op Northfield? Your copy is kept on this phone.')).toBeTruthy();
+    expect(api.leaveMission).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByLabelText('Leave'));
+
+    const copy = await copyId('departure', BRAVO, M);
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
+    expect(api.leaveMission).toHaveBeenCalledWith(M);
+    expect(await ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
+  });
+
+  it('Leave that fails keeps the copy and shows why', async () => {
+    const ctx = await sharedMission('member');
+    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await fireEvent.press(screen.getByLabelText('Leave'));
+
+    expect(await screen.findByText('No connection. Try again.')).toBeTruthy();
+    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M)])).toEqual({ n: 1 });
+  });
+
+  it('the owner has no Leave', async () => {
+    await openTeam(await sharedMission('owner'));
+    await screen.findByTestId('team-qr');
+    expect(screen.queryByLabelText('Leave mission')).toBeNull();
   });
 
   it('Remove removes without force', async () => {

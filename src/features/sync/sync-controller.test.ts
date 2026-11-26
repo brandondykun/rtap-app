@@ -156,7 +156,11 @@ const ITEM = '11111111-1111-4111-8111-111111111111';
 beforeEach(() => {
   mockLog.length = 0;
   mockFiles.clear();
-  answers = { '/api/v1/sync/token/': () => json(200, pass()), '/api/v1/sync/upload/': () => json(200, { set_aside: [] }) };
+  answers = {
+    '/api/v1/sync/token/': () => json(200, pass()),
+    '/api/v1/sync/upload/': () => json(200, { set_aside: [] }),
+    '/api/v1/departures/': () => json(200, []),
+  };
   fetchMock.mockClear();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
@@ -479,7 +483,8 @@ describe('missions not copied yet are copied whether or not the file can sync no
     await settle();
 
     expect(deps.connect).not.toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // No pass asked for (a lapsed account's departures still are).
+    expect(fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname).filter((p) => p !== '/api/v1/departures/')).toEqual([]);
     expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
     expect(await count(db(m), 'SELECT id FROM map_items')).toBe(rows.map_items.length);
   });
@@ -556,3 +561,54 @@ it('stopped for Fresh install: disconnects, and nothing connects again until the
   expect(deps.connect).toHaveBeenCalledTimes(1);
 });
 
+
+describe('departures', () => {
+  const calls = (path: string) => fetchMock.mock.calls.filter(([input]) => new URL((input as Request).url).pathname === path).length;
+  async function until(check: () => boolean | Promise<boolean>) {
+    const end = Date.now() + 4000;
+    while (!(await check())) {
+      if (Date.now() > end) throw new Error('timed out');
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  }
+
+  it('are checked on start, once, and again on each foreground', async () => {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+    const { settle } = start(m);
+    await settle();
+    await settle();
+    expect(calls('/api/v1/departures/')).toBe(1);
+
+    await m.controller.syncOnForeground();
+    expect(calls('/api/v1/departures/')).toBe(2);
+  });
+
+  it("are checked for a lapsed account's file too, which doesn't sync", async () => {
+    const m = load();
+    signIn(m, user('a', null), 'a.db');
+    const { settle, deps } = start(m);
+    await settle();
+    expect(deps.connect).not.toHaveBeenCalled();
+    expect(calls('/api/v1/departures/')).toBe(1);
+  });
+
+  it('a connected file copies and acknowledges a departing own row', async () => {
+    const m = load();
+    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+    answers['/api/v1/departures/01111111-1111-4111-8111-111111111111/ack/'] = () => new Response(null, { status: 204 });
+    const { settle } = start(m);
+    await settle();
+
+    const data = (d: Record<string, unknown>) => JSON.stringify(d);
+    await db(m).execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [MISSION, data({ name: 'Op Northfield', created_at: 1, updated_at: 1 })]);
+    await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
+      'r-me',
+      data({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'departing', departure_reason: 'removed', joined_at: '2026-11-01T00:00:00Z' }),
+    ]);
+
+    await until(() => calls('/api/v1/departures/01111111-1111-4111-8111-111111111111/ack/') === 1);
+    expect(await count(db(m), "SELECT id FROM missions WHERE name = 'Op Northfield'")).toBe(2);
+    expect(await count(db(m), 'SELECT id FROM departed_missions')).toBe(1);
+  });
+});

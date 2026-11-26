@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useCallback, useContext, useState, type ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 
@@ -20,6 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, sharingMessage, type SharingResult } from '../api';
 import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
+import { leave } from '../departures';
 import { openScanner } from '../open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
@@ -30,6 +32,7 @@ export const DEPARTING = "You're no longer in this mission.";
 export const NOT_A_PUBLIC_ID = "That isn't a public ID. It looks like ABCD-2345.";
 export const resetCodeCopy = 'Reset the code? The old code stops working.';
 export const forceRemoveCopy = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
+export const leaveCopy = (mission: string) => `Leave ${mission}? Your copy is kept on this phone.`;
 
 const showError = (result: SharingResult<unknown>): boolean => {
   if (!result.ok) useToast.getState().show(sharingMessage(result.error));
@@ -40,9 +43,9 @@ const showError = (result: SharingResult<unknown>): boolean => {
  * Team: who is in the mission and how others join it. Any active member sees the mission's QR code and its members;
  * the owner also resets the code, turns "Members can invite" on or off, and removes members; approvers (the owner, or
  * any member while the switch is on) see and answer join requests, see pending invites and invite by scan or typed
- * ID. Requests, invites and the code come from the server (on open, every 15 s and on pull-to-refresh); the members
- * and the switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it
- * syncs first.
+ * ID; a member can leave (a copy is kept). Requests, invites and the code come from the server (on open, every 15 s
+ * and on pull-to-refresh); the members and the switch come through sync. A file that doesn't sync says why instead; a
+ * mission not uploaded yet says it syncs first.
  */
 export function TeamMenu({ params }: MenuComponentProps<'team'>) {
   const { missionId } = params;
@@ -74,7 +77,9 @@ export function TeamMenu({ params }: MenuComponentProps<'team'>) {
   } else if (access.role === 'departing') {
     body = <Note text={DEPARTING} />;
   } else {
-    body = <TeamPanel missionId={missionId} missionName={name} access={access} membersCanInvite={mission.membersCanInvite} lists={lists} />;
+    body = (
+      <TeamPanel missionId={missionId} missionName={name} myPublicId={myPublicId ?? ''} access={access} membersCanInvite={mission.membersCanInvite} lists={lists} />
+    );
   }
 
   return (
@@ -116,11 +121,24 @@ function Note({ text }: { text: string }) {
   );
 }
 
-type PanelProps = { missionId: string; missionName: string; access: MissionAccess; membersCanInvite: boolean; lists: ReturnType<typeof useTeamLists> };
+type PanelProps = {
+  missionId: string;
+  missionName: string;
+  myPublicId: string;
+  access: MissionAccess;
+  membersCanInvite: boolean;
+  lists: ReturnType<typeof useTeamLists>;
+};
 
-type Confirm = { kind: 'reset' } | { kind: 'force'; member: Member };
+type Confirm = { kind: 'reset' } | { kind: 'force'; member: Member } | { kind: 'leave' };
 
-function TeamPanel({ missionId, missionName, access, membersCanInvite, lists }: PanelProps) {
+const CONFIRM_TITLE = { reset: 'Reset code', force: 'Force remove', leave: 'Leave mission' } as const;
+const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: 'Leave' } as const;
+
+function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists }: PanelProps) {
+  const ctx = useCommandContext();
+  const router = useRouter();
+  const closeMenu = useMenu((s) => s.closeMenu);
   const owner = access.role === 'owner';
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -136,6 +154,14 @@ function TeamPanel({ missionId, missionName, access, membersCanInvite, lists }: 
       const r = await resetJoinCode(missionId);
       if (!r.ok) return setConfirmError(sharingMessage(r.error));
       lists.setCode(r.value);
+    } else if (confirm.kind === 'leave') {
+      // The copy is made first and stays if leaving fails. Left, the copy is the mission to be in.
+      const r = await leave(ctx.db, missionId, myPublicId);
+      if (!r.ok) return setConfirmError(sharingMessage(r.error));
+      setConfirm(null);
+      closeMenu();
+      router.replace({ pathname: '/missions/[missionId]', params: { missionId: r.value } });
+      return;
     } else {
       const r = await removeMember(missionId, confirm.member.publicId, true);
       if (!r.ok) return setConfirmError(sharingMessage(r.error));
@@ -181,17 +207,29 @@ function TeamPanel({ missionId, missionName, access, membersCanInvite, lists }: 
         </MenuSection>
       ) : null}
       {approver ? <InviteSection missionId={missionId} onInvited={() => void lists.refresh()} /> : null}
+      {access.role === 'member' ? (
+        <MenuSection label="Leave">
+          <MenuButton compact label="Leave mission" text="Leave mission" icon="logout" onPress={() => askConfirm({ kind: 'leave' })} />
+        </MenuSection>
+      ) : null}
       <ConfirmDialog
         visible={confirm !== null}
-        title={confirm?.kind === 'reset' ? 'Reset code' : 'Force remove'}
-        message={confirm?.kind === 'reset' ? resetCodeCopy : confirm ? forceRemoveCopy(confirm.member.callsign, missionName) : ''}
-        confirmLabel={confirm?.kind === 'reset' ? 'Reset' : 'Force remove'}
+        title={confirm ? CONFIRM_TITLE[confirm.kind] : ''}
+        message={confirmMessage(confirm, missionName)}
+        confirmLabel={confirm ? CONFIRM_LABEL[confirm.kind] : ''}
         error={confirmError}
         onConfirm={() => void runConfirm()}
         onCancel={() => setConfirm(null)}
       />
     </View>
   );
+}
+
+function confirmMessage(confirm: Confirm | null, missionName: string): string {
+  if (!confirm) return '';
+  if (confirm.kind === 'reset') return resetCodeCopy;
+  if (confirm.kind === 'leave') return leaveCopy(missionName);
+  return forceRemoveCopy(confirm.member.callsign, missionName);
 }
 
 /** The mission's QR code, for someone to scan and ask to join; the owner can reset it. */

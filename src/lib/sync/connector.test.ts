@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 import type { components } from '@/lib/api/schema';
-import type { AppDb } from '@/lib/db/app-db';
+import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
@@ -629,6 +629,43 @@ describe('uploadData', () => {
     expect(h.onProblems).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it('a departing mission: its operations are kept by the hook in the upload write and dropped, the rest sent again', async () => {
+    const db = await syncedFile();
+    const OTHER = '02222222-2222-4222-8222-222222222222';
+    const GONE = '33333333-3333-4333-8333-333333333333';
+    await insertRows(db, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
+    await insertRows(db, 'map_items', [item(GONE, 'Gone')]);
+    await emptyUploadQueue(db);
+    await db.writeTransaction(async (tx) => {
+      await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Other renamed', OTHER]);
+      // A DELETE sends no mission: it's placed by its previous mission_id.
+      await deleteRows(tx, true, 'map_items', 'id = ?', [GONE], 3);
+      await insertRows(tx, 'map_items', [item(ITEM, 'A')]);
+    });
+    answer = (_, ops) =>
+      ops.some((o) => o.id === GONE || o.id === ITEM) ? refusal(422, 'mission_departing', 'No longer a member.', { index: ops.findIndex((o) => o.id === ITEM) }) : json(200, { set_aside: [] });
+    const departing: string[] = [];
+    const h = {
+      ...hooks(),
+      onMissionDeparting: jest.fn(async (tx: AppDbTx, mission: string) => {
+        // Inside the write: what it writes lands with the transaction's completion.
+        await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Kept', mission]);
+        departing.push(mission);
+      }),
+      onDeparted: jest.fn(),
+    };
+
+    await upload(db, createConnector(h));
+
+    expect(uploads.map((ops) => ops.map((o) => o.id))).toEqual([[OTHER, GONE, ITEM], [OTHER]]);
+    expect(departing).toEqual([MISSION]);
+    expect(h.onDeparted).toHaveBeenCalledTimes(1);
+    expect(h.onProblems).not.toHaveBeenCalled();
+    expect(await problems(db)).toEqual([]);
+    // Only the hook's own write is queued now.
+    expect((await queue(db)).map((r) => JSON.parse(r.data).id)).toEqual([MISSION]);
   });
 
   it('keeps the transaction queued and says the subscription is gone on 403', async () => {

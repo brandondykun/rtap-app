@@ -1,8 +1,9 @@
 import { refreshMe } from '@/features/account/refresh-me';
 import { activeSubscription } from '@/features/account/subscription';
+import { checkDepartures, departingInUpload, watchDepartures } from '@/features/sharing/departures';
 import { getApiUrl } from '@/lib/api/config';
 import type { components } from '@/lib/api/schema';
-import type { AppDb } from '@/lib/db/app-db';
+import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
 import { createConnector } from '@/lib/sync/connector';
@@ -66,13 +67,37 @@ let passExpiresAt: number | null = null;
 const PASS_MARGIN_MS = 10_000;
 let running: Promise<void> | null = null;
 let runAgain = false;
+/** Stops the connected file's watch of departures. */
+let stopDepartures: (() => void) | null = null;
+/** The file and account departures were last checked for (on start, a change of either, and each foreground). */
+let departuresChecked: string | null = null;
 
 /** Disconnects, and stops any run under way at its next step. Rows and the upload queue stay. */
 async function disconnect(d: SyncDeps = deps): Promise<void> {
   generation += 1;
   connectedFile = null;
   passExpiresAt = null;
+  stopDepartures?.();
+  stopDepartures = null;
   await d.disconnect();
+}
+
+/**
+ * Asks the server for the account's departures once per file and account until the next foreground, syncing or not: a
+ * lapsed member's phone learns of them only this way. Only for the signed-in account's own file.
+ */
+function checkOpenFileDepartures(s: SyncState): void {
+  const file = s.openAccount?.file ?? null;
+  if (!s.user || file === null || s.openAccount?.userId !== s.user.id || getOpenDatabaseFile() !== file || getApiUrl() === null) return;
+  const key = `${file}:${s.user.public_id}`;
+  if (departuresChecked === key) return;
+  departuresChecked = key;
+  void checkDepartures(getAppDatabase(), s.user.public_id)
+    .then((listed) => {
+      // Couldn't ask (offline): the next run asks again.
+      if (listed === null && departuresChecked === key) departuresChecked = null;
+    })
+    .catch(logError);
 }
 
 /** The connector's hooks for `file`, open as `db`. */
@@ -100,6 +125,17 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     },
     onPass: (expiresAt: number) => {
       passExpiresAt = expiresAt;
+    },
+    // The departure copy keeps this phone's queued edits of a mission the account left (e.g. on its other phone).
+    onMissionDeparting: async (tx: AppDbTx, missionId: string) => {
+      const publicId = d.state().user?.public_id;
+      if (!publicId) throw new Error('Upload kept: signed out');
+      await departingInUpload(tx, missionId, publicId, Date.now());
+    },
+    // Its notice takes the reason the server recorded.
+    onDeparted: () => {
+      const publicId = d.state().user?.public_id;
+      if (publicId) void checkDepartures(db, publicId).catch(logError);
     },
   };
 }
@@ -144,6 +180,7 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
     return;
   }
   const s = d.state();
+  checkOpenFileDepartures(s);
   if (held?.reason === 'lost' && held.expiresAt !== (activeSubscription(s.user, s.now)?.expires_at ?? null)) held = null;
   if (isOpenFileSynced()) await copyRest(getAppDatabase());
   const file = s.openAccount?.file ?? null;
@@ -202,6 +239,12 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
     if (connectedFile === file) connectedFile = null;
     return;
   }
+  // Departures this file sees through sync: a disconnect (any change of account, file or connection) stops it.
+  const publicId = d.state().user?.public_id;
+  if (publicId && connectedFile === file) {
+    stopDepartures?.();
+    stopDepartures = watchDepartures(db, publicId);
+  }
   await tidy(db);
 }
 
@@ -225,10 +268,14 @@ export function requestSync(): Promise<void> {
   return running;
 }
 
-/** The app came to the foreground: a held controller tries again, pre-check problems are shown again, and a connection whose pass expired meanwhile reconnects. */
+/**
+ * The app came to the foreground: a held controller tries again, pre-check problems are shown again, departures are
+ * checked again, and a connection whose pass expired meanwhile reconnects.
+ */
 export async function syncOnForeground(): Promise<void> {
   if (held?.reason !== 'stopped') held = null;
   shownPrecheck = null;
+  departuresChecked = null;
   // In the background the app can't renew its pass, and PowerSync reconnects with the one it kept: once that has expired
   // the server refuses it, and PowerSync waits 5 s before it fetches a new one. Reconnecting drops the kept pass, so the
   // new connection starts with a fresh one.
@@ -277,6 +324,7 @@ export function startSync(d: SyncDeps = appDeps): () => void {
   held = null;
   limits = null;
   shownPrecheck = null;
+  departuresChecked = null;
   onSyncedFileActor((file) => usePhoneAccounts.getState().accounts.find((a) => a.file === file)?.publicId ?? null);
   onBeforeFileSwitch(() => disconnect());
   const onChange = () => {

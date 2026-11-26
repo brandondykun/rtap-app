@@ -32,12 +32,22 @@ export type ConnectorHooks = {
   onLimits(limits: SyncLimits): void;
   /** A new pass, good until `expiresAt` (ms). */
   onPass?(expiresAt: number): void;
+  /**
+   * The server answered `422 mission_departing`: the account left the mission (e.g. on its other phone). Runs inside the
+   * upload's write, before the transaction completes without the mission's changes: keep them (the departure copy).
+   * Without it, such a transaction stays queued.
+   */
+  onMissionDeparting?(tx: AppDbTx, missionId: string): Promise<void>;
+  /** After a transaction completed with `onMissionDeparting` run for it. */
+  onDeparted?(): void;
 };
 
 /** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
 type Outcome = {
   setAside: { index: number; reason: string }[];
   refused: { start: number; end: number; index: number | null; code: string; detail: string }[];
+  /** Missions the account is departing (`mission_departing`): their operations are dropped, kept in the copy. */
+  departing: Set<string>;
 };
 
 /** Missions whose departure was already logged this session. */
@@ -54,7 +64,9 @@ const TOO_LARGE = 'This change is bigger than one upload can be.';
  *
  * An upload the server refused (422) or set aside is not retried: its rows are recorded as problems, rows it created
  * from a file's originals are restored under new ids, and the transaction is completed. Anything else that fails
- * (offline, 5xx, no subscription, a mission being left) throws, keeping the transaction queued for the SDK to retry.
+ * (offline, 5xx, no subscription) throws, keeping the transaction queued for the SDK to retry. A mission the account is
+ * departing (`422 mission_departing`) has its operations kept in its departure copy (`onMissionDeparting`) and dropped;
+ * the rest of the batch is sent again.
  */
 export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnector {
   async function send(db: AppDb, entries: CrudEntry[], offset: number, outcome: Outcome): Promise<void> {
@@ -81,6 +93,23 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
     const index = failure.kind === 'api' ? indexOf(failure.data, entries.length) : null;
     if (response.status === 422 && code === 'mission_departing') {
       const mission = index === null ? '' : await missionIdIn(db, entries[index]);
+      if (mission !== '' && hooks.onMissionDeparting) {
+        // The batch was refused whole: the rest of it is sent again without the mission's operations.
+        outcome.departing.add(mission);
+        const others: boolean[] = [];
+        for (const entry of entries) others.push((await missionIdIn(db, entry)) !== mission);
+        for (let start = 0; start < entries.length; ) {
+          if (!others[start]) {
+            start += 1;
+            continue;
+          }
+          let end = start;
+          while (end < entries.length && others[end]) end += 1;
+          await send(db, entries.slice(start, end), offset + start, outcome);
+          start = end;
+        }
+        return;
+      }
       if (!departureLogged.has(mission)) {
         departureLogged.add(mission);
         console.warn('[sync] upload kept: leaving mission', mission);
@@ -133,12 +162,14 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         return;
       }
       const db = fromPowerSync(database);
-      const outcome: Outcome = { setAside: [], refused: [] };
+      const outcome: Outcome = { setAside: [], refused: [], departing: new Set() };
       await send(db, crud, 0, outcome);
 
       // Problems and restores land together, before the transaction completes: if the app dies in between, the
       // transaction is sent again, refused again, and nothing is restored twice.
       const problems = await db.writeTransaction(async (tx) => {
+        // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
+        for (const mission of outcome.departing) await hooks.onMissionDeparting!(tx, mission);
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {
@@ -232,6 +263,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         return recorded;
       });
       await transaction.complete();
+      if (outcome.departing.size > 0) hooks.onDeparted?.();
       if (problems.length > 0) hooks.onProblems(problems);
     },
   };
@@ -299,10 +331,13 @@ function missionOf(entry: CrudEntry): string | null {
   return typeof missionId === 'string' ? missionId : null;
 }
 
-/** The mission a queued change belongs to: from what it sends, else the row, else the row's original ('' when gone). */
+/** The mission a queued change belongs to: from what it sends or its previous values, else the row, else the row's original ('' when gone). */
 async function missionIdIn(tx: AppDbTx, entry: CrudEntry): Promise<string> {
   const sent = missionOf(entry);
   if (sent) return sent;
+  // A DELETE sends no mission: it's kept as the row's previous value.
+  const previous: unknown = entry.previousValues?.mission_id;
+  if (typeof previous === 'string') return previous;
   const table = tableOf(entry);
   for (const from of [table, `inactive_local_${table}`]) {
     const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${from} WHERE id = ?`, [entry.id]);

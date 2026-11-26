@@ -5,6 +5,7 @@ import * as SafeArea from 'react-native-safe-area-context';
 import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 
 import { placePoint } from '@/features/map-items/commands';
+import { addNotice } from '@/features/sharing/notices';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
 import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
@@ -245,6 +246,30 @@ describe('MissionsScreen', () => {
     // Back under a new id, waiting to upload, as a mission like any other.
     expect(await screen.findByLabelText('Open Op Alpha')).toBeTruthy();
     expect(screen.queryByTestId('refused-mission-card')).toBeNull();
+  });
+
+  it('sharing notices sit at the top until dismissed; departed missions are left off the list', async () => {
+    const { ctx, cobraId } = await threeMissions();
+    await addNotice(ctx.db, { missionId: cobraId, missionName: 'Op Cobra', reason: 'removed', departedAt: '2026-11-20T10:00:00Z', now: 1 });
+    await ctx.db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [cobraId, cobraId, '', 1]);
+    await renderWithProviders(<MissionsScreen />, ctx);
+
+    const text = 'You were removed from Op Cobra. Your copy is kept on this phone.';
+    const notice = await screen.findByTestId('notice-card');
+    expect(within(notice).getByText(text)).toBeTruthy();
+    expect(order()).toEqual(['Open Op Iron', 'Open Op Zulu']);
+
+    await fireEvent.press(within(notice).getByRole('button', { name: `Dismiss: ${text}` }));
+    await waitFor(() => expect(screen.queryByTestId('notice-card')).toBeNull());
+    expect(await ctx.db.getOptional('SELECT dismissed_at FROM sharing_notices WHERE dismissed_at IS NOT NULL')).toBeTruthy();
+  });
+
+  it('a notice shows above the empty state too', async () => {
+    const ctx = makeTestContext();
+    await addNotice(ctx.db, { missionId: 'm-1', missionName: 'Op Cobra', reason: 'force_removed', departedAt: 'x', now: 1 });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByText('Op Cobra was removed from this phone by its owner.')).toBeTruthy();
+    expect(screen.getByText('No missions yet')).toBeTruthy();
   });
 
   it('marks nothing on a file that does not sync', async () => {

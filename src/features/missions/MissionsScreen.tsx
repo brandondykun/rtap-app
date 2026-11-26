@@ -12,6 +12,7 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
+import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -27,6 +28,7 @@ import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard, RefusedMissionCard } from './list/MissionCard';
+import { NoticeCard } from './list/NoticeCard';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
@@ -36,6 +38,7 @@ import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, t
 const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
 const NO_REFUSED: RefusedMission[] = [];
+const NO_NOTICES: Notice[] = [];
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -57,6 +60,8 @@ export function MissionsScreen() {
   const visible = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
   // Missions refused even restored: kept on this phone, hidden, and listed where they were until Try again succeeds.
   const refused = useObservable<RefusedMission[]>(() => (ctx.synced ? observeRefusedMissions(ctx.db) : of(NO_REFUSED)), NO_REFUSED, [ctx]);
+  // Shared missions this phone no longer has, and why, until dismissed. Departed missions themselves are left off the list.
+  const notices = useObservable<Notice[]>(() => observeNotices(ctx.db), NO_NOTICES, [ctx]);
   const refusedById = useMemo(() => new Map(refused.map((r) => [r.rowId, r])), [refused]);
   const missions = useMemo(() => (visible === null ? null : withRefused(visible, refused)), [visible, refused]);
   const idsKey = (missions ?? []).map((m) => m.id).join(',');
@@ -184,6 +189,14 @@ export function MissionsScreen() {
 
   // The MISSIONS row stays put over the scrolling missions, with a divider under it once they have scrolled.
   const sidePadding = landscape ? { paddingLeft: LIST_LEFT, paddingRight: LIST_RIGHT } : { paddingHorizontal: 16 };
+  const noticeCards =
+    notices.length === 0 ? null : (
+      <View testID="missions-notices" className="gap-2 pb-2">
+        {notices.map((n) => (
+          <NoticeCard key={n.id} text={n.text} onDismiss={() => void dismissNotice(ctx.db, n.id, Date.now()).catch(logNoticeError)} />
+        ))}
+      </View>
+    );
   const missionsPart = (
     // Landscape: a right edge at the safe area, so the divider under the MISSIONS row meets a line instead of stopping short.
     <View testID="missions-part" className={landscape ? 'flex-1 border-r border-border-subtle' : 'flex-1'}>
@@ -191,6 +204,7 @@ export function MissionsScreen() {
       <View testID="missions-header-divider" className={`h-px ${listScroll.scrolled && !noMissions ? 'bg-border-subtle' : 'bg-transparent'}`} />
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
+          {noticeCards}
           <EmptyState onCreate={openCreate} />
         </View>
       ) : (
@@ -205,9 +219,12 @@ export function MissionsScreen() {
           scrollEventThrottle={listScroll.scrollEventThrottle}
           ListHeaderComponent={
             missions === null ? null : (
-              <Reveal testID="missions-sort-reveal" shown={query === null}>
-                <MissionsSortRow sort={sort} onSort={setSort} />
-              </Reveal>
+              <>
+                {query === null ? noticeCards : null}
+                <Reveal testID="missions-sort-reveal" shown={query === null}>
+                  <MissionsSortRow sort={sort} onSort={setSort} />
+                </Reveal>
+              </>
             )
           }
           ListEmptyComponent={
@@ -265,6 +282,7 @@ export function MissionsScreen() {
 }
 
 const logRetryError = (error: unknown) => console.error('[sync] try again failed', error);
+const logNoticeError = (error: unknown) => console.error('[sharing] dismiss failed', error);
 
 /**
  * The missions on the list: the visible ones, and each refused one (under its refused copy's id) where it was, by its

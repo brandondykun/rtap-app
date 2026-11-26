@@ -1,0 +1,86 @@
+/**
+ * @jest-environment node
+ */
+import { firstValueFrom } from 'rxjs';
+
+import type { AppDb } from '@/lib/db/app-db';
+import { createSqlTestDb } from '@/lib/db/sql-test-db';
+
+import { addNotice, dismissNotice, noticeText, observeNotices } from './notices';
+
+const M = '01111111-1111-4111-8111-111111111111';
+const T1 = '2026-11-20T10:00:00Z';
+
+const shown = (db: AppDb) => firstValueFrom(observeNotices(db));
+const all = (db: AppDb) => db.getAll<Record<string, unknown>>('SELECT mission_id, reason, departed_at, dismissed_at FROM sharing_notices ORDER BY created_at, id');
+const notice = (reason: string, departedAt = T1, extra: { dismissed?: boolean; now?: number } = {}) => ({
+  missionId: M,
+  missionName: 'Op Northfield',
+  reason: reason as never,
+  departedAt,
+  now: extra.now ?? 1,
+  dismissed: extra.dismissed,
+});
+
+describe('noticeText', () => {
+  it.each([
+    ['removed', 'You were removed from Op Northfield. Your copy is kept on this phone.'],
+    ['mission_deleted', 'Op Northfield was deleted by its owner. Your copy is kept on this phone.'],
+    ['left', 'You left Op Northfield on another phone. Your copy is kept on this phone.'],
+    ['force_removed', 'Op Northfield was removed from this phone by its owner.'],
+    ['', 'Op Northfield is no longer on this phone.'],
+  ])('%s', (reason, text) => {
+    expect(noticeText({ missionName: 'Op Northfield', reason: reason as never })).toBe(text);
+  });
+});
+
+describe('addNotice', () => {
+  it('notices do not repeat: one per mission and departure time, kept once dismissed', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, notice('removed'));
+    await addNotice(db, notice('removed'));
+    const [n] = await shown(db);
+    expect(n).toMatchObject({ missionId: M, missionName: 'Op Northfield', reason: 'removed', departedAt: T1 });
+    expect(n.text).toBe('You were removed from Op Northfield. Your copy is kept on this phone.');
+
+    await dismissNotice(db, n.id, 5);
+    await addNotice(db, notice('removed'));
+    expect(await shown(db)).toEqual([]);
+    expect(await all(db)).toHaveLength(1);
+  });
+
+  it('a notice whose departure time was unknown takes the time and reason once known, dismissed or not', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, notice('', ''));
+    await addNotice(db, notice('', ''));
+    expect((await shown(db)).map((n) => n.text)).toEqual(['Op Northfield is no longer on this phone.']);
+
+    await addNotice(db, notice('left'));
+    expect((await shown(db)).map((n) => n.text)).toEqual(['You left Op Northfield on another phone. Your copy is kept on this phone.']);
+    expect(await all(db)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: null }]);
+
+    // Left on this phone: the notice is there, already dismissed, and stays so once the time is known.
+    const other = createSqlTestDb();
+    await addNotice(other, notice('left', '', { dismissed: true, now: 9 }));
+    await addNotice(other, notice('left'));
+    expect(await shown(other)).toEqual([]);
+    expect(await all(other)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: 9 }]);
+  });
+
+  it('an unknown-time notice added after the known one merges into it', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, notice('left'));
+    await addNotice(db, notice('', '', { now: 2 }));
+    expect(await all(db)).toHaveLength(2);
+    // The next check of departures finds the known one again.
+    await addNotice(db, notice('left'));
+    expect(await all(db)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: null }]);
+  });
+
+  it('shows the newest first, until dismissed', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, notice('removed', T1, { now: 1 }));
+    await addNotice(db, { ...notice('force_removed', T1, { now: 2 }), missionId: '02222222-2222-4222-8222-222222222222', missionName: 'Op Iron' });
+    expect((await shown(db)).map((n) => n.missionName)).toEqual(['Op Iron', 'Op Northfield']);
+  });
+});
