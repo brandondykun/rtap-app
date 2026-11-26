@@ -207,7 +207,7 @@ const activityLog: TableDef = {
  * A mission's members as the server keeps them: synced down only (changes go through the API, the connector never
  * uploads them). Keyed `synced_mission_members`, read as `mission_members` in both schemas; a file that doesn't sync has
  * none. The own row is sent while `departing`; others' departing rows are not. `departure_reason` is '' when unset,
- * `joined_at` ISO text.
+ * `departure_token` (the departure's UUID, naming its copy) null when not departing, `joined_at` ISO text.
  */
 const missionMembers: TableDef = {
   columns: {
@@ -218,6 +218,7 @@ const missionMembers: TableDef = {
     /** `active` or `departing`. */
     state: column.text,
     departure_reason: column.text,
+    departure_token: column.text,
     joined_at: column.text,
   },
   indexes: { mission: ['mission_id'] },
@@ -231,7 +232,7 @@ const sharingNotices: TableDef = {
   columns: {
     mission_id: column.text,
     mission_name: column.text,
-    /** A departure reason (`removed`, `mission_deleted`, `left`, `force_removed`), or '' when unknown. */
+    /** A departure reason (`removed`, `mission_deleted`, `left`, `force_removed`), `left_no_copy`, or '' when unknown. */
     reason: column.text,
     departed_at: column.text,
     created_at: column.integer,

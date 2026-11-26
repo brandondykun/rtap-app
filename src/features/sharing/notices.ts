@@ -12,8 +12,12 @@ import type { Departure } from './api';
  * added before the time is known (`departedAt` '') takes the time once a check of departures finds it.
  */
 
-/** Why a mission went: a departure reason, or '' when the phone can't tell. */
-export type NoticeReason = Departure['reason'] | '';
+/** Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), or '' when the phone can't tell. */
+export type NoticeReason = Departure['reason'] | 'left_no_copy' | '';
+
+/** A departure's notice reason: a leave without a copy says so. */
+export const noticeReason = (reason: Departure['reason'] | null, keepCopy: boolean): NoticeReason =>
+  reason === 'left' && !keepCopy ? 'left_no_copy' : (reason ?? '');
 
 export type Notice = { id: string; missionId: string; missionName: string; reason: NoticeReason; departedAt: string; text: string };
 
@@ -36,7 +40,9 @@ export function noticeText({ missionName: name, reason }: { missionName: string;
     case 'mission_deleted':
       return `${name} was deleted by its owner. Your copy is kept on this phone.`;
     case 'left':
-      return `You left ${name} on another phone. Your copy is kept on this phone.`;
+      return `You left ${name} on another phone and kept a copy.`;
+    case 'left_no_copy':
+      return `You left ${name} on another phone without keeping a copy.`;
     case 'force_removed':
       return `${name} was removed from this phone by its owner.`;
     default:

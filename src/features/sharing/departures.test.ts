@@ -3,6 +3,7 @@
  */
 import { firstValueFrom } from 'rxjs';
 
+import { deleteMission } from '@/features/missions/commands';
 import { observeMissionSummaries } from '@/features/missions/repository';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
@@ -13,12 +14,12 @@ import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
 import * as api from './api';
 import { copyId, copyMission } from './copy-mission';
-import { checkDepartures, COPY_KEPT, departingInUpload, leave, watchDepartures } from './departures';
+import { checkDepartures, departingInUpload, leave, watchDepartures } from './departures';
 import { observeNotices } from './notices';
 
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
-  return { ...actual, myDepartures: jest.fn(), ackDeparture: jest.fn(), leaveMission: jest.fn() };
+  return { ...actual, myDepartures: jest.fn(), ackDeparture: jest.fn(), leaveMission: jest.fn(), reachServer: jest.fn() };
 });
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -28,9 +29,23 @@ const ME = 'MEME-2345';
 const OWNER = 'RAVN-2345';
 const T1 = '2026-11-20T10:00:00.000Z';
 const NOW = 1_800_000_000_000;
+/** Departure tokens: the server's (a removal, a deleted mission) or the leaving phone's. */
+const TOKEN = '9b3f0c1e-0a51-4d7e-8f2a-5c6d7e8f9a0b';
+const TOKEN2 = '2b7c9d1e-3f4a-4b5c-8d6e-7f8091a2b3c4';
 
 type Departure = api.Departure;
-const departure = (reason: Departure['reason'], pending: boolean): Departure => ({ mission_id: M, mission_name: 'Op Northfield', reason, departed_at: T1, pending });
+const departure = (reason: Departure['reason'], pending: boolean, { token = TOKEN, keepCopy = true } = {}): Departure => ({
+  mission_id: M,
+  mission_name: 'Op Northfield',
+  reason,
+  departed_at: T1,
+  pending,
+  token,
+  keep_copy: keepCopy,
+});
+
+/** The copy of Op Northfield for the departure `token`. */
+const copyOf = (token = TOKEN) => copyId('departure', ME, M, token);
 
 const ok = <T>(value: T) => ({ ok: true as const, value });
 const offline = { ok: false as const, error: { code: 'offline', message: 'No connection. Try again.' } };
@@ -41,7 +56,8 @@ const server = (db: AppDb, table: string, id: string, data: Record<string, unkno
   db.execute(`INSERT OR REPLACE INTO ps_data__synced_${table} (id, data) VALUES (?, ?)`, [id, JSON.stringify(data)]);
 const unserver = (db: AppDb, table: string, id: string) => db.execute(`DELETE FROM ps_data__synced_${table} WHERE id = ?`, [id]);
 
-const member = (db: AppDb, publicId: string, state: 'active' | 'departing', reason = '') =>
+/** A member row as sync sends it: a departing row carries its departure's token. */
+const member = (db: AppDb, publicId: string, state: 'active' | 'departing', reason = '', token: string | null = state === 'departing' ? TOKEN : null) =>
   server(db, 'mission_members', `r-${publicId}`, {
     mission_id: M,
     public_id: publicId,
@@ -49,6 +65,7 @@ const member = (db: AppDb, publicId: string, state: 'active' | 'departing', reas
     is_owner: publicId === OWNER ? 1 : 0,
     state,
     departure_reason: reason,
+    departure_token: token,
     joined_at: '2026-11-01T00:00:00Z',
   });
 
@@ -93,6 +110,7 @@ beforeEach(() => {
   jest.mocked(api.myDepartures).mockResolvedValue(ok([]));
   jest.mocked(api.ackDeparture).mockResolvedValue(ok(undefined));
   jest.mocked(api.leaveMission).mockResolvedValue(ok(undefined));
+  jest.mocked(api.reachServer).mockResolvedValue(ok(undefined));
 });
 
 afterEach(() => {
@@ -102,7 +120,7 @@ afterEach(() => {
 describe('watchDepartures', () => {
   it('a departing own row: copy, notice, then ack (in that order); the original is hidden', async () => {
     const db = await sharedFile('departing', 'removed');
-    const copy = await copyId('departure', ME, M);
+    const copy = await copyOf();
     const atAck: boolean[] = [];
     jest.mocked(api.ackDeparture).mockImplementation(async () => {
       atAck.push(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy]), (await notices(db)).length === 1);
@@ -121,23 +139,23 @@ describe('watchDepartures', () => {
 
   it('a crash between copy and ack repeats the ack, with no duplicate rows', async () => {
     const db = await sharedFile('departing', 'mission_deleted');
-    await copyMission(db, M, { purpose: 'departure', userPublicId: ME, now: NOW });
+    await copyMission(db, M, { purpose: 'departure', token: TOKEN, userPublicId: ME, now: NOW });
 
     watch(db);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
 
-    const copy = await copyId('departure', ME, M);
+    const copy = await copyOf();
     expect(await db.getAll('SELECT id FROM missions WHERE id = ?', [copy])).toHaveLength(1);
     expect(await db.getAll('SELECT id FROM map_items WHERE mission_id = ?', [copy])).toHaveLength(1);
     expect((await listed(db)).sort()).toEqual([copy]);
     expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this phone.']);
   });
 
-  it('removed, rejoined, then removed again: the copy takes what was done after rejoining', async () => {
+  it('two departures of the same mission (removed, rejoined, removed again) make two different copies', async () => {
     const db = await sharedFile('departing', 'removed');
     watch(db);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 1);
-    const copy = await copyId('departure', ME, M);
+    const first = await copyOf();
 
     // Invited back: the row is active again and the mission shown; work goes on in it.
     await member(db, ME, 'active');
@@ -145,12 +163,44 @@ describe('watchDepartures', () => {
     const later = Date.now() + 60_000;
     await server(db, 'map_items', ITEM2, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[2,2]}', name: 'HOS-2', created_at: later, updated_at: later });
 
-    await member(db, ME, 'departing', 'removed');
+    await member(db, ME, 'departing', 'removed', TOKEN2);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
 
-    const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ? ORDER BY name', [copy]);
-    expect(names.map((r) => r.name)).toEqual(['HOS-1', 'HOS-2']);
-    expect(await listed(db)).toEqual([copy]);
+    const second = await copyOf(TOKEN2);
+    expect(second).not.toBe(first);
+    const names = async (copy: string) => (await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ? ORDER BY name', [copy])).map((r) => r.name);
+    expect(await names(first)).toEqual(['HOS-1']);
+    expect(await names(second)).toEqual(['HOS-1', 'HOS-2']);
+    expect((await listed(db)).sort()).toEqual([first, second].sort());
+  });
+
+  it("a copy deleted after the first departure doesn't block the second's", async () => {
+    const db = await sharedFile('departing', 'removed');
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 1);
+    const first = await copyOf();
+    expect(await deleteMission(ctxOf(db), first)).toEqual({ ok: true, value: undefined });
+
+    await member(db, ME, 'active');
+    await until(async () => (await listed(db)).includes(M));
+    await member(db, ME, 'departing', 'removed', TOKEN2);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
+
+    const second = await copyOf(TOKEN2);
+    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [first])).toBe(false);
+    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [second])).toBe(true);
+    expect(await listed(db)).toEqual([second]);
+  });
+
+  it('a departing row without its token yet: handled from the departures list, with its token', async () => {
+    const db = await sharedFile('departing', 'removed');
+    await member(db, ME, 'departing', 'removed', null);
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', true, { token: TOKEN2 })]));
+
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+
+    expect(await listed(db)).toEqual([await copyOf(TOKEN2)]);
   });
 
   it("a rejoined mission's old notice doesn't silence the next departure's", async () => {
@@ -161,7 +211,7 @@ describe('watchDepartures', () => {
 
     await member(db, ME, 'active');
     await until(async () => (await listed(db)).includes(M));
-    await member(db, ME, 'departing', 'mission_deleted');
+    await member(db, ME, 'departing', 'mission_deleted', TOKEN2);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
 
     expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this phone.']);
@@ -215,7 +265,7 @@ describe('mission_departing in the connector', () => {
       onUnavailable: jest.fn(),
       onProblems: jest.fn(),
       onLimits: jest.fn(),
-      onMissionDeparting: (tx, missionId, reason) => departingInUpload(tx, missionId, ME, NOW, reason),
+      onMissionDeparting: (tx, missionId, departing) => departingInUpload(tx, missionId, ME, NOW, departing),
       onDeparted,
     });
 
@@ -224,12 +274,12 @@ describe('mission_departing in the connector', () => {
     await emptyUploadQueue(db);
     await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
     globalThis.fetch = jest.fn(async () =>
-      json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'force_removed' } }),
+      json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'force_removed', token: TOKEN, keep_copy: true } }),
     ) as unknown as typeof fetch;
 
     await connectorFor().uploadData(sqlTestPowerSync(db));
 
-    const copy = await copyId('departure', ME, M);
+    const copy = await copyOf();
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [copy])).toBe(false);
     expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
     expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
@@ -245,7 +295,7 @@ describe('mission_departing in the connector', () => {
     let uploads = 0;
     globalThis.fetch = jest.fn(async () => {
       uploads += 1;
-      return json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'left' } });
+      return json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'left', token: TOKEN, keep_copy: true } });
     }) as unknown as typeof fetch;
     const onDeparted = jest.fn();
     const connector = connectorFor(onDeparted);
@@ -255,7 +305,7 @@ describe('mission_departing in the connector', () => {
     await connector.uploadData(ps);
     expect(uploads).toBe(2);
 
-    const copy = await copyId('departure', ME, M);
+    const copy = await copyOf();
     const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ? ORDER BY name', [copy]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved', 'HOS-2']);
     // What's left to upload is the copy, nothing of the mission left.
@@ -263,9 +313,26 @@ describe('mission_departing in the connector', () => {
     expect(queued.length).toBeGreaterThan(0);
     expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
     expect(await db.getAll('SELECT * FROM sync_problems')).toEqual([]);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
     expect(await listed(db)).toEqual([copy]);
     expect(onDeparted).toHaveBeenCalled();
+  });
+
+  it('left on another phone without a copy: no copy, the queued edits dropped with the mission, and a notice saying so', async () => {
+    const db = await sharedFile();
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    globalThis.fetch = jest.fn(async () =>
+      json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'left', token: TOKEN, keep_copy: false } }),
+    ) as unknown as typeof fetch;
+
+    await connectorFor().uploadData(sqlTestPowerSync(db));
+
+    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf()])).toBe(false);
+    expect(await db.getAll('SELECT id FROM missions WHERE created_by = ?', [ME])).toEqual([]);
+    expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone without keeping a copy.']);
+    expect(await listed(db)).toEqual([]);
   });
 });
 
@@ -276,8 +343,27 @@ describe('checkDepartures', () => {
 
     await checkDepartures(db, ME);
 
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
     expect(api.ackDeparture).not.toHaveBeenCalled();
+  });
+
+  it('left on another phone without a copy, mission still here: no copy, hidden, notice saying so', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { keepCopy: false })]));
+
+    await checkDepartures(db, ME);
+
+    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf()])).toBe(false);
+    expect(await listed(db)).toEqual([]);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone without keeping a copy.']);
+  });
+
+  it("left on another phone with a copy, mission still here: copied with the leave's token and hidden", async () => {
+    const db = await sharedFile();
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: TOKEN2 })]));
+    await checkDepartures(db, ME);
+    expect(await listed(db)).toEqual([await copyOf(TOKEN2)]);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
   });
 
   it('force removed: <name> was removed from this phone by its owner', async () => {
@@ -293,7 +379,7 @@ describe('checkDepartures', () => {
 
     await checkDepartures(db, ME);
 
-    const copy = await copyId('departure', ME, M);
+    const copy = await copyOf();
     expect(api.ackDeparture).toHaveBeenCalledWith(M);
     expect(await listed(db)).toEqual([copy]);
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [M])).toBe(true);
@@ -304,7 +390,7 @@ describe('checkDepartures', () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', false)]));
     await checkDepartures(db, ME);
-    expect(await listed(db)).toEqual([await copyId('departure', ME, M)]);
+    expect(await listed(db)).toEqual([await copyOf()]);
     expect(api.ackDeparture).not.toHaveBeenCalled();
   });
 
@@ -333,7 +419,7 @@ describe('checkDepartures', () => {
     await checkDepartures(db, ME, { syncing: true });
     expect(await listed(db)).toContain(M);
 
-    await member(db, ME, 'departing', 'removed');
+    await member(db, ME, 'departing', 'removed', TOKEN2);
     watch(db);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
     expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
@@ -347,7 +433,7 @@ describe('checkDepartures', () => {
     jest.mocked(api.myDepartures).mockResolvedValue(ok([]));
     await checkDepartures(db, ME);
 
-    expect(await listed(db)).toEqual([await copyId('departure', ME, M)]);
+    expect(await listed(db)).toEqual([await copyOf()]);
   });
 
   it("notices don't repeat, also once dismissed", async () => {
@@ -372,89 +458,194 @@ describe('checkDepartures', () => {
 });
 
 describe('leave', () => {
-  it('leave copies before calling the API, then hides the original with no notice to show', async () => {
+  /** The token the last leave sent. */
+  const sentToken = () => jest.mocked(api.leaveMission).mock.calls.at(-1)![1];
+  const mine = (db: AppDb) => db.getAll<{ id: string }>('SELECT id FROM missions WHERE created_by = ?', [ME]);
+
+  it('keeping a copy: copies with a fresh token before calling the API, then hides the original with no notice to show', async () => {
     const db = await sharedFile();
-    const copy = await copyId('departure', ME, M);
     let copiedFirst = false;
-    jest.mocked(api.leaveMission).mockImplementation(async () => {
-      copiedFirst = await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy]);
+    jest.mocked(api.leaveMission).mockImplementation(async (_m, token) => {
+      copiedFirst = await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [await copyOf(token)]);
       return ok(undefined);
     });
 
-    const result = await leave(ctxOf(db), M, ME);
+    const result = await leave(db, M, ME, { keepCopy: true });
 
+    const token = sentToken();
+    expect(token).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    const copy = await copyOf(token);
     expect(result).toEqual({ ok: true, value: copy });
-    expect(api.leaveMission).toHaveBeenCalledWith(M);
+    expect(api.reachServer).toHaveBeenCalled();
+    expect(api.leaveMission).toHaveBeenCalledWith(M, token, true);
     expect(copiedFirst).toBe(true);
     expect(await listed(db)).toEqual([copy]);
     // Its name stays.
     expect(await db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
     expect(await notices(db)).toEqual([]);
-    // The departure, once listed, doesn't say "on another phone".
-    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false)]));
+    // The departure, once listed, doesn't say "on another phone", and makes no second copy.
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token })]));
     await checkDepartures(db, ME);
     expect(await notices(db)).toEqual([]);
+    expect(await mine(db)).toEqual([{ id: copy }]);
   });
 
-  it("a mission that can't be copied isn't left", async () => {
-    const db = createSqlTestDb({ synced: true });
-    const result = await leave(ctxOf(db), M, ME);
-    expect(result).toMatchObject({ ok: false, error: { code: 'copy_failed' } });
+  it('without a copy: no copy, just leaves; the mission goes from the list', async () => {
+    const db = await sharedFile();
+
+    const result = await leave(db, M, ME, { keepCopy: false });
+
+    expect(result).toEqual({ ok: true, value: null });
+    const token = sentToken();
+    expect(api.leaveMission).toHaveBeenCalledWith(M, token, false);
+    expect(await mine(db)).toEqual([]);
+    expect(await listed(db)).toEqual([]);
+    expect(await notices(db)).toEqual([]);
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token, keepCopy: false })]));
+    await checkDepartures(db, ME);
+    expect(await notices(db)).toEqual([]);
+    expect(await mine(db)).toEqual([]);
+  });
+
+  it('each leave sends a fresh token', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
+    await leave(db, M, ME, { keepCopy: false });
+    await leave(db, M, ME, { keepCopy: false });
+    const [first, second] = jest.mocked(api.leaveMission).mock.calls.map((c) => c[1]);
+    expect(first).not.toBe(second);
+  });
+
+  it("offline: says so, makes no copy and doesn't try to leave", async () => {
+    const db = await sharedFile();
+    jest.mocked(api.reachServer).mockResolvedValue(offline);
+
+    const result = await leave(db, M, ME, { keepCopy: true });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'offline', message: "You're offline, so you're still in Op Northfield. Connect to the internet, then tap Leave again." },
+    });
+    expect(api.leaveMission).not.toHaveBeenCalled();
+    expect(await mine(db)).toEqual([]);
+    expect(await listed(db)).toEqual([M]);
+  });
+
+  it('signed out: says so, makes no copy', async () => {
+    const db = await sharedFile();
+
+    const result = await leave(db, M, null, { keepCopy: true });
+
+    expect(result).toEqual({ ok: false, error: { code: 'signed_out', message: "You're signed out, so you're still in Op Northfield. Sign in, then tap Leave again." } });
+    expect(api.reachServer).not.toHaveBeenCalled();
+    expect(api.leaveMission).not.toHaveBeenCalled();
+    expect(await mine(db)).toEqual([]);
+  });
+
+  it('a session the server no longer accepts counts as signed out', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.reachServer).mockResolvedValue({ ok: false, error: { code: 'session_revoked', message: 'Signed out.' } });
+    const result = await leave(db, M, ME, { keepCopy: true });
+    expect(result).toMatchObject({ ok: false, error: { code: 'signed_out' } });
+    expect(await mine(db)).toEqual([]);
+  });
+
+  it("the server can't be reached: says so, makes no copy", async () => {
+    const db = await sharedFile();
+    jest.mocked(api.reachServer).mockResolvedValue({ ok: false, error: { code: 'unknown', message: 'Something went wrong. Try again.' } });
+    const result = await leave(db, M, ME, { keepCopy: true });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'unknown', message: "Couldn't reach the server, so you're still in Op Northfield. Try Leave again in a moment." },
+    });
+    expect(api.leaveMission).not.toHaveBeenCalled();
+    expect(await mine(db)).toEqual([]);
+  });
+
+  it("a copy that can't be made: not left", async () => {
+    const db = await sharedFile();
+    jest.spyOn(db, 'writeTransaction').mockRejectedValueOnce(new Error('disk full'));
+    jest.spyOn(console, 'error').mockImplementationOnce(() => {});
+
+    const result = await leave(db, M, ME, { keepCopy: true });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'copy_failed', message: "Couldn't make the copy on this phone, so you're still in Op Northfield. Try Leave again." },
+    });
     expect(api.leaveMission).not.toHaveBeenCalled();
   });
 
-  it('offline (it may not have reached the server): the copy stays, and the error says so', async () => {
-    const db = await sharedFile();
-    jest.mocked(api.leaveMission).mockResolvedValue(offline);
-
-    const result = await leave(ctxOf(db), M, ME);
-
-    expect(result).toEqual({ ok: false, error: { code: 'offline', message: `No connection. Try again. ${COPY_KEPT}` } });
-    const copy = await copyId('departure', ME, M);
-    expect((await listed(db)).sort()).toEqual([M, copy].sort());
+  it('a mission no longer on the phone: nothing to leave', async () => {
+    const db = createSqlTestDb({ synced: true });
+    const result = await leave(db, M, ME, { keepCopy: true });
+    expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    expect(api.leaveMission).not.toHaveBeenCalled();
   });
 
-  it('refused by the server: the new copy is deleted again, its upload with it', async () => {
+  it('refused after the copy was made: the copy is kept (never deleted), and the message says what to do', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
     jest.mocked(api.leaveMission).mockResolvedValue(refused);
 
-    const result = await leave(ctxOf(db), M, ME);
+    const result = await leave(db, M, ME, { keepCopy: true });
 
-    expect(result).toEqual(refused);
-    const copy = await copyId('departure', ME, M);
-    expect(await listed(db)).toEqual([M]);
-    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [copy])).toBe(false);
-    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(false);
-    // Each copy row's last queued change is its delete: nothing of the copy is left to create on the server.
-    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud ORDER BY id')).map((r) => JSON.parse(r.data) as { op: string; id: string });
-    // PowerSync keeps a never-uploaded row's PUT and queues its DELETE after it (the server makes and deletes it).
-    expect(queued.map((e) => e.op)).toEqual(['PUT', 'PUT', 'DELETE', 'DELETE']);
-    const last = new Map(queued.map((e) => [e.id, e.op]));
-    expect(last.size).toBe(2);
-    expect([...last.values()]).toEqual(['DELETE', 'DELETE']);
-    expect([...last.keys()].sort()).toEqual([copy, await copyId('departure', ME, ITEM)].sort());
-  });
-
-  it('refused, with a copy there from before: the copy stays', async () => {
-    const db = await sharedFile();
-    const copy = await copyMission(db, M, { purpose: 'departure', userPublicId: ME, now: NOW });
-    jest.mocked(api.leaveMission).mockResolvedValue(refused);
-
-    const result = await leave(ctxOf(db), M, ME);
-
-    expect(result).toEqual({ ok: false, error: { ...refused.error, message: `${refused.error.message} ${COPY_KEPT}` } });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'owner_cannot_leave',
+        message:
+          "Leaving Op Northfield didn't work: The owner can't leave; delete the mission instead. Your copy is kept on this phone; you're still in the shared mission. Try Leave again later.",
+      },
+    });
+    const copy = await copyOf(sentToken());
     expect((await listed(db)).sort()).toEqual([M, copy].sort());
+    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(true);
+    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { op: string });
+    expect(queued.map((e) => e.op)).toEqual(['PUT', 'PUT']);
   });
 
-  it('not_found (no longer a member, e.g. left on another phone): the copy stays as the departure copy', async () => {
+  it('refused without a copy: says so, still in the mission', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValue(refused);
+    const result = await leave(db, M, ME, { keepCopy: false });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'owner_cannot_leave',
+        message: "Leaving Op Northfield didn't work: The owner can't leave; delete the mission instead. You're still in the shared mission. Try Leave again later.",
+      },
+    });
+    expect(await listed(db)).toEqual([M]);
+  });
+
+  it('no answer after the copy (it may have reached the server): the copy is kept, and the message says what to check', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValue(offline);
+
+    const result = await leave(db, M, ME, { keepCopy: true });
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'offline',
+        message:
+          'The connection dropped while leaving Op Northfield, so it may not have gone through. Your copy is kept on this phone. If Op Northfield is still on your Missions list, tap Leave again.',
+      },
+    });
+    expect((await listed(db)).sort()).toEqual([M, await copyOf(sentToken())].sort());
+  });
+
+  it('not_found (no longer a member, e.g. left on another phone): the copy is kept', async () => {
     const db = await sharedFile();
     jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
 
-    const result = await leave(ctxOf(db), M, ME);
+    const result = await leave(db, M, ME, { keepCopy: true });
 
-    expect(result).toEqual({ ok: false, error: { code: 'not_found', message: `Not found. ${COPY_KEPT}` } });
-    const copy = await copyId('departure', ME, M);
-    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(true);
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'not_found', message: "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone." },
+    });
+    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [await copyOf(sentToken())])).toBe(true);
   });
 });

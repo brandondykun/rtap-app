@@ -626,7 +626,7 @@ describe('departures', () => {
     await db(m).execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [MISSION, data({ name: 'Op Northfield', created_at: 1, updated_at: 1 })]);
     await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
       'r-me',
-      data({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'departing', departure_reason: 'removed', joined_at: '2026-11-01T00:00:00Z' }),
+      data({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'departing', departure_reason: 'removed', departure_token: '9b3f0c1e-0a51-4d7e-8f2a-5c6d7e8f9a0b', joined_at: '2026-11-01T00:00:00Z' }),
     ]);
 
     await until(() => calls('/api/v1/departures/01111111-1111-4111-8111-111111111111/ack/') === 1);

@@ -6,7 +6,7 @@ import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
-import { createConnector } from './connector';
+import { createConnector, type MissionDeparting } from './connector';
 import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRestore } from './first-copy';
 import { dismissProblem, pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
@@ -21,6 +21,7 @@ type Operation = { op: string; type: string; id: string; data?: Record<string, u
 const LIMITS: SyncToken['limits'] = { max_upload_bytes: 1_000_000, max_upload_operations: 1000, fields: { missions: { name: 256 } } };
 const TOKEN: SyncToken = { token: 'pass', expires_at: '2026-11-24T12:05:00Z', endpoint: 'https://sync.test', limits: LIMITS };
 
+const DEPARTURE_TOKEN = '9b3f0c1e-0a51-4d7e-8f2a-5c6d7e8f9a0b';
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const refusal = (status: number, code: string, detail = 'Refused.', data?: unknown) => json(status, { code, detail, ...(data ? { data } : {}) });
 
@@ -645,12 +646,12 @@ describe('uploadData', () => {
       await insertRows(tx, 'map_items', [item(ITEM, 'A')]);
     });
     answer = (_, ops) =>
-      ops.some((o) => o.id === GONE || o.id === ITEM) ? refusal(422, 'mission_departing', 'No longer a member.', { index: ops.findIndex((o) => o.id === ITEM), reason: 'removed' }) : json(200, { set_aside: [] });
+      ops.some((o) => o.id === GONE || o.id === ITEM) ? refusal(422, 'mission_departing', 'No longer a member.', { index: ops.findIndex((o) => o.id === ITEM), reason: 'removed', token: DEPARTURE_TOKEN, keep_copy: true }) : json(200, { set_aside: [] });
     const departing: string[] = [];
     const h = {
       ...hooks(),
-      onMissionDeparting: jest.fn(async (tx: AppDbTx, mission: string, reason: string | null) => {
-        expect(reason).toBe('removed');
+      onMissionDeparting: jest.fn(async (tx: AppDbTx, mission: string, how: MissionDeparting) => {
+        expect(how).toEqual({ reason: 'removed', token: DEPARTURE_TOKEN, keepCopy: true });
         // Inside the write: what it writes lands with the transaction's completion.
         await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Kept', mission]);
         departing.push(mission);

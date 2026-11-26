@@ -7,7 +7,7 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
-import { createConnector, type DepartureReason } from '@/lib/sync/connector';
+import { createConnector, type MissionDeparting } from '@/lib/sync/connector';
 import { appVersionKey } from '@/lib/sync/app-version';
 import { clearConfirmedOriginals, copyMissions, retryRefusedRestores } from '@/lib/sync/first-copy';
 import { checkRows, type RowProblem, type SyncLimits } from '@/lib/sync/limits';
@@ -128,11 +128,12 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     onPass: (expiresAt: number) => {
       passExpiresAt = expiresAt;
     },
-    // The departure copy keeps this phone's queued edits of a mission the account left (e.g. on its other phone).
-    onMissionDeparting: async (tx: AppDbTx, missionId: string, reason: DepartureReason | null) => {
+    // The departure copy keeps this phone's queued edits of a mission the account left (e.g. on its other phone), unless
+    // no copy is kept (force removed, or left without one): then they go with the mission.
+    onMissionDeparting: async (tx: AppDbTx, missionId: string, departing: MissionDeparting) => {
       const publicId = d.state().user?.public_id;
       if (!publicId) throw new Error('Upload kept: signed out');
-      await departingInUpload(tx, missionId, publicId, Date.now(), reason);
+      await departingInUpload(tx, missionId, publicId, Date.now(), departing);
     },
     // Its notice takes the reason the server recorded.
     onDeparted: () => {

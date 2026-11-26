@@ -100,9 +100,15 @@ export const setMembersCanInvite = (missionId: string, on: boolean) =>
 
 // Leaving and removing
 
-/** Leaves the mission: copy it first, membership ends at once. */
-export const leaveMission = (missionId: string): Promise<SharingResult<void>> =>
-  call(() => api.POST('/api/v1/missions/{mission_id}/leave/', missionPath(missionId)));
+/**
+ * Leaves the mission; membership ends at once. `token` is this departure's new UUID (the copy's ids derive from it, so
+ * make the copy with it first when keeping one) and `keepCopy` the user's choice, which the account's other phones follow.
+ */
+export const leaveMission = (missionId: string, token: string, keepCopy: boolean): Promise<SharingResult<void>> =>
+  call(() => api.POST('/api/v1/missions/{mission_id}/leave/', { ...missionPath(missionId), body: { token, keep_copy: keepCopy } }));
+
+/** Whether the server answers this signed-in account (online, and the session still accepted). Nothing else is asked. */
+export const reachServer = (): Promise<SharingResult<void>> => mapped(call(() => api.GET('/api/v1/me/')), () => undefined);
 
 /** Owner only. `force` deletes the mission from their phone instead of leaving them a copy. */
 export const removeMember = (missionId: string, publicId: string, force: boolean): Promise<SharingResult<void>> =>

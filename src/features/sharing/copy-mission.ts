@@ -14,7 +14,13 @@ import type { SyncedTable } from '@/lib/db/sync-config';
 /** Why a copy is made. `departure` (also Leave) and `lapsed` copies have deterministic ids; `manual` ("Make a copy") random ones. */
 export type CopyPurpose = 'departure' | 'lapsed' | 'manual';
 
-export type CopyOptions = { purpose: CopyPurpose; userPublicId: string; now: number };
+export type CopyOptions = {
+  purpose: CopyPurpose;
+  userPublicId: string;
+  now: number;
+  /** The departure's token (required for `departure`): each departure has its own copy. */
+  token?: string;
+};
 
 /** The UUIDv5 namespace of copy ids. Never changes: every phone of an account must derive the same ids. */
 const COPY_NAMESPACE = '6f1d3c3e-5d2a-4e0b-9a51-7c1f0a9b2e64';
@@ -28,11 +34,15 @@ const formatUuid = (bytes: Uint8Array) => {
 
 /**
  * The copy's id for an original row: the UUIDv5 (RFC 4122: SHA-1 of the namespace and the name, version 5) of
- * `<purpose>:<userPublicId>:<originalId>`. The same on every phone, so an account's phones write the same copy and their
- * uploads merge instead of making duplicates.
+ * `departure:<userPublicId>:<token>:<originalId>` (the departure's token: a fresh copy per departure, so a copy deleted
+ * after one departure never blocks the next) or `lapsed:<userPublicId>:<originalId>` (one lapsed copy per mission,
+ * refreshed). The same on every phone, so an account's phones write the same copy and their uploads merge instead of
+ * making duplicates. Throws for a departure without its token.
  */
-export async function copyId(purpose: 'departure' | 'lapsed', userPublicId: string, originalId: string): Promise<string> {
-  const name = new TextEncoder().encode(`${purpose}:${userPublicId}:${originalId}`);
+export async function copyId(purpose: 'departure' | 'lapsed', userPublicId: string, originalId: string, token?: string): Promise<string> {
+  if (purpose === 'departure' && !token) throw new Error('A departure copy needs its departure token');
+  const key = purpose === 'departure' ? `${userPublicId}:${token}:${originalId}` : `${userPublicId}:${originalId}`;
+  const name = new TextEncoder().encode(`${purpose}:${key}`);
   const data = new Uint8Array(16 + name.length);
   data.set(uuidBytes(COPY_NAMESPACE));
   data.set(name, 16);
@@ -80,21 +90,22 @@ async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing
  * copy mission is created at `now`; its overlays, items and links keep their originals' `created_at`.
  *
  * Departure copies keep the mission's name (the original goes away); manual and lapsed copies are "<name> (copy)".
- * Departure and lapsed copies have deterministic ids (`copyId`) and upsert when the copy is already there (made before on
- * this phone, or synced from the account's other phone):
+ * Departure (per departure token) and lapsed copies have deterministic ids (`copyId`) and upsert when the copy is already
+ * there (made before on this phone, or synced from the account's other phone):
  * - a copy row is updated only when its original's `updated_at` is newer than its own (its `created_at`/`created_by`
  *   kept), so edits made to the copy stay;
  * - a copy row that's missing is inserted only when its original changed since the copy mission was made (its
  *   `created_at`); otherwise the user deleted it from the copy and it stays deleted;
  * - rows the copy has that the original no longer does are left alone.
- * Throws when the mission isn't on the phone.
+ * Throws when the mission isn't on the phone, or for a departure without its token.
  */
 export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOptions): Promise<string> {
-  const { purpose, userPublicId, now } = opts;
+  const { purpose, userPublicId, now, token } = opts;
+  if (purpose === 'departure' && !token) throw new Error('A departure copy needs its departure token');
   const [mission] = await readRows(tx, Tables.missions, 'id', missionId);
   if (!mission) throw new Error(`No mission ${missionId} to copy`);
 
-  const idFor = (originalId: string) => (purpose === 'manual' ? Promise.resolve(newId()) : copyId(purpose, userPublicId, originalId));
+  const idFor = (originalId: string) => (purpose === 'manual' ? Promise.resolve(newId()) : copyId(purpose, userPublicId, originalId, token));
   const copyMissionId = await idFor(missionId);
   const name = purpose === 'departure' ? mission.name : `${mission.name} (copy)`;
   const existingMission = await tx.getOptional<{ created_at: number | null; updated_at: number | null }>(

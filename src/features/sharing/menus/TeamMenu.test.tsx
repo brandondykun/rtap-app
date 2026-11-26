@@ -33,6 +33,7 @@ jest.mock('../api', () => {
     inviteUser: ok({}),
     removeMember: ok(undefined),
     leaveMission: ok(undefined),
+    reachServer: ok(undefined),
     setMembersCanInvite: ok({ members_can_invite: true }),
   };
 });
@@ -200,31 +201,64 @@ describe('TeamMenu', () => {
     expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their phone?`)).toBeTruthy();
   });
 
-  it('Leave (members only) asks first, with the exact copy, copies, leaves, and opens the copy', async () => {
+  /** The token the last leave sent. */
+  const sentToken = () => jest.mocked(api.leaveMission).mock.calls.at(-1)![1];
+
+  it('Leave (members only) asks first, with the exact copy and three choices; Keep a copy copies, leaves, and opens the copy', async () => {
     const ctx = await sharedMission('member');
     await openTeam(ctx);
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
 
-    expect(screen.getByText('Leave Op Northfield? Your copy is kept on this phone.')).toBeTruthy();
+    expect(screen.getByText('Leave Op Northfield?')).toBeTruthy();
+    expect(screen.getByText("You won't see your team's changes any more.")).toBeTruthy();
+    expect(screen.getByLabelText('Leave without a copy')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
     expect(api.leaveMission).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Leave'));
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
-    const copy = await copyId('departure', BRAVO, M);
+    await waitFor(() => expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), true));
+    const copy = await copyId('departure', BRAVO, M, sentToken());
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
-    expect(api.leaveMission).toHaveBeenCalledWith(M);
     expect(await ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
   });
 
-  it('Leave that fails keeps the copy and shows why', async () => {
+  it('Leave without a copy makes none, leaves, and goes to the Missions list', async () => {
     const ctx = await sharedMission('member');
-    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await openTeam(ctx);
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
-    await fireEvent.press(screen.getByLabelText('Leave'));
+    await fireEvent.press(screen.getByLabelText('Leave without a copy'));
 
-    expect(await screen.findByText('No connection. Try again. A copy is kept on this phone.')).toBeTruthy();
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), false);
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
+  });
+
+  it('Leave offline says so and makes no copy', async () => {
+    const ctx = await sharedMission('member');
+    jest.mocked(api.reachServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
+
+    expect(await screen.findByText("You're offline, so you're still in Op Northfield. Connect to the internet, then tap Leave again.")).toBeTruthy();
+    expect(api.leaveMission).not.toHaveBeenCalled();
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
+  });
+
+  it('Leave refused after the copy keeps the copy and says what to do', async () => {
+    const ctx = await sharedMission('member');
+    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'owner_cannot_leave', message: "The owner can't leave." } });
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
+
+    expect(
+      await screen.findByText(
+        "Leaving Op Northfield didn't work: The owner can't leave. Your copy is kept on this phone; you're still in the shared mission. Try Leave again later.",
+      ),
+    ).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
-    expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M)])).toEqual({ n: 1 });
+    expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M, sentToken())])).toEqual({ n: 1 });
   });
 
   it('the owner has no Leave', async () => {

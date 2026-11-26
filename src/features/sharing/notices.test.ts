@@ -26,7 +26,8 @@ describe('noticeText', () => {
   it.each([
     ['removed', 'You were removed from Op Northfield. Your copy is kept on this phone.'],
     ['mission_deleted', 'Op Northfield was deleted by its owner. Your copy is kept on this phone.'],
-    ['left', 'You left Op Northfield on another phone. Your copy is kept on this phone.'],
+    ['left', 'You left Op Northfield on another phone and kept a copy.'],
+    ['left_no_copy', 'You left Op Northfield on another phone without keeping a copy.'],
     ['force_removed', 'Op Northfield was removed from this phone by its owner.'],
     ['', 'Op Northfield is no longer on this phone.'],
   ])('%s', (reason, text) => {
@@ -56,7 +57,7 @@ describe('addNotice', () => {
     expect((await shown(db)).map((n) => n.text)).toEqual(['Op Northfield is no longer on this phone.']);
 
     await addNotice(db, notice('left'));
-    expect((await shown(db)).map((n) => n.text)).toEqual(['You left Op Northfield on another phone. Your copy is kept on this phone.']);
+    expect((await shown(db)).map((n) => n.text)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
     expect(await all(db)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: null }]);
 
     // Left on this phone: the notice is there, already dismissed, and stays so once the time is known.

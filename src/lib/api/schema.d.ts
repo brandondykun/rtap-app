@@ -524,7 +524,7 @@ export interface paths {
         put?: never;
         /**
          * Leave a mission
-         * @description Leave the mission. Membership ends at once, so the app must copy the mission locally before calling this; after it, sync stops sending the mission. The owner can't leave (`owner_cannot_leave`); they delete the mission instead.
+         * @description Leave the mission. Membership ends at once, so the app must copy the mission locally before calling this; after it, sync stops sending the mission. The owner can't leave (`owner_cannot_leave`); they delete the mission instead. Send the phone's departure `token` (a new UUID) and whether the user chose to `keep_copy`; the account's other phones learn both from `GET departures/` and `mission_departing`.
          */
         post: operations["v1_missions_leave_create"];
         delete?: never;
@@ -884,6 +884,13 @@ export interface components {
         Departure: {
             /** Format: uuid */
             mission_id: string;
+            /**
+             * Format: uuid
+             * @description Names this departure; the copy's id derives from it.
+             */
+            token: string;
+            /** @description Always true unless the user left and chose not to keep a copy. */
+            keep_copy: boolean;
             mission_name: string;
             reason: components["schemas"]["DepartureReasonEnum"];
             /** Format: date-time */
@@ -1071,6 +1078,15 @@ export interface components {
          * @enum {string}
          */
         KindEnum: "terms" | "privacy";
+        LeaveRequest: {
+            /**
+             * Format: uuid
+             * @description The phone's id for this departure. The departure copy's id derives from it.
+             */
+            token: string;
+            /** @description Whether the user chose to keep a copy; the account's other phones follow it. */
+            keep_copy: boolean;
+        };
         LegalDocument: {
             readonly kind: components["schemas"]["KindEnum"];
             /**
@@ -2779,7 +2795,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LeaveRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["LeaveRequest"];
+                "multipart/form-data": components["schemas"]["LeaveRequest"];
+            };
+        };
         responses: {
             /** @description No response body */
             204: {

@@ -12,8 +12,7 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { sharingMessage } from '@/features/sharing/api';
-import { leave, leaveCopy } from '@/features/sharing/departures';
+import { KEEP_A_COPY, leave, LEAVE_MESSAGE, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/departures';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
@@ -142,7 +141,7 @@ export function MissionsScreen() {
     },
     [openRow],
   );
-  // Leave (a member's mission): the Team menu's leave flow, a copy kept, from the same confirmation.
+  // Leave (a member's mission): the Team menu's leave flow, with or without a copy, from the same confirmation.
   const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const leavingBusy = useRef(false);
@@ -154,12 +153,13 @@ export function MissionsScreen() {
     },
     [openRow],
   );
-  const confirmLeave = async () => {
-    if (!leaving || !myPublicId || leavingBusy.current) return;
+  const confirmLeave = async (keepCopy: boolean) => {
+    if (!leaving || leavingBusy.current) return;
     leavingBusy.current = true;
-    const result = await leave(ctx, leaving.id, myPublicId);
+    setLeaveError(null);
+    const result = await leave(ctx.db, leaving.id, myPublicId, { keepCopy });
     leavingBusy.current = false;
-    if (!result.ok) return setLeaveError(sharingMessage(result.error));
+    if (!result.ok) return setLeaveError(result.error.message);
     notifySuccess();
     setLeaving(null);
   };
@@ -337,10 +337,13 @@ export function MissionsScreen() {
       />
       <ConfirmDialog
         visible={leaving !== null}
-        title="Leave mission"
-        message={leaving ? leaveCopy(leaving.name) : ''}
-        confirmLabel="Leave"
-        onConfirm={() => void confirmLeave()}
+        title={leaving ? leaveTitle(leaving.name) : ''}
+        message={LEAVE_MESSAGE}
+        confirmLabel={KEEP_A_COPY}
+        tone="accent"
+        secondaryLabel={LEAVE_WITHOUT_COPY}
+        onSecondary={() => void confirmLeave(false)}
+        onConfirm={() => void confirmLeave(true)}
         onCancel={() => setLeaving(null)}
         error={leaveError}
       />

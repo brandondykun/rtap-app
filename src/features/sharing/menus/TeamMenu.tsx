@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useContext, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
 
 import { MenuButton } from '@/components/menu/MenuButton';
@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, sharingMessage, type SharingResult } from '../api';
 import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
-import { leave, leaveCopy } from '../departures';
+import { KEEP_A_COPY, leave, LEAVE_MESSAGE, LEAVE_WITHOUT_COPY, leaveTitle } from '../departures';
 import { openScanner } from '../open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
@@ -42,7 +42,7 @@ const showError = (result: SharingResult<unknown>): boolean => {
  * Team: who is in the mission and how others join it. Any active member sees the mission's QR code and its members;
  * the owner also resets the code, turns "Members can invite" on or off, and removes members; approvers (the owner, or
  * any member while the switch is on) see and answer join requests, see pending invites and invite by scan or typed
- * ID; a member can leave (a copy is kept). Requests, invites and the code come from the server (on open, every 15 s
+ * ID; a member can leave, keeping a copy or not. Requests, invites and the code come from the server (on open, every 15 s
  * and on pull-to-refresh); the members and the switch come through sync. A file that doesn't sync says why instead; a
  * mission not uploaded yet says it syncs first.
  */
@@ -131,8 +131,8 @@ type PanelProps = {
 
 type Confirm = { kind: 'reset' } | { kind: 'force'; member: Member } | { kind: 'leave' };
 
-const CONFIRM_TITLE = { reset: 'Reset code', force: 'Force remove', leave: 'Leave mission' } as const;
-const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: 'Leave' } as const;
+const CONFIRM_TITLE = { reset: 'Reset code', force: 'Force remove' } as const;
+const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: KEEP_A_COPY } as const;
 
 function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists }: PanelProps) {
   const ctx = useCommandContext();
@@ -142,6 +142,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const leaving = useRef(false);
 
   const askConfirm = (c: Confirm) => {
     setConfirmError(null);
@@ -154,18 +155,26 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       if (!r.ok) return setConfirmError(sharingMessage(r.error));
       lists.setCode(r.value);
     } else if (confirm.kind === 'leave') {
-      // The copy is made first and stays if leaving fails. Left, the copy is the mission to be in.
-      const r = await leave(ctx, missionId, myPublicId);
-      if (!r.ok) return setConfirmError(sharingMessage(r.error));
-      setConfirm(null);
-      closeMenu();
-      router.replace({ pathname: '/missions/[missionId]', params: { missionId: r.value } });
-      return;
+      return runLeave(true);
     } else {
       const r = await removeMember(missionId, confirm.member.publicId, true);
       if (!r.ok) return setConfirmError(sharingMessage(r.error));
     }
     setConfirm(null);
+  };
+
+  // A copy, if kept, is made first and stays if leaving fails. Left, the copy is the mission to be in; with none, Missions.
+  const runLeave = async (keepCopy: boolean) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    setConfirmError(null);
+    const r = await leave(ctx.db, missionId, myPublicId, { keepCopy });
+    leaving.current = false;
+    if (!r.ok) return setConfirmError(r.error.message);
+    setConfirm(null);
+    closeMenu();
+    if (r.value) router.replace({ pathname: '/missions/[missionId]', params: { missionId: r.value } });
+    else router.replace('/');
   };
 
   const answer = async (send: Promise<SharingResult<unknown>>) => {
@@ -213,9 +222,12 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       ) : null}
       <ConfirmDialog
         visible={confirm !== null}
-        title={confirm ? CONFIRM_TITLE[confirm.kind] : ''}
+        title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : CONFIRM_TITLE[confirm.kind]) : ''}
         message={confirmMessage(confirm, missionName)}
         confirmLabel={confirm ? CONFIRM_LABEL[confirm.kind] : ''}
+        tone={confirm?.kind === 'leave' ? 'accent' : 'danger'}
+        secondaryLabel={confirm?.kind === 'leave' ? LEAVE_WITHOUT_COPY : undefined}
+        onSecondary={confirm?.kind === 'leave' ? () => void runLeave(false) : undefined}
         error={confirmError}
         onConfirm={() => void runConfirm()}
         onCancel={() => setConfirm(null)}
@@ -227,7 +239,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 function confirmMessage(confirm: Confirm | null, missionName: string): string {
   if (!confirm) return '';
   if (confirm.kind === 'reset') return resetCodeCopy;
-  if (confirm.kind === 'leave') return leaveCopy(missionName);
+  if (confirm.kind === 'leave') return LEAVE_MESSAGE;
   return forceRemoveCopy(memberName(confirm.member), missionName);
 }
 

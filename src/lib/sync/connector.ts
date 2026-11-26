@@ -19,6 +19,13 @@ export type DepartureReason = components['schemas']['ErrorDataReasonEnum'];
 
 const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed'] satisfies DepartureReason[];
 
+/**
+ * How the account is departing a mission, from a `mission_departing` error's `data`: the reason (null if it sent none
+ * known), the departure's token (the copy's ids derive from it; null if it sent none) and whether the user kept a copy
+ * (false only for a leave without one).
+ */
+export type MissionDeparting = { reason: DepartureReason | null; token: string | null; keepCopy: boolean };
+
 export type ConnectorHooks = {
   /**
    * Whether the signed-in account owns the file this connector serves. Checked before every pass and upload, so one
@@ -36,12 +43,12 @@ export type ConnectorHooks = {
   /** A new pass, good until `expiresAt` (ms). */
   onPass?(expiresAt: number): void;
   /**
-   * The server answered `422 mission_departing`: the account left the mission (e.g. on its other phone), for `reason`
-   * (the server's departure reason; null if it sent none). Runs inside the upload's write, before the transaction
-   * completes without the mission's changes: keep them (the departure copy), unless the owner force removed the
-   * account. Without it, such a transaction stays queued.
+   * The server answered `422 mission_departing`: the account left the mission (e.g. on its other phone), as `departing`
+   * says (why, the departure's token, and whether a copy is kept). Runs inside the upload's write, before the
+   * transaction completes without the mission's changes: keep them (the departure copy), unless the owner force removed
+   * the account or the user left without a copy. Without it, such a transaction stays queued.
    */
-  onMissionDeparting?(tx: AppDbTx, missionId: string, reason: DepartureReason | null): Promise<void>;
+  onMissionDeparting?(tx: AppDbTx, missionId: string, departing: MissionDeparting): Promise<void>;
   /** After a transaction completed with `onMissionDeparting` run for it. */
   onDeparted?(): void;
   /**
@@ -59,8 +66,8 @@ const EDITED_WHILE_LAPSED = 'edited_while_lapsed';
 type Outcome = {
   setAside: { index: number; reason: string }[];
   refused: { start: number; end: number; index: number | null; code: string; detail: string }[];
-  /** Missions the account is departing (`mission_departing`), with why: their operations are dropped, kept in the copy. */
-  departing: Map<string, DepartureReason | null>;
+  /** Missions the account is departing (`mission_departing`), with how: their operations are dropped (kept in the copy, if any). */
+  departing: Map<string, MissionDeparting>;
 };
 
 /** Missions whose departure was already logged this session. */
@@ -108,7 +115,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const mission = index === null ? '' : await missionIdIn(db, entries[index]);
       if (mission !== '' && hooks.onMissionDeparting) {
         // The batch was refused whole: the rest of it is sent again without the mission's operations.
-        outcome.departing.set(mission, reasonOf(failure.kind === 'api' ? failure.data : undefined));
+        outcome.departing.set(mission, departingOf(failure.kind === 'api' ? failure.data : undefined));
         const others: boolean[] = [];
         for (const entry of entries) others.push((await missionIdIn(db, entry)) !== mission);
         for (let start = 0; start < entries.length; ) {
@@ -182,7 +189,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       // transaction is sent again, refused again, and nothing is restored twice.
       const problems = await db.writeTransaction(async (tx) => {
         // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
-        for (const [mission, reason] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, reason);
+        for (const [mission, departing] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, departing);
         // Edits the server set aside as made while lapsed are kept in a copy of their mission, made once per mission
         // before the transaction completes (the copy holds what the phone shows, those edits included).
         if (hooks.onEditedWhileLapsed) {
@@ -300,10 +307,12 @@ function indexOf(data: unknown, count: number): number | null {
   return Number.isInteger(index) && (index as number) >= 0 && (index as number) < count ? (index as number) : null;
 }
 
-/** The departure reason of a `mission_departing` error's `data`, when it gives a known one. */
-function reasonOf(data: unknown): DepartureReason | null {
-  const reason = isRecord(data) ? data.reason : undefined;
-  return typeof reason === 'string' && DEPARTURE_REASONS.includes(reason) ? (reason as DepartureReason) : null;
+/** How a `mission_departing` error's `data` says the account is departing: a known reason, the token, the copy choice. */
+function departingOf(data: unknown): MissionDeparting {
+  const d = isRecord(data) ? data : {};
+  const reason = typeof d.reason === 'string' && DEPARTURE_REASONS.includes(d.reason) ? (d.reason as DepartureReason) : null;
+  const token = typeof d.token === 'string' && d.token !== '' ? d.token : null;
+  return { reason, token, keepCopy: d.keep_copy !== false };
 }
 
 /** The device table name of a queued change (`synced_map_items` → `map_items`). */
