@@ -90,6 +90,8 @@ describe('InvitesSection', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(screen.queryByTestId('invite-card')).toBeNull());
     expect(mocked.acceptInvite).toHaveBeenCalledWith('i1');
+    // It says where the mission will show, since it isn't there yet.
+    expect(useToast.getState().toast).toMatchObject({ message: 'You joined Op Northfield. It shows on your Missions list once it syncs.', kind: 'info' });
   });
 
   it('declining sends the decline', async () => {
@@ -102,13 +104,17 @@ describe('InvitesSection', () => {
     await waitFor(() => expect(mocked.declineInvite).toHaveBeenCalledWith('i1'));
   });
 
-  it('accepting without a subscription shows the server message and keeps the invite', async () => {
+  it('accepting without a subscription says what happened and what to do, and keeps the invite', async () => {
     server([INVITE], []);
     await loaded();
     await renderWithProviders(<InvitesSection />);
     mocked.acceptInvite.mockResolvedValue({ ok: false, error: { code: 'subscription_required', message: 'A subscription is needed to join shared missions.' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
-    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'A subscription is needed to join shared missions.', kind: 'error' }));
+    await waitFor(() => expect(useToast.getState().toast).toMatchObject({
+        message: "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again.",
+        kind: 'error',
+      }),
+    );
     expect(screen.getByTestId('invite-card')).toBeTruthy();
   });
 

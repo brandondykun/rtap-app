@@ -11,9 +11,9 @@ import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { copyMission } from '../copy-mission';
+import { COPY_FAILED, MAKE_A_COPY, VIEW_ONLY_TEXT } from '../messages';
 
-export const VIEW_ONLY_TEXT = 'Your subscription has ended. This shared mission is view-only.';
-const COPY_FAILED = 'Could not make a copy.';
+export { VIEW_ONLY_TEXT } from '../messages';
 
 /**
  * On the map of a shared mission the user can only look at (a member whose subscription has ended): why the editing
@@ -48,7 +48,7 @@ export function ViewOnlyBanner({ missionId }: { missionId: string }) {
       <Text style={halo} className="flex-1 text-sm text-text">
         {VIEW_ONLY_TEXT}
       </Text>
-      <MenuButton compact label="Make a copy" icon="content-copy" onPress={() => void makeCopy()} />
+      <MenuButton compact label={MAKE_A_COPY} icon="content-copy" onPress={() => void makeCopy()} />
     </View>
   );
 }

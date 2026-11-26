@@ -8,19 +8,10 @@ import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { inviteUser, requestToJoin, sharingMessage } from './api';
-import { NOT_AN_RTAP_CODE, parseCode, scanMessage, type ScannedCode } from './codes';
+import { inviteUser, requestToJoin } from './api';
+import { parseCode, scanMessage, type ScannedCode } from './codes';
+import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_NO_MISSION, SCAN_PROMPT, sharingMessage } from './messages';
 import type { ScanWant } from './open-scanner';
-
-export const CAMERA_DENIED = 'Camera access is off. Turn it on in Settings to scan codes.';
-/** Denied, but the system will still ask (Android's first denial): the user asks again from here. */
-export const CAMERA_DENIED_ASK = 'Camera access is off. Allow it to scan codes.';
-const NO_MISSION = "Open the scanner from a mission's Team menu to invite someone.";
-
-const PROMPT: Record<ScanWant, string> = {
-  person: "Scan a person's code to invite them.",
-  mission: "Scan a mission's code to request to join.",
-};
 
 /**
  * The in-app scanner. Opened from Invite (`person`: a teammate's code, invited to `missionId`) or from Scan to join
@@ -110,7 +101,7 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
           </>
         ) : (
           <>
-            <Text className="text-base font-semibold text-text">{PROMPT[want]}</Text>
+            <Text className="text-base font-semibold text-text">{SCAN_PROMPT[want]}</Text>
             {sending ? <ActivityIndicator testID="scan-sending" color={colors.accent} /> : null}
             {message ? <Text className="text-sm text-danger">{message}</Text> : null}
           </>
@@ -125,15 +116,15 @@ type Sent = { ok: true; toast: string } | { ok: false; message: string };
 /** Sends what a right-kind code asks for: an invite to `missionId`, or a request to join. */
 async function send(scanned: ScannedCode, missionId: string | undefined): Promise<Sent> {
   if (scanned.kind === 'person') {
-    if (!missionId) return { ok: false, message: NO_MISSION };
+    if (!missionId) return { ok: false, message: SCAN_NO_MISSION };
     const r = await inviteUser(missionId, scanned.publicId);
-    if (!r.ok) return { ok: false, message: sharingMessage(r.error) };
-    return { ok: true, toast: `Invite sent to ${r.value.invited_user.preferred_callsign || scanned.publicId}` };
+    if (!r.ok) return { ok: false, message: sharingMessage(r.error, 'invite') };
+    return { ok: true, toast: inviteSent(r.value.invited_user.preferred_callsign || scanned.publicId) };
   }
   if (scanned.kind === 'mission') {
     const r = await requestToJoin(scanned.code);
-    if (!r.ok) return { ok: false, message: sharingMessage(r.error) };
-    return { ok: true, toast: `Request sent to ${r.value.mission_name}` };
+    if (!r.ok) return { ok: false, message: sharingMessage(r.error, 'join') };
+    return { ok: true, toast: requestSent(r.value.mission_name) };
   }
   return { ok: false, message: NOT_AN_RTAP_CODE };
 }

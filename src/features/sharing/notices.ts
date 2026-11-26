@@ -5,6 +5,7 @@ import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 
 import type { Departure } from './api';
+import { noticeLine } from './messages';
 
 /**
  * Notices at the top of Missions: a shared mission this phone no longer has, and why. Kept in the file's local
@@ -32,22 +33,9 @@ export type NewNotice = {
   dismissed?: boolean;
 };
 
-/** A notice's line. */
-export function noticeText({ missionName: name, reason }: { missionName: string; reason: NoticeReason }): string {
-  switch (reason) {
-    case 'removed':
-      return `You were removed from ${name}. Your copy is kept on this phone.`;
-    case 'mission_deleted':
-      return `${name} was deleted by its owner. Your copy is kept on this phone.`;
-    case 'left':
-      return `You left ${name} on another phone and kept a copy.`;
-    case 'left_no_copy':
-      return `You left ${name} on another phone without keeping a copy.`;
-    case 'force_removed':
-      return `${name} was removed from this phone by its owner.`;
-    default:
-      return `${name} is no longer on this phone.`;
-  }
+/** A notice's line (the copy is in `messages`). */
+export function noticeText({ missionName, reason }: { missionName: string; reason: NoticeReason }): string {
+  return noticeLine(reason, missionName);
 }
 
 type Row = { id: string; mission_id: string; mission_name: string; reason: string; departed_at: string; dismissed_at: number | null };

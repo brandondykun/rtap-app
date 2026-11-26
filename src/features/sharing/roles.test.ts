@@ -7,7 +7,7 @@ import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import { closeSqlTestDbs, createSqlTestDb } from '@/lib/db/sql-test-db';
 
-import { isViewOnly, type MissionAccess, observeMissionAccess } from './roles';
+import { isViewOnly, type MissionAccess, observeMissionAccess, observeMySharedMissions } from './roles';
 
 const MISSION = '01111111-1111-4111-8111-111111111111';
 const ME = 'MEME-2345';
@@ -131,6 +131,32 @@ describe('observeMissionAccess', () => {
     await serverMembers(db, [owner(), me()]);
 
     expect((await access(db, null)).role).toBe('local');
+  });
+});
+
+describe('observeMySharedMissions', () => {
+  const shared = (db: AppDb, myPublicId: string | null = ME) => firstValueFrom(observeMySharedMissions(db, myPublicId));
+
+  it('a shared mission: the role and how many active members, from one query', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 0);
+    await serverMembers(db, [owner(), me(), other(), { ...other(), id: 'r-gone', public_id: 'GONE-2345', state: 'departing' }]);
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'member', members: 3 }]]));
+  });
+
+  it('the owner of a shared mission', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 0, ME);
+    await serverMembers(db, [{ ...me(), is_owner: 1 }, other()]);
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2 }]]));
+  });
+
+  it('nothing for a mission only on this phone, or while signed out', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await insertRows(db, 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
+    expect((await shared(db)).size).toBe(0);
+    await serverMembers(db, [owner(), me()]);
+    expect((await shared(db, null)).size).toBe(0);
   });
 });
 

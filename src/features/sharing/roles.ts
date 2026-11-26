@@ -56,26 +56,34 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
 /** A shared mission the user can only look at: they're a member (not its owner) and their subscription has ended. */
 export const isViewOnly = (role: MissionRole, lapsed: boolean): boolean => lapsed && role === 'member';
 
-/** No roles: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
-const NO_ROLES: ReadonlyMap<string, MissionRole> = new Map();
+/** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
+export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number };
+
+/** None: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
+const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
+
+const roleOf = (r: { is_owner: number; state: string }): Exclude<MissionRole, 'local'> =>
+  r.state === 'departing' ? 'departing' : r.is_owner === 1 ? 'owner' : 'member';
 
 /**
- * The user's role in every mission they have a member row for, by mission id, from one query (for the Missions list,
- * never one per card). A mission not in the map is `local`. Live: follows sync.
+ * Every mission the user has a member row for, by mission id, with their role and its active member count, from one
+ * query (for the Missions list, never one per card). A mission not in the map is only on this phone. Live: follows sync.
  */
-export function observeMyMissionRoles(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionRole>> {
-  if (myPublicId === null) return of(NO_ROLES);
+export function observeMySharedMissions(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionShare>> {
+  if (myPublicId === null) return of(NO_SHARES);
   return db
-    .watch<{ mission_id: string; is_owner: number; state: string }>(
-      `SELECT mission_id, is_owner, state FROM ${Tables.missionMembers} WHERE public_id = ? ORDER BY mission_id`,
+    .watch<{ mission_id: string; is_owner: number; state: string; members: number }>(
+      `SELECT me.mission_id, me.is_owner, me.state,
+              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members
+       FROM ${Tables.missionMembers} me WHERE me.public_id = ? ORDER BY me.mission_id`,
       [myPublicId],
       [MEMBERS_TABLE],
     )
     .pipe(
-      map((rows): ReadonlyMap<string, MissionRole> =>
-        rows.length === 0 ? NO_ROLES : new Map(rows.map((r) => [r.mission_id, r.state === 'departing' ? 'departing' : r.is_owner === 1 ? 'owner' : 'member'])),
+      map((rows): ReadonlyMap<string, MissionShare> =>
+        rows.length === 0 ? NO_SHARES : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members }])),
       ),
-      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, role]) => b.get(id) === role)),
+      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, s]) => b.get(id)?.role === s.role && b.get(id)?.members === s.members)),
     );
 }
 

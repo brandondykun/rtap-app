@@ -1,0 +1,91 @@
+import { CALLSIGN_REQUIRED, hasAppCopy, sharingMessage, type SharingAction } from './messages';
+
+const err = (code: string, extra: { waitSeconds?: number } = {}) => ({ code, message: `server detail for ${code}`, ...extra });
+
+describe('sharingMessage: app copy for every code, saying what happened and what to do next', () => {
+  it.each<[string, string]>([
+    ['offline', "You're offline, so nothing was sent. Connect to the internet, then try again."],
+    ['unavailable', "Sharing isn't available in this version of RTAP. Update the app to share missions."],
+    ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
+    [
+      'subscription_required',
+      "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, try again.",
+    ],
+    ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; try again later."],
+    ['mission_full', 'This mission has no free seats. Someone has to leave or be removed first, then try again.'],
+    ['join_code_invalid', "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that."],
+    ['already_member', "They're already in this mission, so there's nothing else to do."],
+    ['already_requested', "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions."],
+    ['not_allowed_to_invite', 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can invite.'],
+    ['callsign_required', CALLSIGN_REQUIRED],
+    ['not_mission_owner', "Only the mission's owner can do that. Ask the owner to do it."],
+    ['user_not_found', 'No account has that ID. Check it with your teammate, then try again.'],
+    ['cannot_invite_self', "That's your own ID. Scan or type your teammate's ID instead."],
+    ['already_invited', 'They already have an invite to this mission. Ask them to accept it on their Missions list.'],
+    ['owner_cannot_leave', "You own this mission, so you can't leave it. Delete it from your Missions list instead."],
+    ['not_authenticated', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
+    ['session_revoked', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
+    ['token_invalid', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
+    ['account_disabled', "This account has been disabled, so it can't share. Contact support if you think that's a mistake."],
+    ['account_pending_deletion', "This account is set to be deleted, so it can't share. Sign in again and keep the account, then try again."],
+    ['email_not_confirmed', "Your email isn't confirmed yet, so you can't share. Enter the code we emailed you, then try again."],
+    [
+      'not_found',
+      "This mission isn't shared with you any more: it was deleted, or you're no longer in it. Your Missions list catches up when it syncs.",
+    ],
+  ])('%s', (code, expected) => {
+    expect(hasAppCopy(code)).toBe(true);
+    expect(sharingMessage(err(code))).toBe(expected);
+  });
+
+  it('the exact callsign copy', () => {
+    expect(CALLSIGN_REQUIRED).toBe('Set a callsign so your team can see who you are');
+  });
+
+  it('rate_limited says how long to wait', () => {
+    expect(sharingMessage(err('rate_limited', { waitSeconds: 30 }))).toBe('Too many tries in a short time. Wait 30 seconds, then try again.');
+    expect(sharingMessage(err('rate_limited', { waitSeconds: 1 }))).toBe('Too many tries in a short time. Wait 1 second, then try again.');
+    expect(sharingMessage(err('rate_limited', { waitSeconds: 300 }))).toBe('Too many tries in a short time. Wait 5 minutes, then try again.');
+    expect(sharingMessage(err('rate_limited'))).toBe('Too many tries in a short time. Wait a minute, then try again.');
+  });
+
+  it("a code without app copy shows the server's line (never a bare code)", () => {
+    expect(hasAppCopy('permission_denied')).toBe(false);
+    expect(sharingMessage(err('permission_denied'))).toBe('server detail for permission_denied');
+  });
+});
+
+describe('sharingMessage: the next step names the button for each action', () => {
+  it.each<[SharingAction, string]>([
+    ['invite', "You're offline, so nothing was sent. Connect to the internet, then send the invite again."],
+    ['join', "You're offline, so nothing was sent. Connect to the internet, then scan the code again."],
+    ['acceptInvite', "You're offline, so nothing was sent. Connect to the internet, then tap Accept again."],
+    ['approve', "You're offline, so nothing was sent. Connect to the internet, then tap Approve again."],
+    ['resetCode', "You're offline, so nothing was sent. Connect to the internet, then tap Reset again."],
+    ['leave', "You're offline, so nothing was sent. Connect to the internet, then tap Leave again."],
+    ['loadTeam', "You're offline. Connect to the internet, then tap Try again."],
+  ])('offline, %s', (action, expected) => {
+    expect(sharingMessage(err('offline'), action)).toBe(expected);
+  });
+
+  it.each<[string, SharingAction, string]>([
+    ['mission_full', 'invite', 'This mission has no free seats, so the invite wasn\'t sent. Someone has to leave or be removed first, then send the invite again.'],
+    ['mission_full', 'approve', "This mission has no free seats, so they weren't added. Someone has to leave or be removed first, then tap Approve again."],
+    ['mission_full', 'join', "That mission has no free seats, so your request wasn't sent. Ask its owner to make room, then scan the code again."],
+    ['mission_full', 'acceptInvite', "That mission has no free seats, so you couldn't join. Ask its owner to make room, then tap Accept again."],
+    ['already_member', 'invite', "They're already in this mission, so there's nothing to send."],
+    ['already_member', 'approve', "They're already in this mission, so there's nothing to approve."],
+    ['already_member', 'join', "You're already in that mission. It shows on your Missions list once it syncs."],
+    ['not_mission_owner', 'cancelInvite', "Only the person who sent this invite or the mission's owner can cancel it. Ask one of them to."],
+    ['not_found', 'acceptInvite', 'That invite is no longer open: it was cancelled or already answered. The list is up to date now.'],
+    ['not_found', 'declineInvite', 'That invite is no longer open: it was cancelled or already answered. The list is up to date now.'],
+    ['not_found', 'cancelRequest', 'That request is already gone. The list is up to date now.'],
+    ['not_found', 'approve', 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.'],
+    ['not_found', 'declineRequest', 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.'],
+    ['not_found', 'cancelInvite', 'That invite is already gone: it was answered or cancelled. The list is up to date now.'],
+    ['not_found', 'remove', "They're no longer in this mission. There's nothing else to do."],
+    ['subscription_required', 'acceptInvite', "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again."],
+  ])('%s, %s', (code, action, expected) => {
+    expect(sharingMessage(err(code), action)).toBe(expected);
+  });
+});

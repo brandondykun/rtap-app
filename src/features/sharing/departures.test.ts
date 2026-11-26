@@ -286,6 +286,22 @@ describe('mission_departing in the connector', () => {
     expect(await listed(db)).toEqual([]);
   });
 
+  it('mission_departing without a token keeps the upload queued: no copy is made up, nothing is dropped', async () => {
+    const db = await sharedFile();
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    globalThis.fetch = jest.fn(async () =>
+      json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'removed', keep_copy: true } }),
+    ) as unknown as typeof fetch;
+
+    await expect(connectorFor().uploadData(sqlTestPowerSync(db))).rejects.toThrow();
+
+    expect((await db.getAll('SELECT id FROM ps_crud')).length).toBe(1);
+    expect(await db.getAll('SELECT id FROM missions WHERE created_by = ?', [ME])).toEqual([]);
+    expect(await notices(db)).toEqual([]);
+    expect(await listed(db)).toEqual([M]);
+  });
+
   it('mission_departing copies queued edits then completes', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
@@ -595,7 +611,7 @@ describe('leave', () => {
       error: {
         code: 'owner_cannot_leave',
         message:
-          "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. The owner can't leave; delete the mission instead.",
+          "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       },
     });
     const copy = await copyOf(sentToken());
@@ -613,7 +629,7 @@ describe('leave', () => {
       ok: false,
       error: {
         code: 'owner_cannot_leave',
-        message: "Leaving Op Northfield didn't work, so you're still in the shared mission. The owner can't leave; delete the mission instead.",
+        message: "Leaving Op Northfield didn't work, so you're still in the shared mission. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       },
     });
     expect(await listed(db)).toEqual([M]);
@@ -677,14 +693,15 @@ describe('leave', () => {
   });
 
   describe('the refusal says what to do next', () => {
-    it.each([
+    it.each<[string, string, string, number?]>([
       ['callsign_required', 'Set a callsign first.', 'Set a callsign so your team can see who you are, then tap Leave again.'],
-      ['rate_limited', 'Too many tries. Wait 60 s.', 'Too many tries. Wait 60 s, then tap Leave again.'],
-      ['owner_cannot_leave', "The owner can't leave; delete the mission instead.", "The owner can't leave; delete the mission instead."],
+      ['rate_limited', 'Too many tries. Wait 60 s.', 'Too many tries in a short time. Wait 60 seconds, then tap Leave again.', 60],
+      ['owner_cannot_leave', "The owner can't leave; delete the mission instead.", "You own this mission, so you can't leave it. Delete it from your Missions list instead."],
+      ['sharing_disabled', 'Sharing is currently unavailable.', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; tap Leave again later."],
       ['permission_denied', "You can't do that.", "You can't do that. Try Leave again later."],
-    ])('%s', async (code, message, tail) => {
+    ])('%s', async (...[code, message, tail, waitSeconds]) => {
       const db = await sharedFile();
-      jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code, message } });
+      jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code, message, ...(waitSeconds === undefined ? {} : { waitSeconds }) } });
       const result = await leave(db, M, ME, { keepCopy: true });
       expect(result).toEqual({
         ok: false,

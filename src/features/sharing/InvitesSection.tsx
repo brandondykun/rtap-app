@@ -3,11 +3,9 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useToast } from '@/stores/toast';
 
-import { acceptInvite, cancelRequest, declineInvite, sharingMessage, type Invite, type JoinRequest, type SharingResult } from './api';
+import { acceptInvite, cancelRequest, declineInvite, type Invite, type JoinRequest, type SharingResult } from './api';
+import { inviteAccepted, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL, type SharingAction } from './messages';
 import { useInvites } from './use-invites';
-
-export const WAITING_FOR_APPROVAL = 'Waiting for approval';
-export const REQUEST_DECLINED = 'Declined';
 
 const members = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
@@ -24,14 +22,15 @@ export function InvitesSection() {
 
   if (invites.length === 0 && requests.length === 0) return null;
 
-  // One answer at a time, until the lists are fetched again too; a refusal (no subscription, no callsign) is shown.
-  const act = async (id: string, send: () => Promise<SharingResult<unknown>>) => {
+  // One answer at a time, until the lists are fetched again too; a refusal (no subscription, no callsign) says what to do.
+  const act = async (id: string, action: SharingAction, send: () => Promise<SharingResult<unknown>>, done?: string) => {
     if (working.current) return;
     working.current = true;
     setBusy(id);
     try {
       const result = await send();
-      if (!result.ok) useToast.getState().show(sharingMessage(result.error), 'error');
+      if (!result.ok) useToast.getState().show(sharingMessage(result.error, action), 'error');
+      else if (done) useToast.getState().show(done, 'info');
       await refresh();
     } finally {
       working.current = false;
@@ -45,7 +44,13 @@ export function InvitesSection() {
         <View className="gap-2">
           <Text className="font-mono-bold text-[11px] tracking-[3px] text-text-muted">INVITES</Text>
           {invites.map((i) => (
-            <InviteCard key={i.id} invite={i} disabled={busy !== null} onAccept={() => void act(i.id, () => acceptInvite(i.id))} onDecline={() => void act(i.id, () => declineInvite(i.id))} />
+            <InviteCard
+              key={i.id}
+              invite={i}
+              disabled={busy !== null}
+              onAccept={() => void act(i.id, 'acceptInvite', () => acceptInvite(i.id), inviteAccepted(i.mission.name))}
+              onDecline={() => void act(i.id, 'declineInvite', () => declineInvite(i.id))}
+            />
           ))}
         </View>
       ) : null}
@@ -53,7 +58,7 @@ export function InvitesSection() {
         <View className="gap-2">
           <Text className="font-mono-bold text-[11px] tracking-[3px] text-text-muted">MY REQUESTS</Text>
           {requests.map((r) => (
-            <RequestCard key={r.id} request={r} disabled={busy !== null} onClear={() => void act(r.id, () => cancelRequest(r.id))} />
+            <RequestCard key={r.id} request={r} disabled={busy !== null} onClear={() => void act(r.id, 'cancelRequest', () => cancelRequest(r.id))} />
           ))}
         </View>
       ) : null}

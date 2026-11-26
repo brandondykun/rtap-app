@@ -21,7 +21,6 @@ import {
   requestToJoin,
   resetJoinCode,
   setMembersCanInvite,
-  sharingMessage,
   type SharingResult,
 } from './api';
 
@@ -94,14 +93,9 @@ describe('sharing API calls', () => {
   });
 });
 
-describe('sharingMessage', () => {
-  it('says to set a callsign for callsign_required', () => {
-    expect(sharingMessage({ code: 'callsign_required', message: 'Set a callsign first.' })).toBe('Set a callsign so your team can see who you are');
-  });
-
-  it("uses the server's message for every other code", () => {
-    for (const code of ['not_allowed_to_invite', 'join_code_invalid', 'already_requested', 'already_member', 'mission_full', 'offline']) {
-      expect(sharingMessage({ code, message: `detail of ${code}` })).toBe(`detail of ${code}`);
-    }
+describe('rate limits', () => {
+  it('carry how long to wait', async () => {
+    reply = () => new Response(JSON.stringify({ code: 'throttled', detail: 'Slow down.' }), { status: 429, headers: { 'Retry-After': '30' } });
+    expect(await myInvites()).toEqual({ ok: false, error: { code: 'rate_limited', message: 'Too many tries. Wait 30 s.', waitSeconds: 30 } });
   });
 });

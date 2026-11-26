@@ -8,6 +8,7 @@ import { MenuSection } from '@/components/menu/MenuSection';
 import { MenuToggle } from '@/components/menu/MenuToggle';
 import { PanelScrollerContext } from '@/components/menu/panel-header-slot';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
@@ -19,22 +20,33 @@ import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, sharingMessage, type SharingResult } from '../api';
+import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from '../api';
 import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
-import { KEEP_A_COPY, leave, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '../departures';
+import { leave } from '../departures';
+import {
+  DEPARTING,
+  forceRemoveConfirm,
+  inviteSent,
+  KEEP_A_COPY,
+  LEAVE_MESSAGE,
+  leaveMessages,
+  LEAVE_WITHOUT_COPY,
+  leaveTitle,
+  NOT_A_PUBLIC_ID,
+  NOT_UPLOADED,
+  RESET_CODE_CONFIRM,
+  sharingMessage,
+  TRY_AGAIN,
+  type SharingAction,
+} from '../messages';
 import { openScanner } from '../open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
 import { QrCode } from '../ui/QrCode';
 
-export const NOT_UPLOADED = 'Syncing this mission first. Sharing starts once it has uploaded.';
-export const DEPARTING = "You're no longer in this mission.";
-export const NOT_A_PUBLIC_ID = "That isn't a public ID. It looks like ABCD-2345.";
-export const resetCodeCopy = 'Reset the code? The old code stops working.';
-export const forceRemoveCopy = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
-
-const showError = (result: SharingResult<unknown>): boolean => {
-  if (!result.ok) useToast.getState().show(sharingMessage(result.error));
+/** Shows a failure (what happened and what to do, for `action`) as a toast; whether it went through. */
+const showError = (action: SharingAction, result: SharingResult<unknown>): boolean => {
+  if (!result.ok) useToast.getState().show(sharingMessage(result.error, action));
   return result.ok;
 };
 
@@ -112,6 +124,16 @@ function TeamScroll({ refreshing, onRefresh, children }: { refreshing: boolean; 
   );
 }
 
+/** What the menu couldn't load, why and what to do, with Try again. */
+function LoadError({ text, busy, onTryAgain }: { text: string; busy: boolean; onTryAgain: () => void }) {
+  return (
+    <View className="gap-3 px-4 pb-4">
+      <Text className="text-sm text-danger">{text}</Text>
+      <MenuButton compact label={TRY_AGAIN} icon="refresh" onPress={onTryAgain} disabled={busy} />
+    </View>
+  );
+}
+
 function Note({ text }: { text: string }) {
   return (
     <View className="px-4 pb-4">
@@ -152,13 +174,13 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     if (!confirm) return;
     if (confirm.kind === 'reset') {
       const r = await resetJoinCode(missionId);
-      if (!r.ok) return setConfirmError(sharingMessage(r.error));
+      if (!r.ok) return setConfirmError(sharingMessage(r.error, 'resetCode'));
       lists.setCode(r.value);
     } else if (confirm.kind === 'leave') {
       return runLeave(true);
     } else {
       const r = await removeMember(missionId, confirm.member.publicId, true);
-      if (!r.ok) return setConfirmError(sharingMessage(r.error));
+      if (!r.ok) return setConfirmError(sharingMessage(r.error, 'remove'));
     }
     setConfirm(null);
   };
@@ -184,29 +206,29 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     else router.replace('/');
   };
 
-  const answer = async (send: Promise<SharingResult<unknown>>) => {
-    showError(await send);
+  const answer = async (action: SharingAction, send: Promise<SharingResult<unknown>>) => {
+    showError(action, await send);
     await lists.refresh();
   };
 
   return (
     <View>
-      <CodeSection code={lists.code} owner={owner} onReset={() => askConfirm({ kind: 'reset' })} />
+      <CodeSection code={lists.code} failed={lists.codeFailed && !lists.refreshing} owner={owner} onReset={() => askConfirm({ kind: 'reset' })} />
       <SwitchSection missionId={missionId} owner={owner} synced={membersCanInvite} />
-      {lists.error ? <Note text={lists.error} /> : null}
+      {lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null}
       {approver && lists.requests.length > 0 ? (
         <MenuSection label={`Requests (${lists.requests.length})`}>
           {lists.requests.map((r) => (
             <PersonRow key={r.id} title={r.callsign || r.public_id}>
-              <MenuButton compact label={`Decline ${r.callsign}`} text="Decline" icon="close" onPress={() => void answer(declineRequest(missionId, r.id))} />
-              <MenuButton compact label={`Approve ${r.callsign}`} text="Approve" icon="check" onPress={() => void answer(approveRequest(missionId, r.id))} />
+              <MenuButton compact label={`Decline ${r.callsign}`} text="Decline" icon="close" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
+              <MenuButton compact label={`Approve ${r.callsign}`} text="Approve" icon="check" onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
             </PersonRow>
           ))}
         </MenuSection>
       ) : null}
       <MenuSection label={`Members (${access.members.length})`}>
         {access.members.map((m) => (
-          <MemberRow key={m.publicId} member={m} canRemove={owner && !m.isOwner} onRemove={() => void removeMember(missionId, m.publicId, false).then(showError)} onForceRemove={() => askConfirm({ kind: 'force', member: m })} />
+          <MemberRow key={m.publicId} member={m} canRemove={owner && !m.isOwner} onRemove={() => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r))} onForceRemove={() => askConfirm({ kind: 'force', member: m })} />
         ))}
       </MenuSection>
       {approver && lists.invites.length > 0 ? (
@@ -215,7 +237,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
             const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
             return (
               <PersonRow key={i.id} title={who}>
-                <MenuButton compact label={`Cancel invite to ${who}`} text="Cancel" icon="close" onPress={() => void answer(cancelInvite(missionId, i.id))} />
+                <MenuButton compact label={`Cancel invite to ${who}`} text="Cancel" icon="close" onPress={() => void answer('cancelInvite', cancelInvite(missionId, i.id))} />
               </PersonRow>
             );
           })}
@@ -245,25 +267,36 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 
 function confirmMessage(confirm: Confirm | null, missionName: string): string {
   if (!confirm) return '';
-  if (confirm.kind === 'reset') return resetCodeCopy;
+  if (confirm.kind === 'reset') return RESET_CODE_CONFIRM;
   if (confirm.kind === 'leave') return LEAVE_MESSAGE;
-  return forceRemoveCopy(memberName(confirm.member), missionName);
+  return forceRemoveConfirm(memberName(confirm.member), missionName);
 }
 
 /** A member's name: their callsign, or their public ID when they have none. */
 const memberName = (member: Member) => member.callsign || member.publicId;
 
-/** The mission's QR code, for someone to scan and ask to join; the owner can reset it. */
-function CodeSection({ code, owner, onReset }: { code: string | null; owner: boolean; onReset: () => void }) {
+/**
+ * The mission's QR code, for someone to scan and ask to join; the owner can reset it. While it loads, a spinner; when it
+ * couldn't load, a crossed-out code (the reason and Try again are in the error line under the switch).
+ */
+function CodeSection({ code, failed, owner, onReset }: { code: string | null; failed: boolean; owner: boolean; onReset: () => void }) {
   const { colors } = useTheme();
   return (
     <MenuSection label="Mission code">
       <View className="flex-row items-center gap-4">
         {code ? (
           <QrCode testID="team-qr" value={formatMissionCode(code)} size={128} label="Mission code" />
+        ) : failed ? (
+          <View
+            testID="team-code-failed"
+            accessible
+            accessibilityLabel="Mission code didn't load"
+            className="h-36 w-36 items-center justify-center rounded-lg border border-border">
+            <Icon name="qrcode-remove" size={40} color={colors['text-muted']} />
+          </View>
         ) : (
           <View className="h-36 w-36 items-center justify-center rounded-lg border border-border">
-            <ActivityIndicator color={colors['text-muted']} />
+            <ActivityIndicator testID="team-code-loading" color={colors['text-muted']} />
           </View>
         )}
         <View className="flex-1 gap-3">
@@ -282,7 +315,7 @@ function SwitchSection({ missionId, owner, synced }: { missionId: string; owner:
   const shown = pending && pending.from === synced ? pending.value : synced;
   const change = async (on: boolean) => {
     setPending({ value: on, from: synced });
-    if (!showError(await setMembersCanInvite(missionId, on))) setPending(null);
+    if (!showError('setSwitch', await setMembersCanInvite(missionId, on))) setPending(null);
   };
   return (
     <View className="px-4 pb-4">
@@ -340,10 +373,10 @@ function InviteSection({ missionId, onInvited }: { missionId: string; onInvited:
     setSending(true);
     const r = await inviteUser(missionId, scanned.publicId);
     setSending(false);
-    if (!r.ok) return setError(sharingMessage(r.error));
+    if (!r.ok) return setError(sharingMessage(r.error, 'invite'));
     setText('');
     setTyping(false);
-    useToast.getState().show(`Invite sent to ${r.value.invited_user?.preferred_callsign || scanned.publicId}`, 'info');
+    useToast.getState().show(inviteSent(r.value.invited_user?.preferred_callsign || scanned.publicId), 'info');
     onInvited();
   };
 

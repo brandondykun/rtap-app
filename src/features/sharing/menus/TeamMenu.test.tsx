@@ -254,7 +254,7 @@ describe('TeamMenu', () => {
 
     expect(
       await screen.findByText(
-        "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. The owner can't leave; delete the mission instead.",
+        "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       ),
     ).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
@@ -347,6 +347,27 @@ describe('TeamMenu', () => {
     expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
   });
 
+  it("a join code that won't load says why, with Try again instead of a spinner forever; Try again loads it", async () => {
+    jest.mocked(api.getJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    await openTeam(await sharedMission('member'));
+    expect(await screen.findByText("Couldn't load the mission code. You're offline. Connect to the internet, then tap Try again.")).toBeTruthy();
+    expect(screen.queryByTestId('team-code-loading')).toBeNull();
+    expect(screen.getByTestId('team-code-failed')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+  });
+
+  it("requests and invites that won't load say so, with Try again", async () => {
+    jest.mocked(api.listJoinRequests).mockResolvedValueOnce({ ok: false, error: { code: 'unknown', message: 'Something went wrong. Try again.' } });
+    await openTeam(await sharedMission('owner'));
+    expect(
+      await screen.findByText("Couldn't load join requests and invites. Something went wrong on the server. Wait a moment, then tap Try again."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(screen.queryByText(/Couldn't load/)).toBeNull());
+  });
+
   it('refreshes requests and invites every 15 s while open', async () => {
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
     try {
@@ -377,7 +398,7 @@ describe('TeamMenu', () => {
     signIn(ME);
     await openTeam(ctx);
 
-    expect(screen.getByText('Syncing this mission first. Sharing starts once it has uploaded.')).toBeTruthy();
+    expect(screen.getByText("This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.")).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     expect(api.getJoinCode).not.toHaveBeenCalled();
   });

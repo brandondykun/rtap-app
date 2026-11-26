@@ -4,6 +4,8 @@ import type { components } from '@/lib/api/schema';
 
 import { request } from '@/features/account/request';
 
+import type { SharingError } from './messages';
+
 export type Invite = components['schemas']['Invite'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type MissionJoinRequest = components['schemas']['MissionJoinRequest'];
@@ -11,13 +13,10 @@ export type Departure = components['schemas']['Departure'];
 export type InviteAccepted = components['schemas']['InviteAccepted'];
 export type MissionSettings = components['schemas']['MissionSettings'];
 
-/** What went wrong: the server's code (or `offline`, `unavailable`, `rate_limited`) and the line to show for it. */
-export type SharingError = { code: string; message: string };
+export type { SharingError } from './messages';
+export { CALLSIGN_REQUIRED, sharingMessage } from './messages';
 
 export type SharingResult<T> = { ok: true; value: T } | { ok: false; error: SharingError };
-
-/** The copy for `callsign_required`: sharing names everyone by callsign. */
-export const CALLSIGN_REQUIRED = 'Set a callsign so your team can see who you are';
 
 type Answer<T> = { data?: T; error?: unknown; response: Response };
 
@@ -26,7 +25,9 @@ async function call<T>(send: () => Promise<Answer<T>>): Promise<SharingResult<T>
   const result = await request(send);
   if ('data' in result) return { ok: true, value: result.data };
   const { failure } = result;
-  return { ok: false, error: { code: failure.kind === 'api' ? failure.code : failure.kind, message: failureMessage(failure) } };
+  const error: SharingError = { code: failure.kind === 'api' ? failure.code : failure.kind, message: failureMessage(failure) };
+  if (failure.kind === 'rate_limited') error.waitSeconds = failure.waitSeconds;
+  return { ok: false, error };
 }
 
 /** A result with its value reshaped. */
@@ -125,13 +126,3 @@ export const myDepartures = () => call(() => api.GET('/api/v1/departures/'));
 /** Tells the server the mission is copied on this phone; sync then removes it. Safe to repeat. */
 export const ackDeparture = (missionId: string): Promise<SharingResult<void>> =>
   call(() => api.POST('/api/v1/departures/{mission_id}/ack/', { params: { path: { mission_id: missionId } } }));
-
-/** The line to show for a sharing failure: the app's copy where it has one, else the server's (or the connection's). */
-export function sharingMessage(err: SharingError): string {
-  switch (err.code) {
-    case 'callsign_required':
-      return CALLSIGN_REQUIRED;
-    default:
-      return err.message;
-  }
-}

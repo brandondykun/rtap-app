@@ -13,6 +13,7 @@ import type { CategoryCounts, MissionSummary } from '../repository';
 import { CountsRow } from './CategoryCounts';
 import { MissionSwipeRow } from './MissionSwipeRow';
 import { MissionThumb } from './MissionThumb';
+import { cardHint, SharedTag, type CardShare } from './SharedTag';
 
 export type CardProps = {
   mission: MissionSummary;
@@ -26,15 +27,29 @@ export type CardProps = {
   onOpenActions: (row: SwipeableMethods) => void;
   /** Its sync mark; null (or left out) on a file that doesn't sync. */
   mark?: SyncMark | null;
+  /** The user's place in it when it's shared; null (or left out) for a mission only on this phone. */
+  shared?: CardShare | null;
 };
 
 /**
  * A mission in the list: thumbnail, name, when it was opened and where, and its counts. The last-opened mission sorts
  * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron. A synced file's missions
  * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
- * it uploads.
+ * it uploads. A shared mission carries the shared mark (Shared · members, Owner or Member) under its name.
  */
-export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, onLeave, onOpenActions, mark = null, lastOpened = false }: CardProps & { lastOpened?: boolean }) {
+export function MissionCard({
+  mission,
+  counts,
+  now,
+  onOpen,
+  onRename,
+  onDelete,
+  onLeave,
+  onOpenActions,
+  mark = null,
+  shared = null,
+  lastOpened = false,
+}: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
   // Connected, a mission's waiting changes are uploading now: its mark pulses, as in Activity.
   const connected = useSyncConnection((s) => s.connected);
@@ -43,7 +58,7 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
   return (
     <MissionSwipeRow
       name={mission.name}
-      hint={lastOpened ? 'Last opened' : undefined}
+      hint={cardHint(lastOpened, shared)}
       onPress={onOpen}
       onRename={onRename}
       onDelete={onDelete}
@@ -65,6 +80,7 @@ export function MissionCard({ mission, counts, now, onOpen, onRename, onDelete, 
             </View>
           ) : null}
         </View>
+        {shared ? <SharedTag role={shared.role} members={shared.members} /> : null}
         <Text numberOfLines={1} className="text-sm text-text-muted">
           {opened}
           {square ? (

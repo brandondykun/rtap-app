@@ -4,7 +4,8 @@ import { map, type Observable } from 'rxjs';
 import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 
-import { getJoinCode, listJoinRequests, listMissionInvites, sharingMessage, type Invite, type MissionJoinRequest, type SharingResult } from './api';
+import { getJoinCode, listJoinRequests, listMissionInvites, type Invite, type MissionJoinRequest, type SharingError, type SharingResult } from './api';
+import { teamLoadFailed } from './messages';
 
 /** How often the Team menu asks again for requests and pending invites while it is open. */
 export const TEAM_REFRESH_MS = 15_000;
@@ -23,8 +24,10 @@ export type TeamLists = {
   code: string | null;
   requests: MissionJoinRequest[];
   invites: Invite[];
-  /** Why the last fetch failed (a fix-it line), or null. */
+  /** What the last fetch couldn't load, why, and what to do (a fix-it line), or null. */
   error: string | null;
+  /** The join code's fetch failed and no code is shown: say so instead of loading forever. */
+  codeFailed: boolean;
   refreshing: boolean;
   /** Asks again now (pull-to-refresh, or after an action). */
   refresh: () => Promise<void>;
@@ -34,33 +37,47 @@ export type TeamLists = {
 
 /**
  * Fetches the join code when `member` turns true, and the requests and pending invites when `approver` does, then asks
- * again every TEAM_REFRESH_MS while mounted. A list the user may no longer see is dropped, so a switch turned off hides
- * it at once. An answer that arrives after its mission or permission changed is ignored.
+ * again every TEAM_REFRESH_MS while mounted (the code too, until one is shown). A list the user may no longer see is
+ * dropped, so a switch turned off hides it at once. An answer that arrives after its mission or permission changed is
+ * ignored. A failure says what couldn't load, why and what to do (`error`; `codeFailed` when no code is shown).
  */
 export function useTeamLists(missionId: string, member: boolean, approver: boolean): TeamLists {
   const [code, setCode] = useState<string | null>(null);
   const [requests, setRequests] = useState<MissionJoinRequest[]>([]);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [codeFailed, setCodeFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  // Whether a code is shown: the timed refresh asks for it again until one is.
+  const hasCode = useRef(false);
   // Bumped whenever what to fetch changes: an older answer then has nothing to say.
   const generation = useRef(0);
 
   const fetchLists = useCallback(
     async (withCode: boolean) => {
       const gen = generation.current;
-      const failures: string[] = [];
-      const take = <T>(r: SharingResult<T>, set: (v: T) => void) => {
+      const failed: { code: SharingError | null; lists: SharingError | null } = { code: null, lists: null };
+      const take = <T>(r: SharingResult<T>, set: (v: T) => void, failed: (e: SharingError) => void) => {
         if (gen !== generation.current) return;
         if (r.ok) set(r.value);
-        else failures.push(sharingMessage(r.error));
+        else failed(r.error);
+      };
+      const askCode = (withCode || !hasCode.current) && member;
+      const setCodeShown = (value: string) => {
+        hasCode.current = true;
+        setCode(value);
       };
       await Promise.all([
-        withCode && member ? getJoinCode(missionId).then((r) => take(r, setCode)) : null,
-        approver ? listJoinRequests(missionId).then((r) => take(r, setRequests)) : null,
-        approver ? listMissionInvites(missionId).then((r) => take(r, setInvites)) : null,
+        askCode ? getJoinCode(missionId).then((r) => take(r, setCodeShown, (e) => (failed.code = e))) : null,
+        approver ? listJoinRequests(missionId).then((r) => take(r, setRequests, (e) => (failed.lists ??= e))) : null,
+        approver ? listMissionInvites(missionId).then((r) => take(r, setInvites, (e) => (failed.lists ??= e))) : null,
       ]);
-      if (gen === generation.current) setError(failures[0] ?? null);
+      if (gen !== generation.current) return;
+      // A code already shown stays usable when asking again fails: only a missing one is a failure to show.
+      const codeError = hasCode.current ? null : failed.code;
+      if (askCode) setCodeFailed(codeError !== null);
+      const first = codeError ?? failed.lists;
+      setError(first ? teamLoadFailed(codeError !== null, failed.lists !== null, first) : null);
     },
     [missionId, member, approver],
   );
@@ -82,6 +99,20 @@ export function useTeamLists(missionId: string, member: boolean, approver: boole
     setRefreshing(false);
   }, [fetchLists]);
 
+  const showCode = useCallback((value: string) => {
+    hasCode.current = true;
+    setCode(value);
+    setCodeFailed(false);
+  }, []);
   // What the user may no longer see is dropped at once (the switch turned off), not at the next fetch.
-  return { code: member ? code : null, requests: approver ? requests : [], invites: approver ? invites : [], error, refreshing, refresh, setCode };
+  return {
+    code: member ? code : null,
+    requests: approver ? requests : [],
+    invites: approver ? invites : [],
+    error,
+    codeFailed: member && codeFailed && code === null,
+    refreshing,
+    refresh,
+    setCode: showCode,
+  };
 }

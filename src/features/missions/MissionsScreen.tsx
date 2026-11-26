@@ -12,12 +12,13 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { KEEP_A_COPY, leave, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/departures';
+import { leave } from '@/features/sharing/departures';
+import { KEEP_A_COPY, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
-import { missionActions, observeMyMissionRoles, type MissionRole } from '@/features/sharing/roles';
+import { missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -35,6 +36,7 @@ import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard, RefusedMissionCard } from './list/MissionCard';
 import { NoticeCard } from './list/NoticeCard';
+import { cardShare } from './list/SharedTag';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
 import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
@@ -45,7 +47,7 @@ const NO_COUNT_MAP: ReadonlyMap<string, CategoryCounts> = new Map();
 const NO_MARKS: ReadonlyMap<string, SyncMark> = new Map();
 const NO_REFUSED: RefusedMission[] = [];
 const NO_NOTICES: Notice[] = [];
-const NO_ROLES: ReadonlyMap<string, MissionRole> = new Map();
+const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
 /** The landscape account column's share of the width. */
 const ACCOUNT_COLUMN = 0.32;
 /** Landscape side padding (points): the missions' gap from the divider and from the right safe-area edge (room for the scrollbar). */
@@ -96,8 +98,9 @@ export function MissionsScreen() {
   // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground) and on pull-down.
   const signedIn = useAccount((s) => s.user !== null);
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  // The user's role in every shared mission, from one query: only the owner renames or deletes; a member leaves.
-  const roles = useObservable(() => observeMyMissionRoles(ctx.db, myPublicId), NO_ROLES, [ctx, myPublicId]);
+  // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
+  // or deletes; a member leaves.
+  const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
   const { refresh: refreshInvites } = useInvites();
   const [refreshing, setRefreshing] = useState(false);
   useFocusEffect(
@@ -196,11 +199,13 @@ export function MissionsScreen() {
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => {
-    const actions = missionActions(roles.get(m.id) ?? 'local');
+    const share = shares.get(m.id);
+    const actions = missionActions(share?.role ?? 'local');
     return {
       mission: m,
       counts: countsOf(m.id),
       mark: marks.get(m.id) ?? null,
+      shared: cardShare(share),
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: () => openMission(m.id),

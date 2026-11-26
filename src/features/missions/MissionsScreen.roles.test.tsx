@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
@@ -105,6 +105,16 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await setup();
     for (const label of ['Edit', 'Delete', 'Leave']) expect(screen.queryByLabelText(`${label} Op Gone`)).toBeNull();
     expect(actionsOf('Op Gone')).toEqual([]);
+  });
+
+  it('shared missions stand out: Shared · <n> with Owner or Member; a phone-only mission has no mark', async () => {
+    await setup();
+    const tag = (name: string) => within(screen.getByLabelText(`Open ${name}`)).queryByTestId('mission-card-shared');
+    await waitFor(() => expect(tag('Op Shared')).not.toBeNull());
+    expect(within(tag('Op Shared')!).getByText('Shared · 2')).toBeTruthy();
+    expect(within(tag('Op Shared')!).getByText('Member')).toBeTruthy();
+    expect(within(tag('Op Mine')!).getByText('Owner')).toBeTruthy();
+    expect(tag('Op Local')).toBeNull();
   });
 
   it('Leave asks with the Team copy; Keep a copy leaves through the leave flow with a copy', async () => {

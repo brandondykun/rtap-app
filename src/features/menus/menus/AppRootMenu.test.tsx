@@ -107,6 +107,26 @@ describe('AppRootMenu', () => {
     expect(card.getByRole('button', { name: 'Switch mission' })).toBeTruthy();
   });
 
+  it('the current mission card carries the shared mark when the mission is shared, and none when only on this phone', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const m = await createMission(ctx, { name: 'Mission 1' });
+    if (!m.ok) throw new Error('setup');
+    useAccount.setState({ user: SIGNED_IN });
+    const view = await renderWithProviders(<AppRootMenu params={{}} missionId={m.value.id} />, ctx);
+    const card = within(screen.getByTestId('current-mission-card'));
+    expect(await card.findByText('Mission 1')).toBeTruthy();
+    expect(card.queryByTestId('mission-card-shared')).toBeNull();
+    for (const [publicId, owner] of [[SIGNED_IN.public_id, 1], ['HAWK-2345', 0], ['VIPR-2345', 0]] as const) {
+      const data = { mission_id: m.value.id, public_id: publicId, callsign: publicId, is_owner: owner, state: 'active', departure_reason: '', joined_at: '2026-11-20T00:00:00Z' };
+      await ctx.db.execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
+    }
+    // The rows land one by one: wait for all three.
+    expect(await card.findByText('Shared · 3')).toBeTruthy();
+    const tag = card.getByTestId('mission-card-shared');
+    expect(within(tag).getByText('Owner')).toBeTruthy();
+    view.unmount();
+  });
+
   it('names the app in the header and says what Settings and About hold', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     expect(screen.getByText('RTAP')).toBeTruthy();

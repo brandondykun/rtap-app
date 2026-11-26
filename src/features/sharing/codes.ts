@@ -3,6 +3,8 @@
  * (`rtap:j1:<join_code>`, to request to join). Versioned and typed, so the scanner tells them apart and ignores the rest.
  */
 
+import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './messages';
+
 export type ScannedCode = { kind: 'person'; publicId: string } | { kind: 'mission'; code: string } | { kind: 'unknown' };
 
 const PERSON_PREFIX = 'rtap:u1:';
@@ -33,9 +35,7 @@ export function parseCode(text: string): ScannedCode {
   return { kind: 'unknown' };
 }
 
-export const WRONG_KIND_MISSION = "That's a mission code. Scan a person's code to invite them.";
-export const WRONG_KIND_PERSON = "That's a person's code. Scan a mission's code to request to join.";
-export const NOT_AN_RTAP_CODE = "That isn't an RTAP code.";
+export { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './messages';
 
 /** Why a scan opened for `want` can't use what it read, or null when it can. */
 export function scanMessage(want: 'person' | 'mission', scanned: ScannedCode): string | null {

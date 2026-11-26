@@ -1,0 +1,42 @@
+import { Text, View } from 'react-native';
+
+import { Icon } from '@/components/ui/Icon';
+import { SHARE_ROLE_LABEL, sharedCount, sharedLabel } from '@/features/sharing/messages';
+import type { MissionShare } from '@/features/sharing/roles';
+import { useTheme } from '@/theme/ThemeProvider';
+
+/** The user's place in a shared mission as a card shows it; a departing mission (or one only on this phone) has none. */
+export type CardShare = { role: 'owner' | 'member'; members: number };
+
+/** The card's share from the list's map: null for a mission only on this phone, or one being left. */
+export const cardShare = (share: MissionShare | undefined): CardShare | null =>
+  share && (share.role === 'owner' || share.role === 'member') ? { role: share.role, members: share.members } : null;
+
+/** What a screen reader says after the mission's name: last opened, then shared. */
+export const cardHint = (lastOpened: boolean, shared: CardShare | null): string | undefined =>
+  [lastOpened ? 'Last opened' : null, shared ? sharedLabel(shared.role, shared.members) : null].filter(Boolean).join('. ') || undefined;
+
+/**
+ * The shared mark on a mission card: a team icon, "Shared · <members>" and the user's role (Owner or Member), so shared
+ * missions stand out from those only on this phone. Neutral colors (amber is the last-opened highlight), readable in
+ * both themes.
+ */
+export function SharedTag({ role, members }: CardShare) {
+  const { colors } = useTheme();
+  return (
+    <View
+      testID="mission-card-shared"
+      accessible
+      accessibilityLabel={sharedLabel(role, members)}
+      className="flex-row items-center gap-1.5 self-start rounded-md border border-border bg-surface-raised px-2 py-0.5">
+      <Icon name="account-group" size={14} color={colors.text} />
+      <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-text">
+        {sharedCount(members)}
+      </Text>
+      <View className="h-3 w-px bg-border" />
+      <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-text-muted">
+        {SHARE_ROLE_LABEL[role]}
+      </Text>
+    </View>
+  );
+}

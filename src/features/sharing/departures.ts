@@ -5,8 +5,9 @@ import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import type { MissionDeparting } from '@/lib/sync/connector';
 
-import { ackDeparture, type Departure, leaveMission, myDepartures, reachServer, type SharingError, sharingMessage, type SharingResult } from './api';
+import { ackDeparture, type Departure, leaveMission, myDepartures, reachServer, type SharingResult } from './api';
 import { copyId, copyMissionIn } from './copy-mission';
+import { leaveMessages, refusalNextStep } from './messages';
 import { addNoticeIn, noticeReason, settleUnknownNoticeIn } from './notices';
 
 /**
@@ -242,53 +243,9 @@ const SIGNED_OUT_CODES = ['not_authenticated', 'session_revoked', 'token_invalid
 /** Answers to a leave that may not have reached the server, or that it may have applied: it can't be told whether it left. */
 const NO_ANSWER_CODES = ['offline', 'unavailable', 'unknown'];
 
-/** Leave's confirmation (Team, and a member's mission card): the title, the line, and the two ways to leave. */
-export const leaveTitle = (mission: string) => `Leave ${mission}?`;
-export const LEAVE_MESSAGE = "You won't see your team's changes any more.";
-export const KEEP_A_COPY = 'Keep a copy';
-export const LEAVE_WITHOUT_COPY = 'Leave without a copy';
-
-/** What a failed leave says: what happened, and what to do next. */
-export const leaveMessages = {
-  notOnPhone: "That mission isn't on this phone any more, so there's nothing to leave.",
-  signedOut: (name: string, copied = false) =>
-    `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this phone.' : ''} Sign in, then tap Leave again.`,
-  offline: (name: string) => `You're offline, so you're still in ${name}. Connect to the internet, then tap Leave again.`,
-  unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
-  copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
-  /** `nextStep`: the refusal's reason and what to do about it, as whole sentences (`refusalNextStep`). */
-  refused: (name: string, nextStep: string, copied: boolean) =>
-    `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this phone.' : ''} ${nextStep}`,
-  noAnswer: (name: string, copied: boolean) =>
-    `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
-  notMember: (name: string, copied: boolean) =>
-    `You're no longer in ${name}, so there was nothing to leave.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
-  /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
-  unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
-};
-
 export type LeaveChoice = { keepCopy: boolean };
 
 const failed = (code: string, message: string) => ({ ok: false as const, error: { code, message } });
-
-/** A server or connection message without its closing full stop, to go on with the next step. */
-const reasonOf = (error: SharingError) => sharingMessage(error).trim().replace(/\.+$/, '');
-
-/**
- * A refused leave's reason and next step, as whole sentences: a reason that says how to fix it (a callsign, a wait) ends
- * with "then tap Leave again"; the owner's refusal already says what to do instead; anything else is tried again later.
- */
-export function refusalNextStep(error: SharingError): string {
-  switch (error.code) {
-    case 'callsign_required':
-    case 'rate_limited':
-      return `${reasonOf(error)}, then tap Leave again.`;
-    case 'owner_cannot_leave':
-      return `${reasonOf(error)}.`;
-    default:
-      return `${reasonOf(error)}. Try Leave again later.`;
-  }
-}
 
 /**
  * The token for a Leave of the mission: the pending one (a leave that kept a copy and wasn't confirmed) while that copy

@@ -5,7 +5,9 @@ import { map } from 'rxjs';
 import { Icon } from '@/components/ui/Icon';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { observeMissionAccess } from '@/features/sharing/roles';
 import { useInviteCount } from '@/features/sharing/use-invites';
+import { useAccount } from '@/stores/account';
 import { useInteraction } from '@/stores/interaction';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -14,13 +16,14 @@ import { mgrsSquare, NO_COUNTS } from '../mission-list';
 import { observeMissionCategoryCounts, observeMissionLastChange, observeMissionSummaries } from '../repository';
 import { CountsRow } from './CategoryCounts';
 import { MissionThumb } from './MissionThumb';
+import { cardShare, SharedTag } from './SharedTag';
 
 /** How often "Saved 2 min ago" is brought up to date while the card is shown. */
 const NOW_TICK_MS = 30_000;
 
 /**
- * The open mission, at the top of the main menu: its map picture (from when it was last left), name, counts, when it
- * last changed and the 100 km square under the crosshair, and Switch mission.
+ * The open mission, at the top of the main menu: its map picture (from when it was last left), name, the shared mark
+ * when it's shared, counts, when it last changed and the 100 km square under the crosshair, and Switch mission.
  */
 export function CurrentMissionCard({ missionId, onSwitch }: { missionId: string; onSwitch: () => void }) {
   const ctx = useCommandContext();
@@ -28,6 +31,12 @@ export function CurrentMissionCard({ missionId, onSwitch }: { missionId: string;
   const mission = useObservable(() => observeMissionSummaries(ctx.db).pipe(map((list) => list.find((m) => m.id === missionId) ?? null)), null, [ctx, missionId]);
   const counts = useObservable(() => observeMissionCategoryCounts(ctx.db, missionId), NO_COUNTS, [ctx, missionId]);
   const lastChange = useObservable(() => observeMissionLastChange(ctx.db, missionId), null, [ctx, missionId]);
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
+  const shared = useObservable(
+    () => observeMissionAccess(ctx.db, missionId, myPublicId).pipe(map((a) => (a.role === 'local' ? null : cardShare({ role: a.role, members: a.members.length })))),
+    null,
+    [ctx, missionId, myPublicId],
+  );
   // Re-renders only when the square changes, not on every camera frame.
   const square = useInteraction((s) => (s.cameraCenter ? mgrsSquare(s.cameraCenter) : null));
   // Invitations wait on the Missions list this button goes to.
@@ -56,6 +65,7 @@ export function CurrentMissionCard({ missionId, onSwitch }: { missionId: string;
           <Text testID="current-mission-name" numberOfLines={1} className="text-2xl font-bold text-text">
             {mission?.name ?? ''}
           </Text>
+          {shared ? <SharedTag role={shared.role} members={shared.members} /> : null}
           <CountsRow counts={counts} />
           {saved ? (
             <Text testID="current-mission-saved" numberOfLines={1} className="text-sm text-text-muted">
