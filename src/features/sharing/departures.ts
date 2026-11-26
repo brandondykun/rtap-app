@@ -357,7 +357,8 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
   const r = await leaveMission(missionId, token, keepCopy);
   if (!r.ok) {
     const { code } = r.error;
-    const copied = copy !== null;
+    // A copy made by this try, or by an earlier one with the same token (kept, e.g. after no answer), is on the phone.
+    const copied = copy !== null || (await onPhone(db, await copyId('departure', myPublicId, missionId, token)));
     if (NO_ANSWER_CODES.includes(code)) return failed(code, leaveMessages.noAnswer(name, copied));
     if (SERVER_ERROR_CODES.includes(code)) return failed(code, leaveMessages.serverError(name, copied));
     if (SIGNED_OUT_CODES.includes(code)) return failed('signed_out', leaveMessages.signedOut(name, copied));

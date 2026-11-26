@@ -170,7 +170,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
     await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
     expect(useToast.getState().toast).toMatchObject({
-      message: "You're no longer in Op Shared, so there was nothing to leave. Your copy is kept on this phone. Op Shared is off your Missions list now; there's nothing else to do.",
+      message: "You're no longer in Op Shared, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Shared is off your Missions list now; there's nothing else to do.",
     });
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1);
   });

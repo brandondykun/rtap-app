@@ -707,7 +707,7 @@ describe('leave', () => {
       error: {
         code: 'not_found',
         message:
-          "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+          "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
       },
     });
     const copy = await copyOf(sentToken());
@@ -744,7 +744,7 @@ describe('leave', () => {
     const result = await leave(db, M, ME, { keepCopy: false });
     expect(result).toMatchObject({
       ok: false,
-      error: { message: "You're no longer in Op Northfield, so there was nothing to leave. Op Northfield is off your Missions list now; there's nothing else to do." },
+      error: { message: "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Op Northfield is off your Missions list now; there's nothing else to do." },
     });
     expect(await listed(db)).toEqual([]);
   });
@@ -829,6 +829,22 @@ describe('leave', () => {
         expect(await pending(db)).toEqual([]);
       },
     );
+
+    it.each<[string, { ok: false; error: { code: string; message: string } }, string]>([
+      ['no answer', offline, 'Your copy is kept on this phone.'],
+      ['a server error', { ok: false, error: { code: 'unavailable', message: 'Down.' } }, 'Your copy is kept on this phone.'],
+      ['not_found', { ok: false, error: { code: 'not_found', message: 'Not found.' } }, 'Your copy is kept on this phone.'],
+    ])('a copy kept on an unanswered try, then tried again without a copy and %s: the message says the copy is kept', async (_what, answer, line) => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(offline).mockResolvedValueOnce(answer);
+      await leave(db, M, ME, { keepCopy: true });
+
+      const result = await leave(db, M, ME, { keepCopy: false });
+
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error.message).toContain(line);
+      expect(await mine(db)).toEqual([{ id: await copyOf(tokens()[0]) }]);
+    });
 
     it('a copy made on an earlier try and then deleted: a fresh token, even after a try without a copy', async () => {
       const db = await sharedFile();

@@ -282,7 +282,7 @@ describe('TeamMenu', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
     expect(useToast.getState().toast).toMatchObject({
       message:
-        "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+        "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
     });
     expect(screen.queryByText('Leave Op Northfield?')).toBeNull();
     expect(useMenu.getState().stack).toEqual([]);

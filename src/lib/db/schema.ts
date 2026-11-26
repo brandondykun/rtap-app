@@ -260,8 +260,9 @@ const departedMissions: TableDef = {
  * A leave not confirmed by the server yet (asked, refused, or no answer), by mission (`id` is the mission's id): its
  * departure token, reused by the next Leave of the mission while its copy is still on the phone, so a retry refreshes
  * that copy instead of making another (and matches the token the server may already have recorded); a departure with
- * this token is this phone's leave, and its notice says so. Dropped when the leave is over (succeeded, the server says
- * the account isn't a member, or the departure is handled). Never synced.
+ * this token is this phone's leave, and its notice says so. Also reused when no copy was ever made with it (`copied`).
+ * Kept when the server says the account isn't a member (that may be this leave's earlier try, whose departure is still
+ * to come); dropped when the leave is over: it succeeded, its departure is noted, or the account rejoined. Never synced.
  */
 const pendingLeaves: TableDef = {
   columns: {

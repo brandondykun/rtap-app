@@ -230,7 +230,7 @@ export const leaveMessages = {
   /** The server check before leaving refused (account disabled, rate limited…): `nextStep` says why and what to do. */
   stillIn: (name: string, nextStep: string) => `You're still in ${name}. ${nextStep}`,
   notMember: (name: string, copied: boolean) =>
-    `You're no longer in ${name}, so there was nothing to leave.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
+    `You're no longer in ${name}, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
   /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
   unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
 };
