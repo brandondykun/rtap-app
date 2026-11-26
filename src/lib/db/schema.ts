@@ -16,6 +16,7 @@ export const Tables = {
   missionMembers: 'mission_members',
   sharingNotices: 'sharing_notices',
   departedMissions: 'departed_missions',
+  pendingLeaves: 'pending_leaves',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -255,6 +256,20 @@ const departedMissions: TableDef = {
   indexes: { mission: ['mission_id'] },
 };
 
+/**
+ * A leave that kept a copy but hasn't been confirmed by the server yet (refused, or no answer), by mission (`id` is the
+ * mission's id): its departure token, reused by the next Leave of the mission while its copy is still on the phone, so
+ * a retry refreshes that copy instead of making another (and matches the token the server may already have recorded).
+ * Dropped when the leave succeeds or the server says the account isn't a member. Never synced.
+ */
+const pendingLeaves: TableDef = {
+  columns: {
+    mission_id: column.text,
+    token: column.text,
+    created_at: column.integer,
+  },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -323,6 +338,7 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.activityLog]: localOnly(activityLog),
     [Tables.sharingNotices]: localOnly(sharingNotices),
     [Tables.departedMissions]: localOnly(departedMissions),
+    [Tables.pendingLeaves]: localOnly(pendingLeaves),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,

@@ -595,7 +595,7 @@ describe('leave', () => {
       error: {
         code: 'owner_cannot_leave',
         message:
-          "Leaving Op Northfield didn't work: The owner can't leave; delete the mission instead. Your copy is kept on this phone; you're still in the shared mission. Try Leave again later.",
+          "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. The owner can't leave; delete the mission instead.",
       },
     });
     const copy = await copyOf(sentToken());
@@ -613,7 +613,7 @@ describe('leave', () => {
       ok: false,
       error: {
         code: 'owner_cannot_leave',
-        message: "Leaving Op Northfield didn't work: The owner can't leave; delete the mission instead. You're still in the shared mission. Try Leave again later.",
+        message: "Leaving Op Northfield didn't work, so you're still in the shared mission. The owner can't leave; delete the mission instead.",
       },
     });
     expect(await listed(db)).toEqual([M]);
@@ -636,7 +636,7 @@ describe('leave', () => {
     expect((await listed(db)).sort()).toEqual([M, await copyOf(sentToken())].sort());
   });
 
-  it('not_found (no longer a member, e.g. left on another phone): the copy is kept', async () => {
+  it('not_found (no longer a member, e.g. left on another phone): the copy is kept, the original hidden, and the message says so', async () => {
     const db = await sharedFile();
     jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
 
@@ -644,8 +644,97 @@ describe('leave', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'not_found', message: "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone." },
+      error: {
+        code: 'not_found',
+        message:
+          "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+      },
     });
-    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [await copyOf(sentToken())])).toBe(true);
+    const copy = await copyOf(sentToken());
+    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(true);
+    expect(await listed(db)).toEqual([copy]);
+  });
+
+  it('not_found without a copy: hidden, and says so', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    const result = await leave(db, M, ME, { keepCopy: false });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { message: "You're no longer in Op Northfield, so there was nothing to leave. Op Northfield is off your Missions list now; there's nothing else to do." },
+    });
+    expect(await listed(db)).toEqual([]);
+  });
+
+  describe('the refusal says what to do next', () => {
+    it.each([
+      ['callsign_required', 'Set a callsign first.', 'Set a callsign so your team can see who you are, then tap Leave again.'],
+      ['rate_limited', 'Too many tries. Wait 60 s.', 'Too many tries. Wait 60 s, then tap Leave again.'],
+      ['owner_cannot_leave', "The owner can't leave; delete the mission instead.", "The owner can't leave; delete the mission instead."],
+      ['permission_denied', "You can't do that.", "You can't do that. Try Leave again later."],
+    ])('%s', async (code, message, tail) => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code, message } });
+      const result = await leave(db, M, ME, { keepCopy: true });
+      expect(result).toEqual({
+        ok: false,
+        error: { code, message: `Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. ${tail}` },
+      });
+    });
+  });
+
+  describe('a leave tried again', () => {
+    const pending = (db: AppDb) => db.getAll<{ mission_id: string; token: string }>('SELECT mission_id, token FROM pending_leaves');
+    const tokens = () => jest.mocked(api.leaveMission).mock.calls.map((c) => c[1]);
+
+    it('refused, then Keep a copy again: the same token, one copy', async () => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
+
+      await leave(db, M, ME, { keepCopy: true });
+      expect(await pending(db)).toEqual([{ mission_id: M, token: sentToken() }]);
+      const result = await leave(db, M, ME, { keepCopy: true });
+
+      const [first, second] = tokens();
+      expect(second).toBe(first);
+      expect(result).toEqual({ ok: true, value: await copyOf(first) });
+      expect(await mine(db)).toEqual([{ id: await copyOf(first) }]);
+      expect(await pending(db)).toEqual([]);
+    });
+
+    it('the copy deleted, then tried again: a fresh token (the deleted copy never blocks it)', async () => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
+      await leave(db, M, ME, { keepCopy: true });
+      const first = sentToken();
+      expect(await deleteMission(ctxOf(db), await copyOf(first))).toEqual({ ok: true, value: undefined });
+
+      await leave(db, M, ME, { keepCopy: true });
+
+      const second = sentToken();
+      expect(second).not.toBe(first);
+      expect(await mine(db)).toEqual([{ id: await copyOf(second) }]);
+    });
+
+    it('applied but unanswered, then tried again: the same token as the first attempt; not_found clears it', async () => {
+      const db = await sharedFile();
+      jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
+      await leave(db, M, ME, { keepCopy: true });
+      // The server did apply it: the account is no longer a member.
+      jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+
+      await leave(db, M, ME, { keepCopy: true });
+
+      const [first, second] = tokens();
+      expect(second).toBe(first);
+      expect(await mine(db)).toEqual([{ id: await copyOf(first) }]);
+      expect(await pending(db)).toEqual([]);
+    });
+
+    it('success clears the pending token', async () => {
+      const db = await sharedFile();
+      await leave(db, M, ME, { keepCopy: true });
+      expect(await pending(db)).toEqual([]);
+    });
   });
 });

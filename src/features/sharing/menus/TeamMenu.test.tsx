@@ -247,18 +247,35 @@ describe('TeamMenu', () => {
 
   it('Leave refused after the copy keeps the copy and says what to do', async () => {
     const ctx = await sharedMission('member');
-    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'owner_cannot_leave', message: "The owner can't leave." } });
+    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'owner_cannot_leave', message: "The owner can't leave; delete the mission instead." } });
     await openTeam(ctx);
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     expect(
       await screen.findByText(
-        "Leaving Op Northfield didn't work: The owner can't leave. Your copy is kept on this phone; you're still in the shared mission. Try Leave again later.",
+        "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. The owner can't leave; delete the mission instead.",
       ),
     ).toBeTruthy();
     expect(mockRouter.replace).not.toHaveBeenCalled();
     expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M, sentToken())])).toEqual({ n: 1 });
+  });
+
+  it('a Leave that throws says so, and Leave can be tapped again', async () => {
+    const ctx = await sharedMission('member');
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    jest.mocked(api.reachServer).mockRejectedValueOnce(new Error('boom'));
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
+
+    expect(
+      await screen.findByText("Something went wrong while leaving Op Northfield, so it may not have finished. If Op Northfield is still on your Missions list, tap Leave again."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
+    await waitFor(() => expect(api.leaveMission).toHaveBeenCalledTimes(1));
+    expect(api.reachServer).toHaveBeenCalledTimes(2);
+    error.mockRestore();
   });
 
   it('the owner has no Leave', async () => {

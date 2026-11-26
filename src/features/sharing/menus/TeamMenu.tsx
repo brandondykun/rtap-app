@@ -21,7 +21,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, sharingMessage, type SharingResult } from '../api';
 import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
-import { KEEP_A_COPY, leave, LEAVE_MESSAGE, LEAVE_WITHOUT_COPY, leaveTitle } from '../departures';
+import { KEEP_A_COPY, leave, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '../departures';
 import { openScanner } from '../open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
@@ -168,8 +168,15 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     if (leaving.current) return;
     leaving.current = true;
     setConfirmError(null);
-    const r = await leave(ctx.db, missionId, myPublicId, { keepCopy });
-    leaving.current = false;
+    let r: Awaited<ReturnType<typeof leave>>;
+    try {
+      r = await leave(ctx.db, missionId, myPublicId, { keepCopy });
+    } catch (error) {
+      console.error('[sharing] leave', error);
+      return setConfirmError(leaveMessages.unexpected(missionName));
+    } finally {
+      leaving.current = false;
+    }
     if (!r.ok) return setConfirmError(r.error.message);
     setConfirm(null);
     closeMenu();

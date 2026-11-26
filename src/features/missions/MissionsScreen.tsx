@@ -12,7 +12,7 @@ import { Backdrop } from '@/features/account/ui/AuthScreen';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { KEEP_A_COPY, leave, LEAVE_MESSAGE, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/departures';
+import { KEEP_A_COPY, leave, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/departures';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
@@ -157,8 +157,15 @@ export function MissionsScreen() {
     if (!leaving || leavingBusy.current) return;
     leavingBusy.current = true;
     setLeaveError(null);
-    const result = await leave(ctx.db, leaving.id, myPublicId, { keepCopy });
-    leavingBusy.current = false;
+    let result: Awaited<ReturnType<typeof leave>>;
+    try {
+      result = await leave(ctx.db, leaving.id, myPublicId, { keepCopy });
+    } catch (error) {
+      console.error('[sharing] leave', error);
+      return setLeaveError(leaveMessages.unexpected(leaving.name));
+    } finally {
+      leavingBusy.current = false;
+    }
     if (!result.ok) return setLeaveError(result.error.message);
     notifySuccess();
     setLeaving(null);

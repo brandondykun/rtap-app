@@ -138,6 +138,18 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(1);
   });
 
+  it('a Leave that throws says so, and Leave can be tapped again', async () => {
+    jest.mocked(sharingApi.reachServer).mockRejectedValueOnce(new Error('boom'));
+    await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    expect(
+      await screen.findByText("Something went wrong while leaving Op Shared, so it may not have finished. If Op Shared is still on your Missions list, tap Leave again."),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledTimes(1));
+  });
+
   it('a refused Leave keeps the dialog with the reason; the copy is kept', async () => {
     jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
     const { ctx } = await setup();
@@ -145,7 +157,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
     expect(
       await screen.findByText(
-        `Leaving Op Shared didn't work: ${CALLSIGN_REQUIRED}. Your copy is kept on this phone; you're still in the shared mission. Try Leave again later.`,
+        `Leaving Op Shared didn't work, so you're still in the shared mission. Your copy is kept on this phone. ${CALLSIGN_REQUIRED}, then tap Leave again.`,
       ),
     ).toBeTruthy();
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(2);

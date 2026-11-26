@@ -6,7 +6,7 @@ import { Tables } from '@/lib/db/schema';
 import type { MissionDeparting } from '@/lib/sync/connector';
 
 import { ackDeparture, type Departure, leaveMission, myDepartures, reachServer, type SharingError, sharingMessage, type SharingResult } from './api';
-import { copyMission, copyMissionIn } from './copy-mission';
+import { copyId, copyMissionIn } from './copy-mission';
 import { addNoticeIn, noticeReason, settleUnknownNoticeIn } from './notices';
 
 /**
@@ -242,27 +242,62 @@ export const leaveMessages = {
   offline: (name: string) => `You're offline, so you're still in ${name}. Connect to the internet, then tap Leave again.`,
   unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
   copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
-  refused: (name: string, why: string, copied: boolean) =>
-    `Leaving ${name} didn't work: ${why}. ${copied ? 'Your copy is kept on this phone; you' : 'You'}'re still in the shared mission. Try Leave again later.`,
+  /** `nextStep`: the refusal's reason and what to do about it, as whole sentences (`refusalNextStep`). */
+  refused: (name: string, nextStep: string, copied: boolean) =>
+    `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this phone.' : ''} ${nextStep}`,
   noAnswer: (name: string, copied: boolean) =>
     `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
-  notMember: (name: string, copied: boolean) => `You're no longer in ${name}, so there was nothing to leave.${copied ? ' Your copy is kept on this phone.' : ''}`,
+  notMember: (name: string, copied: boolean) =>
+    `You're no longer in ${name}, so there was nothing to leave.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
+  /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
+  unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
 };
 
 export type LeaveChoice = { keepCopy: boolean };
 
 const failed = (code: string, message: string) => ({ ok: false as const, error: { code, message } });
 
-/** A server or connection message as the reason inside a sentence: without its closing full stop. */
+/** A server or connection message without its closing full stop, to go on with the next step. */
 const reasonOf = (error: SharingError) => sharingMessage(error).trim().replace(/\.+$/, '');
+
+/**
+ * A refused leave's reason and next step, as whole sentences: a reason that says how to fix it (a callsign, a wait) ends
+ * with "then tap Leave again"; the owner's refusal already says what to do instead; anything else is tried again later.
+ */
+export function refusalNextStep(error: SharingError): string {
+  switch (error.code) {
+    case 'callsign_required':
+    case 'rate_limited':
+      return `${reasonOf(error)}, then tap Leave again.`;
+    case 'owner_cannot_leave':
+      return `${reasonOf(error)}.`;
+    default:
+      return `${reasonOf(error)}. Try Leave again later.`;
+  }
+}
+
+/**
+ * The token for a Leave of the mission: the pending one (a leave that kept a copy and wasn't confirmed) while that copy
+ * is still on the phone, so a retry refreshes it and matches what the server may have recorded; else a fresh one (a copy
+ * the user deleted never blocks a retry).
+ */
+async function leaveToken(db: AppDb, missionId: string, myPublicId: string): Promise<string> {
+  const pending = await db.getOptional<{ token: string }>(`SELECT token FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
+  if (pending && (await onPhone(db, await copyId('departure', myPublicId, missionId, pending.token)))) return pending.token;
+  return newId();
+}
+
+const clearPendingIn = (tx: AppDbTx, missionId: string) => tx.execute(`DELETE FROM ${Tables.pendingLeaves} WHERE id = ?`, [missionId]);
 
 /**
  * Leaves a mission, as the user chose: with a copy (keeping the name) or without one. Leaving needs the server, so it is
  * checked first (signed in, online, the session accepted) and nothing is copied when it can't be reached. Then a fresh
- * departure token is made (the copy's ids derive from it, and the server keeps it for the account's other phones), the
- * copy made with it if kept, and the server asked. On success the original is hidden until sync takes it off, with a
- * notice kept dismissed (so the departure, once listed, isn't shown as a leave on another phone). On any failure a copy
- * already made is kept, never deleted, and the message says so. Returns the copy's id, or null without a copy.
+ * departure token is made (the copy's ids derive from it, and the server keeps it for the account's other phones; a
+ * retry reuses the pending one, see `leaveToken`), the copy made with it if kept (the token then kept as pending), and
+ * the server asked. On success the original is hidden until sync takes it off, with a notice kept dismissed (so the
+ * departure, once listed, isn't shown as a leave on another phone). Not a member any more (`not_found`): hidden too. On
+ * any failure a copy already made is kept, never deleted, and the message says so. Returns the copy's id, or null
+ * without a copy.
  */
 export async function leave(db: AppDb, missionId: string, myPublicId: string | null, { keepCopy }: LeaveChoice): Promise<SharingResult<string | null>> {
   const name = await missionName(db, missionId);
@@ -276,11 +311,17 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     return failed(code, leaveMessages.unreachable(name));
   }
 
-  const token = newId();
+  const token = await leaveToken(db, missionId, myPublicId);
   let copy: string | null = null;
   if (keepCopy) {
     try {
-      copy = await copyMission(db, missionId, { purpose: 'departure', token, userPublicId: myPublicId, now: Date.now() });
+      copy = await db.writeTransaction(async (tx) => {
+        const now = Date.now();
+        const id = await copyMissionIn(tx, missionId, { purpose: 'departure', token, userPublicId: myPublicId, now });
+        await clearPendingIn(tx, missionId);
+        await tx.execute(`INSERT INTO ${Tables.pendingLeaves} (id, mission_id, token, created_at) VALUES (?, ?, ?, ?)`, [missionId, missionId, token, now]);
+        return id;
+      });
     } catch (error) {
       console.error('[sharing] leave: copy failed', error);
       return failed('copy_failed', leaveMessages.copyFailed(name));
@@ -292,11 +333,19 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     const { code } = r.error;
     const copied = copy !== null;
     if (NO_ANSWER_CODES.includes(code)) return failed(code, leaveMessages.noAnswer(name, copied));
-    if (code === 'not_found') return failed(code, leaveMessages.notMember(name, copied));
-    return failed(code, leaveMessages.refused(name, reasonOf(r.error), copied));
+    if (code === 'not_found') {
+      // Already gone (left or removed elsewhere): its departure, once listed, brings its own notice.
+      await db.writeTransaction(async (tx) => {
+        await clearPendingIn(tx, missionId);
+        await hideIn(tx, missionId, '', Date.now());
+      });
+      return failed(code, leaveMessages.notMember(name, copied));
+    }
+    return failed(code, leaveMessages.refused(name, refusalNextStep(r.error), copied));
   }
   const now = Date.now();
   await db.writeTransaction(async (tx) => {
+    await clearPendingIn(tx, missionId);
     await addNoticeIn(tx, { missionId, missionName: name, reason: noticeReason('left', keepCopy), departedAt: '', now, dismissed: true });
     await hideIn(tx, missionId, '', now);
   });
