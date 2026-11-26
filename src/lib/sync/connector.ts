@@ -15,6 +15,9 @@ import { recordProblemsIn, RESTORE_REFUSED, type SyncProblem } from './problems'
 
 type SyncLimits = components['schemas']['SyncLimits'];
 type OperationRequest = components['schemas']['OperationRequest'];
+export type DepartureReason = components['schemas']['ErrorDataReasonEnum'];
+
+const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed'] satisfies DepartureReason[];
 
 export type ConnectorHooks = {
   /**
@@ -33,11 +36,12 @@ export type ConnectorHooks = {
   /** A new pass, good until `expiresAt` (ms). */
   onPass?(expiresAt: number): void;
   /**
-   * The server answered `422 mission_departing`: the account left the mission (e.g. on its other phone). Runs inside the
-   * upload's write, before the transaction completes without the mission's changes: keep them (the departure copy).
-   * Without it, such a transaction stays queued.
+   * The server answered `422 mission_departing`: the account left the mission (e.g. on its other phone), for `reason`
+   * (the server's departure reason; null if it sent none). Runs inside the upload's write, before the transaction
+   * completes without the mission's changes: keep them (the departure copy), unless the owner force removed the
+   * account. Without it, such a transaction stays queued.
    */
-  onMissionDeparting?(tx: AppDbTx, missionId: string): Promise<void>;
+  onMissionDeparting?(tx: AppDbTx, missionId: string, reason: DepartureReason | null): Promise<void>;
   /** After a transaction completed with `onMissionDeparting` run for it. */
   onDeparted?(): void;
 };
@@ -46,8 +50,8 @@ export type ConnectorHooks = {
 type Outcome = {
   setAside: { index: number; reason: string }[];
   refused: { start: number; end: number; index: number | null; code: string; detail: string }[];
-  /** Missions the account is departing (`mission_departing`): their operations are dropped, kept in the copy. */
-  departing: Set<string>;
+  /** Missions the account is departing (`mission_departing`), with why: their operations are dropped, kept in the copy. */
+  departing: Map<string, DepartureReason | null>;
 };
 
 /** Missions whose departure was already logged this session. */
@@ -95,7 +99,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const mission = index === null ? '' : await missionIdIn(db, entries[index]);
       if (mission !== '' && hooks.onMissionDeparting) {
         // The batch was refused whole: the rest of it is sent again without the mission's operations.
-        outcome.departing.add(mission);
+        outcome.departing.set(mission, reasonOf(failure.kind === 'api' ? failure.data : undefined));
         const others: boolean[] = [];
         for (const entry of entries) others.push((await missionIdIn(db, entry)) !== mission);
         for (let start = 0; start < entries.length; ) {
@@ -162,14 +166,14 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         return;
       }
       const db = fromPowerSync(database);
-      const outcome: Outcome = { setAside: [], refused: [], departing: new Set() };
+      const outcome: Outcome = { setAside: [], refused: [], departing: new Map() };
       await send(db, crud, 0, outcome);
 
       // Problems and restores land together, before the transaction completes: if the app dies in between, the
       // transaction is sent again, refused again, and nothing is restored twice.
       const problems = await db.writeTransaction(async (tx) => {
         // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
-        for (const mission of outcome.departing) await hooks.onMissionDeparting!(tx, mission);
+        for (const [mission, reason] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, reason);
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {
@@ -277,6 +281,12 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 function indexOf(data: unknown, count: number): number | null {
   const index = isRecord(data) ? data.index : undefined;
   return Number.isInteger(index) && (index as number) >= 0 && (index as number) < count ? (index as number) : null;
+}
+
+/** The departure reason of a `mission_departing` error's `data`, when it gives a known one. */
+function reasonOf(data: unknown): DepartureReason | null {
+  const reason = isRecord(data) ? data.reason : undefined;
+  return typeof reason === 'string' && DEPARTURE_REASONS.includes(reason) ? (reason as DepartureReason) : null;
 }
 
 /** The device table name of a queued change (`synced_map_items` → `map_items`). */

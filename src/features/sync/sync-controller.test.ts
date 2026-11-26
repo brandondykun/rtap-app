@@ -593,6 +593,28 @@ describe('departures', () => {
     expect(calls('/api/v1/departures/')).toBe(1);
   });
 
+  it("a lapsed account's file keeps a departed mission hidden, whatever its frozen member row says", async () => {
+    const m = load();
+    signIn(m, user('a', null), 'a.db');
+    await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
+    await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
+      'r-me',
+      JSON.stringify({ mission_id: MISSION, public_id: 'PUB-a', callsign: 'ME', is_owner: 0, state: 'active', departure_reason: '', joined_at: '2026-11-01T00:00:00Z' }),
+    ]);
+    await db(m).execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [MISSION, MISSION, '', 1]);
+    let answered!: () => void;
+    const done = new Promise<void>((r) => (answered = r));
+    answers['/api/v1/departures/'] = () => {
+      setTimeout(answered, 50);
+      return json(200, []);
+    };
+    const { settle } = start(m);
+    await settle();
+    await done;
+
+    expect(await count(db(m), 'SELECT id FROM departed_missions')).toBe(1);
+  });
+
   it('a connected file copies and acknowledges a departing own row', async () => {
     const m = load();
     signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');

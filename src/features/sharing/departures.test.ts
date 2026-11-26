@@ -171,6 +171,34 @@ describe('watchDepartures', () => {
 describe('mission_departing in the connector', () => {
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
+  const connectorFor = (onDeparted = jest.fn()) =>
+    createConnector({
+      ownsFile: () => true,
+      onSubscriptionLost: jest.fn(),
+      onUnavailable: jest.fn(),
+      onProblems: jest.fn(),
+      onLimits: jest.fn(),
+      onMissionDeparting: (tx, missionId, reason) => departingInUpload(tx, missionId, ME, NOW, reason),
+      onDeparted,
+    });
+
+  it('mission_departing after force remove makes no copy', async () => {
+    const db = await sharedFile();
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    globalThis.fetch = jest.fn(async () =>
+      json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'force_removed' } }),
+    ) as unknown as typeof fetch;
+
+    await connectorFor().uploadData(sqlTestPowerSync(db));
+
+    const copy = await copyId('departure', ME, M);
+    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [copy])).toBe(false);
+    expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
+    expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
+    expect(await listed(db)).toEqual([]);
+  });
+
   it('mission_departing copies queued edits then completes', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
@@ -180,18 +208,10 @@ describe('mission_departing in the connector', () => {
     let uploads = 0;
     globalThis.fetch = jest.fn(async () => {
       uploads += 1;
-      return json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0 } });
+      return json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'left' } });
     }) as unknown as typeof fetch;
     const onDeparted = jest.fn();
-    const connector = createConnector({
-      ownsFile: () => true,
-      onSubscriptionLost: jest.fn(),
-      onUnavailable: jest.fn(),
-      onProblems: jest.fn(),
-      onLimits: jest.fn(),
-      onMissionDeparting: (tx, missionId) => departingInUpload(tx, missionId, ME, NOW),
-      onDeparted,
-    });
+    const connector = connectorFor(onDeparted);
 
     const ps = sqlTestPowerSync(db);
     await connector.uploadData(ps);
@@ -206,7 +226,7 @@ describe('mission_departing in the connector', () => {
     expect(queued.length).toBeGreaterThan(0);
     expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
     expect(await db.getAll('SELECT * FROM sync_problems')).toEqual([]);
-    expect(await notices(db)).toEqual(['Op Northfield is no longer on this phone.']);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone. Your copy is kept on this phone.']);
     expect(await listed(db)).toEqual([copy]);
     expect(onDeparted).toHaveBeenCalled();
   });
@@ -257,11 +277,22 @@ describe('checkDepartures', () => {
     await checkDepartures(db, ME);
     expect(await listed(db)).not.toContain(M);
 
-    // Invited back: the server no longer has the departure, and the member row is active.
+    // Invited back: the server no longer has the departure, and the member row (synced) is active.
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([]));
+    await checkDepartures(db, ME, { syncing: true });
+
+    expect(await listed(db)).toContain(M);
+  });
+
+  it('a lapsed phone whose departure is no longer listed stays hidden', async () => {
+    const db = await sharedFile();
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', true)]));
+    await checkDepartures(db, ME);
+    // Past the server's 30 days: no longer listed. The member row is still the active one from before the departure.
     jest.mocked(api.myDepartures).mockResolvedValue(ok([]));
     await checkDepartures(db, ME);
 
-    expect(await listed(db)).toContain(M);
+    expect(await listed(db)).toEqual([await copyId('departure', ME, M)]);
   });
 
   it("notices don't repeat, also once dismissed", async () => {

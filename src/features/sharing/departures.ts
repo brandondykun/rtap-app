@@ -81,10 +81,12 @@ async function handleListed(db: AppDb, d: Departure, myPublicId: string): Promis
 /**
  * Asks the server for this account's departures and handles each: pending ones like a departing row (also when the
  * file isn't syncing: the original is then hidden, as sync can't take it off); ended ones copied and hidden if the
- * mission is still on the phone, and noted with their reason. A hidden mission with no departure any more, and active
- * again, is shown again (rejoined). Quiet when offline; returns the departures, null if it couldn't ask.
+ * mission is still on the phone, and noted with their reason. While the file syncs (`syncing`), a hidden mission with
+ * no departure any more and active again is shown again (rejoined); a file that doesn't sync has its member rows frozen
+ * from before the departure, so there nothing is shown again (only the watch's rules apply, once it syncs). Quiet when
+ * offline; returns the departures, null if it couldn't ask.
  */
-export async function checkDepartures(db: AppDb, myPublicId: string): Promise<Departure[] | null> {
+export async function checkDepartures(db: AppDb, myPublicId: string, { syncing = false }: { syncing?: boolean } = {}): Promise<Departure[] | null> {
   const r = await myDepartures();
   if (!r.ok) return null;
   for (const d of r.value) {
@@ -94,6 +96,7 @@ export async function checkDepartures(db: AppDb, myPublicId: string): Promise<De
       console.error('[sharing] departure', error);
     }
   }
+  if (!syncing) return r.value;
   const listed = r.value.map((d) => d.mission_id);
   await db.execute(
     `DELETE FROM ${Tables.departedMissions}
@@ -109,7 +112,8 @@ export async function checkDepartures(db: AppDb, myPublicId: string): Promise<De
  * account's other phone): noted with the server's reason, or the neutral line when it can't tell.
  */
 async function noteGone(db: AppDb, missionId: string, name: string, myPublicId: string): Promise<void> {
-  const listed = await checkDepartures(db, myPublicId);
+  // Only a watch of a syncing file sees a mission go.
+  const listed = await checkDepartures(db, myPublicId, { syncing: true });
   if (listed?.some((d) => d.mission_id === missionId)) return;
   await db.writeTransaction((tx) => addNoticeIn(tx, { missionId, missionName: name, reason: '', departedAt: '', now: Date.now() }));
 }
@@ -175,14 +179,14 @@ export function watchDepartures(db: AppDb, myPublicId: string): () => void {
 /**
  * The connector's answer to `422 mission_departing` (the account left the mission, e.g. on its other phone), inside the
  * upload's write: the departure copy, made again so it holds this phone's queued edits (it merges with any copy there),
- * a notice (its reason comes with the next check of departures) and the original hidden. Nothing when the mission is
- * gone from the phone.
+ * a notice (its time comes with the next check of departures) and the original hidden. Force removed by the owner:
+ * no copy (the queued edits go with the mission). Nothing when the mission is gone from the phone.
  */
-export async function departingInUpload(tx: AppDbTx, missionId: string, myPublicId: string, now: number): Promise<void> {
+export async function departingInUpload(tx: AppDbTx, missionId: string, myPublicId: string, now: number, reason: NoticeReason | null): Promise<void> {
   const name = await missionName(tx, missionId);
   if (name === null) return;
-  await copyMissionIn(tx, missionId, { purpose: 'departure', userPublicId: myPublicId, now });
-  await addNoticeIn(tx, { missionId, missionName: name, reason: '', departedAt: '', now });
+  if (reason !== 'force_removed') await copyMissionIn(tx, missionId, { purpose: 'departure', userPublicId: myPublicId, now });
+  await addNoticeIn(tx, { missionId, missionName: name, reason: reason ?? '', departedAt: '', now });
   await hideIn(tx, missionId, '', now);
 }
 

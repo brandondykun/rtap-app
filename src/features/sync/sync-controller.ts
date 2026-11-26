@@ -6,7 +6,7 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
-import { createConnector } from '@/lib/sync/connector';
+import { createConnector, type DepartureReason } from '@/lib/sync/connector';
 import { appVersionKey } from '@/lib/sync/app-version';
 import { clearConfirmedOriginals, copyMissions, retryRefusedRestores } from '@/lib/sync/first-copy';
 import { checkRows, type RowProblem, type SyncLimits } from '@/lib/sync/limits';
@@ -83,16 +83,17 @@ async function disconnect(d: SyncDeps = deps): Promise<void> {
 }
 
 /**
- * Asks the server for the account's departures once per file and account until the next foreground, syncing or not: a
- * lapsed member's phone learns of them only this way. Only for the signed-in account's own file.
+ * Asks the server for the account's departures once per file, account and sync state until the next foreground,
+ * syncing or not: a lapsed member's phone learns of them only this way. `syncing`: the file is connected, so its member
+ * rows are current (a rejoined mission may be shown again). Only for the signed-in account's own file.
  */
-function checkOpenFileDepartures(s: SyncState): void {
+function checkOpenFileDepartures(s: SyncState, syncing: boolean): void {
   const file = s.openAccount?.file ?? null;
   if (!s.user || file === null || s.openAccount?.userId !== s.user.id || getOpenDatabaseFile() !== file || getApiUrl() === null) return;
-  const key = `${file}:${s.user.public_id}`;
+  const key = `${file}:${s.user.public_id}:${syncing ? 'syncing' : 'local'}`;
   if (departuresChecked === key) return;
   departuresChecked = key;
-  void checkDepartures(getAppDatabase(), s.user.public_id)
+  void checkDepartures(getAppDatabase(), s.user.public_id, { syncing })
     .then((listed) => {
       // Couldn't ask (offline): the next run asks again.
       if (listed === null && departuresChecked === key) departuresChecked = null;
@@ -127,15 +128,15 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
       passExpiresAt = expiresAt;
     },
     // The departure copy keeps this phone's queued edits of a mission the account left (e.g. on its other phone).
-    onMissionDeparting: async (tx: AppDbTx, missionId: string) => {
+    onMissionDeparting: async (tx: AppDbTx, missionId: string, reason: DepartureReason | null) => {
       const publicId = d.state().user?.public_id;
       if (!publicId) throw new Error('Upload kept: signed out');
-      await departingInUpload(tx, missionId, publicId, Date.now());
+      await departingInUpload(tx, missionId, publicId, Date.now(), reason);
     },
     // Its notice takes the reason the server recorded.
     onDeparted: () => {
       const publicId = d.state().user?.public_id;
-      if (publicId) void checkDepartures(db, publicId).catch(logError);
+      if (publicId) void checkDepartures(db, publicId, { syncing: true }).catch(logError);
     },
   };
 }
@@ -180,16 +181,19 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
     return;
   }
   const s = d.state();
-  checkOpenFileDepartures(s);
   if (held?.reason === 'lost' && held.expiresAt !== (activeSubscription(s.user, s.now)?.expires_at ?? null)) held = null;
   if (isOpenFileSynced()) await copyRest(getAppDatabase());
   const file = s.openAccount?.file ?? null;
   // Its account's file not open yet: the switch runs this again.
   if (held || getApiUrl() === null || !shouldSync(s) || file === null || getOpenDatabaseFile() !== file) {
+    checkOpenFileDepartures(s, false);
     await disconnect(d);
     return;
   }
-  if (connectedFile === file) return;
+  if (connectedFile === file) {
+    checkOpenFileDepartures(s, true);
+    return;
+  }
 
   const gen = generation;
   const stale = () => gen !== generation || getOpenDatabaseFile() !== file || !shouldSync(d.state());
@@ -244,6 +248,7 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
   if (publicId && connectedFile === file) {
     stopDepartures?.();
     stopDepartures = watchDepartures(db, publicId);
+    checkOpenFileDepartures(d.state(), true);
   }
   await tidy(db);
 }

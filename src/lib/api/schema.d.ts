@@ -962,7 +962,24 @@ export interface components {
             retry_after?: number;
             /** @description With a refused upload (422): the position of the refused operation, when known. */
             index?: number;
+            /**
+             * @description With mission_departing: why the user is departing. With force_removed the device keeps no copy.
+             *
+             *     * `removed` - removed
+             *     * `mission_deleted` - mission_deleted
+             *     * `left` - left
+             *     * `force_removed` - force_removed
+             */
+            reason?: components["schemas"]["ErrorDataReasonEnum"];
         };
+        /**
+         * @description * `removed` - removed
+         *     * `mission_deleted` - mission_deleted
+         *     * `left` - left
+         *     * `force_removed` - force_removed
+         * @enum {string}
+         */
+        ErrorDataReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
         Event: {
             readonly id: number;
             readonly actor_public_id: string;

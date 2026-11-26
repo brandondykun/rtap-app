@@ -645,11 +645,12 @@ describe('uploadData', () => {
       await insertRows(tx, 'map_items', [item(ITEM, 'A')]);
     });
     answer = (_, ops) =>
-      ops.some((o) => o.id === GONE || o.id === ITEM) ? refusal(422, 'mission_departing', 'No longer a member.', { index: ops.findIndex((o) => o.id === ITEM) }) : json(200, { set_aside: [] });
+      ops.some((o) => o.id === GONE || o.id === ITEM) ? refusal(422, 'mission_departing', 'No longer a member.', { index: ops.findIndex((o) => o.id === ITEM), reason: 'removed' }) : json(200, { set_aside: [] });
     const departing: string[] = [];
     const h = {
       ...hooks(),
-      onMissionDeparting: jest.fn(async (tx: AppDbTx, mission: string) => {
+      onMissionDeparting: jest.fn(async (tx: AppDbTx, mission: string, reason: string | null) => {
+        expect(reason).toBe('removed');
         // Inside the write: what it writes lands with the transaction's completion.
         await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Kept', mission]);
         departing.push(mission);
