@@ -37,10 +37,25 @@ const missionName = async (db: AppDbTx, missionId: string) =>
  * goes too: that leave is over (left, or overtaken by a removal), and a later leave after a rejoin needs a fresh copy.
  * Unless `keepPending`: a leave answered `not_found` may be its own earlier try, whose departure is still to be noted.
  */
-async function hideIn(tx: AppDbTx, missionId: string, departedAt: string, now: number, { keepPending = false } = {}): Promise<void> {
+async function hideIn(
+  tx: AppDbTx,
+  missionId: string,
+  departedAt: string,
+  now: number,
+  { keepPending = false, copyId = null }: { keepPending?: boolean; copyId?: string | null } = {},
+): Promise<void> {
   if (!keepPending) await clearPendingIn(tx, missionId);
-  if (await tx.getOptional(`SELECT 1 FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId])) return;
-  await tx.execute(`INSERT INTO ${Tables.departedMissions} (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)`, [missionId, missionId, departedAt, now]);
+  if (await tx.getOptional(`SELECT 1 FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId])) {
+    if (copyId) await tx.execute(`UPDATE ${Tables.departedMissions} SET copy_id = ? WHERE mission_id = ?`, [copyId, missionId]);
+    return;
+  }
+  await tx.execute(`INSERT INTO ${Tables.departedMissions} (id, mission_id, departed_at, created_at, copy_id) VALUES (?, ?, ?, ?, ?)`, [
+    missionId,
+    missionId,
+    departedAt,
+    now,
+    copyId,
+  ]);
 }
 
 /** A departure: its mission, why ('' when not known), its time ('' when not known), its token, and whether a copy is kept. */
@@ -71,11 +86,11 @@ async function depart(db: AppDb, gone: Gone, myPublicId: string): Promise<boolea
   const now = Date.now();
   return db.writeTransaction(async (tx) => {
     if (!(await onPhone(tx, gone.missionId))) return false;
-    if (copies(gone)) {
-      await copyMissionIn(tx, gone.missionId, { purpose: 'departure', token: gone.token ?? undefined, userPublicId: myPublicId, now });
-    }
+    const copyId = copies(gone)
+      ? await copyMissionIn(tx, gone.missionId, { purpose: 'departure', token: gone.token ?? undefined, userPublicId: myPublicId, now })
+      : null;
     await noteIn(tx, gone, now);
-    await hideIn(tx, gone.missionId, gone.departedAt, now);
+    await hideIn(tx, gone.missionId, gone.departedAt, now, { copyId });
     return true;
   });
 }
@@ -258,9 +273,9 @@ export async function departingInUpload(tx: AppDbTx, missionId: string, myPublic
   const name = await missionName(tx, missionId);
   if (name === null) return;
   const gone: Gone = { missionId, name, reason: departing.reason ?? '', departedAt: '', token: departing.token, keepCopy: departing.keepCopy };
-  if (copies(gone)) await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now });
+  const copyId = copies(gone) ? await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now }) : null;
   await noteIn(tx, gone, now);
-  await hideIn(tx, missionId, '', now);
+  await hideIn(tx, missionId, '', now, { copyId });
 }
 
 /** Answers to the server check that mean the session is no longer accepted: signed out, in effect. */
@@ -373,7 +388,7 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
   const now = Date.now();
   await db.writeTransaction(async (tx) => {
     await addNoticeIn(tx, { missionId, missionName: name, reason: noticeReason('left', keepCopy), departedAt: '', now, dismissed: true });
-    await hideIn(tx, missionId, '', now);
+    await hideIn(tx, missionId, '', now, { copyId: copy });
   });
   return { ok: true, value: copy };
 }

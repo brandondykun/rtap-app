@@ -252,6 +252,8 @@ const departedMissions: TableDef = {
     mission_id: column.text,
     departed_at: column.text,
     created_at: column.integer,
+    /** The departure copy's mission id when one was made, so the map left open on the mission can offer it. Null before it was kept. */
+    copy_id: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };

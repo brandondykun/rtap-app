@@ -135,6 +135,8 @@ describe('watchDepartures', () => {
     expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
     expect(await listed(db)).toEqual([copy]);
     expect(api.ackDeparture).toHaveBeenCalledTimes(1);
+    // Kept for the map left open on the mission, which offers the copy.
+    expect(await db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [M])).toEqual({ copy_id: copy });
   });
 
   it('a crash between copy and ack repeats the ack, with no duplicate rows', async () => {
@@ -297,6 +299,7 @@ describe('mission_departing in the connector', () => {
     expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
     expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
     expect(await listed(db)).toEqual([]);
+    expect(await db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [M])).toEqual({ copy_id: null });
   });
 
   it('mission_departing without a token keeps the upload queued: no copy is made up, nothing is dropped', async () => {

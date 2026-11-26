@@ -4,6 +4,8 @@ import { View } from 'react-native';
 
 import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
+import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
+import { MissionGoneDialog } from '@/features/sharing/ui/MissionGoneDialog';
 import type { CommandContext } from '@/lib/db/command-context';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 
@@ -42,7 +44,31 @@ export function MapScreen({ missionId }: { missionId: string }) {
     if (focused && opened?.status === 'missing') leave();
   }, [focused, opened, leave]);
 
+  // Gone while open (removed, deleted, left on another phone): a popup says so and offers the copy or Missions. Held once
+  // seen, with its database, so sync taking the original off the phone doesn't close it before the user answers.
+  const [held, setHeld] = useState<{ ctx: CommandContext; gone: MissionGone } | null>(null);
+  useEffect(() => {
+    const sub = observeMissionGone(ctx.db, missionId).subscribe({
+      next: (gone) => {
+        if (gone) setHeld((h) => (h?.ctx === ctx ? h : { ctx, gone }));
+      },
+      error: (error) => console.error('[sharing] mission gone watch', error),
+    });
+    return () => sub.unsubscribe();
+  }, [ctx, missionId]);
+  const gone = held?.ctx === ctx ? held.gone : null;
+  const answer = (to: 'copy' | 'missions') => {
+    void dismissMissionNotices(ctx.db, missionId, Date.now()).catch((error) => console.error('[sharing] dismiss failed', error));
+    if (to === 'copy' && gone?.copyId) router.replace({ pathname: '/missions/[missionId]', params: { missionId: gone.copyId } });
+    else leave();
+  };
+
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
-  return <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />;
+  return (
+    <>
+      <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />
+      <MissionGoneDialog gone={focused ? gone : null} onOpenCopy={() => answer('copy')} onMissions={() => answer('missions')} />
+    </>
+  );
 }

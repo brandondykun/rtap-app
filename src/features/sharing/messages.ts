@@ -275,6 +275,29 @@ export function noticeLine(reason: string, name: string): string {
   }
 }
 
+// The map of a mission that has gone (popup)
+
+/** The popup's title and line, by why the mission went. Never says who did it. With `copy`, the copy is on the phone. */
+export function missionGoneText(reason: string, name: string, copy: boolean): { title: string; message: string } {
+  const mission = name || 'this mission';
+  const next = copy ? 'Your copy is kept on this phone: open it to keep working, or go to Missions.' : 'Go to Missions to open another mission.';
+  switch (reason) {
+    case 'mission_deleted':
+      return { title: 'Mission deleted', message: `${capitalize(mission)} has been deleted. ${next}` };
+    case 'left':
+    case 'left_no_copy':
+      return { title: 'You left this mission', message: `You left ${mission} on another phone. ${next}` };
+    case 'removed':
+    case 'force_removed':
+      return { title: 'Removed from mission', message: `You've been removed from ${mission}. ${next}` };
+    default:
+      return { title: 'Mission no longer available', message: `${capitalize(mission)} is no longer on this phone. ${next}` };
+  }
+}
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const OPEN_MY_COPY = 'Open my copy';
+export const GO_TO_MISSIONS = 'Go to Missions';
+
 // A shared mission the user can only look at
 
 /** Exact. */

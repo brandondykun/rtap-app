@@ -7,6 +7,7 @@ import { mgrsFieldsFor } from '@/components/menu/mgrs-fields';
 import { placeLine, placePoint, placePolygon } from '@/features/map-items/commands';
 import { hiddenFilter } from '@/features/map-items/selectors';
 import { createMission } from '@/features/missions/commands';
+import { addNotice } from '@/features/sharing/notices';
 import * as openMissionModule from '@/features/missions/open-mission';
 import { getMissionCamera } from '@/features/missions/repository';
 import { elevationAt } from '@/features/map/terrain/elevation';
@@ -251,6 +252,63 @@ describe('MapScreen', () => {
     );
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     opening.mockRestore();
+  });
+
+  describe('the mission goes while its map is open', () => {
+    /** Op Iron open on its map, and the departure as the phone records it: a notice, and the original hidden. */
+    async function openThenGo(reason: 'removed' | 'force_removed' | 'mission_deleted', { copy }: { copy: boolean }) {
+      const ctx = makeTestContext();
+      const r = await createMission(ctx, { name: 'Op Iron' });
+      const c = copy ? await createMission(ctx, { name: 'Op Iron' }) : null;
+      if (!r.ok || (c && !c.ok)) throw new Error('setup');
+      const view = await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+      await screen.findByTestId('map-view');
+      expect(screen.queryByTestId('mission-gone')).toBeNull();
+      const copyId = c && c.ok ? c.value.id : null;
+      await act(async () => {
+        await addNotice(ctx.db, { missionId: r.value.id, missionName: 'Op Iron', reason, departedAt: '', now: Date.now() });
+        await ctx.db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at, copy_id) VALUES (?, ?, ?, ?, ?)', [r.value.id, r.value.id, '', 1, copyId]);
+      });
+      return { ctx, view, missionId: r.value.id, copyId };
+    }
+
+    it('removed with a copy: says so without saying who, and Open my copy opens the copy and marks the notice read', async () => {
+      const { ctx, copyId } = await openThenGo('removed', { copy: true });
+
+      const dialog = within(await screen.findByTestId('mission-gone'));
+      expect(dialog.getByText('Removed from mission')).toBeTruthy();
+      expect(dialog.getByText("You've been removed from Op Iron. Your copy is kept on this phone: open it to keep working, or go to Missions.")).toBeTruthy();
+      await fireEvent.press(dialog.getByLabelText('Open my copy'));
+      expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } });
+      await waitFor(async () => expect(await ctx.db.getAll('SELECT 1 FROM sharing_notices WHERE dismissed_at IS NULL')).toHaveLength(0));
+    });
+
+    it('force removed (no copy): only Go to Missions, and the popup stays when sync takes the mission off', async () => {
+      const { ctx, missionId } = await openThenGo('force_removed', { copy: false });
+
+      const dialog = within(await screen.findByTestId('mission-gone'));
+      expect(dialog.getByText("You've been removed from Op Iron. Go to Missions to open another mission.")).toBeTruthy();
+      expect(dialog.queryByLabelText('Open my copy')).toBeNull();
+      await act(async () => {
+        await ctx.db.execute('DELETE FROM departed_missions WHERE mission_id = ?', [missionId]);
+        await ctx.db.execute('DELETE FROM missions WHERE id = ?', [missionId]);
+      });
+      await fireEvent.press(within(screen.getByTestId('mission-gone')).getByLabelText('Go to Missions'));
+      expect(mockRouter.back).toHaveBeenCalled();
+    });
+
+    it('deleted by its owner: says it was deleted', async () => {
+      await openThenGo('mission_deleted', { copy: true });
+      expect(await screen.findByText('Mission deleted')).toBeTruthy();
+      expect(screen.getByText('Op Iron has been deleted. Your copy is kept on this phone: open it to keep working, or go to Missions.')).toBeTruthy();
+    });
+
+    it("isn't shown while another screen is over the map", async () => {
+      mockFocus.focused = false;
+      await openThenGo('removed', { copy: true });
+      await act(async () => {});
+      expect(screen.queryByTestId('mission-gone')).toBeNull();
+    });
   });
 
   it('shows a setup error without a Mapbox token and goes back from it', async () => {
