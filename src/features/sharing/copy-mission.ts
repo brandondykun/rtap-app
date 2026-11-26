@@ -18,9 +18,24 @@ export type CopyOptions = {
   purpose: CopyPurpose;
   userPublicId: string;
   now: number;
-  /** The departure's token (required for `departure`): each departure has its own copy. */
+  /**
+   * The departure's token (required for `departure`): each departure has its own copy. For `lapsed`, the lapse
+   * (`lapseGeneration`, required): each lapse has its own copy.
+   */
   token?: string;
 };
+
+/**
+ * Which lapse a lapsed copy belongs to: when the account's latest ended subscription ended (`/me`'s
+ * `subscription_ended_at`, the last one this phone knows), in ms, or `none` when none has ended. Every phone of the
+ * account agrees on it, so they build one copy per lapse; a later lapse ends later, so its copy has fresh ids and a copy
+ * the user deleted (its ids are tombstones on the server) never swallows the next lapse's edits.
+ */
+export function lapseGeneration(endedAt: string | null | undefined): string {
+  if (!endedAt) return 'none';
+  const ms = Date.parse(endedAt);
+  return Number.isNaN(ms) ? endedAt : String(ms);
+}
 
 /** The UUIDv5 namespace of copy ids. Never changes: every phone of an account must derive the same ids. */
 const COPY_NAMESPACE = '6f1d3c3e-5d2a-4e0b-9a51-7c1f0a9b2e64';
@@ -35,14 +50,15 @@ const formatUuid = (bytes: Uint8Array) => {
 /**
  * The copy's id for an original row: the UUIDv5 (RFC 4122: SHA-1 of the namespace and the name, version 5) of
  * `departure:<userPublicId>:<token>:<originalId>` (the departure's token: a fresh copy per departure, so a copy deleted
- * after one departure never blocks the next) or `lapsed:<userPublicId>:<originalId>` (one lapsed copy per mission,
- * refreshed). The same on every phone, so an account's phones write the same copy and their uploads merge instead of
- * making duplicates. Throws for a departure without its token.
+ * after one departure never blocks the next) or `lapsed:<userPublicId>:<lapse>:<originalId>` (the lapse, see
+ * `lapseGeneration`: one lapsed copy per mission and lapse, refreshed during it). The same on every phone, so an
+ * account's phones write the same copy and their uploads merge instead of making duplicates. Throws for a departure
+ * without its token, or a lapsed copy without its lapse.
  */
 export async function copyId(purpose: 'departure' | 'lapsed', userPublicId: string, originalId: string, token?: string): Promise<string> {
   if (purpose === 'departure' && !token) throw new Error('A departure copy needs its departure token');
-  const key = purpose === 'departure' ? `${userPublicId}:${token}:${originalId}` : `${userPublicId}:${originalId}`;
-  const name = new TextEncoder().encode(`${purpose}:${key}`);
+  if (purpose === 'lapsed' && !token) throw new Error('A lapsed copy needs its lapse');
+  const name = new TextEncoder().encode(`${purpose}:${userPublicId}:${token}:${originalId}`);
   const data = new Uint8Array(16 + name.length);
   data.set(uuidBytes(COPY_NAMESPACE));
   data.set(name, 16);
@@ -90,18 +106,19 @@ async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing
  * copy mission is created at `now`; its overlays, items and links keep their originals' `created_at`.
  *
  * Departure copies keep the mission's name (the original goes away); manual and lapsed copies are "<name> (copy)".
- * Departure (per departure token) and lapsed copies have deterministic ids (`copyId`) and upsert when the copy is already
+ * Departure (per departure token) and lapsed (per lapse) copies have deterministic ids (`copyId`) and upsert when the copy is already
  * there (made before on this phone, or synced from the account's other phone):
  * - a copy row is updated only when its original's `updated_at` is newer than its own (its `created_at`/`created_by`
  *   kept), so edits made to the copy stay;
  * - a copy row that's missing is inserted only when its original changed since the copy mission was made (its
  *   `created_at`); otherwise the user deleted it from the copy and it stays deleted;
  * - rows the copy has that the original no longer does are left alone.
- * Throws when the mission isn't on the phone, or for a departure without its token.
+ * Throws when the mission isn't on the phone, for a departure without its token, or a lapsed copy without its lapse.
  */
 export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOptions): Promise<string> {
   const { purpose, userPublicId, now, token } = opts;
   if (purpose === 'departure' && !token) throw new Error('A departure copy needs its departure token');
+  if (purpose === 'lapsed' && !token) throw new Error('A lapsed copy needs its lapse');
   const [mission] = await readRows(tx, Tables.missions, 'id', missionId);
   if (!mission) throw new Error(`No mission ${missionId} to copy`);
 

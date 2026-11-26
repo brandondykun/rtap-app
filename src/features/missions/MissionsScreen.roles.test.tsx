@@ -163,6 +163,18 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledTimes(1));
   });
 
+  it('Leave answered not_found: the dialog closes and a toast says so; no second copy', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    const { ctx } = await setup();
+    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
+    expect(useToast.getState().toast).toMatchObject({
+      message: "You're no longer in Op Shared, so there was nothing to leave. Your copy is kept on this phone. Op Shared is off your Missions list now; there's nothing else to do.",
+    });
+    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1);
+  });
+
   it('a refused Leave keeps the dialog with the reason; the copy is kept', async () => {
     jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
     const { ctx } = await setup();

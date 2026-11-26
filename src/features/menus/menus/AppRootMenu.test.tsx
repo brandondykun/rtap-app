@@ -30,6 +30,7 @@ const SIGNED_IN = {
   public_id: 'VPR123',
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
+  subscription_ended_at: null,
 };
 const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
 

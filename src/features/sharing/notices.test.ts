@@ -29,6 +29,8 @@ describe('noticeText', () => {
     ['left', 'You left Op Northfield on another phone and kept a copy.'],
     ['left_no_copy', 'You left Op Northfield on another phone without keeping a copy.'],
     ['force_removed', 'Op Northfield was removed from this phone by its owner.'],
+    ['left_here', 'You left Op Northfield. Your copy is kept on this phone.'],
+    ['left_here_no_copy', 'You left Op Northfield.'],
     ['', 'Op Northfield is no longer on this phone.'],
   ])('%s', (reason, text) => {
     expect(noticeText({ missionName: 'Op Northfield', reason: reason as never })).toBe(text);
@@ -66,6 +68,17 @@ describe('addNotice', () => {
     await addNotice(other, notice('left'));
     expect(await shown(other)).toEqual([]);
     expect(await all(other)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: 9 }]);
+  });
+
+  it('a dismissed notice added with no time dismisses the unknown-time notice already there (the user left on this phone)', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, notice('left_here', '', { now: 1 }));
+    await addNotice(db, notice('left', '', { dismissed: true, now: 2 }));
+    expect(await shown(db)).toEqual([]);
+    expect(await all(db)).toEqual([{ mission_id: M, reason: 'left_here', departed_at: '', dismissed_at: 2 }]);
+    // Already dismissed: kept as it was.
+    await addNotice(db, notice('left', '', { dismissed: true, now: 3 }));
+    expect((await all(db))[0].dismissed_at).toBe(2);
   });
 
   it('an unknown-time notice added after the known one merges into it', async () => {

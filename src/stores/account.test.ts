@@ -17,7 +17,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 6',
   date_joined: '2026-11-01T00:00:00Z',
-  subscription: null,
+  subscription: null, subscription_ended_at: null,
 };
 const TOKENS: components['schemas']['TokenPair'] = {
   access: 'access-secret-1',

@@ -52,6 +52,7 @@ const user = (publicId: string): User => ({
   public_id: publicId,
   date_joined: '2026-01-01T00:00:00Z',
   subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
+  subscription_ended_at: null,
 });
 
 /** Signed in and subscribed as `publicId`: the open account's file syncs. */
@@ -271,6 +272,23 @@ describe('TeamMenu', () => {
     expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M, sentToken())])).toEqual({ n: 1 });
   });
 
+  it("Leave answered not_found (no longer in it): the dialog closes, a toast says so, and Team goes to the Missions list", async () => {
+    const ctx = await sharedMission('member');
+    jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await fireEvent.press(screen.getByLabelText('Keep a copy'));
+
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    expect(useToast.getState().toast).toMatchObject({
+      message:
+        "You're no longer in Op Northfield, so there was nothing to leave. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+    });
+    expect(screen.queryByText('Leave Op Northfield?')).toBeNull();
+    expect(useMenu.getState().stack).toEqual([]);
+    expect(api.leaveMission).toHaveBeenCalledTimes(1);
+  });
+
   it('a Leave that throws says so, and Leave can be tapped again', async () => {
     const ctx = await sharedMission('member');
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -309,6 +327,13 @@ describe('TeamMenu', () => {
     expect(api.resetJoinCode).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Reset'));
     await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
+  });
+
+  it('a request from someone with no callsign names them by public ID in Approve and Decline', async () => {
+    jest.mocked(api.listJoinRequests).mockResolvedValue({ ok: true, value: [{ ...REQUEST, callsign: '' }] });
+    await openTeam(await sharedMission('owner'));
+    expect(await screen.findByLabelText('Approve KNAL-2345')).toBeTruthy();
+    expect(screen.getByLabelText('Decline KNAL-2345')).toBeTruthy();
   });
 
   it('Approve and Decline answer the request', async () => {

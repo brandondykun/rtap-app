@@ -201,6 +201,15 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     } finally {
       leaving.current = false;
     }
+    // No longer in it (the mission is now hidden): nothing to confirm, so the dialog closes, a toast says so, and Team
+    // leaves the mission for the Missions list.
+    if (!r.ok && r.error.code === 'not_found') {
+      useToast.getState().show(r.error.message, 'info');
+      setConfirm(null);
+      closeMenu();
+      router.replace('/');
+      return;
+    }
     if (!r.ok) return setConfirmError(r.error.message);
     setConfirm(null);
     closeMenu();
@@ -222,8 +231,8 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
         <MenuSection label={`Requests (${lists.requests.length})`}>
           {lists.requests.map((r) => (
             <PersonRow key={r.id} title={r.callsign || r.public_id}>
-              <MenuButton compact label={`Decline ${r.callsign}`} text="Decline" icon="close" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
-              <MenuButton compact label={`Approve ${r.callsign}`} text="Approve" icon="check" onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
+              <MenuButton compact label={`Decline ${r.callsign || r.public_id}`} text="Decline" icon="close" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
+              <MenuButton compact label={`Approve ${r.callsign || r.public_id}`} text="Approve" icon="check" onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
             </PersonRow>
           ))}
         </MenuSection>

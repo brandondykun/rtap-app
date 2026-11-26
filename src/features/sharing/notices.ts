@@ -13,8 +13,11 @@ import { noticeLine } from './messages';
  * added before the time is known (`departedAt` '') takes the time once a check of departures finds it.
  */
 
-/** Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), or '' when the phone can't tell. */
-export type NoticeReason = Departure['reason'] | 'left_no_copy' | '';
+/**
+ * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
+ * `left_here_no_copy` (left on this phone, the answer never heard: it went through), or '' when the phone can't tell.
+ */
+export type NoticeReason = Departure['reason'] | 'left_no_copy' | 'left_here' | 'left_here_no_copy' | '';
 
 /** A departure's notice reason: a leave without a copy says so. */
 export const noticeReason = (reason: Departure['reason'] | null, keepCopy: boolean): NoticeReason =>
@@ -46,7 +49,7 @@ const find = (tx: AppDbTx, missionId: string, departedAt: string) =>
 /**
  * Adds a notice inside a write the caller holds, unless it's there already. With a known time, a notice for the
  * mission whose time wasn't known yet becomes this one (dismissed if either was); with none, the mission's own
- * unknown-time notice only takes a reason it lacked.
+ * unknown-time notice only takes a reason it lacked, and is dismissed if this one is (the user left on this phone).
  */
 export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
   const dismissedAt = n.dismissed ? n.now : null;
@@ -54,6 +57,7 @@ export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
   if (n.departedAt === '') {
     if (unknown) {
       if (unknown.reason === '' && n.reason !== '') await tx.execute(`UPDATE ${Tables.sharingNotices} SET reason = ? WHERE id = ?`, [n.reason, unknown.id]);
+      if (dismissedAt !== null) await tx.execute(`UPDATE ${Tables.sharingNotices} SET dismissed_at = COALESCE(dismissed_at, ?) WHERE id = ?`, [dismissedAt, unknown.id]);
       return;
     }
   } else {

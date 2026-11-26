@@ -23,6 +23,7 @@ function signIn(publicId: string, expiresInMs: number | null) {
     public_id: publicId,
     date_joined: '2026-01-01T00:00:00Z',
     subscription: expiresInMs === null ? null : ({ plan: 'team', source: 'dev', expires_at: new Date(Date.now() + expiresInMs).toISOString() } as User['subscription']),
+    subscription_ended_at: null,
   };
   useAccount.setState({ user });
 }

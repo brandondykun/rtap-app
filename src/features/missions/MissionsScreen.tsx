@@ -29,6 +29,7 @@ import { retryRestore } from '@/lib/sync/first-copy';
 import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
+import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission } from './commands';
@@ -168,6 +169,11 @@ export function MissionsScreen() {
       return setLeaveError(leaveMessages.unexpected(leaving.name));
     } finally {
       leavingBusy.current = false;
+    }
+    // No longer in it (the mission is now hidden): nothing to confirm, so the dialog closes and a toast says so.
+    if (!result.ok && result.error.code === 'not_found') {
+      useToast.getState().show(result.error.message, 'info');
+      return setLeaving(null);
     }
     if (!result.ok) return setLeaveError(result.error.message);
     notifySuccess();

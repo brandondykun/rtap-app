@@ -43,7 +43,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null,
+  subscription: null, subscription_ended_at: null,
 };
 const tokens = (n: number) => ({
   access: `access-${n}`,

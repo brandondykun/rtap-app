@@ -142,9 +142,10 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     },
     // Edits to a shared mission made while the subscription had ended: kept in "<name> (copy)".
     onEditedWhileLapsed: async (tx: AppDbTx, missionId: string) => {
-      const publicId = d.state().user?.public_id;
-      if (!publicId) throw new Error('Upload kept: signed out');
-      await keepLapsedEditsIn(tx, missionId, publicId, Date.now());
+      const user = d.state().user;
+      if (!user?.public_id) throw new Error('Upload kept: signed out');
+      // The lapse as /me last said: a later lapse gets a fresh copy.
+      await keepLapsedEditsIn(tx, missionId, user.public_id, user.subscription_ended_at, Date.now());
     },
   };
 }

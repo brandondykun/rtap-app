@@ -47,7 +47,7 @@ describe('codes', () => {
     expect(scanMessage('mission', parseCode(formatMissionCode(JOIN)))).toBeNull();
     expect(scanMessage('person', parseCode(formatMissionCode(JOIN)))).toBe("That's a mission code. Scan a person's code to invite them.");
     expect(scanMessage('mission', parseCode(formatPersonCode(PERSON)))).toBe("That's a person's code. Scan a mission's code to request to join.");
-    expect(scanMessage('person', parseCode('hello'))).toBe("That isn't an RTAP code.");
-    expect(scanMessage('mission', parseCode(''))).toBe("That isn't an RTAP code.");
+    expect(scanMessage('person', parseCode('hello'))).toBe("That isn't an RTAP code. Scan a code shown in the RTAP app.");
+    expect(scanMessage('mission', parseCode(''))).toBe("That isn't an RTAP code. Scan a code shown in the RTAP app.");
   });
 });

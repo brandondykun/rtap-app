@@ -189,7 +189,7 @@ export const WRONG_KIND_MISSION = "That's a mission code. Scan a person's code t
 /** Exact. */
 export const WRONG_KIND_PERSON = "That's a person's code. Scan a mission's code to request to join.";
 /** Exact. */
-export const NOT_AN_RTAP_CODE = "That isn't an RTAP code.";
+export const NOT_AN_RTAP_CODE = "That isn't an RTAP code. Scan a code shown in the RTAP app.";
 export const SCAN_NO_MISSION = "There's no mission to invite them to. Open the scanner from a mission's Team menu to invite someone.";
 export const CAMERA_DENIED = "Camera access is off, so codes can't be scanned. Tap Open Settings, turn on Camera, then come back.";
 /** Denied, but the system will still ask (Android's first denial). */
@@ -224,6 +224,11 @@ export const leaveMessages = {
     `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this phone.' : ''} ${nextStep}`,
   noAnswer: (name: string, copied: boolean) =>
     `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
+  /** The server answered with an error of its own (5xx): it may have applied the leave. */
+  serverError: (name: string, copied: boolean) =>
+    `RTAP's server had a problem, so we can't tell whether you left ${name}.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, wait a moment, then tap Leave again.`,
+  /** The server check before leaving refused (account disabled, rate limited…): `nextStep` says why and what to do. */
+  stillIn: (name: string, nextStep: string) => `You're still in ${name}. ${nextStep}`,
   notMember: (name: string, copied: boolean) =>
     `You're no longer in ${name}, so there was nothing to leave.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
   /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
@@ -238,7 +243,10 @@ export function refusalNextStep(error: SharingError): string {
 
 // Departure notices (exact)
 
-/** Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), or '' when unknown. */
+/**
+ * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
+ * `left_here_no_copy` (left on this phone, with or without a copy, its answer not heard), or '' when unknown.
+ */
 export function noticeLine(reason: string, name: string): string {
   switch (reason) {
     case 'removed':
@@ -249,6 +257,10 @@ export function noticeLine(reason: string, name: string): string {
       return `You left ${name} on another phone and kept a copy.`;
     case 'left_no_copy':
       return `You left ${name} on another phone without keeping a copy.`;
+    case 'left_here':
+      return `You left ${name}. Your copy is kept on this phone.`;
+    case 'left_here_no_copy':
+      return `You left ${name}.`;
     case 'force_removed':
       return `${name} was removed from this phone by its owner.`;
     default:

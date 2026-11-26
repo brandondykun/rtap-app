@@ -9,7 +9,7 @@ import { problemMessage } from '@/lib/sync/problem-messages';
 import type { SyncProblem } from '@/lib/sync/problems';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
-import { copyId } from './copy-mission';
+import { copyId, lapseGeneration } from './copy-mission';
 import { keepLapsedEditsIn } from './lapsed-edits';
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -17,6 +17,8 @@ const ITEM = '11111111-1111-4111-8111-111111111111';
 const ME = 'MEME-2345';
 const OWNER = 'RAVN-2345';
 const NOW = 1_800_000_000_000;
+/** When the subscription ended, as /me last said. */
+const ENDED = '2026-11-20T12:00:00Z';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -54,7 +56,7 @@ describe('edited_while_lapsed in the connector', () => {
       onProblems,
       onLimits: jest.fn(),
       onEditedWhileLapsed: async (tx, missionId) => {
-        await keepLapsedEditsIn(tx, missionId, ME, NOW);
+        await keepLapsedEditsIn(tx, missionId, ME, ENDED, NOW);
       },
     });
 
@@ -73,7 +75,7 @@ describe('edited_while_lapsed in the connector', () => {
     await connector().uploadData(sqlTestPowerSync(db));
 
     expect(uploads).toBe(1);
-    const copy = await copyId('lapsed', ME, M);
+    const copy = await copyId('lapsed', ME, M, lapseGeneration(ENDED));
     expect(await db.getOptional('SELECT name, created_by FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)', created_by: ME });
     const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
@@ -93,7 +95,34 @@ describe('edited_while_lapsed in the connector', () => {
   it('a mission no longer on the phone is skipped, and the upload still completes', async () => {
     const db = createSqlTestDb({ synced: true });
     await db.writeTransaction(async (tx) => {
-      expect(await keepLapsedEditsIn(tx, M, ME, NOW)).toBeNull();
+      expect(await keepLapsedEditsIn(tx, M, ME, ENDED, NOW)).toBeNull();
     });
+  });
+
+  it('a copy deleted after one lapse never blocks a later one: the next lapse makes a fresh copy', async () => {
+    const db = await sharedFile();
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    const first = await db.writeTransaction((tx) => keepLapsedEditsIn(tx, M, ME, ENDED, NOW));
+    // The user deletes "<name> (copy)": the server keeps tombstones of its ids.
+    await db.execute('DELETE FROM map_items WHERE mission_id = ?', [first]);
+    await db.execute('DELETE FROM missions WHERE id = ?', [first]);
+    await emptyUploadQueue(db);
+
+    // Subscribed again, then lapsed again: /me's end moved on.
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved again', 9, ITEM]);
+    const second = await db.writeTransaction((tx) => keepLapsedEditsIn(tx, M, ME, '2026-12-24T08:00:00Z', NOW + 1));
+
+    expect(second).not.toBe(first);
+    expect(second).toBe(await copyId('lapsed', ME, M, lapseGeneration('2026-12-24T08:00:00Z')));
+    expect(await db.getOptional('SELECT name FROM missions WHERE id = ?', [second])).toEqual({ name: 'Op Northfield (copy)' });
+    const names = await db.getAll<{ id: string; name: string }>('SELECT id, name FROM map_items WHERE mission_id = ?', [second!]);
+    expect(names.map((r) => r.name)).toEqual(['HOS-1 moved again']);
+    expect(names[0].id).not.toBe(await copyId('lapsed', ME, ITEM, lapseGeneration(ENDED)));
+  });
+
+  it('never subscribed (no end on /me): one fixed lapse', async () => {
+    const db = await sharedFile();
+    const copy = await db.writeTransaction((tx) => keepLapsedEditsIn(tx, M, ME, null, NOW));
+    expect(copy).toBe(await copyId('lapsed', ME, M, 'none'));
   });
 });

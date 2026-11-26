@@ -1628,6 +1628,11 @@ export interface components {
             /** Format: date-time */
             readonly date_joined: string;
             readonly subscription: components["schemas"]["Subscription"] | null;
+            /**
+             * Format: date-time
+             * @description When the user's most recent subscription that has ended ended; null if none has.
+             */
+            readonly subscription_ended_at: string | null;
         };
     };
     responses: never;

@@ -6,7 +6,7 @@ import { insertRows } from '@/lib/db/insert-rows';
 import { createTestDatabase } from '@/lib/db/test-database';
 import { emptyUploadQueue, fixtureRows, seedFixtures } from '@/lib/sync/test-fixtures';
 
-import { copyId, copyMission } from './copy-mission';
+import { copyId, copyMission, lapseGeneration } from './copy-mission';
 
 type Row = Record<string, unknown>;
 
@@ -47,14 +47,23 @@ async function seeded(options: { synced?: boolean } = {}): Promise<AppDb> {
 }
 
 describe('copyId', () => {
-  it('is the UUIDv5 of departure:<user>:<token>:<original>, or lapsed:<user>:<original>, in the copy namespace', async () => {
+  it('is the UUIDv5 of departure:<user>:<token>:<original>, or lapsed:<user>:<lapse>:<original>, in the copy namespace', async () => {
     // Python: uuid.uuid5(uuid.UUID('6f1d3c3e-5d2a-4e0b-9a51-7c1f0a9b2e64'), name)
     await expect(copyId('departure', 'pub-1', 'mission-1', TOKEN)).resolves.toBe('8c4b0fc1-54db-5112-a900-b71f2231afdc');
-    await expect(copyId('lapsed', USER, '010237a1-56db-4a0e-ba63-546b4362464a')).resolves.toBe('552e04bb-7ff9-5b86-9cfd-f59743970bc0');
+    await expect(copyId('lapsed', USER, '010237a1-56db-4a0e-ba63-546b4362464a', '1795176000000')).resolves.toBe('00b59013-6f0c-5af6-a064-0d3d1195fb4c');
+    await expect(copyId('lapsed', USER, '010237a1-56db-4a0e-ba63-546b4362464a', 'none')).resolves.toBe('1252cbc2-bb2e-54bc-821e-703e091ec530');
   });
 
-  it('a departure needs its token', async () => {
+  it('a departure needs its token, a lapsed copy its lapse', async () => {
     await expect(copyId('departure', 'pub-1', 'mission-1')).rejects.toThrow('token');
+    await expect(copyId('lapsed', 'pub-1', 'mission-1')).rejects.toThrow('lapse');
+  });
+
+  it("a lapse is the end of the subscription that ended, in ms (every phone of the account agrees); 'none' when none has", () => {
+    expect(lapseGeneration('2026-11-20T12:00:00Z')).toBe('1795176000000');
+    expect(lapseGeneration('2026-11-20T12:00:00.000000Z')).toBe('1795176000000');
+    expect(lapseGeneration(null)).toBe('none');
+    expect(lapseGeneration(undefined)).toBe('none');
   });
 });
 
@@ -222,8 +231,8 @@ describe('copyMission', () => {
   it('a lapsed copy is named "<name> (copy)" with its deterministic ids', async () => {
     const db = await seeded();
     const { id, rows } = richestMission();
-    const copyMissionId = await copyMission(db, id, { purpose: 'lapsed', userPublicId: USER, now: NOW });
-    expect(copyMissionId).toBe(await copyId('lapsed', USER, id));
+    const copyMissionId = await copyMission(db, id, { purpose: 'lapsed', userPublicId: USER, now: NOW, token: '1795176000000' });
+    expect(copyMissionId).toBe(await copyId('lapsed', USER, id, '1795176000000'));
     expect((await missionRows(db, copyMissionId)).mission[0].name).toBe(`${rows.missions.find((m) => m.id === id)!.name} (copy)`);
   });
 

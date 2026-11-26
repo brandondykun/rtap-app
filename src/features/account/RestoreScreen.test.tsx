@@ -26,7 +26,7 @@ const USER: components['schemas']['User'] = {
   email_confirmed: true,
   public_id: 'VPR123',
   date_joined: '2026-11-01T00:00:00Z',
-  subscription: null,
+  subscription: null, subscription_ended_at: null,
 };
 const AUTH: components['schemas']['AuthResponse'] = {
   user: USER,
