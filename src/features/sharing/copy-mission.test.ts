@@ -1,0 +1,183 @@
+/**
+ * @jest-environment node
+ */
+import type { AppDb } from '@/lib/db/app-db';
+import { insertRows } from '@/lib/db/insert-rows';
+import { createTestDatabase } from '@/lib/db/test-database';
+import { emptyUploadQueue, fixtureRows, seedFixtures } from '@/lib/sync/test-fixtures';
+
+import { copyId, copyMission } from './copy-mission';
+
+type Row = Record<string, unknown>;
+
+const USER = '8c1b2a7e-0f0e-4c55-9d1a-3b2c1d0e9f8a';
+const NOW = 1_800_000_000_000;
+
+/** Rows without a synced table's write-only `_deleted` and `_metadata` columns (always null when read). */
+const plain = (rows: Row[]) =>
+  rows.map(({ _deleted, _metadata, ...rest }) => {
+    void _deleted;
+    void _metadata;
+    return rest;
+  });
+
+const missionRows = async (db: AppDb, missionId: string) => ({
+  mission: plain(await db.getAll<Row>('SELECT * FROM missions WHERE id = ?', [missionId])),
+  overlays: plain(await db.getAll<Row>('SELECT * FROM overlays WHERE mission_id = ? ORDER BY id', [missionId])),
+  items: plain(await db.getAll<Row>('SELECT * FROM map_items WHERE mission_id = ? ORDER BY id', [missionId])),
+  links: plain(await db.getAll<Row>('SELECT * FROM map_item_overlays WHERE mission_id = ? ORDER BY id', [missionId])),
+});
+
+const count = async (db: AppDb, table: string) => (await db.getOptional<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))!.n;
+
+/** The fixture mission with the most overlay links. */
+function richestMission() {
+  const rows = fixtureRows();
+  const links = (id: string) => rows.map_item_overlays.filter((r) => r.mission_id === id).length;
+  const mission = rows.missions.map((m) => String(m.id)).sort((a, b) => links(b) - links(a))[0];
+  return { id: mission, rows };
+}
+
+async function seeded(options: { synced?: boolean } = {}): Promise<AppDb> {
+  const db = createTestDatabase(options);
+  await seedFixtures(db);
+  return db;
+}
+
+describe('copyId', () => {
+  it('is the UUIDv5 of <purpose>:<user>:<original> in the copy namespace', async () => {
+    // Python: uuid.uuid5(uuid.UUID('6f1d3c3e-5d2a-4e0b-9a51-7c1f0a9b2e64'), name)
+    await expect(copyId('departure', 'pub-1', 'mission-1')).resolves.toBe('e6bc6f95-d7d1-5451-8b90-e6964ec3b6ab');
+    await expect(copyId('lapsed', USER, '010237a1-56db-4a0e-ba63-546b4362464a')).resolves.toBe('552e04bb-7ff9-5b86-9cfd-f59743970bc0');
+  });
+});
+
+describe('copyMission', () => {
+  it('copies the mission, overlays, items and links, links naming the copied rows, stamped by the user', async () => {
+    const db = await seeded();
+    const { id, rows } = richestMission();
+    const original = await missionRows(db, id);
+    expect(original.links.length).toBeGreaterThan(0);
+
+    const copyMissionId = await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+
+    expect(copyMissionId).toBe(await copyId('departure', USER, id));
+    const copy = await missionRows(db, copyMissionId);
+    const name = String(rows.missions.find((m) => m.id === id)!.name);
+    expect(copy.mission).toEqual([{ ...original.mission[0], id: copyMissionId, name, created_by: USER, created_at: NOW, updated_at: NOW }]);
+
+    const expectChildren = async (originals: Row[], copies: Row[], stamp: Row) => {
+      const expected = await Promise.all(
+        originals.map(async (r) => ({ ...r, ...stamp, id: await copyId('departure', USER, String(r.id)), mission_id: copyMissionId })),
+      );
+      expect([...copies].sort((a, b) => String(a.id).localeCompare(String(b.id)))).toEqual(
+        expected.sort((a, b) => String(a.id).localeCompare(String(b.id))),
+      );
+    };
+    await expectChildren(original.overlays, copy.overlays, { created_by: USER, updated_at: NOW });
+    await expectChildren(original.items, copy.items, { created_by: USER, updated_by: USER, updated_at: NOW });
+    const remappedLinks = await Promise.all(
+      original.links.map(async (l) => ({
+        ...l,
+        map_item_id: await copyId('departure', USER, String(l.map_item_id)),
+        overlay_id: await copyId('departure', USER, String(l.overlay_id)),
+      })),
+    );
+    await expectChildren(remappedLinks, copy.links, {});
+    const copyItemIds = new Set(copy.items.map((r) => r.id));
+    const copyOverlayIds = new Set(copy.overlays.map((r) => r.id));
+    for (const link of copy.links) {
+      expect(copyItemIds.has(link.map_item_id)).toBe(true);
+      expect(copyOverlayIds.has(link.overlay_id)).toBe(true);
+    }
+    // The original is untouched.
+    expect(await missionRows(db, id)).toEqual(original);
+  });
+
+  it("two phones' departure copies share ids", async () => {
+    const { id } = richestMission();
+    const phoneA = await seeded({ synced: true });
+    const phoneB = await seeded({ synced: true });
+
+    const a = await copyMission(phoneA, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+    const b = await copyMission(phoneB, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+
+    expect(a).toBe(b);
+    expect(await missionRows(phoneA, a)).toEqual(await missionRows(phoneB, b));
+    expect((await missionRows(phoneA, a)).items.length).toBeGreaterThan(0);
+  });
+
+  it('a second departure copy on the same phone updates the copy instead of duplicating it, keeping its extra rows', async () => {
+    const db = await seeded({ synced: true });
+    const { id, rows } = richestMission();
+    const copyMissionId = await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+    const before = { missions: await count(db, 'missions'), items: await count(db, 'map_items'), links: await count(db, 'map_item_overlays') };
+
+    const item = rows.map_items.find((r) => r.mission_id === id)!;
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['Renamed', item.id]);
+    // A row only the copy has (added there since): kept.
+    await insertRows(db, 'map_items', [{ ...item, id: 'extra-item', mission_id: copyMissionId }]);
+
+    const again = await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW + 5000 });
+
+    expect(again).toBe(copyMissionId);
+    expect(await count(db, 'missions')).toBe(before.missions);
+    expect(await count(db, 'map_items')).toBe(before.items + 1);
+    expect(await count(db, 'map_item_overlays')).toBe(before.links);
+    const copied = await db.getOptional<Row>('SELECT * FROM map_items WHERE id = ?', [await copyId('departure', USER, String(item.id))]);
+    expect(copied).toMatchObject({ name: 'Renamed', updated_at: NOW + 5000, updated_by: USER, mission_id: copyMissionId });
+    // The copy's mission keeps when it was first made.
+    expect(await db.getOptional<Row>('SELECT created_at, updated_at FROM missions WHERE id = ?', [copyMissionId])).toEqual({
+      created_at: NOW,
+      updated_at: NOW + 5000,
+    });
+    expect(await db.getOptional('SELECT 1 FROM map_items WHERE id = ?', ['extra-item'])).not.toBeNull();
+  });
+
+  it('a manual copy is named "<name> (copy)" with fresh ids each time', async () => {
+    const db = await seeded();
+    const { id, rows } = richestMission();
+    const name = String(rows.missions.find((m) => m.id === id)!.name);
+
+    const first = await copyMission(db, id, { purpose: 'manual', userPublicId: USER, now: NOW });
+    const second = await copyMission(db, id, { purpose: 'manual', userPublicId: USER, now: NOW });
+
+    expect(first).not.toBe(second);
+    expect(first).not.toBe(await copyId('departure', USER, id));
+    const copy = await missionRows(db, first);
+    expect(copy.mission[0].name).toBe(`${name} (copy)`);
+    const originalIds = new Set<unknown>(rows.map_items.map((r) => r.id));
+    for (const item of copy.items) expect(originalIds.has(item.id)).toBe(false);
+    expect(copy.items.length).toBe(rows.map_items.filter((r) => r.mission_id === id).length);
+    expect((await missionRows(db, second)).links.length).toBe(copy.links.length);
+  });
+
+  it('a lapsed copy is named "<name> (copy)" with its deterministic ids', async () => {
+    const db = await seeded();
+    const { id, rows } = richestMission();
+    const copyMissionId = await copyMission(db, id, { purpose: 'lapsed', userPublicId: USER, now: NOW });
+    expect(copyMissionId).toBe(await copyId('lapsed', USER, id));
+    expect((await missionRows(db, copyMissionId)).mission[0].name).toBe(`${rows.missions.find((m) => m.id === id)!.name} (copy)`);
+  });
+
+  it('includes an edit still waiting to upload', async () => {
+    const db = await seeded({ synced: true });
+    await emptyUploadQueue(db);
+    const { id, rows } = richestMission();
+    const item = rows.map_items.find((r) => r.mission_id === id)!;
+    await db.execute('UPDATE map_items SET notes = ? WHERE id = ?', ['not uploaded yet', item.id]);
+    expect(await count(db, 'ps_crud')).toBe(1);
+
+    await copyMission(db, id, { purpose: 'departure', userPublicId: USER, now: NOW });
+
+    const copied = await db.getOptional<Row>('SELECT notes FROM map_items WHERE id = ?', [await copyId('departure', USER, String(item.id))]);
+    expect(copied).toEqual({ notes: 'not uploaded yet' });
+  });
+
+  it('refuses a mission that is not on the phone, writing nothing', async () => {
+    const db = await seeded();
+    const missions = await count(db, 'missions');
+    await expect(copyMission(db, 'no-such-mission', { purpose: 'manual', userPublicId: USER, now: NOW })).rejects.toThrow('no-such-mission');
+    expect(await count(db, 'missions')).toBe(missions);
+  });
+});

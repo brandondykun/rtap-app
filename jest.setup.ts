@@ -5,6 +5,13 @@ process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
 
 jest.mock('expo-crypto', () => ({
   randomUUID: () => require('node:crypto').randomUUID(),
+  CryptoDigestAlgorithm: { SHA1: 'SHA-1', SHA256: 'SHA-256', SHA384: 'SHA-384', SHA512: 'SHA-512', MD5: 'MD5' },
+  // Node's hash of the same bytes: `SHA-1` → `sha1`.
+  digest: async (algorithm: string, data: ArrayBufferView | ArrayBuffer) => {
+    const bytes = ArrayBuffer.isView(data) ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength) : new Uint8Array(data);
+    const hash: Uint8Array = require('node:crypto').createHash(algorithm.replace('-', '').toLowerCase()).update(bytes).digest();
+    return hash.buffer.slice(hash.byteOffset, hash.byteOffset + hash.byteLength);
+  },
 }));
 
 jest.mock('expo-sqlite/kv-store', () => {
