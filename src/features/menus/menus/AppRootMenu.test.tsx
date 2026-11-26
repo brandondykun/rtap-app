@@ -70,12 +70,13 @@ describe('AppRootMenu', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 
-  it('a Team row: Share this mission until it has teammates; it opens the Team menu for this mission in place of the menu', async () => {
+  it('a Team row: Share this mission until it has teammates; it closes the menu and opens the Team screen for this mission', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const team = screen.getByRole('button', { name: 'Team' });
     expect(screen.getByText('Share this mission')).toBeTruthy();
     await fireEvent.press(team);
-    expect(useMenu.getState().stack.map((e) => [e.id, e.params])).toEqual([['team', { missionId: 'm1' }]]);
+    expect(useMenu.getState().stack).toEqual([]);
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: 'm1' } });
   });
 
   it('opens the About page', async () => {

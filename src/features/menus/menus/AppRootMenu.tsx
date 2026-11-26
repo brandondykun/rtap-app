@@ -74,7 +74,16 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
       <CurrentMissionCard missionId={missionId} onSwitch={switchMission} />
       <LinkGroup
         links={[
-          { icon: 'account-group-outline', title: 'Team', subtitle: teamSubtitle, onPress: () => openMenu('team', { missionId }) },
+          {
+            icon: 'account-group-outline',
+            title: 'Team',
+            subtitle: teamSubtitle,
+            // A full screen over the map, like About: back returns to the map.
+            onPress: () => {
+              close();
+              router.push({ pathname: '/team/[missionId]', params: { missionId } });
+            },
+          },
           { icon: 'account-circle-outline', title: 'Account', subtitle: email ?? 'Sign in or create an account', onPress: openAccount },
           { icon: 'cog-outline', title: 'Settings', subtitle: 'Grid format, units, display', onPress: () => openMenu('settings', {}) },
           {

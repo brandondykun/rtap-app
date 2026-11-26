@@ -1,13 +1,12 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { CrosshairGlyph } from '@/components/ui/CrosshairGlyph';
 import { AVERAGE_HELP } from '@/features/location/average-help';
 import { SETTINGS_HELP, type SettingHelp } from '@/features/menus/menus/settings-help';
@@ -15,8 +14,6 @@ import { OVERLAYS_HELP, type OverlayHelp } from '@/features/overlays/overlays-he
 import { HELP_GROUPS, TOOLBAR_HELP, type ToolbarHelp } from '@/features/toolbar/toolbar-help';
 import { useTheme } from '@/theme/ThemeProvider';
 import { VALUE_COLOR_GUIDE, type ValueColorGuide } from '@/theme/value-colors';
-
-import { isLandscape } from '@/features/map/layout';
 
 import { ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
 import { updateLabel } from './update-label';
@@ -45,23 +42,17 @@ const sectionNumber = (id: SectionId) => String(ABOUT_CONTENTS.findIndex((c) => 
 /** The scroll content's top padding: the sections' offsets are measured inside it. */
 const CONTENT_TOP = 16;
 
-/** Extra room above the header in landscape, where iOS hides the status bar and the top inset drops to 0. */
-export const LANDSCAPE_HEADER_TOP = 12;
+export { LANDSCAPE_HEADER_TOP } from '@/components/ui/ScreenHeader';
 
 /** Readable line length on wide (landscape, tablet) screens. */
 const MAX_CONTENT_WIDTH = 720;
 
 /**
  * Full-screen About page (a route, not a menu): app info, what each toolbar button does, the map screen, items, missions,
- * overlays, Average mode, the value colors and what each setting does. It draws
- * its own iOS-style header: the native iOS 26 back button flashes light as the page opens. Swipe back
- * (iOS) and the system back (Android) still work; they come from the navigator, not the header.
+ * overlays, Average mode, the value colors and what each setting does, under its own header (`ScreenHeader`).
  */
 export function AboutScreen() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  const headerTop = insets.top + (isLandscape(width, height) ? LANDSCAPE_HEADER_TOP : 0);
   const { colors } = useTheme();
   const version = Constants.expoConfig?.version ?? '—';
   const scroll = useRef<ScrollView>(null);
@@ -75,29 +66,7 @@ export function AboutScreen() {
   };
   return (
     <View className="flex-1 bg-surface">
-      <View
-        testID="about-header"
-        className="bg-surface pb-2"
-        style={{ paddingTop: headerTop, paddingLeft: insets.left + 8, paddingRight: insets.right + 8 }}>
-        <View className="h-11 flex-row items-center">
-          <Text
-            accessibilityRole="header"
-            className="absolute left-0 right-0 text-center text-2xl font-semibold text-text"
-            pointerEvents="none">
-            About
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() => router.back()}
-            hitSlop={8}
-            className="min-h-11 min-w-11 flex-row items-center pr-2 active:opacity-60">
-            {/* Ionicons' chevron is the thin iOS one (the Material chevron is too heavy). */}
-            <Ionicons testID="about-back-chevron" name="chevron-back" size={26} color={colors.text} />
-            <Text className="text-2xl text-text">Back</Text>
-          </Pressable>
-        </View>
-      </View>
+      <ScreenHeader id="about" title="About" />
       <ScrollView
         ref={scroll}
         testID="about-scroll"

@@ -1,25 +1,24 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import { MenuHost } from '@/features/menus/MenuHost';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
-import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
-import * as api from '../api';
-import { CALLSIGN_REQUIRED } from '../api';
-import { copyId } from '../copy-mission';
-import { openScanner } from '../open-scanner';
+import * as api from './api';
+import { CALLSIGN_REQUIRED } from './api';
+import { copyId } from './copy-mission';
+import { TeamScreen } from './TeamScreen';
+import { openScanner } from './open-scanner';
 
-const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
-jest.mock('../open-scanner', () => ({ openScanner: jest.fn() }));
-jest.mock('../api', () => {
-  const actual = jest.requireActual('../api');
+jest.mock('./open-scanner', () => ({ openScanner: jest.fn() }));
+jest.mock('./api', () => {
+  const actual = jest.requireActual('./api');
   const ok = (value: unknown) => jest.fn(async () => ({ ok: true, value }));
   return {
     ...actual,
@@ -82,9 +81,8 @@ async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0) {
 }
 
 async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
-  const view = await renderWithProviders(<MenuHost landscape={false} missionId={M} />, ctx);
-  await act(async () => useMenu.getState().openMenu('team', { missionId: M }));
-  await screen.findByText('Team · Op Northfield');
+  const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
+  await screen.findByTestId('team-mission-name');
   return view;
 }
 
@@ -100,7 +98,6 @@ const INVITE = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useMenu.setState(INITIAL_MENU);
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useToast.setState({ toast: null });
@@ -108,7 +105,25 @@ beforeEach(() => {
   jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [INVITE] });
 });
 
-describe('TeamMenu', () => {
+describe('TeamScreen', () => {
+  it('is a full screen titled Team, with Back and the mission it manages', async () => {
+    await openTeam(await sharedMission('member'));
+
+    expect(screen.getByRole('header', { name: 'Team' })).toBeTruthy();
+    expect(screen.getByTestId('team-mission-name')).toHaveTextContent('Op Northfield');
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('pulls to refresh requests, invites and the code', async () => {
+    await openTeam(await sharedMission('owner'));
+    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
+
+    await act(async () => screen.getByTestId('team-scroll').props.refreshControl.props.onRefresh());
+    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
+    expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
+  });
+
   it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {
     await openTeam(await sharedMission('owner'));
 
@@ -229,7 +244,9 @@ describe('TeamMenu', () => {
 
     await waitFor(() => expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), true));
     const copy = await copyId('departure', BRAVO, M, sentToken());
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
+    expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder[0]);
     expect(await ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
   });
 
@@ -239,7 +256,8 @@ describe('TeamMenu', () => {
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
     await fireEvent.press(screen.getByLabelText('Leave without a copy'));
 
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
+    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), false);
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
   });
@@ -268,7 +286,7 @@ describe('TeamMenu', () => {
         "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       ),
     ).toBeTruthy();
-    expect(mockRouter.replace).not.toHaveBeenCalled();
+    expect(mockRouter.dismissTo).not.toHaveBeenCalled();
     expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M, sentToken())])).toEqual({ n: 1 });
   });
 
@@ -279,13 +297,13 @@ describe('TeamMenu', () => {
     await fireEvent.press(await screen.findByLabelText('Leave mission'));
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
-    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
+    await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
+    expect(mockRouter.push).not.toHaveBeenCalled();
     expect(useToast.getState().toast).toMatchObject({
       message:
         "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
     });
     expect(screen.queryByText('Leave Op Northfield?')).toBeNull();
-    expect(useMenu.getState().stack).toEqual([]);
     expect(api.leaveMission).toHaveBeenCalledTimes(1);
   });
 

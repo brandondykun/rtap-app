@@ -145,7 +145,7 @@ export function MissionsScreen() {
     },
     [openRow],
   );
-  // Leave (a member's mission): the Team menu's leave flow, with or without a copy, from the same confirmation.
+  // Leave (a member's mission): the Team screen's leave flow, with or without a copy, from the same confirmation.
   const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
   const [leaveError, setLeaveError] = useState<string | null>(null);
   const leavingBusy = useRef(false);

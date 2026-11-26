@@ -7,10 +7,10 @@ import { Tables } from '@/lib/db/schema';
 import { getJoinCode, listJoinRequests, listMissionInvites, type Invite, type MissionJoinRequest, type SharingError, type SharingResult } from './api';
 import { teamLoadFailed } from './messages';
 
-/** How often the Team menu asks again for requests and pending invites while it is open. */
+/** How often the Team screen asks again for requests and pending invites while it is open. */
 export const TEAM_REFRESH_MS = 15_000;
 
-/** The mission as the Team menu names it, and its "Members can invite" switch (off in a file that doesn't sync). */
+/** The mission as the Team screen names it, and its "Members can invite" switch (off in a file that doesn't sync). */
 export type TeamMission = { name: string; membersCanInvite: boolean };
 
 export function observeTeamMission(db: AppDb, missionId: string): Observable<TeamMission | null> {
@@ -19,7 +19,7 @@ export function observeTeamMission(db: AppDb, missionId: string): Observable<Tea
     .pipe(map((rows) => (rows[0] ? { name: rows[0].name, membersCanInvite: rows[0].members_can_invite === 1 } : null)));
 }
 
-/** What the server holds for the Team menu: the join code (any member), and for approvers the requests and invites. */
+/** What the server holds for the Team screen: the join code (any member), and for approvers the requests and invites. */
 export type TeamLists = {
   code: string | null;
   requests: MissionJoinRequest[];

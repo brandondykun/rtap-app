@@ -161,7 +161,7 @@ export function sharingMessage(err: SharingError, action: SharingAction = 'gener
 
 // Team
 
-/** What the Team menu couldn't load, as the start of its error line. */
+/** What the Team screen couldn't load, as the start of its error line. */
 export function teamLoadFailed(code: boolean, lists: boolean, err: SharingError): string {
   const what = code && lists ? 'the mission code, join requests and invites' : code ? 'the mission code' : 'join requests and invites';
   return `Couldn't load ${what}. ${sharingMessage(err, 'loadTeam')}`;
@@ -190,7 +190,7 @@ export const WRONG_KIND_MISSION = "That's a mission code. Scan a person's code t
 export const WRONG_KIND_PERSON = "That's a person's code. Scan a mission's code to request to join.";
 /** Exact. */
 export const NOT_AN_RTAP_CODE = "That isn't an RTAP code. Scan a code shown in the RTAP app.";
-export const SCAN_NO_MISSION = "There's no mission to invite them to. Open the scanner from a mission's Team menu to invite someone.";
+export const SCAN_NO_MISSION = "There's no mission to invite them to. Open the scanner from a mission's Team screen to invite someone.";
 export const CAMERA_DENIED = "Camera access is off, so codes can't be scanned. Tap Open Settings, turn on Camera, then come back.";
 /** Denied, but the system will still ask (Android's first denial). */
 export const CAMERA_DENIED_ASK = "Camera access is off, so codes can't be scanned. Tap Allow camera to turn it on.";

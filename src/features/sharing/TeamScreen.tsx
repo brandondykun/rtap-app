@@ -1,28 +1,26 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useContext, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/menu/MenuButton';
-import { MenuHeader } from '@/components/menu/MenuHeader';
 import { MenuSection } from '@/components/menu/MenuSection';
 import { MenuToggle } from '@/components/menu/MenuToggle';
-import { PanelScrollerContext } from '@/components/menu/panel-header-slot';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon } from '@/components/ui/Icon';
+import { ScreenHeader } from '@/components/ui/ScreenHeader';
 import { TextField } from '@/components/ui/TextField';
-import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
-import { useMenu } from '@/stores/menu';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from '../api';
-import { formatMissionCode, formatPersonCode, parseCode } from '../codes';
-import { leave } from '../departures';
+import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from './api';
+import { formatMissionCode, formatPersonCode, parseCode } from './codes';
+import { leave } from './departures';
 import {
   DEPARTING,
   forceRemoveConfirm,
@@ -38,11 +36,11 @@ import {
   sharingMessage,
   TRY_AGAIN,
   type SharingAction,
-} from '../messages';
-import { openScanner } from '../open-scanner';
-import { observeMissionAccess, type Member, type MissionAccess } from '../roles';
-import { observeTeamMission, useTeamLists, type TeamMission } from '../team-data';
-import { QrCode } from '../ui/QrCode';
+} from './messages';
+import { openScanner } from './open-scanner';
+import { observeMissionAccess, type Member, type MissionAccess } from './roles';
+import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
+import { QrCode } from './ui/QrCode';
 
 /** Shows a failure (what happened and what to do, for `action`) as a toast; whether it went through. */
 const showError = (action: SharingAction, result: SharingResult<unknown>): boolean => {
@@ -50,20 +48,21 @@ const showError = (action: SharingAction, result: SharingResult<unknown>): boole
   return result.ok;
 };
 
+/** Readable line length on wide (landscape, tablet) screens, as on About. */
+const MAX_CONTENT_WIDTH = 720;
+
 /**
- * Team: who is in the mission and how others join it. Any active member sees the mission's QR code and its members;
- * the owner also resets the code, turns "Members can invite" on or off, and removes members; approvers (the owner, or
- * any member while the switch is on) see and answer join requests, see pending invites and invite by scan or typed
- * ID; a member can leave, keeping a copy or not. Requests, invites and the code come from the server (on open, every 15 s
- * and on pull-to-refresh); the members and the switch come through sync. A file that doesn't sync says why instead; a
- * mission not uploaded yet says it syncs first.
+ * Manage team: the full-screen hub for who is in the mission and how others join it, opened from the menu's Team row.
+ * Any active member sees the mission's QR code and its members; the owner also resets the code, turns "Members can
+ * invite" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
+ * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
+ * Requests, invites and the code come from the server (on open, every 15 s and on pull-to-refresh); the members and the
+ * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
  */
-export function TeamMenu({ params }: MenuComponentProps<'team'>) {
-  const { missionId } = params;
+export function TeamScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
-  const back = useMenu((s) => s.back);
-  const close = useMenu((s) => s.closeMenu);
-  const drilled = useMenu((s) => s.stack.length > 1);
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
   const myPublicId = user?.public_id ?? null;
@@ -73,10 +72,7 @@ export function TeamMenu({ params }: MenuComponentProps<'team'>) {
 
   const active = ctx.synced && (access?.role === 'owner' || access?.role === 'member');
   const lists = useTeamLists(missionId, active, active && !!access?.canInvite);
-
   const name = mission?.name ?? '';
-  const leading = drilled ? { label: 'Back', icon: 'chevron-left' as const, iconOnly: true, onPress: back } : { label: 'Close', icon: 'close' as const, iconOnly: true, onPress: close };
-  const header = <MenuHeader title={name ? `Team · ${name}` : 'Team'} leading={leading} />;
 
   let body: ReactNode;
   if (!ctx.synced) {
@@ -94,37 +90,27 @@ export function TeamMenu({ params }: MenuComponentProps<'team'>) {
   }
 
   return (
-    <TeamScroll refreshing={lists.refreshing} onRefresh={active ? () => void lists.refresh() : undefined}>
-      <View className="pt-3">
-        {header}
-        {body}
-      </View>
-    </TeamScroll>
+    <View className="flex-1 bg-surface">
+      <ScreenHeader id="team" title="Team" />
+      <ScrollView
+        testID="team-scroll"
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 24, paddingLeft: insets.left, paddingRight: insets.right }}
+        refreshControl={active ? <RefreshControl refreshing={lists.refreshing} onRefresh={() => void lists.refresh()} tintColor={colors['text-muted']} /> : undefined}>
+        <View className="w-full self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          {name ? (
+            <Text testID="team-mission-name" numberOfLines={2} className="px-4 pb-4 text-xl font-semibold text-text">
+              {name}
+            </Text>
+          ) : null}
+          {body}
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
-/** The menu's own scroller (`ownScroll`), so it can pull to refresh; it takes the panel's scroll props when in one. */
-function TeamScroll({ refreshing, onRefresh, children }: { refreshing: boolean; onRefresh?: () => void; children: ReactNode }) {
-  const scroller = useContext(PanelScrollerContext);
-  const { colors } = useTheme();
-  const panelRef = scroller?.ref;
-  const ref = useCallback(
-    (view: ScrollView | null) =>
-      panelRef?.(view && { scrollTo: ({ y, animated }) => view.scrollTo({ y, animated }), scrollToEnd: ({ animated }) => view.scrollToEnd({ animated }) }),
-    [panelRef],
-  );
-  const { ref: _ref, ...scrollProps } = scroller ?? { ref: null };
-  return (
-    <ScrollView
-      {...scrollProps}
-      ref={ref}
-      refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors['text-muted']} /> : undefined}>
-      {children}
-    </ScrollView>
-  );
-}
-
-/** What the menu couldn't load, why and what to do, with Try again. */
+/** What the screen couldn't load, why and what to do, with Try again. */
 function LoadError({ text, busy, onTryAgain }: { text: string; busy: boolean; onTryAgain: () => void }) {
   return (
     <View className="gap-3 px-4 pb-4">
@@ -159,7 +145,6 @@ const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: KEEP_A_COP
 function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists }: PanelProps) {
   const ctx = useCommandContext();
   const router = useRouter();
-  const closeMenu = useMenu((s) => s.closeMenu);
   const owner = access.role === 'owner';
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
@@ -188,6 +173,11 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   };
 
   // A copy, if kept, is made first and stays if leaving fails. Left, the copy is the mission to be in; with none, Missions.
+  // Either way Team and the left mission's map close: back to the Missions list, and on to the copy when there is one.
+  const toMissions = (copyId: string | null) => {
+    router.dismissTo('/');
+    if (copyId) router.push({ pathname: '/missions/[missionId]', params: { missionId: copyId } });
+  };
   const runLeave = async (keepCopy: boolean) => {
     if (leaving.current) return;
     leaving.current = true;
@@ -206,15 +196,12 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     if (!r.ok && r.error.code === 'not_found') {
       useToast.getState().show(r.error.message, 'info');
       setConfirm(null);
-      closeMenu();
-      router.replace('/');
+      toMissions(null);
       return;
     }
     if (!r.ok) return setConfirmError(r.error.message);
     setConfirm(null);
-    closeMenu();
-    if (r.value) router.replace({ pathname: '/missions/[missionId]', params: { missionId: r.value } });
-    else router.replace('/');
+    toMissions(r.value ?? null);
   };
 
   const answer = async (action: SharingAction, send: Promise<SharingResult<unknown>>) => {
@@ -430,5 +417,3 @@ function InviteSection({ missionId, onInvited }: { missionId: string; onInvited:
     </MenuSection>
   );
 }
-
-export const teamMenu = defineMenu({ id: 'team', family: 'app', title: 'Team', icon: 'account-group-outline', component: TeamMenu, ownScroll: true });
