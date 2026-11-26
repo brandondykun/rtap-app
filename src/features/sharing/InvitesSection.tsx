@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useToast } from '@/stores/toast';
@@ -19,20 +19,24 @@ const members = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 export function InvitesSection() {
   const { invites, requests, refresh } = useInvites();
   const [busy, setBusy] = useState<string | null>(null);
+  // The guard read by every tap (state would be a stale closure in a second tap before the re-render).
+  const working = useRef(false);
 
   if (invites.length === 0 && requests.length === 0) return null;
 
-  // One answer at a time; a refusal (no subscription, no callsign) is shown, and the lists are fetched again either way.
+  // One answer at a time, until the lists are fetched again too; a refusal (no subscription, no callsign) is shown.
   const act = async (id: string, send: () => Promise<SharingResult<unknown>>) => {
-    if (busy) return;
+    if (working.current) return;
+    working.current = true;
     setBusy(id);
     try {
       const result = await send();
       if (!result.ok) useToast.getState().show(sharingMessage(result.error), 'error');
+      await refresh();
     } finally {
+      working.current = false;
       setBusy(null);
     }
-    await refresh();
   };
 
   return (

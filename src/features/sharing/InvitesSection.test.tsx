@@ -120,7 +120,46 @@ describe('InvitesSection', () => {
   });
 });
 
+describe('double taps', () => {
+  it('a second tap while the first answer is out or the lists are refetching sends nothing more', async () => {
+    server([INVITE], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    let release: () => void = () => undefined;
+    mocked.acceptInvite.mockResolvedValue(ok({ mission_id: 'm1' }) as never);
+    // The refetch after the answer is held, so the card is still on screen while it runs.
+    mocked.myInvites.mockImplementation(() => new Promise((r) => (release = () => r(ok([INVITE]) as never))));
+    const accept = screen.getByRole('button', { name: 'Accept' });
+    const decline = screen.getByRole('button', { name: 'Decline' });
+    await fireEvent.press(accept);
+    await fireEvent.press(accept);
+    await waitFor(() => expect(mocked.myInvites).toHaveBeenCalled());
+    await fireEvent.press(accept);
+    await fireEvent.press(decline);
+    expect(mocked.acceptInvite).toHaveBeenCalledTimes(1);
+    expect(mocked.declineInvite).not.toHaveBeenCalled();
+    release();
+  });
+});
+
 describe('invites store', () => {
+  it("an account switch while a fetch is out: the old account's answer is dropped and the new account gets its own fetch", async () => {
+    const OTHER = { ...USER, id: 'u2' } as typeof USER;
+    let answerA: (v: never) => void = () => undefined;
+    mocked.myInvites.mockImplementationOnce(() => new Promise((r) => (answerA = r)));
+    mocked.myRequests.mockResolvedValueOnce(ok([WAITING]) as never);
+    const first = useInvitesStore.getState().refresh();
+    useAccount.setState({ user: null });
+    useAccount.setState({ user: OTHER });
+    mocked.myInvites.mockResolvedValueOnce(ok([]) as never);
+    mocked.myRequests.mockResolvedValueOnce(ok([]) as never);
+    const second = useInvitesStore.getState().refresh();
+    answerA(ok([INVITE]) as never);
+    await Promise.all([first, second]);
+    expect(mocked.myInvites).toHaveBeenCalledTimes(2);
+    expect(useInvitesStore.getState()).toMatchObject({ invites: [], requests: [] });
+  });
+
   it('signed out: nothing is fetched and nothing is kept', async () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
     useInvitesStore.setState({ invites: [INVITE], requests: [WAITING] });
