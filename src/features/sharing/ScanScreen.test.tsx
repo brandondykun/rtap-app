@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
 import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './codes';
-import { ScanScreen } from './ScanScreen';
+import { RESCAN_AFTER_MS, ScanScreen } from './ScanScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -45,6 +45,10 @@ beforeEach(() => {
   mockOnScanned = undefined;
   mockPermission = { granted: true, canAskAgain: true, status: 'granted' };
   useToast.setState({ toast: null });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe('ScanScreen', () => {
@@ -86,6 +90,22 @@ describe('ScanScreen', () => {
     await scan(PERSON);
     await scan(PERSON);
     expect(api.inviteUser).toHaveBeenCalledTimes(1);
+  });
+
+  it('a code whose send failed can be scanned again, once the message has had a moment', async () => {
+    jest.useFakeTimers();
+    jest.mocked(api.requestToJoin).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    await renderWithProviders(<ScanScreen want="mission" />);
+    await scan(MISSION);
+    expect(await screen.findByText('No connection. Try again.')).toBeTruthy();
+    // The camera still sees it: not sent again at once.
+    await scan(MISSION);
+    expect(api.requestToJoin).toHaveBeenCalledTimes(1);
+
+    await act(async () => jest.advanceTimersByTime(RESCAN_AFTER_MS));
+    await scan(MISSION);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(api.requestToJoin).toHaveBeenCalledTimes(2);
   });
 
   it('a mission code from Scan to join requests to join, toasts Request sent and goes back', async () => {

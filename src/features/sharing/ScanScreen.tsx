@@ -28,6 +28,9 @@ const PROMPT: Record<ScanWant, string> = {
  * says so and sends nothing. A sent invite or request toasts and closes the scanner; a refusal says why and keeps it
  * open. The camera is asked for on first use; denied, it says how to turn it back on.
  */
+/** How long a code whose send failed is ignored before it can be read again (the camera still sees it). */
+export const RESCAN_AFTER_MS = 2000;
+
 export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -35,9 +38,14 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
   const [permission, requestPermission] = useCameraPermissions();
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  // The camera reports a code on every frame it sees it: each one is read once, and nothing while one is being sent.
+  // The camera reports a code on every frame it sees it: each one is read once, and nothing while one is being sent. A
+  // code whose send failed can be read again after a moment (not at once: the camera is still on it).
   const last = useRef<string | null>(null);
   const busy = useRef(false);
+  const rescan = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (rescan.current) clearTimeout(rescan.current);
+  }, []);
 
   // Asked by itself only on first use; once denied, the user asks again (Allow camera) or goes to Settings.
   const firstUse = permission !== null && !permission.granted && permission.canAskAgain && permission.status === 'undetermined';
@@ -57,7 +65,13 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
     const sent = await send(scanned, missionId);
     busy.current = false;
     setSending(false);
-    if (!sent.ok) return setMessage(sent.message);
+    if (!sent.ok) {
+      if (rescan.current) clearTimeout(rescan.current);
+      rescan.current = setTimeout(() => {
+        if (last.current === data) last.current = null;
+      }, RESCAN_AFTER_MS);
+      return setMessage(sent.message);
+    }
     useToast.getState().show(sent.toast, 'info');
     router.back();
   };
