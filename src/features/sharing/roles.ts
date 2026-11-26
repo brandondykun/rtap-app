@@ -6,6 +6,9 @@ import { Tables } from '@/lib/db/schema';
 /**
  * The user's place in a mission: its `owner`, an active `member`, `departing` (removed or the mission deleted, the
  * phone still to copy it), or `local`: not shared, or in a file that doesn't sync (no member rows).
+ *
+ * A mission in a syncing file that hasn't uploaded yet (no member rows) is also `local`: the owner, not shared yet. Tell
+ * it apart from a non-syncing file by the file's sync state, not the role.
  */
 export type MissionRole = 'owner' | 'member' | 'departing' | 'local';
 

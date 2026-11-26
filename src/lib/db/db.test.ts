@@ -115,7 +115,7 @@ describe('database', () => {
     expect(sharedColumns('missions')).toEqual(['id', 'name', 'created_by', 'created_at', 'updated_at']);
   });
 
-    it('keeps view state local', () => {
+  it('keeps view state local', () => {
     expect(LOCAL_ONLY_TABLES).toEqual(
       expect.arrayContaining([Tables.itemViewState, Tables.missionViewState, Tables.overlayViewState, Tables.syncProblems]),
     );
