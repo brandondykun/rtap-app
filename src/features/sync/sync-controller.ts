@@ -1,6 +1,7 @@
 import { refreshMe } from '@/features/account/refresh-me';
 import { activeSubscription } from '@/features/account/subscription';
 import { checkDepartures, departingInUpload, watchDepartures } from '@/features/sharing/departures';
+import { keepLapsedEditsIn } from '@/features/sharing/lapsed-edits';
 import { getApiUrl } from '@/lib/api/config';
 import type { components } from '@/lib/api/schema';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
@@ -137,6 +138,12 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     onDeparted: () => {
       const publicId = d.state().user?.public_id;
       if (publicId) void checkDepartures(db, publicId, { syncing: true }).catch(logError);
+    },
+    // Edits to a shared mission made while the subscription had ended: kept in "<name> (copy)".
+    onEditedWhileLapsed: async (tx: AppDbTx, missionId: string) => {
+      const publicId = d.state().user?.public_id;
+      if (!publicId) throw new Error('Upload kept: signed out');
+      await keepLapsedEditsIn(tx, missionId, publicId, Date.now());
     },
   };
 }

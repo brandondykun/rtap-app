@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef } from 'react';
-import { Platform, Pressable, Text, type TextInput } from 'react-native';
+import { Platform, Pressable, Text, type TextInput, View } from 'react-native';
 import { KeyboardEvents } from 'react-native-keyboard-controller';
 
 import { ANDROID_FOCUS_DELAY_MS } from '@/components/menu/MgrsInput';
@@ -13,11 +13,19 @@ const KEYBOARD_WAIT_MS = 1500;
 /**
  * The notes text, or a dashed prompt to add some. Tapping either turns it into a field right there (`editNotes`): the
  * menu header offers Cancel / Save meanwhile, and the rest of the view stays as it is, rather than swapping to the form.
+ * With no `onEdit` (a view-only mission) the notes are only shown: nothing when there are none.
  */
-export function NotesPreview({ notes, onEdit }: { notes: string | null; onEdit: () => void }) {
+export function NotesPreview({ notes, onEdit }: { notes: string | null; onEdit?: () => void }) {
   const editing = useDraft((s) => s.notesEditing);
-  if (editing) return <NotesEditor />;
+  if (editing && onEdit) return <NotesEditor />;
   const has = !!notes && notes.trim() !== '';
+  if (!onEdit) {
+    return has ? (
+      <View testID="notes-read-only" className="rounded-xl bg-surface-raised px-3 py-3">
+        <Text numberOfLines={6} className="text-base text-text">{notes}</Text>
+      </View>
+    ) : null;
+  }
   return (
     <Pressable
       accessibilityRole="button"

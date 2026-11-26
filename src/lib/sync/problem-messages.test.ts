@@ -77,6 +77,13 @@ describe('problemMessage', () => {
     });
   });
 
+  it('edited_while_lapsed says the changes are in the copy, named after the mission', () => {
+    const m = problemMessage(p({ code: 'edited_while_lapsed', field: null, detail: 'Edited while lapsed.' }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      "Changed while your subscription had ended. Your changes are in Op Northfield (copy); shared missions can't be changed without a subscription.",
+    );
+  });
+
   it('shows the server detail for any other code', () => {
     expect(problemMessage(p({ code: 'weird', field: null, detail: 'Nope.' }), names)).toEqual({
       what: 'Nope.',

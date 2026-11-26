@@ -51,9 +51,10 @@ function useGroundAltitude(at: LatLon | null): number | null {
  * orange (TEMP POINT, not saved), the grid with its ground altitude beside it, then Clear and Save sharing a row. Save swaps the
  * header for SAVE TEMP POINT AS with a ✕ (clearing, as Clear does) and the buttons for Unit and Point. Portrait: rendered
  * in the map controls' bar slot (MissionMap), above the grid display and as wide; landscape: flush bottom left, as wide as
- * its content. `panel` is the open menu panel, which the card keeps clear of in landscape.
+ * its content. `panel` is the open menu panel, which the card keeps clear of in landscape. `canSave` false (a view-only
+ * shared mission) leaves Save off.
  */
-export function QuickPlotCard({ landscape, panel = null }: { landscape: boolean; panel?: PanelFrame | null }) {
+export function QuickPlotCard({ landscape, panel = null, canSave = true }: { landscape: boolean; panel?: PanelFrame | null; canSave?: boolean }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
@@ -124,7 +125,8 @@ export function QuickPlotCard({ landscape, panel = null }: { landscape: boolean;
           ) : (
             <>
               <CardButton label="Clear" icon="trash-can-outline" look="plain" onPress={clear} />
-              <CardButton label="Save" icon="check" look="filled" onPress={() => setSavingFor(temp)} />
+              {/* A view-only shared mission can't take a new unit or point. */}
+              <CardButton label="Save" icon="check" look="filled" disabled={!canSave} onPress={() => setSavingFor(temp)} />
             </>
           )}
         </View>
@@ -163,15 +165,17 @@ const LOOKS = {
  * row evenly. 40 pt tall with 8 pt corners, like the buttons on the map's other cards; the label shrinks before it would
  * clip, on the narrowest phones.
  */
-function CardButton({ label, icon, look, onPress }: { label: string; icon: IconName; look: keyof typeof LOOKS; onPress: () => void }) {
+function CardButton({ label, icon, look, disabled = false, onPress }: { label: string; icon: IconName; look: keyof typeof LOOKS; disabled?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const color = look === 'filled' ? colors['on-accent'] : look === 'outline' ? colors.accent : colors.text;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
       onPress={onPress}
-      className={`active:opacity-60 h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg px-3 ${LOOKS[look]}`}>
+      className={`active:opacity-60 h-10 flex-1 flex-row items-center justify-center gap-1.5 rounded-lg px-3 ${LOOKS[look]} ${disabled ? 'opacity-40' : ''}`}>
       <Icon name={icon} size={16} color={color} />
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ color }} className={`shrink text-sm ${look === 'filled' ? 'font-bold' : 'font-semibold'}`}>
         {label}

@@ -1,0 +1,99 @@
+/**
+ * @jest-environment node
+ */
+import { problemNames } from '@/features/sync/problem-toast';
+import type { AppDb } from '@/lib/db/app-db';
+import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
+import { createConnector } from '@/lib/sync/connector';
+import { problemMessage } from '@/lib/sync/problem-messages';
+import type { SyncProblem } from '@/lib/sync/problems';
+import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
+
+import { copyId } from './copy-mission';
+import { keepLapsedEditsIn } from './lapsed-edits';
+
+const M = '01111111-1111-4111-8111-111111111111';
+const ITEM = '11111111-1111-4111-8111-111111111111';
+const ME = 'MEME-2345';
+const OWNER = 'RAVN-2345';
+const NOW = 1_800_000_000_000;
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Writes a row as the sync service does: straight into the synced table's storage. */
+const server = (db: AppDb, table: string, id: string, data: Record<string, unknown>) =>
+  db.execute(`INSERT OR REPLACE INTO ps_data__synced_${table} (id, data) VALUES (?, ?)`, [id, JSON.stringify(data)]);
+
+/** Op Northfield, shared by RAVEN, with one point, on a synced file with nothing queued; this phone is a member. */
+async function sharedFile(): Promise<AppDb> {
+  const db = createSqlTestDb({ synced: true });
+  await server(db, 'missions', M, { name: 'Op Northfield', created_at: 1, updated_at: 1, created_by: OWNER, owner_public_id: OWNER, members_can_invite: 0 });
+  await server(db, 'map_items', ITEM, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'HOS-1', created_at: 1, updated_at: 1 });
+  for (const publicId of [OWNER, ME]) {
+    await server(db, 'mission_members', `r-${publicId}`, {
+      mission_id: M,
+      public_id: publicId,
+      callsign: publicId,
+      is_owner: publicId === OWNER ? 1 : 0,
+      state: 'active',
+      departure_reason: '',
+      joined_at: '2026-11-01T00:00:00Z',
+    });
+  }
+  await emptyUploadQueue(db);
+  return db;
+}
+
+describe('edited_while_lapsed in the connector', () => {
+  const onProblems = jest.fn();
+  const connector = () =>
+    createConnector({
+      ownsFile: () => true,
+      onSubscriptionLost: jest.fn(),
+      onUnavailable: jest.fn(),
+      onProblems,
+      onLimits: jest.fn(),
+      onEditedWhileLapsed: async (tx, missionId) => {
+        await keepLapsedEditsIn(tx, missionId, ME, NOW);
+      },
+    });
+
+  beforeEach(() => onProblems.mockClear());
+
+  it('copies the mission with the edits into "<name> (copy)", records the problem, then completes', async () => {
+    const db = await sharedFile();
+    // Edited offline with a stale /me: the server sets it aside.
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    let uploads = 0;
+    globalThis.fetch = jest.fn(async () => {
+      uploads += 1;
+      return json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+    }) as unknown as typeof fetch;
+
+    await connector().uploadData(sqlTestPowerSync(db));
+
+    expect(uploads).toBe(1);
+    const copy = await copyId('lapsed', ME, M);
+    expect(await db.getOptional('SELECT name, created_by FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)', created_by: ME });
+    const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
+    expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
+    // The original's change is done with; what's queued is the copy.
+    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { id: string; data?: { mission_id?: string } });
+    expect(queued.length).toBeGreaterThan(0);
+    expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
+
+    const [problem] = onProblems.mock.calls[0][0] as SyncProblem[];
+    expect(problem).toMatchObject({ rowId: ITEM, missionId: M, code: 'edited_while_lapsed' });
+    const m = problemMessage(problem, await problemNames(db, problem, null));
+    expect(`${m.what} ${m.fix}`).toBe(
+      "Changed while your subscription had ended. Your changes are in Op Northfield (copy); shared missions can't be changed without a subscription.",
+    );
+  });
+
+  it('a mission no longer on the phone is skipped, and the upload still completes', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await db.writeTransaction(async (tx) => {
+      expect(await keepLapsedEditsIn(tx, M, ME, NOW)).toBeNull();
+    });
+  });
+});

@@ -44,7 +44,16 @@ export type ConnectorHooks = {
   onMissionDeparting?(tx: AppDbTx, missionId: string, reason: DepartureReason | null): Promise<void>;
   /** After a transaction completed with `onMissionDeparting` run for it. */
   onDeparted?(): void;
+  /**
+   * The server set operations on `missionId` aside as `edited_while_lapsed` (a mission the account doesn't own, edited
+   * while its subscription had ended). Runs once per mission inside the upload's write, before anything is recorded or
+   * the transaction completes: keep the edits (the lapsed copy). Without it, only the problems are recorded.
+   */
+  onEditedWhileLapsed?(tx: AppDbTx, missionId: string): Promise<void>;
 };
+
+/** The set-aside reason of an edit made while the subscription had ended: kept in a copy (`onEditedWhileLapsed`). */
+const EDITED_WHILE_LAPSED = 'edited_while_lapsed';
 
 /** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
 type Outcome = {
@@ -174,6 +183,14 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const problems = await db.writeTransaction(async (tx) => {
         // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
         for (const [mission, reason] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, reason);
+        // Edits the server set aside as made while lapsed are kept in a copy of their mission, made once per mission
+        // before the transaction completes (the copy holds what the phone shows, those edits included).
+        if (hooks.onEditedWhileLapsed) {
+          const lapsed = new Set<string>();
+          for (const { index, reason } of outcome.setAside) if (reason === EDITED_WHILE_LAPSED) lapsed.add(await missionIdIn(tx, crud[index]));
+          lapsed.delete('');
+          for (const mission of lapsed) await hooks.onEditedWhileLapsed(tx, mission);
+        }
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {

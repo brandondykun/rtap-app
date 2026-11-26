@@ -1,9 +1,17 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
+import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
+import type { components } from '@/lib/api/schema';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { CallsignScreen } from './CallsignScreen';
+import { CallsignSetting } from './CallsignSetting';
+
+type User = components['schemas']['User'];
+const signIn = () =>
+  useAccount.setState({ user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: 'MEME-2345', date_joined: '2026-01-01T00:00:00Z', subscription: null } as User });
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -11,6 +19,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 beforeEach(() => {
   jest.clearAllMocks();
   useProfile.setState(DEFAULT_PROFILE);
+  useAccount.setState(DEFAULT_ACCOUNT);
 });
 
 describe('CallsignScreen', () => {
@@ -48,5 +57,47 @@ describe('CallsignScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
     expect(useProfile.getState().callsign).toBe('HAWK');
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('signed in: an empty callsign is refused, saying why', async () => {
+    signIn();
+    useProfile.getState().setCallsign('HAWK');
+    await renderWithProviders(<CallsignScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
+    expect(screen.getByTestId('callsign-rule')).toHaveTextContent(CALLSIGN_REQUIRED);
+    const save = screen.getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await fireEvent(screen.getByLabelText('Callsign'), 'submitEditing');
+    expect(useProfile.getState().callsign).toBe('HAWK');
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('signed out: an empty field says the rule, as before', async () => {
+    useProfile.getState().setCallsign('HAWK');
+    await renderWithProviders(<CallsignScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
+    expect(screen.getByTestId('callsign-rule')).toHaveTextContent('Up to 16 letters, numbers, spaces or hyphens');
+  });
+});
+
+describe('CallsignSetting', () => {
+  it('signed in: emptying the callsign is refused with the reason, and the callsign stays', async () => {
+    signIn();
+    useProfile.getState().setCallsign('HAWK');
+    await renderWithProviders(<CallsignSetting />);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), '  ');
+    await fireEvent(screen.getByLabelText('Callsign'), 'blur');
+    expect(useProfile.getState().callsign).toBe('HAWK');
+    expect(screen.getByText(CALLSIGN_REQUIRED)).toBeTruthy();
+    expect(useAccount.getState().pendingCallsigns).toEqual({});
+  });
+
+  it('signed out: emptying the callsign clears it, as before', async () => {
+    useProfile.getState().setCallsign('HAWK');
+    await renderWithProviders(<CallsignSetting />);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
+    await fireEvent(screen.getByLabelText('Callsign'), 'blur');
+    expect(useProfile.getState().callsign).toBeNull();
+    expect(screen.queryByText(CALLSIGN_REQUIRED)).toBeNull();
   });
 });

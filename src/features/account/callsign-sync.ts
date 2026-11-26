@@ -1,6 +1,7 @@
 import { notifyInfo } from '@/features/feedback/feedback';
+import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { api } from '@/lib/api/client';
-import { normalizeCallsign } from '@/lib/identity/callsign';
+import { CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
 import type { components } from '@/lib/api/schema';
 import { useAccount } from '@/stores/account';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -96,12 +97,22 @@ export async function reconcileCallsign(user: User, opts: { quiet?: boolean } = 
   }
 }
 
+/** Whether `raw` would leave the callsign empty while signed in, which isn't allowed: the team must see who you are. */
+const emptyWhileSignedIn = (raw: string, signedIn: boolean) => signedIn && raw.trim() === '';
+
+/** What a callsign field says when `raw` can't be saved: signed in and empty, that one is needed; else the rule. */
+export function callsignRefusal(raw: string, signedIn: boolean): string {
+  return emptyWhileSignedIn(raw, signedIn) ? CALLSIGN_REQUIRED : CALLSIGN_RULE;
+}
+
 /**
  * Saves a callsign the person typed: the phone at once (normalized, empty clears it, false and nothing changed when
- * invalid). It is the open account's: signed in, it goes to the account (sent now, or kept pending when offline);
- * signed out, it waits as that account's edit for its next sign-in. With no account on the phone it is the phone's only.
+ * invalid). Signed in, it can't be emptied (false, nothing changed). It is the open account's: signed in, it goes to the
+ * account (sent now, or kept pending when offline); signed out, it waits as that account's edit for its next sign-in.
+ * With no account on the phone it is the phone's only.
  */
 export function saveCallsign(raw: string): boolean {
+  if (emptyWhileSignedIn(raw, useAccount.getState().user !== null)) return false;
   if (!useProfile.getState().setCallsign(raw)) return false;
   const account = useAccount.getState();
   const owner = account.user?.id ?? openAccount(usePhoneAccounts.getState())?.userId;

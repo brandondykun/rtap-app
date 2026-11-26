@@ -9,8 +9,8 @@ import { useSettings } from '@/stores/settings';
 
 import { setItemHidden } from '../../commands';
 
-/** Fit / Lengths (lines and points polygons) / Hide / Delete tiles for a line or polygon. Delete asks for a second tap, then hands off to `onDelete`. */
-export function ShapeActions({ id, lengths, hidden, onDelete }: { id: string; lengths: boolean; hidden: boolean; onDelete: () => void }) {
+/** Fit / Lengths (lines and points polygons) / Hide / Delete tiles for a line or polygon. Delete asks for a second tap, then hands off to `onDelete` (none: Delete is off). */
+export function ShapeActions({ id, lengths, hidden, onDelete }: { id: string; lengths: boolean; hidden: boolean; onDelete?: () => void }) {
   const ctx = useCommandContext();
   const showLengths = useSettings((s) => s.showLineDistances);
   const { armed, arm, disarm } = useArmed();
@@ -30,7 +30,9 @@ export function ShapeActions({ id, lengths, hidden, onDelete }: { id: string; le
         accessibilityLabel={armed ? 'Tap again to delete' : undefined}
         tone="danger"
         active={armed}
+        disabled={!onDelete}
         onPress={() => {
+          if (!onDelete) return;
           if (!armed) return arm();
           disarm();
           onDelete();

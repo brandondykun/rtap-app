@@ -15,6 +15,7 @@ export function OverlayChips({
   label,
   trailing,
   testID,
+  disabled = false,
 }: {
   overlays: readonly Overlay[];
   isOn: (overlay: Overlay) => boolean;
@@ -23,6 +24,8 @@ export function OverlayChips({
   label: (overlay: Overlay) => string;
   trailing?: ReactNode;
   testID?: string;
+  /** Shown but not tappable (dimmed), e.g. in a view-only mission. */
+  disabled?: boolean;
 }) {
   return (
     <View testID={testID} className="flex-row flex-wrap items-center gap-1.5">
@@ -34,10 +37,11 @@ export function OverlayChips({
             testID={`overlay-chip-${o.id}`}
             accessibilityRole="button"
             accessibilityLabel={label(o)}
-            accessibilityState={{ selected: on }}
+            accessibilityState={{ selected: on, disabled }}
+            disabled={disabled}
             onPress={() => onToggle(o)}
             hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 max-w-full justify-center rounded-full border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-subtle' : 'border-border'}`}>
+            className={`h-9 max-w-full justify-center rounded-full border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-subtle' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
             <Text numberOfLines={1} className={`text-sm font-semibold ${on ? 'text-accent' : 'text-text-muted'}`}>
               {o.name}
             </Text>

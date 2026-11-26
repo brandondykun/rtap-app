@@ -24,6 +24,7 @@ import { MenuHost } from '@/features/menus/MenuHost';
 import { useKeepOverlaysAtHand } from '@/features/overlays/use-mission-overlays';
 import { QuickPlotCard } from '@/features/quick-plot/QuickPlotCard';
 import { QuickPlotEntry } from '@/features/quick-plot/QuickPlotEntry';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import { observeMissionBadge, type SyncMark } from '@/features/sync/repository';
 import type { ItemRef } from '@/features/symbology/categories';
 import { useSymbolImages } from '@/features/symbology/render/use-symbol-images';
@@ -107,6 +108,9 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const ctx = useCommandContext();
   // Menus opened over the map (an item's Overlays, Layers) have the mission's overlays from their first frame.
   useKeepOverlaysAtHand(missionId);
+  // A shared mission the user can only look at (a member whose subscription has ended): nothing on the map adds or
+  // changes items, and a banner offers Make a copy.
+  const { viewOnly } = useMissionAccess(missionId);
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
   const toolbar = useToolbarHeight();
@@ -529,7 +533,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
     stakeAt(at);
   };
   const onLongPress = (coord: LatLon) => {
-    if (!useSettings.getState().longPressAddUnit) return;
+    if (!useSettings.getState().longPressAddUnit || viewOnly) return;
     // In OP mode a finger held to look around reads as a long-press (the map itself stays still): it never adds a unit.
     if (useMeasure.getState().active || useOp.getState().phase === 'on') return;
     notifyPlaced();
@@ -629,10 +633,11 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
           (quickPlotting ? 'plot' : measuring ? 'measure' : placing ?? (topId === 'unit.add' ? 'unit' : topId === 'point.add' ? 'point' : topId === 'line.add' ? 'line' : topId === 'polygon.add' ? 'polygon' : rootId === 'layers' ? 'layers' : null)) ??
           (opPhase !== 'off' ? 'op' : null)
         }
-        onUnit={() => togglePlacing('unit')}
-        onPoint={() => togglePlacing('point')}
-        onLine={() => toggleAdd('line.add')}
-        onPolygon={() => toggleAdd('polygon.add')}
+        // View-only: the add tools are off (no handler: shown disabled).
+        onUnit={viewOnly ? undefined : () => togglePlacing('unit')}
+        onPoint={viewOnly ? undefined : () => togglePlacing('point')}
+        onLine={viewOnly ? undefined : () => toggleAdd('line.add')}
+        onPolygon={viewOnly ? undefined : () => toggleAdd('polygon.add')}
         onMeasure={toggleMeasure}
         onPlot={toggleQuickPlot}
         averageOn={averageOn}
@@ -691,14 +696,14 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
           ) : measuring ? (
             <MeasureBar />
           ) : portraitTempCard ? (
-            <QuickPlotCard landscape={false} />
+            <QuickPlotCard landscape={false} canSave={!viewOnly} />
           ) : null
         }
       />
       {plotEntryOpen ? <QuickPlotEntry landscape={landscape} /> : null}
       <ManualLocationEntry landscape={landscape} />
-      {plotTemp && !plotEntryOpen && landscape ? <QuickPlotCard landscape panel={panel} /> : null}
-      <MapTopLeft panel={panel} />
+      {plotTemp && !plotEntryOpen && landscape ? <QuickPlotCard landscape panel={panel} canSave={!viewOnly} /> : null}
+      <MapTopLeft panel={panel} viewOnlyMissionId={viewOnly ? missionId : null} />
       <MenuHost landscape={landscape} missionId={missionId} />
       {focused ? <Toast top={insets.top + toastTop(toolbar, landscape)} landscape={landscape} /> : null}
       {/* Over everything: previous / next / Done on top of the keyboard, for any field on the map screen. */}

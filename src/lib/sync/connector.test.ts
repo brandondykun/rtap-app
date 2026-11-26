@@ -669,6 +669,63 @@ describe('uploadData', () => {
     expect((await queue(db)).map((r) => JSON.parse(r.data).id)).toEqual([MISSION]);
   });
 
+  it('edited_while_lapsed: the hook keeps each mission once, inside the upload write, then the problems are recorded and it completes', async () => {
+    const db = await syncedFile();
+    const OTHER = '02222222-2222-4222-8222-222222222222';
+    const SECOND = '22222222-2222-4222-8222-222222222222';
+    await insertRows(db, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
+    await insertRows(db, 'map_items', [item(ITEM, 'A'), item(SECOND, 'B')]);
+    await emptyUploadQueue(db);
+    await db.writeTransaction(async (tx) => {
+      await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Other renamed', OTHER]);
+      await tx.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+      await tx.execute('UPDATE map_items SET name = ? WHERE id = ?', ['B2', SECOND]);
+    });
+    answer = () =>
+      json(200, {
+        set_aside: [
+          { index: 1, reason: 'edited_while_lapsed' },
+          { index: 2, reason: 'edited_while_lapsed' },
+        ],
+      });
+    const kept: string[] = [];
+    const h = {
+      ...hooks(),
+      onEditedWhileLapsed: jest.fn(async (tx: AppDbTx, mission: string) => {
+        // Inside the write, before anything is recorded: the edits are still what the phone shows.
+        expect(await tx.getAll('SELECT id FROM sync_problems')).toEqual([]);
+        expect(await tx.getOptional<{ name: string }>('SELECT name FROM map_items WHERE id = ?', [ITEM])).toEqual({ name: 'A2' });
+        await tx.execute('UPDATE missions SET name = ? WHERE id = ?', ['Other kept', OTHER]);
+        kept.push(mission);
+      }),
+    };
+
+    await upload(db, createConnector(h));
+
+    expect(kept).toEqual([MISSION]);
+    const lapsed = { table: 'map_items', missionId: MISSION, code: 'edited_while_lapsed', field: null, detail: null };
+    expect(h.onProblems).toHaveBeenCalledWith([expect.objectContaining({ ...lapsed, rowId: ITEM }), expect.objectContaining({ ...lapsed, rowId: SECOND })]);
+    expect((await problems(db)).map((r) => [r.id, r.code])).toEqual([
+      [ITEM, 'edited_while_lapsed'],
+      [SECOND, 'edited_while_lapsed'],
+    ]);
+    // The transaction completed: only the hook's own write is queued.
+    expect((await queue(db)).map((r) => JSON.parse(r.data).id)).toEqual([OTHER]);
+  });
+
+  it('edited_while_lapsed without a hook still records the problem and completes', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+
+    await upload(db);
+
+    expect((await problems(db)).map((r) => r.code)).toEqual(['edited_while_lapsed']);
+    expect(await queue(db)).toEqual([]);
+  });
+
   it('keeps the transaction queued and says the subscription is gone on 403', async () => {
     const db = await syncedFile();
     await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);

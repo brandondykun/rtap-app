@@ -7,13 +7,13 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { useCallsignDraft } from '@/features/profile/use-callsign-draft';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
-import { CALLSIGN_MAX, CALLSIGN_RULE } from '@/lib/identity/callsign';
+import { CALLSIGN_MAX } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { saveCallsign } from './callsign-sync';
+import { callsignRefusal, saveCallsign } from './callsign-sync';
 import { MyCodeCard } from './MyCodeCard';
 import { refreshMe } from './refresh-me';
 import { request } from './request';
@@ -111,7 +111,7 @@ function SignedIn({ user }: { user: User }) {
     router.back();
   };
 
-  /** Saves the edit (closing the field) unless it breaks the callsign rule, which then shows under the field. */
+  /** Saves the edit (closing the field) unless it breaks the callsign rule or empties it, which then shows under the field. */
   const saveEdit = () => {
     if (callsign.commit()) setEditing(false);
   };
@@ -130,7 +130,7 @@ function SignedIn({ user }: { user: User }) {
             value={callsign.text}
             onChangeText={callsign.change}
             onSubmitEditing={saveEdit}
-            error={callsign.invalid ? CALLSIGN_RULE : null}
+            error={callsign.invalid ? callsignRefusal(callsign.text, true) : null}
             autoFocus
             autoCapitalize="characters"
             autoCorrect={false}

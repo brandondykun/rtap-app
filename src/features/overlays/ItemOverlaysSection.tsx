@@ -44,12 +44,14 @@ function OverlayPicker({
   missionId,
   inIds,
   adding,
+  disabled = false,
   onToggle,
   onBase,
 }: {
   missionId: string;
   inIds: readonly string[];
   adding: boolean;
+  disabled?: boolean;
   onToggle: (overlay: Overlay, inOverlay: boolean) => void;
   onBase: () => void;
 }) {
@@ -65,6 +67,7 @@ function OverlayPicker({
     <MenuSection label="Overlays">
       <OverlayChips
         testID="item-overlays"
+        disabled={disabled}
         overlays={[baseOverlay(missionId, false), ...overlays]}
         isOn={(o) => (o.id === BASE_OVERLAY_ID ? inBase : inSet.has(o.id))}
         label={(o) => (o.id === BASE_OVERLAY_ID ? (inBase ? 'In Base' : 'Move to Base') : inSet.has(o.id) ? `Take out of ${o.name}` : `Add to ${o.name}`)}
@@ -85,8 +88,8 @@ function OverlayPicker({
   );
 }
 
-/** An item's overlays, in its view: each tap is saved at once. */
-export function ItemOverlaysSection({ missionId, itemId }: { missionId: string; itemId: string }) {
+/** An item's overlays, in its view: each tap is saved at once. `disabled` (a view-only mission): shown, not changeable. */
+export function ItemOverlaysSection({ missionId, itemId, disabled = false }: { missionId: string; itemId: string; disabled?: boolean }) {
   const ctx = useCommandContext();
   const inIds = useObservable(() => observeItemOverlayIds(ctx.db, itemId), NO_IDS, [ctx, itemId]);
   const done = (r: { ok: boolean }) => {
@@ -97,6 +100,7 @@ export function ItemOverlaysSection({ missionId, itemId }: { missionId: string; 
       missionId={missionId}
       inIds={inIds}
       adding={false}
+      disabled={disabled}
       onToggle={(o, inOverlay) => void setItemInOverlay(ctx, { missionId, itemId, overlayId: o.id, inOverlay }).then(done)}
       onBase={() => void moveItemToBase(ctx, itemId).then(done)}
     />
