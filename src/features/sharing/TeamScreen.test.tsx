@@ -64,13 +64,16 @@ async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
   return view;
 }
 
-const REQUEST = { id: '0aaaaaaa-1111-4111-8111-111111111111', public_id: 'KNAL-2345', callsign: 'K9-ALPHA', created_at: '2026-11-24T00:00:00Z' };
+const REQUEST = { id: '0aaaaaaa-1111-4111-8111-111111111111', public_id: 'KNAL-2345', callsign: 'K9-ALPHA', first_name: '', last_name: '', rank: '', created_at: '2026-11-24T00:00:00Z' };
 const INVITE = {
   id: '0bbbbbbb-1111-4111-8111-111111111111',
   mission: { id: M, name: 'Op Northfield', member_count: 2 },
   invited_user: { public_id: 'HAWK-2345', preferred_callsign: 'HAWK' },
   invited_by: { public_id: OWNER, preferred_callsign: 'RAVEN' },
   invited_by_callsign: 'RAVEN',
+  invited_by_first_name: '',
+  invited_by_last_name: '',
+  invited_by_rank: '',
   created_at: '2026-11-24T00:00:00Z',
 };
 
