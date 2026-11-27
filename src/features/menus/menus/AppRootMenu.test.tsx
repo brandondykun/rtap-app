@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
@@ -23,19 +23,10 @@ beforeEach(() => {
   useMenu.getState().openMenu('app.root', {});
 });
 
-const SIGNED_IN = {
-  id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
-  email: 'viper1@ridgeline.team',
-  email_confirmed: true,
-  public_id: 'VPR123',
-  date_joined: '2026-11-19T00:00:00Z',
-  subscription: null,
-  subscription_ended_at: null,
-};
 const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
 
 describe('AppRootMenu', () => {
-  it('badges Switch mission with the number of waiting invites, and only invites', async () => {
+  it('badges Back to missions with the number of waiting invites, and only invites', async () => {
     useInvitesStore.setState({ invites: [{ id: 'i1' }, { id: 'i2' }] as never, requests: [{ id: 'r1' }] as never });
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     expect(screen.getByTestId('invites-badge')).toHaveTextContent('2');
@@ -52,21 +43,21 @@ describe('AppRootMenu', () => {
     // and drop the panel before the leaving picture is cropped. The mission screen closes the menu
     // as it unmounts.
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-    await fireEvent.press(screen.getByText('Switch mission'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to missions' }));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
   });
 
   it('leaves the picture to the mission screen (beforeRemove) so it is taken once', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-    await fireEvent.press(screen.getByText('Switch mission'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to missions' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('replaces to the list when there is no history', async () => {
     mockRouter.canGoBack.mockReturnValueOnce(false);
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-    await fireEvent.press(screen.getByText('Switch mission'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to missions' }));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 
@@ -83,51 +74,26 @@ describe('AppRootMenu', () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     // Account and About moved to the missions screen's menu.
-    expect(rows.filter((l) => ['Switch mission', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Team', 'Settings']);
+    expect(rows.filter((l) => ['Back to missions', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Back to missions', 'Team', 'Settings']);
     await fireEvent.press(screen.getByText('Settings'));
     expect(useMenu.getState().stack).toEqual([]);
     expect(mockRouter.push).toHaveBeenCalledWith('/settings');
   });
 
-  it('shows the current mission: name, counts, when it was saved and the square under the crosshair', async () => {
+  it('a Back to missions row names the mission it leaves, and nothing more', async () => {
     const ctx = makeTestContext();
-    const m = await createMission(ctx, { name: 'Mission 1' });
+    const m = await createMission(ctx, { name: 'Mission 5' });
     if (!m.ok) throw new Error('setup');
     await placePoint(ctx, { missionId: m.value.id, coord: { lat: 38.9, lon: -77 }, sidc: 'SHGPUCI--------', name: 'HOS-1' });
     useInteraction.getState().setCamera({ center: { lat: 38.9, lon: -77 }, zoom: 12, bearing: 0 });
     await renderWithProviders(<AppRootMenu params={{}} missionId={m.value.id} />, ctx);
-    const card = within(screen.getByTestId('current-mission-card'));
-    expect(card.getByText('Current mission')).toBeTruthy();
-    expect(await card.findByText('Mission 1')).toBeTruthy();
-    expect(await card.findByLabelText('1 unit · 0 points · 0 lines · 0 polygons')).toBeTruthy();
-    expect(await card.findByTestId('current-mission-saved')).toHaveTextContent(/^Saved .+ · 18S UJ$/);
-    expect(card.getByRole('button', { name: 'Switch mission' })).toBeTruthy();
-  });
-
-  it('the current mission card carries the shared mark once the mission has teammates; none while only on this phone or only uploaded', async () => {
-    const ctx = makeTestContext({ synced: true });
-    const m = await createMission(ctx, { name: 'Mission 1' });
-    if (!m.ok) throw new Error('setup');
-    useAccount.setState({ user: SIGNED_IN });
-    const view = await renderWithProviders(<AppRootMenu params={{}} missionId={m.value.id} />, ctx);
-    const card = within(screen.getByTestId('current-mission-card'));
-    expect(await card.findByText('Mission 1')).toBeTruthy();
-    expect(card.queryByTestId('mission-card-shared')).toBeNull();
-    const join = async (publicId: string, owner: 0 | 1) => {
-      const data = { mission_id: m.value.id, public_id: publicId, callsign: publicId, is_owner: owner, state: 'active', departure_reason: '', joined_at: '2026-11-20T00:00:00Z' };
-      await ctx.db.execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
-    };
-    // Uploaded: the server's only row is the owner's. Nobody else is in it, so it isn't marked shared.
-    await join(SIGNED_IN.public_id, 1);
-    await waitFor(async () => expect((await ctx.db.getAll('SELECT 1 FROM mission_members')).length).toBe(1));
-    await new Promise((r) => setTimeout(r, 100));
-    expect(card.queryByTestId('mission-card-shared')).toBeNull();
-    await join('HAWK-2345', 0);
-    await join('VIPR-2345', 0);
-    expect(await card.findByText('Shared · 3')).toBeTruthy();
-    const tag = card.getByTestId('mission-card-shared');
-    expect(within(tag).getByText('Owner')).toBeTruthy();
-    view.unmount();
+    const row = screen.getByRole('button', { name: 'Back to missions' });
+    await waitFor(() => expect(row).toHaveTextContent(/Back to missionsLeave Mission 5 and pick another/));
+    expect(row.props.accessibilityHint).toBe('Leave Mission 5 and pick another');
+    // The old card's details are gone.
+    expect(screen.queryByTestId('current-mission-card')).toBeNull();
+    expect(screen.queryByText('Current mission')).toBeNull();
+    expect(screen.queryByText(/18S UJ/)).toBeNull();
   });
 
   it('names the app in the header and says what Settings holds', async () => {

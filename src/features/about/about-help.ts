@@ -56,6 +56,6 @@ export const MISSIONS_HELP: readonly OverlayHelp[] = [
   },
   {
     title: 'Switching and managing',
-    help: 'Open Menu and tap Switch mission to see them all. Tap one to open it, or New to start one. Search by name, or sort by Recent, Name or Most items. Swipe a mission left to Edit its name or Delete it.',
+    help: 'Open Menu and tap Back to missions to see them all. Tap one to open it, or New to start one. Search by name, or sort by Recent, Name or Most items. Swipe a mission left to Edit its name or Delete it.',
   },
 ];

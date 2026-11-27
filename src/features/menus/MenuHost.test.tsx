@@ -24,7 +24,7 @@ describe('MenuHost', () => {
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />);
     await act(async () => useMenu.getState().openMenu('app.root', {}));
     expect(screen.getByTestId('menu-panel')).toBeTruthy();
-    expect(screen.getByText('Switch mission')).toBeTruthy();
+    expect(screen.getByText('Back to missions')).toBeTruthy();
     // The sheet opens once it knows how tall its pinned header and content are.
     await fireEvent(screen.getByTestId('menu-panel-header'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 52 } } });
     await fireEvent(screen.getByTestId('menu-panel-content'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 200 } } });
@@ -55,7 +55,7 @@ describe('MenuHost', () => {
     expect(useMenu.getState().panelFrame).toBeNull();
     // Nothing happened to the menu itself.
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
-    expect(screen.getByText('Switch mission', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Back to missions', { includeHiddenElements: true })).toBeTruthy();
     await act(async () => useMenu.getState().openMenu('layers', {}));
     expect(useMenu.getState().panelMinimized).toBe(false);
     expect(useMenu.getState().panelFrame).toMatchObject({ side: 'left' });

@@ -325,7 +325,7 @@ describe('MapScreen', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
     await fireEvent.press(await screen.findByLabelText('Menu'));
-    await fireEvent.press(await screen.findByText('Switch mission'));
+    await fireEvent.press(await screen.findByText('Back to missions'));
     expect(mockRouter.back).toHaveBeenCalled();
   });
 

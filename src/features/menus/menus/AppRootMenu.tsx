@@ -5,7 +5,7 @@ import { map } from 'rxjs';
 import { LinkGroup } from '@/components/menu/LinkGroup';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { AccountsNoteCard } from '@/features/account/AccountsNoteCard';
-import { CurrentMissionCard } from '@/features/missions/list/CurrentMissionCard';
+import { BackToMissionsRow } from '@/features/missions/list/BackToMissionsRow';
 import { observeMissionAccess } from '@/features/sharing/roles';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -33,7 +33,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
     <View className="gap-4 px-4 pt-3">
       <MenuHeader title="Menu" leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: close }} badge="RTAP" />
       <AccountsNoteCard onSignIn={signIn} />
-      <CurrentMissionCard missionId={missionId} onSwitch={switchMission} />
+      <BackToMissionsRow missionId={missionId} onPress={switchMission} />
       <LinkGroup
         links={[
           {
