@@ -1,7 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import type { components } from '@/lib/api/schema';
-import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -11,10 +9,10 @@ import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import * as api from './api';
-import { CALLSIGN_REQUIRED } from './api';
 import { copyId } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
 import { openScanner } from './open-scanner';
+import { BRAVO, M, ME, OWNER, serverMember, serverMission, sharedMission, signIn, user } from './team-fixtures';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
 let mockFocused = true;
@@ -39,49 +37,6 @@ jest.mock('./api', () => {
     setMembersCanInvite: ok({ members_can_invite: true }),
   };
 });
-
-const M = '01111111-1111-4111-8111-111111111111';
-const ME = 'MEME-2345';
-const OWNER = 'RAVN-2345';
-const BRAVO = 'BRAV-2345';
-const DAY = 86_400_000;
-
-type User = components['schemas']['User'];
-const user = (publicId: string): User => ({
-  id: 'u-me',
-  email: 'me@test',
-  email_confirmed: true,
-  public_id: publicId,
-  date_joined: '2026-01-01T00:00:00Z',
-  subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
-  subscription_ended_at: null,
-});
-
-/** Signed in and subscribed as `publicId`: the open account's file syncs. */
-function signIn(publicId = ME) {
-  useAccount.setState({ user: user(publicId) });
-  usePhoneAccounts.setState({ accounts: [{ userId: 'u-me', publicId, callsign: 'ME', email: 'me@test', file: 'me.db' }], openUserId: 'u-me' });
-}
-
-/** Writes rows as the sync service does: straight into the synced tables' storage. */
-async function serverMission(db: AppDb, membersCanInvite: number, owner: string) {
-  const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner };
-  await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);
-}
-async function serverMember(db: AppDb, publicId: string, callsign: string, isOwner: boolean, joinedAt: string) {
-  const data = { mission_id: M, public_id: publicId, callsign, is_owner: isOwner ? 1 : 0, state: 'active', departure_reason: '', joined_at: joinedAt };
-  await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
-}
-
-/** Op Northfield, shared: RAVEN owns it, K9-BRAVO is a member. `me` says which of them this phone is. */
-async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0) {
-  const ctx = makeTestContext({ synced: true });
-  await serverMission(ctx.db, membersCanInvite, OWNER);
-  await serverMember(ctx.db, OWNER, 'RAVEN', true, '2026-11-20T00:00:00Z');
-  await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z');
-  signIn(me === 'owner' ? OWNER : BRAVO);
-  return ctx;
-}
 
 /** Renders Team again (its providers too), as when its focus changes. */
 async function rerenderTeam(view: Awaited<ReturnType<typeof renderWithProviders>>) {
@@ -119,17 +74,6 @@ beforeEach(() => {
   jest.mocked(api.listJoinRequests).mockResolvedValue({ ok: true, value: [REQUEST] });
   jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [INVITE] });
 });
-
-/** Opens the mission code popup and waits for the code. */
-const openCode = async () => {
-  await fireEvent.press(await screen.findByLabelText('Show mission code'));
-  expect(await screen.findByTestId('team-qr')).toBeTruthy();
-};
-/** Closes it (the sheet slides away before it goes). */
-const closeCode = async () => {
-  await fireEvent.press(within(screen.getByTestId('mission-code-sheet')).getByLabelText('Close'));
-  await waitFor(() => expect(screen.queryByTestId('mission-code-sheet')).toBeNull());
-};
 
 describe('TeamScreen', () => {
   it('is a full screen titled Team, with Back and the mission it manages', async () => {
@@ -175,7 +119,7 @@ describe('TeamScreen', () => {
     expect(await screen.findByText('Invite sent to HAWK.')).toBeTruthy();
   });
 
-  it('pulls to refresh requests, invites and the code', async () => {
+  it('pulls to refresh requests and invites', async () => {
     await openTeam(await sharedMission('owner'));
     await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
 
@@ -187,10 +131,9 @@ describe('TeamScreen', () => {
   it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {
     await openTeam(await sharedMission('owner'));
 
-    await openCode();
-    expect(screen.getByLabelText('Reset code')).toBeTruthy();
-    await closeCode();
-    expect(screen.getByLabelText('Members can invite')).toBeTruthy();
+    expect(await screen.findByLabelText('Members can invite')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Show mission code'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/code/[missionId]', params: { missionId: M } });
 
     const requests = within(await screen.findByTestId('team-requests'));
     expect(requests.getByText('K9-ALPHA')).toBeTruthy();
@@ -220,10 +163,8 @@ describe('TeamScreen', () => {
   it('hides approver controls when switch is off', async () => {
     await openTeam(await sharedMission('member', 0));
 
-    await openCode();
-    expect(screen.queryByLabelText('Reset code')).toBeNull();
-    await closeCode();
-    expect(screen.getByText('RAVEN')).toBeTruthy();
+    expect(await screen.findByText('RAVEN')).toBeTruthy();
+    expect(screen.getByLabelText('Show mission code')).toBeTruthy();
     expect(screen.getByText('K9-BRAVO')).toBeTruthy();
     expect(screen.getByLabelText('Members can invite: off')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
@@ -389,19 +330,6 @@ describe('TeamScreen', () => {
     error.mockRestore();
   });
 
-  it("the mission code opens in a popup under the mission's name, and a tap outside closes it", async () => {
-    await openTeam(await sharedMission('member'));
-    expect(screen.queryByTestId('team-qr')).toBeNull();
-    await openCode();
-    const sheet = within(screen.getByTestId('mission-code-sheet'));
-    expect(sheet.getByText('Op Northfield')).toBeTruthy();
-    expect(sheet.getByText('Scan in RTAP to request to join')).toBeTruthy();
-    expect(sheet.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
-    // Hidden from screen readers (the sheet is modal; they use Close), but a finger can tap it.
-    await fireEvent.press(screen.getByTestId('mission-code-backdrop', { includeHiddenElements: true }));
-    await waitFor(() => expect(screen.queryByTestId('mission-code-sheet')).toBeNull());
-  });
-
   it('the owner has no Leave', async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-members');
@@ -413,18 +341,6 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Remove K9-BRAVO'));
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, false));
-  });
-
-  it('Reset code asks first, with the exact copy, then shows the new code', async () => {
-    await openTeam(await sharedMission('owner'));
-    await openCode();
-    await fireEvent.press(screen.getByLabelText('Reset code'));
-
-    expect(screen.getByText('Reset the code? The old code stops working.')).toBeTruthy();
-    expect(api.resetJoinCode).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Reset'));
-    await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
-    await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
   });
 
   it('a request from someone with no callsign names them by public ID in Approve and Decline', async () => {
@@ -454,53 +370,11 @@ describe('TeamScreen', () => {
     expect(openScanner).toHaveBeenCalledWith('person', M);
   });
 
-  it('typed-ID invite trims and uppercases, then sends inviteUser', async () => {
+  it('Enter ID opens the Invite by ID sheet for this mission', async () => {
     await openTeam(await sharedMission('owner'));
     await fireEvent.press(await screen.findByLabelText('Invite by ID'));
-    const sheet = within(screen.getByTestId('invite-id-sheet'));
-    expect(sheet.getByText('Op Northfield')).toBeTruthy();
-    expect(sheet.getByText("Ask them for it — it's on their Account screen, under Public ID.")).toBeTruthy();
-    await fireEvent.changeText(screen.getByLabelText('Public ID'), '  hawk-2345 ');
-    await fireEvent.press(screen.getByLabelText('Send invite'));
-    await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345'));
-    // Sent: the popup closes and Team toasts.
-    await waitFor(() => expect(screen.queryByTestId('invite-id-sheet')).toBeNull());
-    expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK-2345' });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/invite/[missionId]', params: { missionId: M } });
   });
-
-  it('a typed ID that is not a public ID sends nothing', async () => {
-    await openTeam(await sharedMission('owner'));
-    await fireEvent.press(await screen.findByLabelText('Invite by ID'));
-    await fireEvent.changeText(screen.getByLabelText('Public ID'), 'nope');
-    await fireEvent.press(screen.getByLabelText('Send invite'));
-    expect(await screen.findByText(/isn't a public ID/)).toBeTruthy();
-    expect(api.inviteUser).not.toHaveBeenCalled();
-  });
-
-  it('callsign_required shows the callsign message', async () => {
-    jest.mocked(api.inviteUser).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
-    await openTeam(await sharedMission('owner'));
-    await fireEvent.press(await screen.findByLabelText('Invite by ID'));
-    await fireEvent.changeText(screen.getByLabelText('Public ID'), 'HAWK-2345');
-    await fireEvent.press(screen.getByLabelText('Send invite'));
-    expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
-    // Refused: it says why in place of the hint, and stays open with what was typed.
-    expect(screen.queryByText(/Ask them for it/)).toBeNull();
-    expect(screen.getByLabelText('Public ID').props.value).toBe('HAWK-2345');
-  });
-
-  it("a join code that won't load says why, with Try again instead of a spinner forever; Try again loads it", async () => {
-    jest.mocked(api.getJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
-    await openTeam(await sharedMission('member'));
-    expect(await screen.findByText("Couldn't load the mission code. You're offline. Connect to the internet, then tap Try again.")).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Show mission code'));
-    expect(screen.queryByTestId('team-code-loading')).toBeNull();
-    expect(screen.getByTestId('team-code-failed')).toBeTruthy();
-    await fireEvent.press(within(screen.getByTestId('mission-code-sheet')).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByTestId('team-qr')).toBeTruthy();
-    expect(screen.queryByText(/Couldn't load/)).toBeNull();
-  });
-
   it("requests and invites that won't load say so, with Try again", async () => {
     jest.mocked(api.listJoinRequests).mockResolvedValueOnce({ ok: false, error: { code: 'unknown', message: 'Something went wrong. Try again.' } });
     await openTeam(await sharedMission('owner'));

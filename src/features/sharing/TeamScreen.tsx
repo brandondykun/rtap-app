@@ -17,7 +17,7 @@ import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { approveRequest, cancelInvite, declineRequest, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from './api';
+import { approveRequest, cancelInvite, declineRequest, removeMember, setMembersCanInvite, type SharingResult } from './api';
 import { leave } from './departures';
 import {
   DEPARTING,
@@ -38,9 +38,7 @@ import {
 import { openScanner } from './open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
-import { InviteByIdSheet } from './ui/InviteByIdSheet';
 import { MemberMenu } from './ui/MemberMenu';
-import { MissionCodeSheet } from './ui/MissionCodeSheet';
 import { PersonRow, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
 
 /** Shows a failure (what happened and what to do, for `action`) as a toast; whether it went through. */
@@ -73,7 +71,7 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const mission = useObservable<TeamMission | null>(() => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
 
   const active = ctx.synced && (access?.role === 'owner' || access?.role === 'member');
-  const lists = useTeamLists(missionId, active, active && !!access?.canInvite);
+  const lists = useTeamLists(missionId, active && !!access?.canInvite);
   const name = mission?.name ?? '';
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
@@ -118,7 +116,8 @@ export function TeamScreen({ missionId }: { missionId: string }) {
           paddingLeft: insets.left + 16,
           paddingRight: insets.right + 16,
         }}
-        refreshControl={active ? <RefreshControl refreshing={lists.refreshing} onRefresh={() => void lists.refresh()} tintColor={colors['text-muted']} /> : undefined}>
+        // Only an approver has anything here from the server (requests and invites) to pull again.
+        refreshControl={active && access?.canInvite ? <RefreshControl refreshing={lists.refreshing} onRefresh={() => void lists.refresh()} tintColor={colors['text-muted']} /> : undefined}>
         <View className="w-full self-center" style={landscape ? undefined : { maxWidth: MAX_CONTENT_WIDTH }}>
           {panel ?? (
             <View className="gap-6">
@@ -193,7 +192,6 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
-  const [showCode, setShowCode] = useState(false);
   const leaving = useRef(false);
 
   const askConfirm = (c: Confirm) => {
@@ -208,12 +206,6 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     if (!r.ok && r.error.code !== 'not_found') return setConfirmError(sharingMessage(r.error, 'remove'));
     if (!r.ok) showError('remove', r);
     setConfirm(null);
-  };
-  const resetCode = async (): Promise<string | null> => {
-    const r = await resetJoinCode(missionId);
-    if (!r.ok) return sharingMessage(r.error, 'resetCode');
-    lists.setCode(r.value);
-    return null;
   };
 
   // A copy, if kept, is made first and stays if leaving fails. Left, the copy is the mission to be in; with none, Missions.
@@ -320,14 +312,14 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
         ) : null}
       </TeamSection>
     ) : null;
-  const invite = approver ? <InviteSection missionId={missionId} missionName={missionName} onInvited={() => void lists.reload()} /> : null;
+  const invite = approver ? <InviteSection missionId={missionId} /> : null;
   const joining = (
     <TeamSection label="Joining">
       <TeamCard>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Show mission code"
-          onPress={() => setShowCode(true)}
+          onPress={() => router.push({ pathname: '/team/code/[missionId]', params: { missionId } })}
           className="min-h-[72px] flex-row items-center gap-4 px-3 py-3 active:opacity-60">
           <View className="h-11 w-11 items-center justify-center rounded-[10px] bg-surface-raised">
             <Icon name="qrcode" size={24} color={colors.text} />
@@ -379,17 +371,6 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           {leaveButton}
         </View>
       )}
-      <MissionCodeSheet
-        visible={showCode}
-        missionName={missionName}
-        code={lists.code}
-        error={lists.codeFailed && !lists.refreshing ? lists.error : null}
-        busy={lists.refreshing}
-        onTryAgain={() => void lists.refresh()}
-        owner={owner}
-        onReset={resetCode}
-        onClose={() => setShowCode(false)}
-      />
       <ConfirmDialog
         visible={confirm !== null}
         title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : 'Force remove') : ''}
@@ -473,9 +454,9 @@ function WideButton({ label, text, icon, onPress, active = false, disabled = fal
   );
 }
 
-/** Invite someone: scan a teammate's code, or type their public ID in the Invite by ID popup. */
-function InviteSection({ missionId, missionName, onInvited }: { missionId: string; missionName: string; onInvited: () => void }) {
-  const [typing, setTyping] = useState(false);
+/** Invite someone: scan a teammate's code, or type their public ID in the Invite by ID sheet. */
+function InviteSection({ missionId }: { missionId: string }) {
+  const router = useRouter();
   return (
     <TeamSection label="Invite someone">
       <View className="flex-row gap-3">
@@ -483,10 +464,14 @@ function InviteSection({ missionId, missionName, onInvited }: { missionId: strin
           <WideButton label="Invite by scanning a code" text="Scan their code" icon="qrcode-scan" onPress={() => openScanner('person', missionId)} />
         </View>
         <View className="flex-1">
-          <WideButton label="Invite by ID" text="Enter ID" icon="keyboard-outline" onPress={() => setTyping(true)} />
+          <WideButton
+            label="Invite by ID"
+            text="Enter ID"
+            icon="keyboard-outline"
+            onPress={() => router.push({ pathname: '/team/invite/[missionId]', params: { missionId } })}
+          />
         </View>
       </View>
-      <InviteByIdSheet visible={typing} missionId={missionId} missionName={missionName} onInvited={onInvited} onClose={() => setTyping(false)} />
     </TeamSection>
   );
 }

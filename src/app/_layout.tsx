@@ -29,7 +29,7 @@ initMonitoring();
 setInitialDatabaseFile(fileOnLaunch(usePhoneAccounts.getState()));
 void SplashScreen.preventAutoHideAsync();
 
-// Android draws no grabber (MissionNameForm adds one) and defaults to square corners: 28 is Material 3's sheet radius.
+// The app's form sheet (New mission, Invite by ID, the mission code; see FormSheet). Android draws no grabber (FormSheet adds one) and defaults to square corners: 28 is Material 3's sheet radius.
 // The content background is square there too, so it takes the same radius or it hides the rounded sheet.
 const SHEET_RADIUS = 28;
 const ANDROID_SHEET = Platform.OS === 'android';
@@ -60,6 +60,8 @@ function ThemedStack() {
         <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="missions/new" options={missionSheet} />
         <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
         {/* Room to explain: a full sheet, the same in portrait and landscape. */}
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
         {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}

@@ -1,0 +1,50 @@
+/** Fixtures shared by the Team, Invite by ID and mission code tests: Op Northfield, shared, as sync writes it. */
+import type { components } from '@/lib/api/schema';
+import type { AppDb } from '@/lib/db/app-db';
+import { makeTestContext } from '@/lib/db/test-database';
+import { useAccount } from '@/stores/account';
+import { usePhoneAccounts } from '@/stores/phone-accounts';
+
+export const M = '01111111-1111-4111-8111-111111111111';
+export const ME = 'MEME-2345';
+export const OWNER = 'RAVN-2345';
+export const BRAVO = 'BRAV-2345';
+export const DAY = 86_400_000;
+
+export type User = components['schemas']['User'];
+export const user = (publicId: string): User => ({
+  id: 'u-me',
+  email: 'me@test',
+  email_confirmed: true,
+  public_id: publicId,
+  date_joined: '2026-01-01T00:00:00Z',
+  subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
+  subscription_ended_at: null,
+});
+
+/** Signed in and subscribed as `publicId`: the open account's file syncs. */
+export function signIn(publicId = ME) {
+  useAccount.setState({ user: user(publicId) });
+  usePhoneAccounts.setState({ accounts: [{ userId: 'u-me', publicId, callsign: 'ME', email: 'me@test', file: 'me.db' }], openUserId: 'u-me' });
+}
+
+/** Writes rows as the sync service does: straight into the synced tables' storage. */
+export async function serverMission(db: AppDb, membersCanInvite: number, owner: string) {
+  const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner };
+  await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);
+}
+export async function serverMember(db: AppDb, publicId: string, callsign: string, isOwner: boolean, joinedAt: string) {
+  const data = { mission_id: M, public_id: publicId, callsign, is_owner: isOwner ? 1 : 0, state: 'active', departure_reason: '', joined_at: joinedAt };
+  await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
+}
+
+/** Op Northfield, shared: RAVEN owns it, K9-BRAVO is a member. `me` says which of them this phone is. */
+export async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0) {
+  const ctx = makeTestContext({ synced: true });
+  await serverMission(ctx.db, membersCanInvite, OWNER);
+  await serverMember(ctx.db, OWNER, 'RAVEN', true, '2026-11-20T00:00:00Z');
+  await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z');
+  signIn(me === 'owner' ? OWNER : BRAVO);
+  return ctx;
+}
+

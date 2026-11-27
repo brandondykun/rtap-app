@@ -40,8 +40,6 @@ type Props = Omit<TextInputProps, 'style'> & {
   trailing?: ReactNode;
   /** The account screens' field: 52 pt tall (taller with larger text), 16 pt text and sides. Single-line only. */
   large?: boolean;
-  /** A short code typed big (Invite by ID): 64 pt tall, 26 pt letterspaced mono, a soft ring round it. Single-line only. */
-  code?: boolean;
   ref?: Ref<TextInput>;
 };
 
@@ -53,7 +51,7 @@ const LARGE_FONT = 16;
  * The app's one text input (menus, forms, screens): dark field, amber border while focused, red
  * when invalid, and single-line text vertically centred. Lint rejects a raw <TextInput> elsewhere.
  */
-export function TextField({ invalid = false, mono = false, dense = false, nested = false, clearable = false, icon, trailing, large = false, code = false, ref, onFocus, onBlur, multiline, ...rest }: Props) {
+export function TextField({ invalid = false, mono = false, dense = false, nested = false, clearable = false, icon, trailing, large = false, ref, onFocus, onBlur, multiline, ...rest }: Props) {
   const { colors } = useTheme();
   const suggestions = useSettings((s) => s.keyboardSuggestions);
   const { fontScale } = useWindowDimensions();
@@ -103,16 +101,10 @@ export function TextField({ invalid = false, mono = false, dense = false, nested
         ...(isLarge ? { height: Math.max(LARGE_HEIGHT, Math.round(LARGE_FONT * fontScale * 1.4) + 20) } : null),
         ...(showTrailing ? { paddingRight: trailingWidth + 8 } : null),
       }}
-      className={
-        code
-          ? `h-16 rounded-xl border-2 bg-surface-input px-5 py-0 font-mono-bold text-[26px] tracking-[4px] text-text ${border}`
-          : `${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${isLarge ? 'px-4' : dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} ${isLarge ? 'text-base' : 'text-[18px]'} text-text ${multiline ? 'min-h-24 py-3' : isLarge ? 'py-0' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`
-      }
+      className={`${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${isLarge ? 'px-4' : dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} ${isLarge ? 'text-base' : 'text-[18px]'} text-text ${multiline ? 'min-h-24 py-3' : isLarge ? 'py-0' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`}
       {...withoutNumberPadReturnKey(rest)}
     />
   );
-  // The ring: a wash of the border's color just outside it (amber focused, red when wrong).
-  if (code) return <View className={`rounded-[15px] p-[3px] ${invalid ? 'bg-danger-card' : focused ? 'bg-accent-tag' : ''}`}>{input}</View>;
   if (!clearable && !showIcon && !showTrailing) return input;
   return (
     <View className="justify-center">
