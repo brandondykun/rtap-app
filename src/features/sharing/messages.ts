@@ -193,6 +193,8 @@ export const MISSION_CODE_ROW = 'Show the QR code people scan to join';
 export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
+/** Under Invite by ID's field: where to find a public ID. */
+export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";
 /** Under Members can invite: the owner's switch, or (anyone else) what it is set to. */
 export const MEMBERS_CAN_INVITE_HINT = {
   owner: 'Let members add people too, not just you.',

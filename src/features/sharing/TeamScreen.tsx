@@ -4,11 +4,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MenuButton } from '@/components/menu/MenuButton';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { LANDSCAPE_HEADER_TOP } from '@/components/ui/ScreenHeader';
-import { TextField } from '@/components/ui/TextField';
 import { Toast } from '@/components/ui/Toast';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
@@ -19,13 +17,11 @@ import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from './api';
-import { formatPersonCode, parseCode } from './codes';
+import { approveRequest, cancelInvite, declineRequest, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from './api';
 import { leave } from './departures';
 import {
   DEPARTING,
   forceRemoveConfirm,
-  inviteSent,
   KEEP_A_COPY,
   LEAVE_MESSAGE,
   leaveMessages,
@@ -33,7 +29,6 @@ import {
   leaveTitle,
   MEMBERS_CAN_INVITE_HINT,
   MISSION_CODE_ROW,
-  NOT_A_PUBLIC_ID,
   NOT_UPLOADED,
   sharingMessage,
   TRY_AGAIN,
@@ -43,6 +38,7 @@ import {
 import { openScanner } from './open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
+import { InviteByIdSheet } from './ui/InviteByIdSheet';
 import { MemberMenu } from './ui/MemberMenu';
 import { MissionCodeSheet } from './ui/MissionCodeSheet';
 import { PersonRow, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
@@ -324,7 +320,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
         ) : null}
       </TeamSection>
     ) : null;
-  const invite = approver ? <InviteSection missionId={missionId} onInvited={() => void lists.reload()} /> : null;
+  const invite = approver ? <InviteSection missionId={missionId} missionName={missionName} onInvited={() => void lists.reload()} /> : null;
   const joining = (
     <TeamSection label="Joining">
       <TeamCard>
@@ -477,28 +473,9 @@ function WideButton({ label, text, icon, onPress, active = false, disabled = fal
   );
 }
 
-/** Invite someone: scan a teammate's code, or type their public ID (trimmed and uppercased before it's checked). */
-function InviteSection({ missionId, onInvited }: { missionId: string; onInvited: () => void }) {
+/** Invite someone: scan a teammate's code, or type their public ID in the Invite by ID popup. */
+function InviteSection({ missionId, missionName, onInvited }: { missionId: string; missionName: string; onInvited: () => void }) {
   const [typing, setTyping] = useState(false);
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [sending, setSending] = useState(false);
-
-  const send = async () => {
-    if (sending) return;
-    const scanned = parseCode(formatPersonCode(text.trim().toUpperCase()));
-    if (scanned.kind !== 'person') return setError(NOT_A_PUBLIC_ID);
-    setError(null);
-    setSending(true);
-    const r = await inviteUser(missionId, scanned.publicId);
-    setSending(false);
-    if (!r.ok) return setError(sharingMessage(r.error, 'invite'));
-    setText('');
-    setTyping(false);
-    useToast.getState().show(inviteSent(r.value.invited_user?.preferred_callsign || scanned.publicId), 'info');
-    onInvited();
-  };
-
   return (
     <TeamSection label="Invite someone">
       <View className="flex-row gap-3">
@@ -506,35 +483,10 @@ function InviteSection({ missionId, onInvited }: { missionId: string; onInvited:
           <WideButton label="Invite by scanning a code" text="Scan their code" icon="qrcode-scan" onPress={() => openScanner('person', missionId)} />
         </View>
         <View className="flex-1">
-          <WideButton label="Invite by ID" text="Enter ID" icon="keyboard-outline" active={typing} onPress={() => setTyping((t) => !t)} />
+          <WideButton label="Invite by ID" text="Enter ID" icon="keyboard-outline" onPress={() => setTyping(true)} />
         </View>
       </View>
-      {typing ? (
-        <View className="gap-2">
-          <View className="flex-row gap-2">
-            <View className="flex-1">
-              <TextField
-                accessibilityLabel="Public ID"
-                placeholder="ABCD-2345"
-                value={text}
-                onChangeText={(t) => {
-                  setText(t);
-                  setError(null);
-                }}
-                onSubmitEditing={() => void send()}
-                invalid={error !== null}
-                mono
-                autoCapitalize="characters"
-                autoCorrect={false}
-                autoComplete="off"
-                returnKeyType="send"
-              />
-            </View>
-            <MenuButton label="Send invite" text="Send" icon="send" onPress={() => void send()} disabled={sending} />
-          </View>
-          {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-        </View>
-      ) : null}
+      <InviteByIdSheet visible={typing} missionId={missionId} missionName={missionName} onInvited={onInvited} onClose={() => setTyping(false)} />
     </TeamSection>
   );
 }

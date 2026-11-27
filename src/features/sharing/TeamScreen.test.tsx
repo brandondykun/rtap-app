@@ -457,9 +457,15 @@ describe('TeamScreen', () => {
   it('typed-ID invite trims and uppercases, then sends inviteUser', async () => {
     await openTeam(await sharedMission('owner'));
     await fireEvent.press(await screen.findByLabelText('Invite by ID'));
+    const sheet = within(screen.getByTestId('invite-id-sheet'));
+    expect(sheet.getByText('Op Northfield')).toBeTruthy();
+    expect(sheet.getByText("Ask them for it — it's on their Account screen, under Public ID.")).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Public ID'), '  hawk-2345 ');
     await fireEvent.press(screen.getByLabelText('Send invite'));
     await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345'));
+    // Sent: the popup closes and Team toasts.
+    await waitFor(() => expect(screen.queryByTestId('invite-id-sheet')).toBeNull());
+    expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK-2345' });
   });
 
   it('a typed ID that is not a public ID sends nothing', async () => {
@@ -478,6 +484,9 @@ describe('TeamScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Public ID'), 'HAWK-2345');
     await fireEvent.press(screen.getByLabelText('Send invite'));
     expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
+    // Refused: it says why in place of the hint, and stays open with what was typed.
+    expect(screen.queryByText(/Ask them for it/)).toBeNull();
+    expect(screen.getByLabelText('Public ID').props.value).toBe('HAWK-2345');
   });
 
   it("a join code that won't load says why, with Try again instead of a spinner forever; Try again loads it", async () => {
