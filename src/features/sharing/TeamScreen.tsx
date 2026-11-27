@@ -1,14 +1,13 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuButton } from '@/components/menu/MenuButton';
-import { MenuSection } from '@/components/menu/MenuSection';
-import { MenuToggle } from '@/components/menu/MenuToggle';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Icon } from '@/components/ui/Icon';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { LANDSCAPE_HEADER_TOP } from '@/components/ui/ScreenHeader';
 import { TextField } from '@/components/ui/TextField';
 import { Toast } from '@/components/ui/Toast';
 import { isLandscape } from '@/features/map/layout';
@@ -21,7 +20,7 @@ import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, inviteUser, removeMember, resetJoinCode, setMembersCanInvite, type SharingResult } from './api';
-import { formatMissionCode, formatPersonCode, parseCode } from './codes';
+import { formatPersonCode, parseCode } from './codes';
 import { leave } from './departures';
 import {
   DEPARTING,
@@ -32,9 +31,10 @@ import {
   leaveMessages,
   LEAVE_WITHOUT_COPY,
   leaveTitle,
+  MEMBERS_CAN_INVITE_HINT,
+  MISSION_CODE_ROW,
   NOT_A_PUBLIC_ID,
   NOT_UPLOADED,
-  RESET_CODE_CONFIRM,
   sharingMessage,
   TRY_AGAIN,
   UPDATING_INVITES,
@@ -43,7 +43,9 @@ import {
 import { openScanner } from './open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
-import { QrCode } from './ui/QrCode';
+import { MemberMenu } from './ui/MemberMenu';
+import { MissionCodeSheet } from './ui/MissionCodeSheet';
+import { PersonRow, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
 
 /** Shows a failure (what happened and what to do, for `action`) as a toast; whether it went through. */
 const showError = (action: SharingAction, result: SharingResult<unknown>): boolean => {
@@ -51,16 +53,17 @@ const showError = (action: SharingAction, result: SharingResult<unknown>): boole
   return result.ok;
 };
 
-/** Readable line length on wide (landscape, tablet) screens, as on About. */
+/** Readable line length on wide screens in portrait (tablets), as on About. */
 const MAX_CONTENT_WIDTH = 720;
 
 /**
  * Manage team: the full-screen hub for who is in the mission and how others join it, opened from the menu's Team row.
- * Any active member sees the mission's QR code and its members; the owner also resets the code, turns "Members can
- * invite" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
+ * Any active member sees the members and can open the mission's QR code; the owner also resets the code, turns "Members
+ * can invite" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
  * Requests, invites and the code come from the server (on open, every 15 s and on pull-to-refresh); the members and the
  * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
+ * Landscape puts the people on the left and inviting and joining on the right.
  */
 export function TeamScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
@@ -78,6 +81,7 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const name = mission?.name ?? '';
   const focused = useIsFocused();
   const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
 
   // Back on top (from the scanner, after an invite): ask again at once rather than at the next timed refresh. Only the
   // change from covered to on top counts; opening already asks.
@@ -88,58 +92,86 @@ export function TeamScreen({ missionId }: { missionId: string }) {
     wasFocused.current = focused;
   }, [focused, active, reload]);
 
-  let body: ReactNode;
-  if (!ctx.synced) {
-    body = <Note text={localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0)} />;
-  } else if (!access || !mission) {
-    body = null;
-  } else if (access.role === 'local') {
-    body = <Note text={NOT_UPLOADED} />;
-  } else if (access.role === 'departing') {
-    body = <Note text={DEPARTING} />;
-  } else {
-    body = (
-      <TeamPanel missionId={missionId} missionName={name} myPublicId={myPublicId ?? ''} access={access} membersCanInvite={mission.membersCanInvite} lists={lists} />
-    );
-  }
+  const header = <TeamHeader name={name} />;
+  let note: string | null = null;
+  if (!ctx.synced) note = localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0);
+  else if (access?.role === 'local') note = NOT_UPLOADED;
+  else if (access?.role === 'departing') note = DEPARTING;
+  const panel =
+    ctx.synced && access && mission && (access.role === 'owner' || access.role === 'member') ? (
+      <TeamPanel
+        missionId={missionId}
+        missionName={name}
+        myPublicId={myPublicId ?? ''}
+        access={access}
+        membersCanInvite={mission.membersCanInvite}
+        lists={lists}
+        header={header}
+        landscape={landscape}
+      />
+    ) : null;
 
   return (
-    <View className="flex-1 bg-surface">
-      <ScreenHeader id="team" title="Team" />
+    <View className="flex-1 bg-surface-sunken">
       <ScrollView
         testID="team-scroll"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingTop: 8, paddingBottom: insets.bottom + 24, paddingLeft: insets.left, paddingRight: insets.right }}
+        contentContainerStyle={{
+          paddingTop: insets.top + (landscape ? LANDSCAPE_HEADER_TOP : 12),
+          paddingBottom: insets.bottom + 24,
+          paddingLeft: insets.left + 16,
+          paddingRight: insets.right + 16,
+        }}
         refreshControl={active ? <RefreshControl refreshing={lists.refreshing} onRefresh={() => void lists.refresh()} tintColor={colors['text-muted']} /> : undefined}>
-        <View className="w-full self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-          {name ? (
-            <Text testID="team-mission-name" numberOfLines={2} className="px-4 pb-4 text-xl font-semibold text-text">
-              {name}
-            </Text>
-          ) : null}
-          {body}
+        <View className="w-full self-center" style={landscape ? undefined : { maxWidth: MAX_CONTENT_WIDTH }}>
+          {panel ?? (
+            <View className="gap-6">
+              {header}
+              {note ? <Text className="text-base text-text-muted">{note}</Text> : null}
+            </View>
+          )}
         </View>
       </ScrollView>
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
-      {focused ? <Toast top={insets.top + 8} landscape={isLandscape(width, height)} /> : null}
+      {focused ? <Toast top={insets.top + 8} landscape={landscape} /> : null}
     </View>
   );
 }
 
-/** What the screen couldn't load, why and what to do, with Try again. */
+/** Back, and TEAM over the mission's name. Pages draw their own header (see ScreenHeader). */
+function TeamHeader({ name }: { name: string }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  return (
+    <View testID="team-header" className="flex-row items-center gap-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        onPress={() => router.back()}
+        className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface active:opacity-60">
+        <Ionicons testID="team-back-chevron" name="chevron-back" size={24} color={colors.text} />
+      </Pressable>
+      <View className="flex-1">
+        <Text accessibilityRole="header" className="font-mono-bold text-[11px] tracking-[3px] text-text-muted" accessibilityLabel="Team">
+          TEAM
+        </Text>
+        {/* Shown once the mission has loaded (empty until then, it would only hold the line). */}
+        {name ? (
+          <Text testID="team-mission-name" numberOfLines={2} className="text-[28px] font-bold leading-[34px] text-text">
+            {name}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/** What the screen couldn't load (requests and invites; the code says so in its popup), why, and Try again. */
 function LoadError({ text, busy, onTryAgain }: { text: string; busy: boolean; onTryAgain: () => void }) {
   return (
-    <View className="gap-3 px-4 pb-4">
-      <Text className="text-sm text-danger">{text}</Text>
-      <MenuButton compact label={TRY_AGAIN} icon="refresh" onPress={onTryAgain} disabled={busy} />
-    </View>
-  );
-}
-
-function Note({ text }: { text: string }) {
-  return (
-    <View className="px-4 pb-4">
-      <Text className="text-sm text-text-muted">{text}</Text>
+    <View className="items-start gap-3">
+      <Text className="text-base text-danger">{text}</Text>
+      <WideButton label={TRY_AGAIN} text={TRY_AGAIN} icon="refresh" onPress={onTryAgain} disabled={busy} />
     </View>
   );
 }
@@ -151,14 +183,13 @@ type PanelProps = {
   access: MissionAccess;
   membersCanInvite: boolean;
   lists: ReturnType<typeof useTeamLists>;
+  header: ReactNode;
+  landscape: boolean;
 };
 
-type Confirm = { kind: 'reset' } | { kind: 'force'; member: Member } | { kind: 'leave' };
+type Confirm = { kind: 'force'; member: Member } | { kind: 'leave' };
 
-const CONFIRM_TITLE = { reset: 'Reset code', force: 'Force remove' } as const;
-const CONFIRM_LABEL = { reset: 'Reset', force: 'Force remove', leave: KEEP_A_COPY } as const;
-
-function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists }: PanelProps) {
+function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, header, landscape }: PanelProps) {
   const ctx = useCommandContext();
   const router = useRouter();
   const { colors } = useTheme();
@@ -166,6 +197,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [showCode, setShowCode] = useState(false);
   const leaving = useRef(false);
 
   const askConfirm = (c: Confirm) => {
@@ -174,19 +206,18 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   };
   const runConfirm = async () => {
     if (!confirm) return;
-    if (confirm.kind === 'reset') {
-      const r = await resetJoinCode(missionId);
-      if (!r.ok) return setConfirmError(sharingMessage(r.error, 'resetCode'));
-      lists.setCode(r.value);
-    } else if (confirm.kind === 'leave') {
-      return runLeave(true);
-    } else {
-      const r = await removeMember(missionId, confirm.member.publicId, true);
-      // Already gone: nothing left to confirm, so the dialog closes and a toast says so.
-      if (!r.ok && r.error.code !== 'not_found') return setConfirmError(sharingMessage(r.error, 'remove'));
-      if (!r.ok) showError('remove', r);
-    }
+    if (confirm.kind === 'leave') return runLeave(true);
+    const r = await removeMember(missionId, confirm.member.publicId, true);
+    // Already gone: nothing left to confirm, so the dialog closes and a toast says so.
+    if (!r.ok && r.error.code !== 'not_found') return setConfirmError(sharingMessage(r.error, 'remove'));
+    if (!r.ok) showError('remove', r);
     setConfirm(null);
+  };
+  const resetCode = async (): Promise<string | null> => {
+    const r = await resetJoinCode(missionId);
+    if (!r.ok) return sharingMessage(r.error, 'resetCode');
+    lists.setCode(r.value);
+    return null;
   };
 
   // A copy, if kept, is made first and stays if leaving fails. Left, the copy is the mission to be in; with none, Missions.
@@ -226,55 +257,148 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     await lists.refresh();
   };
 
-  return (
-    <View>
-      <CodeSection code={lists.code} failed={lists.codeFailed && !lists.refreshing} owner={owner} onReset={() => askConfirm({ kind: 'reset' })} />
-      <SwitchSection missionId={missionId} owner={owner} synced={membersCanInvite} />
-      {lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null}
-      {approver && lists.requests.length > 0 ? (
-        <MenuSection label={`Requests (${lists.requests.length})`}>
-          {lists.requests.map((r) => (
-            <PersonRow key={r.id} title={r.callsign || r.public_id}>
-              <MenuButton compact label={`Decline ${r.callsign || r.public_id}`} text="Decline" icon="close" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
-              <MenuButton compact label={`Approve ${r.callsign || r.public_id}`} text="Approve" icon="check" onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
-            </PersonRow>
-          ))}
-        </MenuSection>
-      ) : null}
-      <MenuSection label={`Members (${access.members.length})`}>
-        {access.members.map((m) => (
-          <MemberRow key={m.publicId} member={m} canRemove={owner && !m.isOwner} onRemove={() => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r))} onForceRemove={() => askConfirm({ kind: 'force', member: m })} />
-        ))}
-      </MenuSection>
-      {approver && (lists.invites.length > 0 || lists.updating) ? (
-        <MenuSection label={`Pending invites (${lists.invites.length})`}>
-          {lists.updating ? (
-            <View testID="team-invites-updating" className="min-h-10 flex-row items-center gap-2">
-              <ActivityIndicator color={colors['text-muted']} />
-              <Text className="text-sm text-text-muted">{UPDATING_INVITES}</Text>
-            </View>
-          ) : null}
-          {lists.invites.map((i) => {
-            const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
+  const requests =
+    approver && lists.requests.length > 0 ? (
+      <TeamSection testID="team-requests" label="Requests" count={lists.requests.length}>
+        <TeamCard>
+          {lists.requests.map((r) => {
+            const who = r.callsign || r.public_id;
             return (
-              <PersonRow key={i.id} title={who}>
-                <MenuButton compact label={`Cancel invite to ${who}`} text="Cancel" icon="close" onPress={() => void answer('cancelInvite', cancelInvite(missionId, i.id))} />
+              <PersonRow key={r.id} name={who}>
+                <SmallButton label={`Decline ${who}`} text="Decline" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
+                <SmallButton label={`Approve ${who}`} text="Approve" accent onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
               </PersonRow>
             );
           })}
-        </MenuSection>
-      ) : null}
-      {approver ? <InviteSection missionId={missionId} onInvited={() => void lists.reload()} /> : null}
-      {access.role === 'member' ? (
-        <MenuSection label="Leave">
-          <MenuButton compact label="Leave mission" text="Leave mission" icon="logout" onPress={() => askConfirm({ kind: 'leave' })} />
-        </MenuSection>
-      ) : null}
+        </TeamCard>
+      </TeamSection>
+    ) : null;
+  const members = (
+    <TeamSection testID="team-members" label="Members" count={access.members.length}>
+      <TeamCard>
+        {access.members.map((m) => {
+          const who = memberName(m);
+          return (
+            <PersonRow
+              key={m.publicId}
+              name={who}
+              tags={
+                <>
+                  {m.isOwner ? <TeamTag text="OWNER" tone="accent" /> : null}
+                  {m.publicId === myPublicId ? <TeamTag text="YOU" tone="muted" /> : null}
+                </>
+              }>
+              {owner && !m.isOwner ? (
+                <MemberMenu
+                  who={who}
+                  onRemove={() => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r))}
+                  onForceRemove={() => askConfirm({ kind: 'force', member: m })}
+                />
+              ) : null}
+            </PersonRow>
+          );
+        })}
+      </TeamCard>
+    </TeamSection>
+  );
+  const invites =
+    approver && (lists.invites.length > 0 || lists.updating) ? (
+      <TeamSection testID="team-invites" label="Pending invites" count={lists.invites.length}>
+        {lists.updating ? (
+          <View testID="team-invites-updating" className="min-h-10 flex-row items-center gap-2">
+            <ActivityIndicator color={colors['text-muted']} />
+            <Text className="text-sm text-text-muted">{UPDATING_INVITES}</Text>
+          </View>
+        ) : null}
+        {lists.invites.length > 0 ? (
+          <TeamCard>
+            {lists.invites.map((i) => {
+              const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
+              return (
+                <PersonRow key={i.id} name={who}>
+                  <SmallButton label={`Cancel invite to ${who}`} text="Cancel" onPress={() => void answer('cancelInvite', cancelInvite(missionId, i.id))} />
+                </PersonRow>
+              );
+            })}
+          </TeamCard>
+        ) : null}
+      </TeamSection>
+    ) : null;
+  const invite = approver ? <InviteSection missionId={missionId} onInvited={() => void lists.reload()} /> : null;
+  const joining = (
+    <TeamSection label="Joining">
+      <TeamCard>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Show mission code"
+          onPress={() => setShowCode(true)}
+          className="min-h-[72px] flex-row items-center gap-4 px-3 py-3 active:opacity-60">
+          <View className="h-11 w-11 items-center justify-center rounded-[10px] bg-surface-raised">
+            <Icon name="qrcode" size={24} color={colors.text} />
+          </View>
+          <View className="flex-1">
+            <Text className="text-lg font-bold text-text">Mission code</Text>
+            <Text className="text-base text-text-muted">{MISSION_CODE_ROW}</Text>
+          </View>
+          <Icon name="chevron-right" size={24} color={colors['text-muted']} />
+        </Pressable>
+        <SwitchRow missionId={missionId} owner={owner} synced={membersCanInvite} />
+      </TeamCard>
+    </TeamSection>
+  );
+  const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
+  const leaveButton =
+    access.role === 'member' ? (
+      <TeamSection label="Leave">
+        <WideButton label="Leave mission" text="Leave mission" icon="logout" onPress={() => askConfirm({ kind: 'leave' })} />
+      </TeamSection>
+    ) : null;
+
+  return (
+    <View>
+      {landscape ? (
+        <View className="flex-row gap-6">
+          <View className="flex-1 gap-6">
+            {header}
+            {error}
+            {requests}
+            {members}
+          </View>
+          <View className="flex-1 gap-6">
+            {invite}
+            {invites}
+            {joining}
+            {leaveButton}
+          </View>
+        </View>
+      ) : (
+        <View className="gap-6">
+          {header}
+          {error}
+          {requests}
+          {members}
+          {invite}
+          {invites}
+          {joining}
+          {leaveButton}
+        </View>
+      )}
+      <MissionCodeSheet
+        visible={showCode}
+        missionName={missionName}
+        code={lists.code}
+        error={lists.codeFailed && !lists.refreshing ? lists.error : null}
+        busy={lists.refreshing}
+        onTryAgain={() => void lists.refresh()}
+        owner={owner}
+        onReset={resetCode}
+        onClose={() => setShowCode(false)}
+      />
       <ConfirmDialog
         visible={confirm !== null}
-        title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : CONFIRM_TITLE[confirm.kind]) : ''}
-        message={confirmMessage(confirm, missionName)}
-        confirmLabel={confirm ? CONFIRM_LABEL[confirm.kind] : ''}
+        title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : 'Force remove') : ''}
+        message={confirm ? (confirm.kind === 'leave' ? LEAVE_MESSAGE : forceRemoveConfirm(memberName(confirm.member), missionName)) : ''}
+        confirmLabel={confirm?.kind === 'leave' ? KEEP_A_COPY : 'Force remove'}
         tone={confirm?.kind === 'leave' ? 'accent' : 'danger'}
         secondaryLabel={confirm?.kind === 'leave' ? LEAVE_WITHOUT_COPY : undefined}
         onSecondary={confirm?.kind === 'leave' ? () => void runLeave(false) : undefined}
@@ -286,51 +410,12 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   );
 }
 
-function confirmMessage(confirm: Confirm | null, missionName: string): string {
-  if (!confirm) return '';
-  if (confirm.kind === 'reset') return RESET_CODE_CONFIRM;
-  if (confirm.kind === 'leave') return LEAVE_MESSAGE;
-  return forceRemoveConfirm(memberName(confirm.member), missionName);
-}
-
 /** A member's name: their callsign, or their public ID when they have none. */
 const memberName = (member: Member) => member.callsign || member.publicId;
 
-/**
- * The mission's QR code, for someone to scan and ask to join; the owner can reset it. While it loads, a spinner; when it
- * couldn't load, a crossed-out code (the reason and Try again are in the error line under the switch).
- */
-function CodeSection({ code, failed, owner, onReset }: { code: string | null; failed: boolean; owner: boolean; onReset: () => void }) {
+/** "Members can invite": the owner's switch; everyone else sees what it's set to. Held as set until sync brings it back. */
+function SwitchRow({ missionId, owner, synced }: { missionId: string; owner: boolean; synced: boolean }) {
   const { colors } = useTheme();
-  return (
-    <MenuSection label="Mission code">
-      <View className="flex-row items-center gap-4">
-        {code ? (
-          <QrCode testID="team-qr" value={formatMissionCode(code)} size={128} label="Mission code" />
-        ) : failed ? (
-          <View
-            testID="team-code-failed"
-            accessible
-            accessibilityLabel="Mission code didn't load"
-            className="h-36 w-36 items-center justify-center rounded-lg border border-border">
-            <Icon name="qrcode-remove" size={40} color={colors['text-muted']} />
-          </View>
-        ) : (
-          <View className="h-36 w-36 items-center justify-center rounded-lg border border-border">
-            <ActivityIndicator testID="team-code-loading" color={colors['text-muted']} />
-          </View>
-        )}
-        <View className="flex-1 gap-3">
-          <Text className="text-sm text-text-muted">Scan to request to join</Text>
-          {owner ? <MenuButton compact label="Reset code" icon="refresh" onPress={onReset} disabled={!code} /> : null}
-        </View>
-      </View>
-    </MenuSection>
-  );
-}
-
-/** "Members can invite": the owner's switch; everyone else sees its state. Held as set until sync brings it back. */
-function SwitchSection({ missionId, owner, synced }: { missionId: string; owner: boolean; synced: boolean }) {
   // What the owner set, shown until sync brings any change to the switch (theirs, or a newer one from another phone).
   const [pending, setPending] = useState<{ value: boolean; from: boolean } | null>(null);
   const shown = pending && pending.from === synced ? pending.value : synced;
@@ -339,47 +424,60 @@ function SwitchSection({ missionId, owner, synced }: { missionId: string; owner:
     if (!showError('setSwitch', await setMembersCanInvite(missionId, on))) setPending(null);
   };
   return (
-    <View className="px-4 pb-4">
+    <View className="min-h-[72px] flex-row items-center gap-4 px-3 py-3">
+      <View className="flex-1" accessible={!owner} accessibilityLabel={owner ? undefined : `Members can invite: ${synced ? 'on' : 'off'}`}>
+        <Text className="text-lg font-bold text-text">Members can invite</Text>
+        <Text className="text-base text-text-muted">{MEMBERS_CAN_INVITE_HINT[owner ? 'owner' : synced ? 'on' : 'off']}</Text>
+      </View>
       {owner ? (
-        <MenuToggle label="Members can invite" value={shown} onValueChange={(on) => void change(on)} />
+        <Switch
+          accessibilityLabel="Members can invite"
+          value={shown}
+          onValueChange={(on) => void change(on)}
+          trackColor={{ false: colors.border, true: colors.accent }}
+          thumbColor={colors.text}
+          ios_backgroundColor={colors.border}
+        />
       ) : (
-        <Text className="text-base text-text">{`Members can invite: ${synced ? 'on' : 'off'}`}</Text>
+        <TeamTag text={synced ? 'ON' : 'OFF'} tone={synced ? 'accent' : 'muted'} />
       )}
     </View>
   );
 }
 
-function PersonRow({ title, children }: { title: string; children?: ReactNode }) {
+/** A compact button on a person's row (Approve, Decline, Cancel). */
+function SmallButton({ label, text, accent = false, onPress }: { label: string; text: string; accent?: boolean; onPress: () => void }) {
   return (
-    <View className="min-h-10 flex-row items-center gap-2">
-      <Text numberOfLines={1} className="flex-1 font-mono-bold text-base text-text">
-        {title}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      className={`h-10 items-center justify-center rounded-xl px-3 active:opacity-60 ${accent ? 'bg-accent' : 'border border-border bg-surface-raised'}`}>
+      <Text className={`text-base font-bold ${accent ? 'text-on-accent' : 'text-text'}`}>{text}</Text>
+    </Pressable>
+  );
+}
+
+/** A full-size bordered button with an icon (Scan their code, Enter ID, Leave mission, Try again). */
+function WideButton({ label, text, icon, onPress, active = false, disabled = false }: { label: string; text: string; icon: IconName; onPress: () => void; active?: boolean; disabled?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled, expanded: active || undefined }}
+      disabled={disabled}
+      onPress={onPress}
+      className={`h-12 flex-row items-center justify-center gap-3 rounded-xl border px-4 active:opacity-60 ${active ? 'border-accent bg-accent-wash' : 'border-border bg-surface-raised'} ${disabled ? 'opacity-50' : ''}`}>
+      <Icon name={icon} size={22} color={active ? colors.accent : colors.text} />
+      <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
+        {text}
       </Text>
-      {children}
-    </View>
+    </Pressable>
   );
 }
 
-/** A member; the owner's ⋯ on anyone else shows Remove (they keep a copy) and Force remove (deleted from their phone). */
-function MemberRow({ member, canRemove, onRemove, onForceRemove }: { member: Member; canRemove: boolean; onRemove: () => void; onForceRemove: () => void }) {
-  const [open, setOpen] = useState(false);
-  const who = memberName(member);
-  return (
-    <View className="gap-2">
-      <PersonRow title={member.isOwner ? `${who} (owner)` : who}>
-        {canRemove ? <MenuButton compact iconOnly active={open} label={`More for ${who}`} icon="dots-horizontal" onPress={() => setOpen((o) => !o)} /> : null}
-      </PersonRow>
-      {canRemove && open ? (
-        <View className="flex-row justify-end gap-2">
-          <MenuButton compact label={`Remove ${who}`} text="Remove" icon="account-remove-outline" onPress={onRemove} />
-          <MenuButton compact label={`Force remove ${who}`} text="Force remove" icon="delete-outline" onPress={onForceRemove} />
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Invite: scan a teammate's code, or type their public ID (trimmed and uppercased before it's checked). */
+/** Invite someone: scan a teammate's code, or type their public ID (trimmed and uppercased before it's checked). */
 function InviteSection({ missionId, onInvited }: { missionId: string; onInvited: () => void }) {
   const [typing, setTyping] = useState(false);
   const [text, setText] = useState('');
@@ -402,13 +500,13 @@ function InviteSection({ missionId, onInvited }: { missionId: string; onInvited:
   };
 
   return (
-    <MenuSection label="Invite">
-      <View className="flex-row gap-2">
+    <TeamSection label="Invite someone">
+      <View className="flex-row gap-3">
         <View className="flex-1">
-          <MenuButton compact label="Invite by scanning a code" text="Scan code" icon="qrcode-scan" onPress={() => openScanner('person', missionId)} />
+          <WideButton label="Invite by scanning a code" text="Scan their code" icon="qrcode-scan" onPress={() => openScanner('person', missionId)} />
         </View>
         <View className="flex-1">
-          <MenuButton compact active={typing} label="Invite by ID" text="Type ID" icon="keyboard-outline" onPress={() => setTyping((t) => !t)} />
+          <WideButton label="Invite by ID" text="Enter ID" icon="keyboard-outline" active={typing} onPress={() => setTyping((t) => !t)} />
         </View>
       </View>
       {typing ? (
@@ -437,6 +535,6 @@ function InviteSection({ missionId, onInvited }: { missionId: string; onInvited:
           {error ? <Text className="text-sm text-danger">{error}</Text> : null}
         </View>
       ) : null}
-    </MenuSection>
+    </TeamSection>
   );
 }

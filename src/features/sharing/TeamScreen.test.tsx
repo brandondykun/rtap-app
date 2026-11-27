@@ -120,6 +120,17 @@ beforeEach(() => {
   jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [INVITE] });
 });
 
+/** Opens the mission code popup and waits for the code. */
+const openCode = async () => {
+  await fireEvent.press(await screen.findByLabelText('Show mission code'));
+  expect(await screen.findByTestId('team-qr')).toBeTruthy();
+};
+/** Closes it (the sheet slides away before it goes). */
+const closeCode = async () => {
+  await fireEvent.press(within(screen.getByTestId('mission-code-sheet')).getByLabelText('Close'));
+  await waitFor(() => expect(screen.queryByTestId('mission-code-sheet')).toBeNull());
+};
+
 describe('TeamScreen', () => {
   it('is a full screen titled Team, with Back and the mission it manages', async () => {
     await openTeam(await sharedMission('member'));
@@ -176,24 +187,27 @@ describe('TeamScreen', () => {
   it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {
     await openTeam(await sharedMission('owner'));
 
-    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    await openCode();
     expect(screen.getByLabelText('Reset code')).toBeTruthy();
+    await closeCode();
     expect(screen.getByLabelText('Members can invite')).toBeTruthy();
 
-    const requests = within(await screen.findByTestId('menu-section-Requests (1)'));
+    const requests = within(await screen.findByTestId('team-requests'));
     expect(requests.getByText('K9-ALPHA')).toBeTruthy();
     expect(requests.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
     expect(requests.getByLabelText('Decline K9-ALPHA')).toBeTruthy();
 
-    const members = within(screen.getByTestId('menu-section-Members (2)'));
-    expect(members.getByText('RAVEN (owner)')).toBeTruthy();
+    const members = within(screen.getByTestId('team-members'));
+    expect(members.getByText('RAVEN')).toBeTruthy();
+    expect(members.getByText('OWNER')).toBeTruthy();
+    expect(members.getByText('YOU')).toBeTruthy();
     expect(members.getByText('K9-BRAVO')).toBeTruthy();
     expect(members.queryByLabelText('More for RAVEN')).toBeNull();
     await fireEvent.press(members.getByLabelText('More for K9-BRAVO'));
-    expect(members.getByLabelText('Remove K9-BRAVO')).toBeTruthy();
-    expect(members.getByLabelText('Force remove K9-BRAVO')).toBeTruthy();
+    expect(screen.getByLabelText('Remove K9-BRAVO')).toBeTruthy();
+    expect(screen.getByLabelText('Force remove K9-BRAVO')).toBeTruthy();
 
-    const invites = within(screen.getByTestId('menu-section-Pending invites (1)'));
+    const invites = within(screen.getByTestId('team-invites'));
     expect(invites.getByText('HAWK')).toBeTruthy();
     expect(invites.getByLabelText('Cancel invite to HAWK')).toBeTruthy();
 
@@ -206,14 +220,16 @@ describe('TeamScreen', () => {
   it('hides approver controls when switch is off', async () => {
     await openTeam(await sharedMission('member', 0));
 
-    expect(await screen.findByTestId('team-qr')).toBeTruthy();
-    expect(screen.getByText('RAVEN (owner)')).toBeTruthy();
+    await openCode();
+    expect(screen.queryByLabelText('Reset code')).toBeNull();
+    await closeCode();
+    expect(screen.getByText('RAVEN')).toBeTruthy();
     expect(screen.getByText('K9-BRAVO')).toBeTruthy();
-    expect(screen.getByText('Members can invite: off')).toBeTruthy();
+    expect(screen.getByLabelText('Members can invite: off')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
     expect(screen.queryByLabelText('Members can invite')).toBeNull();
-    expect(screen.queryByTestId('menu-section-Requests (1)')).toBeNull();
-    expect(screen.queryByTestId('menu-section-Pending invites (1)')).toBeNull();
+    expect(screen.queryByTestId('team-requests')).toBeNull();
+    expect(screen.queryByTestId('team-invites')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
     expect(screen.queryByLabelText(/^More for/)).toBeNull();
     expect(api.listJoinRequests).not.toHaveBeenCalled();
@@ -223,10 +239,10 @@ describe('TeamScreen', () => {
   it('member with the switch on sees requests and Invite, but not Reset, the switch or Remove', async () => {
     await openTeam(await sharedMission('member', 1));
 
-    expect(await screen.findByTestId('menu-section-Requests (1)')).toBeTruthy();
+    expect(await screen.findByTestId('team-requests')).toBeTruthy();
     expect(screen.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
     expect(screen.getByLabelText('Invite by scanning a code')).toBeTruthy();
-    expect(screen.getByText('Members can invite: on')).toBeTruthy();
+    expect(screen.getByLabelText('Members can invite: on')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
     expect(screen.queryByLabelText(/^More for/)).toBeNull();
   });
@@ -234,10 +250,10 @@ describe('TeamScreen', () => {
   it('the switch going off while open hides the approver controls', async () => {
     const ctx = await sharedMission('member', 1);
     await openTeam(ctx);
-    expect(await screen.findByTestId('menu-section-Requests (1)')).toBeTruthy();
+    expect(await screen.findByTestId('team-requests')).toBeTruthy();
 
     await act(async () => serverMission(ctx.db, 0, OWNER));
-    await waitFor(() => expect(screen.queryByTestId('menu-section-Requests (1)')).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId('team-requests')).toBeNull());
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
   });
 
@@ -268,11 +284,11 @@ describe('TeamScreen', () => {
     await serverMember(ctx.db, BRAVO, '', false, '2026-11-21T00:00:00Z');
     await openTeam(ctx);
 
-    const members = within(await screen.findByTestId('menu-section-Members (2)'));
-    expect(await members.findByText(`${OWNER} (owner)`)).toBeTruthy();
+    const members = within(await screen.findByTestId('team-members'));
+    expect(await members.findByText(OWNER)).toBeTruthy();
     expect(members.getByText(BRAVO)).toBeTruthy();
     await fireEvent.press(members.getByLabelText(`More for ${BRAVO}`));
-    await fireEvent.press(members.getByLabelText(`Force remove ${BRAVO}`));
+    await fireEvent.press(screen.getByLabelText(`Force remove ${BRAVO}`));
     expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their phone?`)).toBeTruthy();
   });
 
@@ -373,9 +389,22 @@ describe('TeamScreen', () => {
     error.mockRestore();
   });
 
+  it("the mission code opens in a popup under the mission's name, and a tap outside closes it", async () => {
+    await openTeam(await sharedMission('member'));
+    expect(screen.queryByTestId('team-qr')).toBeNull();
+    await openCode();
+    const sheet = within(screen.getByTestId('mission-code-sheet'));
+    expect(sheet.getByText('Op Northfield')).toBeTruthy();
+    expect(sheet.getByText('Scan in RTAP to request to join')).toBeTruthy();
+    expect(sheet.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
+    // Hidden from screen readers (the sheet is modal; they use Close), but a finger can tap it.
+    await fireEvent.press(screen.getByTestId('mission-code-backdrop', { includeHiddenElements: true }));
+    await waitFor(() => expect(screen.queryByTestId('mission-code-sheet')).toBeNull());
+  });
+
   it('the owner has no Leave', async () => {
     await openTeam(await sharedMission('owner'));
-    await screen.findByTestId('team-qr');
+    await screen.findByTestId('team-members');
     expect(screen.queryByLabelText('Leave mission')).toBeNull();
   });
 
@@ -388,12 +417,14 @@ describe('TeamScreen', () => {
 
   it('Reset code asks first, with the exact copy, then shows the new code', async () => {
     await openTeam(await sharedMission('owner'));
-    await fireEvent.press(await screen.findByLabelText('Reset code'));
+    await openCode();
+    await fireEvent.press(screen.getByLabelText('Reset code'));
 
     expect(screen.getByText('Reset the code? The old code stops working.')).toBeTruthy();
     expect(api.resetJoinCode).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Reset'));
     await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
+    await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
   });
 
   it('a request from someone with no callsign names them by public ID in Approve and Decline', async () => {
@@ -453,9 +484,10 @@ describe('TeamScreen', () => {
     jest.mocked(api.getJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await openTeam(await sharedMission('member'));
     expect(await screen.findByText("Couldn't load the mission code. You're offline. Connect to the internet, then tap Try again.")).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Show mission code'));
     expect(screen.queryByTestId('team-code-loading')).toBeNull();
     expect(screen.getByTestId('team-code-failed')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await fireEvent.press(within(screen.getByTestId('mission-code-sheet')).getByRole('button', { name: 'Try again' }));
     expect(await screen.findByTestId('team-qr')).toBeTruthy();
     expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
