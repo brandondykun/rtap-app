@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FormScroll } from '@/components/ui/FormScroll';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { isLandscape } from '@/features/map/layout';
 import { useScrolled } from '@/hooks/use-scrolled';
@@ -27,6 +28,7 @@ export function SettingsScreen() {
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
   const mainScroll = useScrolled();
+  const sideScroll = useScrolled();
   const back = () => router.back();
 
   if (landscape) {
@@ -42,16 +44,21 @@ export function SettingsScreen() {
             onBack={back}
             style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
           />
-          <ScrollView
+          <PageTopDivider testID="settings-top-divider" scrolled={sideScroll.scrolled} />
+          <FormScroll
             testID="settings-side"
+            keyboardShouldPersistTaps="handled"
+            onScroll={sideScroll.onScroll}
+            scrollEventThrottle={sideScroll.scrollEventThrottle}
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingTop: CONTENT_TOP, paddingBottom: insets.bottom + 8, paddingLeft: leftSide - GROUP_INSET, paddingRight: 24 - GROUP_INSET }}>
             <YouSettings onLeave={back} />
-          </ScrollView>
+          </FormScroll>
         </View>
-        <ScrollView
+        <FormScroll
           testID="settings-scroll"
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
@@ -59,7 +66,7 @@ export function SettingsScreen() {
             paddingRight: Math.max(24, insets.right + 16) - GROUP_INSET,
           }}>
           <MapSettings />
-        </ScrollView>
+        </FormScroll>
       </View>
     );
   }
@@ -69,8 +76,9 @@ export function SettingsScreen() {
       <Backdrop width={width} height={height} />
       <PageTopBar testID="settings-top" title="SETTINGS" onBack={back} />
       <PageTopDivider testID="settings-top-divider" scrolled={mainScroll.scrolled} />
-      <ScrollView
+      <FormScroll
         testID="settings-scroll"
+        keyboardShouldPersistTaps="handled"
         onScroll={mainScroll.onScroll}
         scrollEventThrottle={mainScroll.scrollEventThrottle}
         contentContainerStyle={{
@@ -83,7 +91,7 @@ export function SettingsScreen() {
           <YouSettings onLeave={back} />
           <MapSettings />
         </View>
-      </ScrollView>
+      </FormScroll>
     </View>
   );
 }

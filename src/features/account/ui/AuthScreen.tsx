@@ -1,8 +1,9 @@
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
-import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { KeyboardAwareScrollView, useKeyboardController } from 'react-native-keyboard-controller';
+import { useEffect, type ReactNode } from 'react';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
+import { useKeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { FormScroll } from '@/components/ui/FormScroll';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageBackButton, PageEyebrow, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { isLandscape } from '@/features/map/layout';
@@ -241,13 +242,3 @@ function useNoKeyboardTrackingOnIOS() {
   }, [setEnabled]);
 }
 
-/**
- * The account screens' scroll view, keeping a focused field above the keyboard. iOS uses React Native's own ScrollView,
- * which adjusts inside UIKit's keyboard animation: iOS's Passwords bar over the keyboard sends extra keyboard-frame
- * changes a moment after a field is focused, and with keyboard-controller's view the keyboard blinked then on every
- * password field (other apps, on UIKit's handling, don't). Android keeps keyboard-controller's view, which keeps the button under the field in view too.
- */
-function FormScroll({ bottomOffset, ...props }: ComponentProps<typeof KeyboardAwareScrollView>) {
-  if (Platform.OS === 'ios') return <ScrollView automaticallyAdjustKeyboardInsets {...props} />;
-  return <KeyboardAwareScrollView bottomOffset={bottomOffset} {...props} />;
-}

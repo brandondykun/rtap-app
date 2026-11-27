@@ -48,6 +48,26 @@ describe('SettingsScreen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
+  // The side panel kept a focused field above the keyboard and took the first tap with it up; the screen must too.
+  it.each([
+    ['portrait', { width: 390, height: 844 }, ['settings-scroll']],
+    ['landscape', { width: 844, height: 390 }, ['settings-side', 'settings-scroll']],
+  ] as const)('%s: each scroll keeps a focused field above the keyboard and takes the first tap with it up', async (_name, dims, ids) => {
+    Object.assign(mockDims, dims);
+    await renderWithProviders(<SettingsScreen />);
+    for (const id of ids) {
+      const scroll = screen.getByTestId(id);
+      expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+      expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+    }
+  });
+
+  it('landscape: a line under the bar once the left column scrolls, as on the other screens', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<SettingsScreen />);
+    expect(screen.getByTestId('settings-top-divider')).toBeTruthy();
+  });
+
   it('landscape: Location and Profile on the left (it does not bounce), the other five scroll on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<SettingsScreen />);
