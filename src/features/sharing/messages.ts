@@ -227,6 +227,8 @@ export const CAMERA_DENIED_ASK = "Camera access is off, so codes can't be scanne
 export const WAITING_FOR_APPROVAL = 'Waiting for approval';
 /** Exact. */
 export const REQUEST_DECLINED = 'Declined';
+export const CANCEL_REQUEST_TITLE = 'Cancel request?';
+export const cancelRequestConfirm = (mission: string) => `You'll stop waiting to join ${mission}. To ask again, scan its code.`;
 export const inviteAccepted = (mission: string) => `You joined ${mission}. It shows on your Missions list once it syncs.`;
 
 // Leave

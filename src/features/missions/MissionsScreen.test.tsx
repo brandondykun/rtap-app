@@ -342,6 +342,26 @@ describe('MissionsScreen', () => {
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
+  it('a waiting join request goes as soon as its mission arrives on this phone, without a pull-down', async () => {
+    const ctx = makeTestContext();
+    const missionId = '0b8e3c5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123' } as never });
+    const waiting = { id: 'r1', mission_id: missionId, mission_name: 'Op Cobra', member_count: 2, state: 'pending' as const, created_at: 'x' };
+    const listed = jest.mocked(sharingApi.myRequests);
+    listed.mockResolvedValue({ ok: true, value: [waiting] });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByText('Waiting for approval')).toBeTruthy();
+    // Approved: the server no longer lists the request, and the mission arrives (through sync on a phone).
+    listed.mockResolvedValue({ ok: true, value: [] });
+    listed.mockClear();
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)', [missionId, 'Op Cobra', 1, 1]);
+    expect(await screen.findByLabelText('Open Op Cobra')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByText('Waiting for approval')).toBeNull());
+    // And the lists are fetched again, to match the server.
+    expect(listed).toHaveBeenCalled();
+    listed.mockResolvedValue({ ok: true, value: [] });
+  });
+
   it('deleting the last mission while searching ends the search, so the account section and empty state come back', async () => {
     const ctx = makeTestContext();
     const iron = await createMission(ctx, { name: 'Op Iron' });

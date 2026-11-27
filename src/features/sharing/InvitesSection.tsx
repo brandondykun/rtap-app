@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/stores/toast';
 
 import { acceptInvite, cancelRequest, declineInvite, type Invite, type JoinRequest, type SharingResult } from './api';
-import { inviteAccepted, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL, type SharingAction } from './messages';
+import { CANCEL_REQUEST_TITLE, cancelRequestConfirm, inviteAccepted, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL, type SharingAction } from './messages';
 import { useInvites } from './use-invites';
 
 const members = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
 /**
  * The top of Missions when anything waits: invitations (Accept / Decline) and the user's own join requests (Waiting for
- * approval with Cancel, Declined with Dismiss). Nothing while signed out or with nothing waiting. An accepted mission
+ * approval with Cancel, which asks first; Declined with Dismiss). Nothing while signed out or with nothing waiting. An accepted mission
  * arrives through sync.
  */
 export function InvitesSection() {
@@ -19,6 +20,8 @@ export function InvitesSection() {
   const [busy, setBusy] = useState<string | null>(null);
   // The guard read by every tap (state would be a stale closure in a second tap before the re-render).
   const working = useRef(false);
+  // The waiting request Cancel was tapped on, until the confirm is answered.
+  const [cancelling, setCancelling] = useState<JoinRequest | null>(null);
 
   if (invites.length === 0 && requests.length === 0) return null;
 
@@ -58,10 +61,29 @@ export function InvitesSection() {
         <View className="gap-2">
           <Text className="font-mono-bold text-[11px] tracking-[3px] text-text-muted">MY REQUESTS</Text>
           {requests.map((r) => (
-            <RequestCard key={r.id} request={r} disabled={busy !== null} onClear={() => void act(r.id, 'cancelRequest', () => cancelRequest(r.id))} />
+            <RequestCard
+              key={r.id}
+              request={r}
+              disabled={busy !== null}
+              // Dismissing a declined one only tidies the list; cancelling a waiting one asks first.
+              onClear={() => (r.state === 'declined' ? void act(r.id, 'cancelRequest', () => cancelRequest(r.id)) : setCancelling(r))}
+            />
           ))}
         </View>
       ) : null}
+      <ConfirmDialog
+        visible={cancelling !== null}
+        title={CANCEL_REQUEST_TITLE}
+        message={cancelling ? cancelRequestConfirm(cancelling.mission_name) : ''}
+        confirmLabel="Cancel request"
+        cancelLabel="Keep waiting"
+        onConfirm={() => {
+          const r = cancelling;
+          setCancelling(null);
+          if (r) void act(r.id, 'cancelRequest', () => cancelRequest(r.id));
+        }}
+        onCancel={() => setCancelling(null)}
+      />
     </View>
   );
 }

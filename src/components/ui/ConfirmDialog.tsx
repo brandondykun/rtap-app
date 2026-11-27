@@ -13,6 +13,8 @@ type Props = {
   tone?: 'danger' | 'accent';
   /** A second way to go ahead (red), under the confirm: the buttons then stack, Cancel last. */
   secondaryLabel?: string;
+  /** The button that backs out: Cancel, unless that would read oddly beside the confirm ("Cancel request"). */
+  cancelLabel?: string;
   onSecondary?: () => void;
 };
 
@@ -20,7 +22,7 @@ type Props = {
  * A centered confirmation: red confirm (amber with `tone="accent"`), outlined Cancel. With a second action the buttons
  * stack: confirm, the second action (red), then Cancel. Tapping outside cancels.
  */
-export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, error, tone = 'danger', secondaryLabel, onSecondary }: Props) {
+export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm, onCancel, error, tone = 'danger', secondaryLabel, onSecondary, cancelLabel = 'Cancel' }: Props) {
   const accent = tone === 'accent';
   const stacked = secondaryLabel !== undefined && onSecondary !== undefined;
   const cancel = (
@@ -28,7 +30,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
       accessibilityRole="button"
       onPress={onCancel}
       className={`items-center rounded-xl border border-border bg-surface px-4 py-3 active:opacity-60 ${stacked ? '' : 'flex-1'}`}>
-      <Text className="font-semibold text-text">Cancel</Text>
+      <Text className="font-semibold text-text">{cancelLabel}</Text>
     </Pressable>
   );
   const confirm = (
@@ -44,7 +46,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} supportedOrientations={['portrait', 'landscape']}>
       <View className="flex-1 items-center justify-center px-6">
         {/* pressed-feedback-exempt: the backdrop behind the dialog, not a visible control */}
-        <Pressable accessibilityLabel="Cancel" onPress={onCancel} className="absolute inset-0 bg-surface-chrome" />
+        <Pressable accessibilityLabel={cancelLabel} onPress={onCancel} className="absolute inset-0 bg-surface-chrome" />
         <View accessibilityViewIsModal className="w-full max-w-sm gap-3 rounded-2xl border border-border bg-surface-raised p-5">
           <Text accessibilityRole="header" className="text-lg font-bold text-text">
             {title}

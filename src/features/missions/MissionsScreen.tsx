@@ -27,6 +27,7 @@ import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { retryRestore } from '@/lib/sync/first-copy';
 import { useAccount } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
@@ -102,7 +103,11 @@ export function MissionsScreen() {
   // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
   // or deletes; a member leaves.
   const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
-  const { refresh: refreshInvites } = useInvites();
+  const { refresh: refreshInvites, requests } = useInvites();
+  // Approved while Missions is open: the mission arrives through sync, and its waiting request goes with it.
+  useEffect(() => {
+    if (idsKey) useInvitesStore.getState().settleJoined(new Set(idsKey.split(',')));
+  }, [idsKey, requests]);
   const [refreshing, setRefreshing] = useState(false);
   useFocusEffect(
     useCallback(() => {

@@ -77,8 +77,52 @@ describe('InvitesSection', () => {
     mocked.cancelRequest.mockResolvedValue(ok(undefined) as never);
     server([], [DECLINED]);
     await fireEvent.press(within(waiting).getByRole('button', { name: 'Cancel' }));
+    // It asks first.
+    expect(screen.getByRole('header', { name: 'Cancel request?' })).toBeTruthy();
+    expect(screen.getByText("You'll stop waiting to join Op Cobra. To ask again, scan its code.")).toBeTruthy();
+    expect(mocked.cancelRequest).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel request' }));
     await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(1));
     expect(mocked.cancelRequest).toHaveBeenCalledWith('r1');
+  });
+
+  it('Keep waiting backs out of cancelling: nothing is sent and the request stays', async () => {
+    server([], [WAITING]);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep waiting' }));
+    expect(screen.queryByRole('header', { name: 'Cancel request?' })).toBeNull();
+    expect(mocked.cancelRequest).not.toHaveBeenCalled();
+    expect(screen.getAllByTestId('request-card')).toHaveLength(1);
+  });
+
+  it('Dismiss on a declined request clears it without asking', async () => {
+    server([], [DECLINED]);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    mocked.cancelRequest.mockResolvedValue(ok(undefined) as never);
+    server([], []);
+    await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('header', { name: 'Cancel request?' })).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('request-card')).toBeNull());
+    expect(mocked.cancelRequest).toHaveBeenCalledWith('r2');
+  });
+
+  it('a waiting request goes once its mission is on this phone (approved, arrived through sync), and the lists are fetched again', async () => {
+    server([], [WAITING, DECLINED]);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    expect(screen.getAllByTestId('request-card')).toHaveLength(2);
+    mocked.myRequests.mockClear();
+    server([], [DECLINED]);
+    // Other missions, and a declined request's, change nothing.
+    useInvitesStore.getState().settleJoined(new Set(['m9', 'm3']));
+    expect(mocked.myRequests).not.toHaveBeenCalled();
+    useInvitesStore.getState().settleJoined(new Set(['m9', 'm2']));
+    await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(1));
+    expect(screen.queryByText('Op Cobra')).toBeNull();
+    expect(mocked.myRequests).toHaveBeenCalledTimes(1);
   });
 
   it('accepting refetches the lists; the mission itself arrives through sync', async () => {

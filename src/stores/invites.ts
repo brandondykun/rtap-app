@@ -11,12 +11,17 @@ type InvitesState = {
   requests: JoinRequest[];
   /** Fetches both lists (nothing, and no request, while signed out). A failed fetch keeps what was shown. */
   refresh: () => Promise<void>;
+  /**
+   * A waiting request whose mission is now on this phone was approved (the mission arrived through sync): it goes from
+   * the list at once, and the lists are fetched again to match the server.
+   */
+  settleJoined: (missionIds: ReadonlySet<string>) => void;
 };
 
 /** The fetch in flight and the account it is for: another account never takes it over. */
 let inFlight: { uid: string; promise: Promise<void> } | null = null;
 
-export const useInvitesStore = create<InvitesState>((set) => ({
+export const useInvitesStore = create<InvitesState>((set, get) => ({
   invites: [],
   requests: [],
   refresh: () => {
@@ -40,5 +45,12 @@ export const useInvitesStore = create<InvitesState>((set) => ({
     })();
     inFlight = { uid, promise };
     return promise;
+  },
+  settleJoined: (missionIds) => {
+    const { requests } = get();
+    const joined = requests.filter((r) => r.state === 'pending' && missionIds.has(r.mission_id));
+    if (joined.length === 0) return;
+    set({ requests: requests.filter((r) => !joined.includes(r)) });
+    void get().refresh();
   },
 }));
