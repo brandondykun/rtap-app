@@ -1,0 +1,88 @@
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Text } from 'react-native';
+
+import { FormSheet } from '@/components/ui/FormSheet';
+import { SheetButtons } from '@/components/ui/SheetButtons';
+import { TextField } from '@/components/ui/TextField';
+import { api } from '@/lib/api/client';
+import { failureMessage } from '@/lib/api/errors';
+import { useAccount } from '@/stores/account';
+
+import { request } from './request';
+
+export const RANK_MAX = 24;
+export const NAME_MAX = 40;
+
+/**
+ * The Name and rank sheet (from Account): rank, first name and last name, all optional, saved to the account. A failed
+ * save keeps the sheet open with the reason and what was typed. A user cached before these existed opens empty.
+ */
+export function NameAndRankScreen() {
+  const router = useRouter();
+  const user = useAccount((s) => s.user);
+  const [rank, setRank] = useState(user?.rank ?? '');
+  const [first, setFirst] = useState(user?.first_name ?? '');
+  const [last, setLast] = useState(user?.last_name ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => router.back();
+
+  const save = async () => {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    const body = { rank: rank.trim(), first_name: first.trim(), last_name: last.trim() };
+    const result = await request(() => api.PATCH('/api/v1/me/', { body }));
+    setBusy(false);
+    if ('failure' in result) {
+      setError(failureMessage(result.failure));
+      return;
+    }
+    useAccount.getState().setUser(result.data);
+    router.back();
+  };
+
+  return (
+    <FormSheet testID="name-and-rank-form" title="Name and rank" onClose={close}>
+      <TextField
+        clearable
+        accessibilityLabel="Rank"
+        placeholder="Rank"
+        value={rank}
+        onChangeText={setRank}
+        autoFocus
+        autoCapitalize="none"
+        maxLength={RANK_MAX}
+        returnKeyType="next"
+        invalid={error !== null}
+      />
+      <TextField
+        clearable
+        accessibilityLabel="First name"
+        placeholder="First name"
+        value={first}
+        onChangeText={setFirst}
+        autoCapitalize="words"
+        maxLength={NAME_MAX}
+        returnKeyType="next"
+        invalid={error !== null}
+      />
+      <TextField
+        clearable
+        accessibilityLabel="Last name"
+        placeholder="Last name"
+        value={last}
+        onChangeText={setLast}
+        autoCapitalize="words"
+        maxLength={NAME_MAX}
+        returnKeyType="done"
+        onSubmitEditing={() => void save()}
+        invalid={error !== null}
+      />
+      <Text className="text-sm text-text-muted">Only people on your missions see these, and anyone you invite or ask to join.</Text>
+      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <SheetButtons submitLabel="Save" busy={busy} onSubmit={() => void save()} onCancel={close} />
+    </FormSheet>
+  );
+}

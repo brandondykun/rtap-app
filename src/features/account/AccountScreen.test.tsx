@@ -155,6 +155,25 @@ describe('AccountScreen', () => {
     expect(within(card).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
   });
 
+  it('shows the name and rank line with an Edit that opens its sheet', async () => {
+    const named = { ...USER, rank: 'SGT', first_name: 'John', last_name: 'Smith' };
+    useAccount.setState({ user: named });
+    fetchMock.mockImplementation(async () => json(200, named));
+    await renderWithProviders(<AccountScreen />);
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    const details = screen.getByTestId('account-details');
+    expect(within(details).getByText('NAME AND RANK')).toBeTruthy();
+    expect(within(details).getByText('SGT John Smith')).toBeTruthy();
+    await fireEvent.press(within(details).getByRole('button', { name: 'Edit name and rank' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/account/name');
+  });
+
+  it('with no name or rank set, invites adding them', async () => {
+    await renderWithProviders(<AccountScreen />);
+    await waitFor(() => expect(calls()).toHaveLength(1));
+    expect(within(screen.getByTestId('account-details')).getByText('Add your name and rank')).toBeTruthy();
+  });
+
   it('opening it fetches me/ and keeps the newer user', async () => {
     fetchMock.mockImplementation(async () => json(200, { ...USER, email_confirmed: false, public_id: 'VPR999' }));
     useAccount.setState({ user: USER });

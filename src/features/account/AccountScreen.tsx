@@ -15,6 +15,7 @@ import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { callsignRefusal, saveCallsign } from './callsign-sync';
+import { nameAndRank } from './name-and-rank';
 import { refreshMe } from './refresh-me';
 import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
@@ -177,6 +178,7 @@ function SignedIn({ user }: { user: User }) {
 
   const [now] = useState(Date.now);
   const subscription = subscriptionText(activeSubscription(user, now), now);
+  const nameLine = nameAndRank(user);
   const copyLabel = copied ? 'Copied' : 'Copy public ID';
   const details = (
     <View testID="account-details" className="overflow-hidden rounded-2xl border border-border bg-surface-sunken">
@@ -193,6 +195,12 @@ function SignedIn({ user }: { user: User }) {
           action={<CardButton title={copied ? 'Copied' : 'Copy'} accessibilityLabel={copyLabel} icon={copied ? 'check' : 'content-copy'} onPress={() => void copy()} />}>
           <Text className="font-mono-bold text-base text-text">{user.public_id}</Text>
           {landscape ? null : <Text className="font-mono text-sm text-text-muted">Teammates use it to find you.</Text>}
+        </Detail>,
+        <Detail
+          key="name"
+          label={<Label>Name and rank</Label>}
+          action={<CardButton title="Edit" accessibilityLabel="Edit name and rank" icon="pencil-outline" onPress={() => router.push('/account/name')} />}>
+          {nameLine ? <Text className="font-mono text-base text-text">{nameLine}</Text> : <Text className="font-mono text-base text-text-muted">Add your name and rank</Text>}
         </Detail>,
         <Detail key="sub" label={<Label>Subscription</Label>}>
           <Text className="font-mono text-base text-text">{subscription.title}</Text>

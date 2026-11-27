@@ -63,6 +63,7 @@ function ThemedStack() {
         <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
         <Stack.Screen name="account/code" options={missionSheet} />
+        <Stack.Screen name="account/name" options={missionSheet} />
         <Stack.Screen name="menu" options={missionSheet} />
         {/* Room to explain: a full sheet, the same in portrait and landscape. */}
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
