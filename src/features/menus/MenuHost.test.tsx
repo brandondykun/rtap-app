@@ -56,7 +56,7 @@ describe('MenuHost', () => {
     // Nothing happened to the menu itself.
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
     expect(screen.getByText('Switch mission', { includeHiddenElements: true })).toBeTruthy();
-    await act(async () => useMenu.getState().openMenu('settings', {}));
+    await act(async () => useMenu.getState().openMenu('layers', {}));
     expect(useMenu.getState().panelMinimized).toBe(false);
     expect(useMenu.getState().panelFrame).toMatchObject({ side: 'left' });
   });

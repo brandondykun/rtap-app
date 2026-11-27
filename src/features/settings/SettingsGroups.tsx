@@ -111,12 +111,13 @@ function ModelDeclinationHint() {
   return model !== null ? <Text className="text-sm text-text-muted">{`Declination here (true → magnetic, WMM2025):\n${formatEastWestBoth(model)}`}</Text> : null;
 }
 
-/** Location and Profile: the settings about you (the left column of the Settings screen in landscape). */
-export function YouSettings() {
+/** Location and Profile: the settings about you (the left column of the Settings screen in landscape). `onLeave` runs
+ * before Manual position → Change opens its box on the map. */
+export function YouSettings({ onLeave }: { onLeave?: () => void }) {
   return (
     <>
       <LocationOffNotice />
-      <LocationSettingsGroup />
+      <LocationSettingsGroup onLeave={onLeave} />
       <MenuGroup title="Profile" icon="account-outline">
         <MenuSection label="Callsign">
           <CallsignSetting />

@@ -11,14 +11,21 @@ import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { SettingsMenu } from '../menus/menus/SettingsMenu';
+import { SettingsScreen } from '../settings/SettingsScreen';
 
 const DC = { lat: 38.8977, lon: -77.0365 };
 const NOTICE = 'Location is off. Your GPS position is hidden until you turn it on.';
 
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+const mockRouter = { push: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({
+  get router() {
+    return mockRouter;
+  },
+  useRouter: () => mockRouter,
+}));
 
 beforeEach(() => {
+  jest.clearAllMocks();
   useSettings.setState(DEFAULT_SETTINGS);
   useInteraction.setState(INITIAL_INTERACTION);
   useInteraction.getState().setCamera({ center: DC, zoom: 12, bearing: 0 });
@@ -30,8 +37,7 @@ beforeEach(() => {
 });
 
 const renderSettings = async () => {
-  await act(async () => useMenu.getState().openMenu('settings', {}));
-  await renderWithProviders(<SettingsMenu params={{}} missionId="m1" />);
+  await renderWithProviders(<SettingsScreen />);
 };
 
 describe('Location in Settings', () => {
@@ -77,11 +83,11 @@ describe('Location in Settings', () => {
     expect(useMyLocation.getState().devFakeGps).toBe(true);
   });
 
-  it('Change closes Settings and opens the box with the saved position', async () => {
+  it('Change leaves the Settings screen for the map and opens the box with the saved position', async () => {
     useMyLocation.getState().setManual(DC);
     await renderSettings();
     await fireEvent.press(screen.getByLabelText('Change'));
-    expect(useMenu.getState().stack).toHaveLength(0);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(useManualEntry.getState()).toMatchObject({ phase: 'entry', origin: 'settings', start: DC });
   });
 

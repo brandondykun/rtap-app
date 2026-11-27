@@ -79,13 +79,14 @@ describe('AppRootMenu', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: 'm1' } });
   });
 
-  it('opens Settings in place of the menu (its Close closes it)', async () => {
+  it('Settings closes the menu and opens the Settings screen, so Back lands on a clear map', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     // Account and About moved to the missions screen's menu.
     expect(rows.filter((l) => ['Switch mission', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Team', 'Settings']);
     await fireEvent.press(screen.getByText('Settings'));
-    expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['settings']);
+    expect(useMenu.getState().stack).toEqual([]);
+    expect(mockRouter.push).toHaveBeenCalledWith('/settings');
   });
 
   it('shows the current mission: name, counts, when it was saved and the square under the crosshair', async () => {

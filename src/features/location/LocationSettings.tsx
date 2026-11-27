@@ -8,7 +8,6 @@ import { MenuToggle } from '@/components/menu/MenuToggle';
 import { Icon } from '@/components/ui/Icon';
 import { formatCoordinate } from '@/features/map/interaction/readout';
 import { useManualEntry } from '@/stores/manual-entry';
-import { useMenu } from '@/stores/menu';
 import { useMyLocation, type PositionSource } from '@/stores/my-location';
 import { usePresence } from '@/stores/presence';
 import { useSettings } from '@/stores/settings';
@@ -37,7 +36,8 @@ export function LocationOffNotice() {
  * manual position. Set / Change close Settings and open the Set manually box on the map. Development builds add Fake
  * GPS under it, for store screenshots.
  */
-export function LocationSettingsGroup() {
+/** `onLeave` closes what Settings is shown in, so the Set manually box opens on the map. */
+export function LocationSettingsGroup({ onLeave }: { onLeave?: () => void }) {
   const off = useLocationOff();
   const source = useMyLocation((s) => s.source);
   const manual = useMyLocation((s) => s.manual);
@@ -50,7 +50,7 @@ export function LocationSettingsGroup() {
     else useMyLocation.getState().switchToManual();
   };
   const edit = () => {
-    useMenu.getState().closeMenu();
+    onLeave?.();
     useManualEntry.getState().open('settings', manual);
   };
 

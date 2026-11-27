@@ -1,0 +1,89 @@
+import { useRouter } from 'expo-router';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
+import { isLandscape } from '@/features/map/layout';
+import { useScrolled } from '@/hooks/use-scrolled';
+
+import { MapSettings, YouSettings } from './SettingsGroups';
+
+/** Room between the pinned bar and the first group. */
+const CONTENT_TOP = 8;
+/** About's width: the groups don't stretch across a wide screen. */
+const MAX_CONTENT_WIDTH = 720;
+/** Each group pads its own sides by 16; the page pads the rest so they line up with the bar. */
+const GROUP_INSET = 16;
+
+/**
+ * Settings, a full screen over the map (opened from the map menu; Back returns to the map), in the standard page frame.
+ * Portrait: every group in one scroll, Location first. Landscape: Location and Profile in the left column, which isn't
+ * meant to scroll (it only can when very large text would otherwise cut a setting off), and the rest on the right.
+ * Manual position → Change leaves for the map, where the Set manually box opens.
+ */
+export function SettingsScreen() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
+  const mainScroll = useScrolled();
+  const back = () => router.back();
+
+  if (landscape) {
+    const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
+    const leftSide = Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24);
+    return (
+      <View testID="settings-landscape" className="flex-1 flex-row bg-surface-sunken">
+        <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
+          <Backdrop width={leftWidth} height={height} />
+          <PageTopBar
+            testID="settings-top"
+            title="SETTINGS"
+            onBack={back}
+            style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
+          />
+          <ScrollView
+            testID="settings-side"
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingTop: CONTENT_TOP, paddingBottom: insets.bottom + 8, paddingLeft: leftSide - GROUP_INSET, paddingRight: 24 - GROUP_INSET }}>
+            <YouSettings onLeave={back} />
+          </ScrollView>
+        </View>
+        <ScrollView
+          testID="settings-scroll"
+          contentContainerStyle={{
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+            paddingLeft: 24 - GROUP_INSET,
+            paddingRight: Math.max(24, insets.right + 16) - GROUP_INSET,
+          }}>
+          <MapSettings />
+        </ScrollView>
+      </View>
+    );
+  }
+
+  return (
+    <View testID="settings-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
+      <Backdrop width={width} height={height} />
+      <PageTopBar testID="settings-top" title="SETTINGS" onBack={back} />
+      <PageTopDivider testID="settings-top-divider" scrolled={mainScroll.scrolled} />
+      <ScrollView
+        testID="settings-scroll"
+        onScroll={mainScroll.onScroll}
+        scrollEventThrottle={mainScroll.scrollEventThrottle}
+        contentContainerStyle={{
+          paddingLeft: insets.left + PAGE_PORTRAIT_SIDE - GROUP_INSET,
+          paddingRight: insets.right + PAGE_PORTRAIT_SIDE - GROUP_INSET,
+          paddingTop: CONTENT_TOP,
+          paddingBottom: insets.bottom + 24,
+        }}>
+        <View className="w-full self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          <YouSettings onLeave={back} />
+          <MapSettings />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}

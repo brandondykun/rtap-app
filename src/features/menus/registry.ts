@@ -12,7 +12,6 @@ import { activityMenu } from '@/features/sync/menus/ActivityMenu';
 
 import type { MenuDefinition } from './define-menu';
 import { appRootMenu } from './menus/AppRootMenu';
-import { settingsMenu } from './menus/SettingsMenu';
 import type { MenuId } from './params';
 
 /** Every menu, registered once by id. */
@@ -29,7 +28,6 @@ export const MENU_REGISTRY: MenuRegistry = {
   'point.edit': editPointMenu,
   'polygon.add': addPolygonMenu,
   'polygon.edit': editPolygonMenu,
-  settings: settingsMenu,
   'unit.add': addUnitMenu,
   'unit.edit': editUnitMenu,
 };

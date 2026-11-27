@@ -4,15 +4,15 @@ beforeEach(() => useMenu.setState(INITIAL_MENU));
 
 describe('menu store', () => {
   it('opens a menu, replacing the stack', () => {
-    useMenu.getState().openMenu('settings', {});
+    useMenu.getState().openMenu('layers', {});
     useMenu.getState().openMenu('unit.edit', { itemId: 'a' });
     expect(useMenu.getState().stack).toEqual([{ id: 'unit.edit', params: { itemId: 'a' } }]);
   });
 
   it('pushes and goes back', () => {
     useMenu.getState().openMenu('app.root', {});
-    useMenu.getState().pushMenu('settings', {});
-    expect(topMenu(useMenu.getState())?.id).toBe('settings');
+    useMenu.getState().pushMenu('layers', {});
+    expect(topMenu(useMenu.getState())?.id).toBe('layers');
     useMenu.getState().back();
     expect(topMenu(useMenu.getState())?.id).toBe('app.root');
     useMenu.getState().back();
@@ -21,7 +21,7 @@ describe('menu store', () => {
 
   it('closes everything', () => {
     useMenu.getState().openMenu('app.root', {});
-    useMenu.getState().pushMenu('settings', {});
+    useMenu.getState().pushMenu('layers', {});
     useMenu.getState().closeMenu();
     expect(useMenu.getState().stack).toEqual([]);
   });
@@ -37,9 +37,9 @@ describe('menu store', () => {
     ['unit.edit', {}],
   ] as const)('rejects invalid params for %s and keeps the stack', (id, params) => {
     const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    useMenu.getState().openMenu('settings', {});
+    useMenu.getState().openMenu('layers', {});
     expect(useMenu.getState().openMenu(id, params as never)).toBe(false);
-    expect(topMenu(useMenu.getState())?.id).toBe('settings');
+    expect(topMenu(useMenu.getState())?.id).toBe('layers');
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
   });
@@ -83,7 +83,7 @@ describe('menu store', () => {
     it('opens again when another menu is opened or pushed, and resets when the menu closes', () => {
       useMenu.getState().openMenu('app.root', {});
       useMenu.getState().setPanelMinimized(true);
-      useMenu.getState().openMenu('settings', {});
+      useMenu.getState().openMenu('layers', {});
       expect(useMenu.getState().panelMinimized).toBe(false);
       useMenu.getState().setPanelMinimized(true);
       useMenu.getState().pushMenu('layers', {});

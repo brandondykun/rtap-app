@@ -1586,7 +1586,7 @@ describe('MapScreen', () => {
     it('opening a menu while choosing ends choosing and closes the box', async () => {
       await openBox();
       await fireEvent.press(screen.getByText('Choose on map'));
-      await act(async () => useMenu.getState().openMenu('settings', {}));
+      await act(async () => useMenu.getState().openMenu('layers', {}));
       expect(useManualEntry.getState().phase).toBe('closed');
       expect(screen.queryByText('Tap your position')).toBeNull();
     });

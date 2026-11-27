@@ -17,7 +17,6 @@ import { defineMenu, type MenuComponentProps } from '../define-menu';
 export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
   const router = useRouter();
   const close = useMenu((s) => s.closeMenu);
-  const openMenu = useMenu((s) => s.openMenu);
   const switchMission = () => {
     // The mission screen pictures the map as it is removed (useMissionSnapshot's beforeRemove) and
     // closes the menu as it unmounts. Closing here would run first (the router acts after the next
@@ -47,7 +46,16 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
               router.push({ pathname: '/team/[missionId]', params: { missionId } });
             },
           },
-          { icon: 'cog-outline', title: 'Settings', subtitle: 'Grid format, units, display', onPress: () => openMenu('settings', {}) },
+          {
+            icon: 'cog-outline',
+            title: 'Settings',
+            subtitle: 'Grid format, units, display',
+            // A full screen over the map, like Team and About: back returns to the map.
+            onPress: () => {
+              close();
+              router.push('/settings');
+            },
+          },
         ]}
       />
     </View>
