@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { useRouter, type Href } from 'expo-router';
+import { useNavigation, useRouter, type Href } from 'expo-router';
 import { useRef } from 'react';
 
 import { LinkGroup, type Link } from '@/components/menu/LinkGroup';
@@ -9,16 +9,10 @@ import { useAccount } from '@/stores/account';
 
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
-/**
- * The row's screen is pushed a moment after the sheet starts closing. Pushed in the same update as the close, the native
- * stack slides it in behind the sheet and it just appears; a moment later it is its own push, and iOS holds it until the
- * sheet is away. Waiting out the whole close (0.3 s) felt slow.
- */
-export const SHEET_CLOSE_MS = 100;
 
 /**
  * The app menu, a form sheet over the missions (like New mission): Account (or Sign in while signed out) and About. A
- * row closes the sheet, then slides its screen in, so back returns to the missions. Account isn't there in a build with no
+ * row swaps the sheet for its screen, which slides in at once; back returns to the missions. Account isn't there in a build with no
  * account server.
  */
 export function AppMenuScreen() {
@@ -26,13 +20,19 @@ export function AppMenuScreen() {
   const email = useAccount((s) => s.user?.email ?? null);
   const available = getApiUrl() !== null;
   const version = Constants.expoConfig?.version;
-  // One row only: the sheet is still showing (closing) while the screen waits to be pushed.
+  const navigation = useNavigation();
+  // A row's screen slides in the moment it's tapped. Anything pushed while the sheet is up slides in behind it, so the
+  // sheet goes at once, without its slide down: its animation is turned off first (a frame, so the native sheet has it
+  // before it is removed), then it closes and the screen is pushed together. Waiting for the slide down felt slow.
   const leaving = useRef(false);
   const open = (to: Href) => {
     if (leaving.current) return;
     leaving.current = true;
-    router.back();
-    setTimeout(() => router.push(to), SHEET_CLOSE_MS);
+    navigation.setOptions({ animation: 'none' });
+    requestAnimationFrame(() => {
+      router.back();
+      router.push(to);
+    });
   };
   const links: Link[] = [
     ...(available

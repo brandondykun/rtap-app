@@ -4,10 +4,12 @@ import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { AppMenuScreen, SHEET_CLOSE_MS } from './AppMenuScreen';
+import { AppMenuScreen } from './AppMenuScreen';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockNavigation = { setOptions: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useNavigation: () => mockNavigation }));
+const nextFrame = () => jest.advanceTimersByTime(16);
 
 const USER = { id: 'u1', email: 'me@test', email_confirmed: true, public_id: 'VPRC-2345', date_joined: '2026-01-01T00:00:00Z' } as components['schemas']['User'];
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -37,13 +39,14 @@ describe('AppMenuScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
-  it('About closes the sheet, then slides the About screen in once the sheet is away', async () => {
+  it('About swaps the sheet for the About screen at once: the sheet goes without its slide, then it closes and About is pushed', async () => {
     await renderWithProviders(<AppMenuScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'About' }));
+    // Its slide down off first: a screen pushed while the sheet is up slides in behind it.
+    expect(mockNavigation.setOptions).toHaveBeenCalledWith({ animation: 'none' });
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    nextFrame();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    // Pushed with the close, it would slide in behind the sheet and just appear.
-    expect(mockRouter.push).not.toHaveBeenCalled();
-    jest.advanceTimersByTime(SHEET_CLOSE_MS);
     expect(mockRouter.push).toHaveBeenCalledWith('/about');
   });
 
@@ -51,7 +54,7 @@ describe('AppMenuScreen', () => {
     await renderWithProviders(<AppMenuScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'About' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-    jest.advanceTimersByTime(SHEET_CLOSE_MS);
+    nextFrame();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(mockRouter.push.mock.calls).toEqual([['/about']]);
   });
@@ -61,8 +64,8 @@ describe('AppMenuScreen', () => {
     await renderWithProviders(<AppMenuScreen />);
     expect(screen.getByText('me@test')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+    nextFrame();
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    jest.advanceTimersByTime(SHEET_CLOSE_MS);
     expect(mockRouter.push).toHaveBeenCalledWith('/account');
   });
 
@@ -71,7 +74,7 @@ describe('AppMenuScreen', () => {
     await renderWithProviders(<AppMenuScreen />);
     expect(screen.getByText('Sign in or create an account')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-    jest.advanceTimersByTime(SHEET_CLOSE_MS);
+    nextFrame();
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
     expect(useAccount.getState().accountsNote).toBe('done');
   });
