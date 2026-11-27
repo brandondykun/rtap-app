@@ -47,6 +47,8 @@ function ThemedStack() {
         }
       : null),
   } as const;
+  // A full page shown as a modal, closed with ✕: iOS slides up a card; Android has no card, so it slides up full screen.
+  const pageModal = { presentation: 'modal', ...(ANDROID_SHEET ? { animation: 'slide_from_bottom' as const } : null) } as const;
   // The navigation library's own theme. Without it the native stack's container (the view behind the screens) is its
   // light default, near-white, and shows at the rounded corners iOS gives a screen while it slides in or out.
   const navigationTheme = useMemo<NavigationTheme>(
@@ -67,6 +69,8 @@ function ThemedStack() {
         <Stack.Screen name="menu" options={missionSheet} />
         {/* Room to explain: a full sheet, the same in portrait and landscape. */}
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="settings" options={pageModal} />
+        <Stack.Screen name="team/[missionId]" options={pageModal} />
         {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
         <Stack.Screen name="account/sign-in" />
         <Stack.Screen name="account/restore" options={{ gestureEnabled: false }} />

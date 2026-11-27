@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -115,10 +115,13 @@ export function TeamScreen({ missionId }: { missionId: string }) {
         frame(note ? <Text className="text-base text-text-muted">{note}</Text> : null, null)
       )}
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
-      {focused ? <Toast top={insets.top + 8} landscape={landscape} /> : null}
+      {focused ? <Toast top={(isCard() && !landscape ? 0 : insets.top) + 8} landscape={landscape} /> : null}
     </View>
   );
 }
+
+/** iOS shows the modal as a card below the status bar; Android shows it full screen, under the status bar. */
+const isCard = () => Platform.OS === 'ios';
 
 type FrameProps = {
   name: string;
@@ -164,6 +167,7 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
             testID="team-top"
             title="TEAM"
             onBack={() => router.back()}
+            close
             right={codeButton}
             style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
           />
@@ -201,7 +205,15 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
   return (
     <View testID="team-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
-      <PageTopBar testID="team-top" title="TEAM" onBack={() => router.back()} right={codeButton} />
+      {/* A modal on iOS starts below the status bar (as the callsign sheet does), so no top inset there. */}
+      <PageTopBar
+        testID="team-top"
+        title="TEAM"
+        onBack={() => router.back()}
+        close
+        right={codeButton}
+        style={{ paddingTop: (isCard() ? 0 : insets.top) + 12, ...sides }}
+      />
       <PageTopDivider testID="team-top-divider" scrolled={mainScroll.scrolled} />
       <ScrollView
         testID="team-scroll"

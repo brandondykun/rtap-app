@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { declination } from '@/lib/geo/north/magnetic';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
@@ -39,12 +40,33 @@ beforeEach(() => {
 });
 
 describe('SettingsScreen', () => {
-  it('portrait: a pinned SETTINGS bar with Back, then every group in one scroll, Location first', async () => {
+  it('portrait: a pinned SETTINGS bar with Close (a modal), then every group in one scroll, Location first', async () => {
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getByRole('header', { name: 'SETTINGS' })).toBeTruthy();
     expect(screen.getByTestId('settings-portrait')).toBeTruthy();
     expect(groupsIn('settings-scroll')).toEqual(GROUPS);
-    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['portrait', { width: 390, height: 844 }],
+    ['landscape', { width: 844, height: 390 }],
+  ] as const)('%s on Android, a modal too: Close, not Back', async (_name, dims) => {
+    Object.assign(mockDims, dims);
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    await renderWithProviders(<SettingsScreen />);
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    platform.restore();
+  });
+
+  it('landscape on iPhone: Close too', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<SettingsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 

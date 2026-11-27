@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormScroll } from '@/components/ui/FormScroll';
@@ -42,6 +42,7 @@ export function SettingsScreen() {
             testID="settings-top"
             title="SETTINGS"
             onBack={back}
+            close
             style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
           />
           <PageTopDivider testID="settings-top-divider" scrolled={sideScroll.scrolled} />
@@ -74,7 +75,14 @@ export function SettingsScreen() {
   return (
     <View testID="settings-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
-      <PageTopBar testID="settings-top" title="SETTINGS" onBack={back} />
+      {/* A modal on iOS starts below the status bar (as the callsign sheet does), so no top inset there. */}
+      <PageTopBar
+        testID="settings-top"
+        title="SETTINGS"
+        onBack={back}
+        close
+        style={{ paddingTop: (Platform.OS === 'android' ? insets.top : 0) + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}
+      />
       <PageTopDivider testID="settings-top-divider" scrolled={mainScroll.scrolled} />
       <FormScroll
         testID="settings-scroll"

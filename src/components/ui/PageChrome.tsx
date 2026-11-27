@@ -19,11 +19,12 @@ export const PAGE_LANDSCAPE_SIDE = 56;
 /** Landscape: the left column's share of the width. */
 export const PAGE_LEFT_SHARE = 0.49;
 
-export function PageBackButton({ onPress }: { onPress: () => void }) {
+/** Back's chevron, or a ✕ labelled Close on a page shown as a modal. */
+export function PageBackButton({ onPress, close = false }: { onPress: () => void; close?: boolean }) {
   const { colors } = useTheme();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onPress} hitSlop={12} className="active:opacity-60 h-11 w-11 justify-center">
-      <Icon name="chevron-left" size={32} color={colors.text} />
+    <Pressable accessibilityRole="button" accessibilityLabel={close ? 'Close' : 'Back'} onPress={onPress} hitSlop={12} className="active:opacity-60 h-11 w-11 justify-center">
+      <Icon name={close ? 'close' : 'chevron-left'} size={close ? 28 : 32} color={colors.text} />
     </Pressable>
   );
 }
@@ -34,12 +35,15 @@ export function PageBackButton({ onPress }: { onPress: () => void }) {
  */
 export function PageTopBar({
   onBack,
+  close = false,
   title = 'RTAP',
   right,
   testID = 'page-top',
   style,
 }: {
   onBack?: () => void;
+  /** The left button is a ✕ (Close) instead of Back: the page is shown as a modal. */
+  close?: boolean;
   title?: string;
   right?: ReactNode;
   testID?: string;
@@ -57,7 +61,7 @@ export function PageTopBar({
         </Text>
         {onBack ? (
           <View className="absolute left-0">
-            <PageBackButton onPress={onBack} />
+            <PageBackButton onPress={onBack} close={close} />
           </View>
         ) : null}
         {right ? <View className="absolute right-0">{right}</View> : null}

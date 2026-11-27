@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -86,7 +87,7 @@ beforeEach(() => {
 });
 
 describe('TeamScreen', () => {
-  it("is a page like Account: Back, TEAM and the code button pinned; the mission's name and the rest scroll under them", async () => {
+  it("is a page like Account: Close, TEAM and the code button pinned; the mission's name and the rest scroll under them", async () => {
     await openTeam(await sharedMission('member'));
 
     const top = within(screen.getByTestId('team-top'));
@@ -94,7 +95,9 @@ describe('TeamScreen', () => {
     expect(top.queryByText('RTAP')).toBeNull();
     await fireEvent.press(top.getByRole('button', { name: 'Show mission code' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/code/[missionId]', params: { missionId: M } });
-    await fireEvent.press(top.getByRole('button', { name: 'Back' }));
+    // A modal: closed with ✕.
+    expect(top.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(top.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     const scroll = screen.getByTestId('team-scroll');
     expect(within(scroll).getByTestId('team-mission-name')).toHaveTextContent('Op Northfield');
@@ -112,12 +115,26 @@ describe('TeamScreen', () => {
     expect(all).toEqual(order);
   });
 
-  it('landscape: the bar (Back, TEAM, code) pinned on the left over the name and inviting; the members alone on the right', async () => {
+  it.each([
+    ['portrait', { width: 390, height: 844 }],
+    ['landscape', { width: 844, height: 390 }],
+  ] as const)('%s on Android, a modal too: Close, not Back', async (_name, dims) => {
+    Object.assign(mockDims, dims);
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    await openTeam(await sharedMission('member'));
+    const top = within(screen.getByTestId('team-top'));
+    expect(top.queryByRole('button', { name: 'Back' })).toBeNull();
+    await fireEvent.press(top.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    platform.restore();
+  });
+
+  it('landscape: the bar (Close, TEAM, code) pinned on the left over the name and inviting; the members alone on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await openTeam(await sharedMission('owner'));
 
     const top = within(screen.getByTestId('team-top'));
-    expect(top.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(top.getByRole('button', { name: 'Close' })).toBeTruthy();
     expect(top.getByRole('header', { name: 'TEAM' })).toBeTruthy();
     expect(top.getByRole('button', { name: 'Show mission code' })).toBeTruthy();
     const side = within(screen.getByTestId('team-side-scroll'));

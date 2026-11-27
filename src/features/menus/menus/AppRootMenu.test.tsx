@@ -61,22 +61,23 @@ describe('AppRootMenu', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 
-  it('a Team row: Share this mission until it has teammates; it closes the menu and opens the Team screen for this mission', async () => {
+  it('a Team row: Share this mission until it has teammates; it opens the Team screen for this mission at once, leaving the menu for the screen to close', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const team = screen.getByRole('button', { name: 'Team' });
     expect(screen.getByText('Share this mission')).toBeTruthy();
     await fireEvent.press(team);
-    expect(useMenu.getState().stack).toEqual([]);
+    // Closing it here would re-lay the map out in the same update and hold the slide up (useCloseMenuOnceShown).
+    expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: 'm1' } });
   });
 
-  it('Settings closes the menu and opens the Settings screen, so Back lands on a clear map', async () => {
+  it('Settings opens the Settings screen at once, leaving the menu for the screen to close', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     // Account and About moved to the missions screen's menu.
     expect(rows.filter((l) => ['Back to missions', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Back to missions', 'Team', 'Settings']);
     await fireEvent.press(screen.getByText('Settings'));
-    expect(useMenu.getState().stack).toEqual([]);
+    expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
     expect(mockRouter.push).toHaveBeenCalledWith('/settings');
   });
 

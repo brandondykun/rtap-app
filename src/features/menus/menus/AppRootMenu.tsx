@@ -40,21 +40,15 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
             icon: 'account-group-outline',
             title: 'Team',
             subtitle: teamSubtitle,
-            // A full screen over the map, like About: back returns to the map.
-            onPress: () => {
-              close();
-              router.push({ pathname: '/team/[missionId]', params: { missionId } });
-            },
+            // Over the map; the screen closes this menu once it's in (useCloseMenuOnceShown), so it opens at once.
+            onPress: () => router.push({ pathname: '/team/[missionId]', params: { missionId } }),
           },
           {
             icon: 'cog-outline',
             title: 'Settings',
             subtitle: 'Grid format, units, display',
-            // A full screen over the map, like Team and About: back returns to the map.
-            onPress: () => {
-              close();
-              router.push('/settings');
-            },
+            // As Team.
+            onPress: () => router.push('/settings'),
           },
         ]}
       />
