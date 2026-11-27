@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageBackButton, PageEyebrow, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
@@ -28,7 +28,6 @@ import {
   LEAVE_WITHOUT_COPY,
   leaveTitle,
   MEMBERS_CAN_INVITE_HINT,
-  MISSION_CODE_ROW,
   NOT_UPLOADED,
   sharingMessage,
   TRY_AGAIN,
@@ -62,6 +61,7 @@ const MAX_CONTENT_WIDTH = 720;
  */
 export function TeamScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
@@ -93,7 +93,10 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   else if (access?.role === 'departing') note = DEPARTING;
   // Only an approver has anything here from the server (requests and invites) to pull again.
   const refresh = active && access?.canInvite ? { refreshing: lists.refreshing, onRefresh: () => void lists.refresh() } : null;
-  const frame = (people: ReactNode, controls: ReactNode) => <TeamFrame name={name} landscape={landscape} refresh={refresh} people={people} controls={controls} />;
+  const showCode = active ? () => router.push({ pathname: '/team/code/[missionId]', params: { missionId } }) : null;
+  const frame = (top: ReactNode, members: ReactNode) => (
+    <TeamFrame name={name} landscape={landscape} refresh={refresh} onShowCode={showCode} top={top} members={members} />
+  );
 
   return (
     <View className="flex-1">
@@ -120,17 +123,20 @@ type FrameProps = {
   name: string;
   landscape: boolean;
   refresh: { refreshing: boolean; onRefresh: () => void } | null;
-  people: ReactNode;
-  controls: ReactNode;
+  /** The mission code button at the top bar's right; null when there's no code to show (not in the mission). */
+  onShowCode: (() => void) | null;
+  /** Under the mission's name: inviting, the owner's switch, requests and pending invites. */
+  top: ReactNode;
+  /** The members, last and alone: a long list pushes nothing out of reach. */
+  members: ReactNode;
 };
 
 /**
- * Team in the app's page chrome (see PageChrome), like Account: the topographic backdrop, Back, the amber ◆ TEAM over
- * the mission's name, pinned while the rest scrolls under it. Portrait: RTAP across the top, then the people and the
- * controls in one column. Landscape: the left column (backdrop, Back and the title pinned) holds the controls; the right
- * holds the people.
+ * Team in the app's page chrome (see PageChrome), like Account: the topographic backdrop and one pinned bar, Back, TEAM
+ * and the mission code button. Portrait: under the bar, the mission's name, then `top`, then the members, all scrolling.
+ * Landscape: the left column (backdrop, the bar pinned) scrolls the name and `top`; the right, the members.
  */
-function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
+function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: FrameProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
@@ -138,21 +144,13 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
   const mainScroll = useScrolled();
   const sideScroll = useScrolled();
   const refreshControl = refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors['text-muted']} /> : undefined;
-  const title = (
-    <View testID="team-header" className="gap-2">
-      <PageEyebrow text="Team" />
-      {/* Shown once the mission has loaded (empty until then, it would only hold the line). */}
-      {name ? (
-        <Text
-          testID="team-mission-name"
-          accessibilityRole="header"
-          numberOfLines={2}
-          className={`font-mono-bold text-text ${landscape ? 'text-[32px] leading-[40px]' : 'text-4xl leading-[44px]'}`}>
-          {name}
-        </Text>
-      ) : null}
-    </View>
-  );
+  const codeButton = onShowCode ? <PageTopButton icon="qrcode" label="Show mission code" onPress={onShowCode} /> : undefined;
+  // Shown once the mission has loaded (empty until then, it would only hold the line).
+  const title = name ? (
+    <Text testID="team-mission-name" numberOfLines={2} className={`font-mono-bold text-text ${landscape ? 'text-[32px] leading-[40px]' : 'text-4xl leading-[44px]'}`}>
+      {name}
+    </Text>
+  ) : null;
 
   if (landscape) {
     const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
@@ -161,10 +159,13 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
       <View testID="team-landscape" className="flex-1 flex-row bg-surface-sunken">
         <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
           <Backdrop width={leftWidth} height={height} />
-          <View testID="team-top" className="gap-4 pb-4" style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24 }}>
-            <PageBackButton onPress={() => router.back()} />
-            {title}
-          </View>
+          <PageTopBar
+            testID="team-top"
+            title="TEAM"
+            onBack={() => router.back()}
+            right={codeButton}
+            style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
+          />
           <PageTopDivider testID="team-top-divider" scrolled={sideScroll.scrolled} />
           <ScrollView
             testID="team-side-scroll"
@@ -173,7 +174,10 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
             scrollEventThrottle={sideScroll.scrollEventThrottle}
             contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24, paddingLeft: leftSide, paddingRight: 24 }}
             showsVerticalScrollIndicator={false}>
-            {controls}
+            <View className="gap-6">
+              {title}
+              {top}
+            </View>
           </ScrollView>
         </View>
         <ScrollView
@@ -186,7 +190,7 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
             paddingRight: Math.max(24, insets.right + 16),
           }}
           refreshControl={refreshControl}>
-          {people}
+          {members}
         </ScrollView>
       </View>
     );
@@ -196,10 +200,7 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
   return (
     <View testID="team-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
-      <PageTopBar testID="team-top" onBack={() => router.back()} />
-      <View className="pb-4 pt-4" style={sides}>
-        {title}
-      </View>
+      <PageTopBar testID="team-top" title="TEAM" onBack={() => router.back()} right={codeButton} />
       <PageTopDivider testID="team-top-divider" scrolled={mainScroll.scrolled} />
       <ScrollView
         testID="team-scroll"
@@ -209,8 +210,9 @@ function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
         contentContainerStyle={{ ...sides, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
         refreshControl={refreshControl}>
         <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-          {people}
-          {controls}
+          {title}
+          {top}
+          {members}
         </View>
       </ScrollView>
     </View>
@@ -335,9 +337,20 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
               {owner && !m.isOwner ? (
                 <MemberMenu
                   who={who}
-                  onRemove={() => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r))}
-                  onForceRemove={() => askConfirm({ kind: 'force', member: m })}
+                  items={[
+                    {
+                      text: 'Remove',
+                      label: `Remove ${who}`,
+                      icon: 'account-remove-outline',
+                      onPress: () => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r)),
+                    },
+                    { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm({ kind: 'force', member: m }) },
+                  ]}
                 />
+              ) : null}
+              {/* A member's own row: Leave (the owner can't leave; they delete the mission from Missions). */}
+              {!owner && m.publicId === myPublicId ? (
+                <MemberMenu who={who} items={[{ text: 'Leave mission', label: 'Leave mission', icon: 'logout', danger: true, onPress: () => askConfirm({ kind: 'leave' }) }]} />
               ) : null}
             </PersonRow>
           );
@@ -369,35 +382,13 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamSection>
     ) : null;
   const invite = approver ? <InviteSection missionId={missionId} /> : null;
-  const joining = (
-    <TeamSection label="Joining">
-      <TeamCard>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Show mission code"
-          onPress={() => router.push({ pathname: '/team/code/[missionId]', params: { missionId } })}
-          className="min-h-[72px] flex-row items-center gap-4 px-3 py-3 active:opacity-60">
-          <View className="h-11 w-11 items-center justify-center rounded-[10px] bg-surface-raised">
-            <Icon name="qrcode" size={24} color={colors.text} />
-          </View>
-          <View className="flex-1">
-            <Text className="text-lg font-bold text-text">Mission code</Text>
-            <Text className="text-base text-text-muted">{MISSION_CODE_ROW}</Text>
-          </View>
-          <Icon name="chevron-right" size={24} color={colors['text-muted']} />
-        </Pressable>
-        <SwitchRow missionId={missionId} owner={owner} synced={membersCanInvite} />
-      </TeamCard>
-    </TeamSection>
-  );
+  // Only the owner sets whether members can invite; everyone else just sees what it allows (Invite someone or not).
+  const membersCanInviteCard = owner ? (
+    <TeamCard>
+      <SwitchRow missionId={missionId} synced={membersCanInvite} />
+    </TeamCard>
+  ) : null;
   const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
-  const leaveButton =
-    access.role === 'member' ? (
-      <TeamSection label="Leave">
-        <WideButton label="Leave mission" text="Leave mission" icon="logout" onPress={() => askConfirm({ kind: 'leave' })} />
-      </TeamSection>
-    ) : null;
-
   const dialog = (
       <ConfirmDialog
         visible={confirm !== null}
@@ -412,27 +403,25 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
         onCancel={() => setConfirm(null)}
       />
   );
+  // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
-    <View className="gap-6">
-      {requests}
-      {members}
-    </View>,
     <View className="gap-6">
       {error}
       {invite}
+      {membersCanInviteCard}
+      {requests}
       {invites}
-      {joining}
-      {leaveButton}
       {dialog}
     </View>,
+    members,
   );
 }
 
 /** A member's name: their callsign, or their public ID when they have none. */
 const memberName = (member: Member) => member.callsign || member.publicId;
 
-/** "Members can invite": the owner's switch; everyone else sees what it's set to. Held as set until sync brings it back. */
-function SwitchRow({ missionId, owner, synced }: { missionId: string; owner: boolean; synced: boolean }) {
+/** "Members can invite": the owner's switch. Held as set until sync brings it back. */
+function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }) {
   const { colors } = useTheme();
   // What the owner set, shown until sync brings any change to the switch (theirs, or a newer one from another phone).
   const [pending, setPending] = useState<{ value: boolean; from: boolean } | null>(null);
@@ -443,22 +432,18 @@ function SwitchRow({ missionId, owner, synced }: { missionId: string; owner: boo
   };
   return (
     <View className="min-h-[72px] flex-row items-center gap-4 px-3 py-3">
-      <View className="flex-1" accessible={!owner} accessibilityLabel={owner ? undefined : `Members can invite: ${synced ? 'on' : 'off'}`}>
+      <View className="flex-1">
         <Text className="text-lg font-bold text-text">Members can invite</Text>
-        <Text className="text-base text-text-muted">{MEMBERS_CAN_INVITE_HINT[owner ? 'owner' : synced ? 'on' : 'off']}</Text>
+        <Text className="text-base text-text-muted">{MEMBERS_CAN_INVITE_HINT}</Text>
       </View>
-      {owner ? (
-        <Switch
-          accessibilityLabel="Members can invite"
-          value={shown}
-          onValueChange={(on) => void change(on)}
-          trackColor={{ false: colors.border, true: colors.accent }}
-          thumbColor={colors.text}
-          ios_backgroundColor={colors.border}
-        />
-      ) : (
-        <TeamTag text={synced ? 'ON' : 'OFF'} tone={synced ? 'accent' : 'muted'} />
-      )}
+      <Switch
+        accessibilityLabel="Members can invite"
+        value={shown}
+        onValueChange={(on) => void change(on)}
+        trackColor={{ false: colors.border, true: colors.accent }}
+        thumbColor={colors.text}
+        ios_backgroundColor={colors.border}
+      />
     </View>
   );
 }

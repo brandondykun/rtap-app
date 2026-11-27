@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 type Anchor = { x: number; y: number; width: number; height: number };
@@ -10,11 +10,14 @@ const MENU_WIDTH = 230;
 const GAP = 8;
 const POPOVER_SHADOW = '0px 10px 24px rgba(0, 0, 0, 0.55)';
 
+/** One choice in a member's menu: what it says, its spoken label, its icon, and red for a destructive one. */
+export type MemberMenuItem = { text: string; label: string; icon: IconName; danger?: boolean; onPress: () => void };
+
 /**
- * A member's ⋯ (the owner's, on anyone else): a menu under it with Remove (they keep a copy) and Force remove (deleted
- * from their phone). The menu floats over the screen in a Modal, its right edge under the ⋯; a tap outside closes it.
+ * A member's ⋯: a menu under it (the owner's Remove and Force remove on anyone else; Leave mission on your own row). The
+ * menu floats over the screen in a Modal, its right edge under the ⋯; a tap outside closes it.
  */
-export function MemberMenu({ who, onRemove, onForceRemove }: { who: string; onRemove: () => void; onForceRemove: () => void }) {
+export function MemberMenu({ who, items }: { who: string; items: MemberMenuItem[] }) {
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor | null>(null);
@@ -62,15 +65,15 @@ export function MemberMenu({ who, onRemove, onForceRemove }: { who: string; onRe
             accessibilityViewIsModal
             style={{ position: 'absolute', left, top: anchor ? anchor.y + anchor.height + GAP : 0, width: MENU_WIDTH, opacity: anchor ? 1 : 0, boxShadow: POPOVER_SHADOW }}
             className="overflow-hidden rounded-2xl border border-border bg-surface px-3">
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${who}`} onPress={() => choose(onRemove)} className="h-14 flex-row items-center gap-4 px-2 active:opacity-60">
-              <Icon name="account-remove-outline" size={22} color={colors.text} />
-              <Text className="text-lg font-semibold text-text">Remove</Text>
-            </Pressable>
-            <View className="h-px bg-border-subtle" />
-            <Pressable accessibilityRole="button" accessibilityLabel={`Force remove ${who}`} onPress={() => choose(onForceRemove)} className="h-14 flex-row items-center gap-4 px-2 active:opacity-60">
-              <Icon name="delete-outline" size={22} color={colors.danger} />
-              <Text className="text-lg font-semibold text-danger">Force remove</Text>
-            </Pressable>
+            {items.map((item, n) => (
+              <View key={item.label}>
+                {n > 0 ? <View className="h-px bg-border-subtle" /> : null}
+                <Pressable accessibilityRole="button" accessibilityLabel={item.label} onPress={() => choose(item.onPress)} className="h-14 flex-row items-center gap-4 px-2 active:opacity-60">
+                  <Icon name={item.icon} size={22} color={item.danger ? colors.danger : colors.text} />
+                  <Text className={`text-lg font-semibold ${item.danger ? 'text-danger' : 'text-text'}`}>{item.text}</Text>
+                </Pressable>
+              </View>
+            ))}
           </View>
         ) : null}
       </Modal>

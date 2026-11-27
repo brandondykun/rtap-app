@@ -52,6 +52,12 @@ async function rerenderTeam(view: Awaited<ReturnType<typeof renderWithProviders>
   );
 }
 
+/** A member's Leave: in the ⋯ on their own row (K9-BRAVO's, in sharedMission('member')). */
+async function openLeave() {
+  await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
+  await fireEvent.press(screen.getByLabelText('Leave mission'));
+}
+
 async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
   const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
   await screen.findByTestId('team-mission-name');
@@ -80,39 +86,47 @@ beforeEach(() => {
 });
 
 describe('TeamScreen', () => {
-  it("is a page like Account: Back and RTAP pinned, the amber ◆ TEAM over the mission's name, pinned too", async () => {
+  it("is a page like Account: Back, TEAM and the code button pinned; the mission's name and the rest scroll under them", async () => {
     await openTeam(await sharedMission('member'));
 
     const top = within(screen.getByTestId('team-top'));
-    expect(top.getByText('RTAP')).toBeTruthy();
+    expect(top.getByRole('header', { name: 'TEAM' })).toBeTruthy();
+    expect(top.queryByText('RTAP')).toBeNull();
+    await fireEvent.press(top.getByRole('button', { name: 'Show mission code' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/code/[missionId]', params: { missionId: M } });
     await fireEvent.press(top.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('◆ TEAM')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Op Northfield' })).toBeTruthy();
-    // The title stays put while the members and controls scroll under it, with a line once they have.
     const scroll = screen.getByTestId('team-scroll');
-    expect(within(scroll).queryByTestId('team-header')).toBeNull();
-    expect(within(scroll).getByTestId('team-members')).toBeTruthy();
+    expect(within(scroll).getByTestId('team-mission-name')).toHaveTextContent('Op Northfield');
     expect(screen.getByTestId('auth-contours')).toBeTruthy();
     expect(screen.getByTestId('team-top-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 390, height: 2000 }, layoutMeasurement: { width: 390, height: 600 } } });
     expect(screen.getByTestId('team-top-divider').props.className).toContain('bg-border-subtle');
   });
 
-  it('landscape: Back and the title pinned on the left over inviting and joining; the people on the right', async () => {
+  it('portrait: the members come last, after inviting, the switch, requests and pending invites', async () => {
+    await openTeam(await sharedMission('owner'));
+    await screen.findByTestId('team-invites');
+    const order = ['Invite by ID', 'Members can invite', 'Approve K9-ALPHA', 'Cancel invite to HAWK', 'More for K9-BRAVO'];
+    const all = screen.getAllByLabelText(new RegExp(`^(${order.join('|')})$`)).map((n) => n.props.accessibilityLabel);
+    expect(all).toEqual(order);
+  });
+
+  it('landscape: the bar (Back, TEAM, code) pinned on the left over the name and inviting; the members alone on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await openTeam(await sharedMission('owner'));
 
     const top = within(screen.getByTestId('team-top'));
     expect(top.getByRole('button', { name: 'Back' })).toBeTruthy();
-    expect(top.getByRole('header', { name: 'Op Northfield' })).toBeTruthy();
+    expect(top.getByRole('header', { name: 'TEAM' })).toBeTruthy();
+    expect(top.getByRole('button', { name: 'Show mission code' })).toBeTruthy();
     const side = within(screen.getByTestId('team-side-scroll'));
+    expect(side.getByTestId('team-mission-name')).toBeTruthy();
     expect(side.getByLabelText('Invite by ID')).toBeTruthy();
-    expect(side.getByLabelText('Show mission code')).toBeTruthy();
+    expect(await side.findByTestId('team-requests')).toBeTruthy();
     expect(side.queryByTestId('team-members')).toBeNull();
     const people = within(screen.getByTestId('team-scroll'));
     expect(people.getByTestId('team-members')).toBeTruthy();
-    expect(await people.findByTestId('team-requests')).toBeTruthy();
     expect(people.queryByLabelText('Invite by ID')).toBeNull();
   });
 
@@ -210,13 +224,14 @@ describe('TeamScreen', () => {
     expect(await screen.findByText('RAVEN')).toBeTruthy();
     expect(screen.getByLabelText('Show mission code')).toBeTruthy();
     expect(screen.getByText('K9-BRAVO')).toBeTruthy();
-    expect(screen.getByLabelText('Members can invite: off')).toBeTruthy();
+    expect(screen.getByLabelText('Show mission code')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
     expect(screen.queryByLabelText('Members can invite')).toBeNull();
     expect(screen.queryByTestId('team-requests')).toBeNull();
     expect(screen.queryByTestId('team-invites')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
-    expect(screen.queryByLabelText(/^More for/)).toBeNull();
+    // Only their own row's ⋯ (Leave): none on anyone else's.
+    expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
     expect(api.listJoinRequests).not.toHaveBeenCalled();
     expect(api.listMissionInvites).not.toHaveBeenCalled();
   });
@@ -227,9 +242,10 @@ describe('TeamScreen', () => {
     expect(await screen.findByTestId('team-requests')).toBeTruthy();
     expect(screen.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
     expect(screen.getByLabelText('Invite by scanning a code')).toBeTruthy();
-    expect(screen.getByLabelText('Members can invite: on')).toBeTruthy();
+    expect(screen.queryByLabelText('Members can invite')).toBeNull();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
-    expect(screen.queryByLabelText(/^More for/)).toBeNull();
+    // Only their own row's ⋯ (Leave): none on anyone else's.
+    expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
   });
 
   it('the switch going off while open hides the approver controls', async () => {
@@ -283,7 +299,7 @@ describe('TeamScreen', () => {
   it('Leave (members only) asks first, with the exact copy and three choices; Keep a copy copies, leaves, and opens the copy', async () => {
     const ctx = await sharedMission('member');
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
 
     expect(screen.getByText('Leave Op Northfield?')).toBeTruthy();
     expect(screen.getByText("You won't see your team's changes any more.")).toBeTruthy();
@@ -303,7 +319,7 @@ describe('TeamScreen', () => {
   it('Leave without a copy makes none, leaves, and goes to the Missions list', async () => {
     const ctx = await sharedMission('member');
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
     await fireEvent.press(screen.getByLabelText('Leave without a copy'));
 
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
@@ -316,7 +332,7 @@ describe('TeamScreen', () => {
     const ctx = await sharedMission('member');
     jest.mocked(api.reachServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     expect(await screen.findByText("You're offline, so you're still in Op Northfield. Connect to the internet, then tap Leave again.")).toBeTruthy();
@@ -328,7 +344,7 @@ describe('TeamScreen', () => {
     const ctx = await sharedMission('member');
     jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'owner_cannot_leave', message: "The owner can't leave; delete the mission instead." } });
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     expect(
@@ -344,7 +360,7 @@ describe('TeamScreen', () => {
     const ctx = await sharedMission('member');
     jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
@@ -362,7 +378,7 @@ describe('TeamScreen', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     jest.mocked(api.reachServer).mockRejectedValueOnce(new Error('boom'));
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByLabelText('Leave mission'));
+    await openLeave();
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     expect(
@@ -374,10 +390,19 @@ describe('TeamScreen', () => {
     error.mockRestore();
   });
 
-  it('the owner has no Leave', async () => {
+  it('the owner has no Leave, and no ⋯ on their own row', async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-members');
+    expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
     expect(screen.queryByLabelText('Leave mission')).toBeNull();
+  });
+
+  it("a member's own row has Leave, not Remove; others' rows have no ⋯ for them", async () => {
+    await openTeam(await sharedMission('member'));
+    expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
+    await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
+    expect(screen.getByLabelText('Leave mission')).toBeTruthy();
+    expect(screen.queryByLabelText('Remove K9-BRAVO')).toBeNull();
   });
 
   it('Remove removes without force', async () => {

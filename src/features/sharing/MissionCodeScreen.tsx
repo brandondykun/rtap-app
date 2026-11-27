@@ -118,7 +118,7 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   ) : null;
 
   return (
-    <FormSheet testID="mission-code-form" title="Mission code" onClose={() => router.back()}>
+    <FormSheet testID="mission-code-form" title="Mission code" onClose={() => router.back()} closeButton>
       {landscape ? (
         <View className="flex-row gap-5">
           {box}

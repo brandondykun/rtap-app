@@ -187,20 +187,14 @@ export const SCAN_SENDING = {
 } as const;
 /** Shown with a spinner on Team while pending invites are fetched again (back from the scanner, or after a typed invite). */
 export const UPDATING_INVITES = 'Updating pending invites…';
-/** Team's Mission code row, which opens the code. */
-export const MISSION_CODE_ROW = 'Show the QR code people scan to join';
-/** The mission code popup. */
+/** The mission code sheet. */
 export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
 /** Under Invite by ID's field: where to find a public ID. */
 export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";
-/** Under Members can invite: the owner's switch, or (anyone else) what it is set to. */
-export const MEMBERS_CAN_INVITE_HINT = {
-  owner: 'Let members add people too, not just you.',
-  on: 'Members can add people too, not just the owner.',
-  off: 'Only the owner can add people.',
-} as const;
+/** Under Members can invite, the owner's switch. */
+export const MEMBERS_CAN_INVITE_HINT = 'Let members add people too, not just you.';
 /** The scanner's title, over the camera (shown in capitals). */
 export const SCAN_TITLE = {
   person: 'Invite a teammate',

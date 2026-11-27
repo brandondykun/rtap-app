@@ -1,9 +1,9 @@
 import { Canvas, Path } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useMemo, type ReactNode } from 'react';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { contourPaths, gridLines } from '@/features/landing/landing-art';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -28,20 +28,51 @@ export function PageBackButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** Portrait's pinned top: RTAP centred across the page, the back chevron over it at the left. */
-export function PageTopBar({ onBack, testID = 'page-top' }: { onBack?: () => void; testID?: string }) {
+/**
+ * The pinned top: the page's name (RTAP on the account screens) centred, the back chevron at the left, and an action
+ * at the right when the page has one (Team's mission code). Portrait spans the page; landscape, the left column.
+ */
+export function PageTopBar({
+  onBack,
+  title = 'RTAP',
+  right,
+  testID = 'page-top',
+  style,
+}: {
+  onBack?: () => void;
+  title?: string;
+  right?: ReactNode;
+  testID?: string;
+  /** Replaces the portrait padding (landscape's left column sets its own). */
+  style?: ViewStyle;
+}) {
   const insets = useSafeAreaInsets();
   return (
-    <View testID={testID} style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}>
+    <View
+      testID={testID}
+      style={style ?? { paddingTop: insets.top + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}>
       <View className="min-h-11 justify-center">
-        <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
+        <Text accessibilityRole={title === 'RTAP' ? undefined : 'header'} className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">
+          {title}
+        </Text>
         {onBack ? (
           <View className="absolute left-0">
             <PageBackButton onPress={onBack} />
           </View>
         ) : null}
+        {right ? <View className="absolute right-0">{right}</View> : null}
       </View>
     </View>
+  );
+}
+
+/** A plain icon button for the top bar's right, sized like Back. */
+export function PageTopButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={12} className="active:opacity-60 h-11 w-11 items-end justify-center">
+      <Icon name={icon} size={28} color={colors.text} />
+    </Pressable>
   );
 }
 

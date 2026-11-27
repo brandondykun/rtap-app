@@ -33,6 +33,13 @@ describe('MissionCodeScreen', () => {
     expect(api.getJoinCode).toHaveBeenCalledWith(M);
   });
 
+  it('has a ✕ that closes it (iPhone landscape shows it full screen, with no swipe to close)', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
+    await screen.findByTestId('team-qr');
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
   it('only the owner can reset it', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     await screen.findByTestId('team-qr');
