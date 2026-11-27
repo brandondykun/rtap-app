@@ -29,13 +29,13 @@ const INVITE = {
   invited_by: { public_id: 'HAWK-2345', callsign: 'HAWK' },
   invited_by_callsign: 'HAWK',
   created_at: '2026-11-25T00:00:00Z',
-} as unknown as api.Invite;
+} as unknown as api.ReceivedInvite;
 const WAITING = { id: 'r1', mission_id: 'm2', mission_name: 'Op Cobra', member_count: 2, state: 'pending', created_at: 'x' } as api.JoinRequest;
 const DECLINED = { id: 'r2', mission_id: 'm3', mission_name: 'Op Anvil', member_count: 5, state: 'declined', created_at: 'x' } as api.JoinRequest;
 
 const ok = <T,>(value: T) => ({ ok: true as const, value });
 
-function server(invites: api.Invite[], requests: api.JoinRequest[]) {
+function server(invites: api.ReceivedInvite[], requests: api.JoinRequest[]) {
   mocked.myInvites.mockResolvedValue(ok(invites) as never);
   mocked.myRequests.mockResolvedValue(ok(requests) as never);
 }
@@ -65,12 +65,12 @@ describe('InvitesSection', () => {
   });
 
   it("shows the inviter's rank and name after the callsign, and nothing extra when blank", async () => {
-    server([{ ...INVITE, invited_by_rank: 'SGT', invited_by_first_name: 'John', invited_by_last_name: 'Smith' } as api.Invite], []);
+    server([{ ...INVITE, invited_by_rank: 'SGT', invited_by_first_name: 'John', invited_by_last_name: 'Smith' } as api.ReceivedInvite], []);
     await loaded();
     const view = await renderWithProviders(<InvitesSection />);
     expect(screen.getByText('Invited by HAWK · SGT John Smith · 3 members')).toBeTruthy();
     view.unmount();
-    server([{ ...INVITE, invited_by_rank: '', invited_by_first_name: '', invited_by_last_name: '' } as api.Invite], []);
+    server([{ ...INVITE, invited_by_rank: '', invited_by_first_name: '', invited_by_last_name: '' } as api.ReceivedInvite], []);
     await loaded();
     await renderWithProviders(<InvitesSection />);
     expect(screen.getByText('Invited by HAWK · 3 members')).toBeTruthy();

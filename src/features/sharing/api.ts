@@ -7,6 +7,8 @@ import { request } from '@/features/account/request';
 import type { SharingError } from './messages';
 
 export type Invite = components['schemas']['Invite'];
+/** An invite as its invitee gets it: the only place the inviter's name and rank travel. */
+export type ReceivedInvite = components['schemas']['ReceivedInvite'];
 export type JoinRequest = components['schemas']['JoinRequest'];
 export type MissionJoinRequest = components['schemas']['MissionJoinRequest'];
 export type Departure = components['schemas']['Departure'];

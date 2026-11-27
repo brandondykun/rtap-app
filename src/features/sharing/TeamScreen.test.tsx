@@ -71,9 +71,6 @@ const INVITE = {
   invited_user: { public_id: 'HAWK-2345', preferred_callsign: 'HAWK' },
   invited_by: { public_id: OWNER, preferred_callsign: 'RAVEN' },
   invited_by_callsign: 'RAVEN',
-  invited_by_first_name: '',
-  invited_by_last_name: '',
-  invited_by_rank: '',
   created_at: '2026-11-24T00:00:00Z',
 };
 

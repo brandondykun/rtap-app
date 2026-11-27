@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 
-import { myInvites, myRequests, type Invite, type JoinRequest } from '@/features/sharing/api';
+import { myInvites, myRequests, type ReceivedInvite, type JoinRequest } from '@/features/sharing/api';
 
 import { useAccount } from './account';
 
 type InvitesState = {
   /** Invitations waiting for the signed-in user. */
-  invites: Invite[];
+  invites: ReceivedInvite[];
   /** The user's own join requests: waiting or declined. */
   requests: JoinRequest[];
   /** Fetches both lists (nothing, and no request, while signed out). A failed fetch keeps what was shown. */

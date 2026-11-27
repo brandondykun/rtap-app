@@ -1028,12 +1028,6 @@ export interface components {
             readonly invited_by: components["schemas"]["PublicUser"];
             /** @default  */
             readonly invited_by_callsign: string;
-            /** @default  */
-            readonly invited_by_first_name: string;
-            /** @default  */
-            readonly invited_by_last_name: string;
-            /** @default  */
-            readonly invited_by_rank: string;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1477,6 +1471,27 @@ export interface components {
         PublicUser: {
             readonly public_id: string;
             readonly preferred_callsign: string;
+        };
+        /**
+         * @description An invite as its invitee sees it. Only here does the inviter's name and rank travel, so it
+         *     never reaches a mission's phones through an invite that outlives the inviter.
+         */
+        ReceivedInvite: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly mission: components["schemas"]["InviteMission"];
+            readonly invited_user: components["schemas"]["PublicUser"];
+            readonly invited_by: components["schemas"]["PublicUser"];
+            /** @default  */
+            readonly invited_by_callsign: string;
+            /** Format: date-time */
+            readonly created_at: string;
+            /** @default  */
+            readonly invited_by_first_name: string;
+            /** @default  */
+            readonly invited_by_last_name: string;
+            /** @default  */
+            readonly invited_by_rank: string;
         };
         RefreshRequest: {
             refresh: string;
@@ -2651,7 +2666,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invite"][];
+                    "application/json": components["schemas"]["ReceivedInvite"][];
                 };
             };
             401: {

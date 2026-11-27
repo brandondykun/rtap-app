@@ -5,7 +5,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { nameAndRank } from '@/features/account/name-and-rank';
 import { useToast } from '@/stores/toast';
 
-import { acceptInvite, cancelRequest, declineInvite, type Invite, type JoinRequest, type SharingResult } from './api';
+import { acceptInvite, cancelRequest, declineInvite, type JoinRequest, type ReceivedInvite, type SharingResult } from './api';
 import { CANCEL_REQUEST_TITLE, cancelRequestConfirm, inviteAccepted, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL, type SharingAction } from './messages';
 import { useInvites } from './use-invites';
 
@@ -89,7 +89,7 @@ export function InvitesSection() {
   );
 }
 
-function InviteCard({ invite, disabled, onAccept, onDecline }: { invite: Invite; disabled: boolean; onAccept: () => void; onDecline: () => void }) {
+function InviteCard({ invite, disabled, onAccept, onDecline }: { invite: ReceivedInvite; disabled: boolean; onAccept: () => void; onDecline: () => void }) {
   const from = invite.invited_by_callsign || 'Someone';
   const line = nameAndRank({ first_name: invite.invited_by_first_name, last_name: invite.invited_by_last_name, rank: invite.invited_by_rank });
   return (

@@ -90,6 +90,15 @@ describe('NameAndRankScreen', () => {
     expect(useAccount.getState().user?.first_name).toBe('John');
   });
 
+  it('a rejected field shows the server\'s reason and keeps the sheet open', async () => {
+    fetchMock.mockResolvedValue(json(400, { code: 'invalid', detail: 'Invalid input.', fields: { rank: ['Rank can be up to 24 characters.'] } }));
+    await renderWithProviders(<NameAndRankScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Rank can be up to 24 characters.')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Rank').props.value).toBe('SGT');
+  });
+
   it('Cancel closes without saving', async () => {
     await renderWithProviders(<NameAndRankScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));

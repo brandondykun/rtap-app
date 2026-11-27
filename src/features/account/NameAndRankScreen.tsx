@@ -1,18 +1,29 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Text } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
 import { api } from '@/lib/api/client';
-import { failureMessage } from '@/lib/api/errors';
+import { type ApiFailure, failureMessage } from '@/lib/api/errors';
 import { useAccount } from '@/stores/account';
 
 import { request } from './request';
 
 export const RANK_MAX = 24;
 export const NAME_MAX = 40;
+
+/** The server's own reason for a rejected field (rank, first name, last name in that order), else the generic message. */
+function saveErrorMessage(failure: ApiFailure): string {
+  if (failure.kind === 'api') {
+    for (const field of ['rank', 'first_name', 'last_name']) {
+      const message = failure.fields[field]?.[0];
+      if (message) return message;
+    }
+  }
+  return failureMessage(failure);
+}
 
 /**
  * The Name and rank sheet (from Account): rank, first name and last name, all optional, saved to the account. A failed
@@ -24,19 +35,23 @@ export function NameAndRankScreen() {
   const [rank, setRank] = useState(user?.rank ?? '');
   const [first, setFirst] = useState(user?.first_name ?? '');
   const [last, setLast] = useState(user?.last_name ?? '');
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  // A ref, not state: a second tap in the same frame must see the first tap's lock.
+  const busy = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const close = () => router.back();
 
   const save = async () => {
-    if (busy) return;
+    if (busy.current) return;
+    busy.current = true;
     setError(null);
-    setBusy(true);
+    setSaving(true);
     const body = { rank: rank.trim(), first_name: first.trim(), last_name: last.trim() };
     const result = await request(() => api.PATCH('/api/v1/me/', { body }));
-    setBusy(false);
+    busy.current = false;
+    setSaving(false);
     if ('failure' in result) {
-      setError(failureMessage(result.failure));
+      setError(saveErrorMessage(result.failure));
       return;
     }
     useAccount.getState().setUser(result.data);
@@ -82,7 +97,7 @@ export function NameAndRankScreen() {
       />
       <Text className="text-sm text-text-muted">Only people on your missions see these, and anyone you invite or ask to join.</Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <SheetButtons submitLabel="Save" busy={busy} onSubmit={() => void save()} onCancel={close} />
+      <SheetButtons submitLabel="Save" busy={saving} onSubmit={() => void save()} onCancel={close} />
     </FormSheet>
   );
 }
