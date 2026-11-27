@@ -10,6 +10,8 @@ import { NameAndRankScreen } from './NameAndRankScreen';
 
 const mockRouter = { back: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
 const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
 
@@ -31,6 +33,7 @@ const fetchMock = jest.fn();
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 beforeEach(async () => {
+  Object.assign(mockDims, { width: 390, height: 844 });
   secureStore.__store.clear();
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -104,5 +107,23 @@ describe('NameAndRankScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // iPhone landscape shows the sheet full screen: no swipe down, and the keyboard covers Cancel.
+  it('the ✕ by the title closes it without saving, even with the keyboard up', async () => {
+    await renderWithProviders(<NameAndRankScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('landscape puts the three fields in one row, so Cancel and Save fit; portrait stacks them', async () => {
+    const portrait = await renderWithProviders(<NameAndRankScreen />);
+    expect(screen.getByTestId('name-and-rank-fields').props.className).not.toMatch(/flex-row/);
+    await portrait.unmount();
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<NameAndRankScreen />);
+    expect(screen.getByTestId('name-and-rank-fields').props.className).toMatch(/(^|\s)flex-row(\s|$)/);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
   });
 });

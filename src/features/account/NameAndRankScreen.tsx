@@ -1,10 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Text } from 'react-native';
+import { Text, useWindowDimensions, View } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
+import { isLandscape } from '@/features/map/layout';
 import { api } from '@/lib/api/client';
 import { type ApiFailure, failureMessage } from '@/lib/api/errors';
 import { useAccount } from '@/stores/account';
@@ -58,43 +59,56 @@ export function NameAndRankScreen() {
     router.back();
   };
 
+  // iPhone landscape shows the sheet full screen, where it can't be swiped down and the keyboard covers Cancel: the ✕
+  // closes it, and the fields sit in one row so Cancel and Save fit once the keyboard is down.
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
+
   return (
-    <FormSheet testID="name-and-rank-form" title="Name and rank" onClose={close}>
-      <TextField
-        clearable
-        accessibilityLabel="Rank"
-        placeholder="Rank"
-        value={rank}
-        onChangeText={setRank}
-        autoFocus
-        autoCapitalize="none"
-        maxLength={RANK_MAX}
-        returnKeyType="next"
-        invalid={error !== null}
-      />
-      <TextField
-        clearable
-        accessibilityLabel="First name"
-        placeholder="First name"
-        value={first}
-        onChangeText={setFirst}
-        autoCapitalize="words"
-        maxLength={NAME_MAX}
-        returnKeyType="next"
-        invalid={error !== null}
-      />
-      <TextField
-        clearable
-        accessibilityLabel="Last name"
-        placeholder="Last name"
-        value={last}
-        onChangeText={setLast}
-        autoCapitalize="words"
-        maxLength={NAME_MAX}
-        returnKeyType="done"
-        onSubmitEditing={() => void save()}
-        invalid={error !== null}
-      />
+    <FormSheet testID="name-and-rank-form" title="Name and rank" onClose={close} closeButton>
+      <View testID="name-and-rank-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
+        <View className={landscape ? 'flex-1' : undefined}>
+          <TextField
+            clearable
+            accessibilityLabel="Rank"
+            placeholder="Rank"
+            value={rank}
+            onChangeText={setRank}
+            autoFocus
+            autoCapitalize="none"
+            maxLength={RANK_MAX}
+            returnKeyType="next"
+            invalid={error !== null}
+          />
+        </View>
+        <View className={landscape ? 'flex-1' : undefined}>
+          <TextField
+            clearable
+            accessibilityLabel="First name"
+            placeholder="First name"
+            value={first}
+            onChangeText={setFirst}
+            autoCapitalize="words"
+            maxLength={NAME_MAX}
+            returnKeyType="next"
+            invalid={error !== null}
+          />
+        </View>
+        <View className={landscape ? 'flex-1' : undefined}>
+          <TextField
+            clearable
+            accessibilityLabel="Last name"
+            placeholder="Last name"
+            value={last}
+            onChangeText={setLast}
+            autoCapitalize="words"
+            maxLength={NAME_MAX}
+            returnKeyType="done"
+            onSubmitEditing={() => void save()}
+            invalid={error !== null}
+          />
+        </View>
+      </View>
       <Text className="text-sm text-text-muted">Only people on your missions see these, and anyone you invite or ask to join.</Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       <SheetButtons submitLabel="Save" busy={saving} onSubmit={() => void save()} onCancel={close} />
