@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { PageTopButton } from '@/components/ui/PageChrome';
 import { useCallsignDraft } from '@/features/profile/use-callsign-draft';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
@@ -14,7 +15,6 @@ import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { callsignRefusal, saveCallsign } from './callsign-sync';
-import { MyCodeCard } from './MyCodeCard';
 import { refreshMe } from './refresh-me';
 import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
@@ -207,7 +207,8 @@ function SignedIn({ user }: { user: User }) {
     </View>
   );
 
-  const myCode = <MyCodeCard publicId={user.public_id} />;
+  // Your QR code opens in its sheet, from the top right, as the mission code does on Team.
+  const codeButton = <PageTopButton icon="qrcode" label="Show my code" onPress={() => router.push('/account/code')} />;
 
   const actions = (
     <View testID="account-actions" className="overflow-hidden rounded-2xl border border-border bg-surface-sunken">
@@ -242,10 +243,10 @@ function SignedIn({ user }: { user: User }) {
             <View className="mt-3">{callsignCard}</View>
           </>
         }
-        onBack={() => router.back()}>
+        onBack={() => router.back()}
+        topRight={codeButton}>
         <View className="gap-3">
           {details}
-          {myCode}
           {actions}
         </View>
         {deleteButton}
@@ -253,11 +254,10 @@ function SignedIn({ user }: { user: User }) {
     );
   }
   return (
-    <AuthScreen eyebrow="Signed in" title="Account" subtitle={SUBTITLE} onBack={() => router.back()} footer={deleteButton}>
+    <AuthScreen eyebrow="Signed in" title="Account" subtitle={SUBTITLE} onBack={() => router.back()} topRight={codeButton} footer={deleteButton}>
       <View className="gap-3">
         {callsignCard}
         {details}
-        {myCode}
         {actions}
       </View>
     </AuthScreen>

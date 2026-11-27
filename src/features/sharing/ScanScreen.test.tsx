@@ -201,9 +201,9 @@ describe('ScanScreen', () => {
     );
   });
 
-  it('Close goes back', async () => {
+  it('Back (top left, as on every page) goes back', async () => {
     await renderWithProviders(<ScanScreen want="mission" />);
-    await fireEvent.press(screen.getByLabelText('Close'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalled();
   });
 });

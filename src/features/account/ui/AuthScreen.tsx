@@ -20,6 +20,8 @@ type Props = {
   aside?: ReactNode;
   /** The back chevron's action; without it there is no back chevron (Restore: its own buttons are the ways out). */
   onBack?: () => void;
+  /** At the right of the pinned top, across from Back (Account's My code, where Team has its mission code). */
+  topRight?: ReactNode;
   /**
    * `warning` (Restore, pending deletion): the eyebrow in red, shown in landscape too (over the title), and no RTAP mark
    * there, so the warning stands alone.
@@ -55,7 +57,7 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'default', mark = true, children, footer }: Props) {
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, children, footer }: Props) {
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
@@ -78,7 +80,10 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
           {onBack ? (
             <>
               <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
-                <PageBackButton onPress={onBack} />
+                <View className="flex-row items-center justify-between">
+                  <PageBackButton onPress={onBack} />
+                  {topRight}
+                </View>
               </View>
               <PageTopDivider testID="auth-top-divider" scrolled={asideScroll.scrolled} />
             </>
@@ -136,7 +141,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
       {/* RTAP centred across the page, the back chevron over it at the left: they stay put while the form scrolls under them. */}
-      <PageTopBar testID="auth-top" onBack={onBack} />
+      <PageTopBar testID="auth-top" onBack={onBack} right={topRight} />
       <PageTopDivider testID="auth-top-divider" scrolled={formScroll.scrolled} />
       <FormScroll
         testID="auth-scroll"

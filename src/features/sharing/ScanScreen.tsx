@@ -6,7 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/ui/Icon';
+import { PageBackButton } from '@/components/ui/PageChrome';
 import { isLandscape } from '@/features/map/layout';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -120,7 +120,7 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         </View>
       ) : (
         <>
-          <View style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, height: CLOSE_SIZE }} className="items-center justify-center" pointerEvents="none">
+          <View style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, height: TOP_ROW_HEIGHT }} className="items-center justify-center" pointerEvents="none">
             {title}
           </View>
           <View style={{ position: 'absolute', top: f.top + f.size + 36, left: insets.left + 24, right: insets.right + 24 }}>{prompt}</View>
@@ -130,20 +130,15 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         </>
       )}
       <View style={{ position: 'absolute', top: insets.top + (landscape ? 16 : 8), left: insets.left + 16 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={() => router.back()}
-          style={{ width: CLOSE_SIZE, height: CLOSE_SIZE }}
-          className="items-center justify-center rounded-xl border border-border bg-surface-chrome active:opacity-60">
-          <Icon name="close" size={24} color={colors.text} />
-        </Pressable>
+        {/* The app's Back, as on every page that isn't the map (see PageChrome); the dimmed camera keeps it legible. */}
+        <PageBackButton onPress={() => router.back()} />
       </View>
     </View>
   );
 }
 
-const CLOSE_SIZE = 44;
+/** The top row: Back, and the title across from it in portrait. */
+const TOP_ROW_HEIGHT = 44;
 /** The corner brackets: arm length, stroke and outer radius (points). */
 const BRACKET = { arm: 44, stroke: 4, radius: 22 } as const;
 /** How long the scan line takes to cross the window one way. */

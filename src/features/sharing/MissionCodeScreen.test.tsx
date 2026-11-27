@@ -26,7 +26,7 @@ describe('MissionCodeScreen', () => {
   it("shows the mission's code under its title, with the mission's name and what to do with it", async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     expect(screen.getByRole('header', { name: 'Mission code' })).toBeTruthy();
-    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
     expect(await screen.findByText('Op Northfield')).toBeTruthy();
     expect(screen.getByText('Scan in RTAP to request to join')).toBeTruthy();
     expect(screen.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
@@ -35,20 +35,20 @@ describe('MissionCodeScreen', () => {
 
   it('has a ✕ that closes it (iPhone landscape shows it full screen, with no swipe to close)', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
-    await screen.findByTestId('team-qr');
+    await screen.findByTestId('mission-code-qr');
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('only the owner can reset it', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
-    await screen.findByTestId('team-qr');
+    await screen.findByTestId('mission-code-qr');
     expect(screen.queryByLabelText('Reset code')).toBeNull();
   });
 
   it('Reset code asks first, with the exact copy, then resets', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
-    await screen.findByTestId('team-qr');
+    await screen.findByTestId('mission-code-qr');
     await fireEvent.press(await screen.findByLabelText('Reset code'));
     expect(screen.getByText('Reset the code? The old code stops working.')).toBeTruthy();
     expect(api.resetJoinCode).not.toHaveBeenCalled();
@@ -61,10 +61,10 @@ describe('MissionCodeScreen', () => {
     jest.mocked(api.getJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     expect(await screen.findByText("Couldn't load the mission code. You're offline. Connect to the internet, then tap Try again.")).toBeTruthy();
-    expect(screen.queryByTestId('team-code-loading')).toBeNull();
-    expect(screen.getByTestId('team-code-failed')).toBeTruthy();
+    expect(screen.queryByTestId('mission-code-loading')).toBeNull();
+    expect(screen.getByTestId('mission-code-failed')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByTestId('team-qr')).toBeTruthy();
+    expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
     expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
 });

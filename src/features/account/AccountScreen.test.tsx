@@ -102,12 +102,12 @@ describe('AccountScreen', () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
-  it('shows My code: the QR code and the public ID under it', async () => {
+  it.each([false, true])('My code opens in its sheet from the QR button at the top right, as on Team (landscape: %p)', async (landscape) => {
+    if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<AccountScreen />);
-    const card = within(screen.getByTestId('my-code-card'));
-    expect(card.getByText('MY CODE')).toBeTruthy();
-    expect(card.getByTestId('my-code-qr')).toBeTruthy();
-    expect(card.getByText('VPR123')).toBeTruthy();
+    expect(screen.queryByTestId('my-code-qr')).toBeNull();
+    await fireEvent.press(within(screen.getByTestId('auth-top')).getByRole('button', { name: 'Show my code' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/account/code');
   });
 
   it('shows Team and when the subscription ends', async () => {

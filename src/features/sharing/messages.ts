@@ -187,6 +187,9 @@ export const SCAN_SENDING = {
 } as const;
 /** Shown with a spinner on Team while pending invites are fetched again (back from the scanner, or after a typed invite). */
 export const UPDATING_INVITES = 'Updating pending invites…';
+/** My code, on Account: your own code, for a teammate to scan. */
+export const MY_CODE_HEADING = 'Your QR code';
+export const MY_CODE_HINT = "A teammate scans it in RTAP to invite you to their mission, or types the ID above. Turn your screen brightness up if it won't scan.";
 /** The mission code sheet. */
 export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
