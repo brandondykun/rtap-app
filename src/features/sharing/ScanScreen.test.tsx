@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
 import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './codes';
-import { RESCAN_AFTER_MS, ScanScreen, scanFrame } from './ScanScreen';
+import { dimPath, HOLE_RADIUS, RESCAN_AFTER_MS, ScanScreen, scanFrame } from './ScanScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -190,6 +190,13 @@ describe('ScanScreen', () => {
     expect(scanFrame(844, 390, { top: 0, bottom: 21, left: 47, right: 47 }, true)).toEqual({ size: 250, left: 196, top: 70 });
     // A short phone: the window stays clear of the close button and title.
     expect(scanFrame(320, 480, insets, false).top).toBe(143);
+  });
+
+  it('cuts a rounded window out of the dim layer, its corners inside the brackets', () => {
+    expect(HOLE_RADIUS).toBe(18);
+    expect(dimPath(390, 844, { left: 56, top: 232, size: 278 })).toBe(
+      'M0 0H390V844H0ZM74 232H316A18 18 0 0 1 334 250V492A18 18 0 0 1 316 510H74A18 18 0 0 1 56 492V250A18 18 0 0 1 74 232Z',
+    );
   });
 
   it('Close goes back', async () => {

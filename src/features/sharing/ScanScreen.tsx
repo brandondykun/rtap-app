@@ -2,6 +2,7 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -109,7 +110,7 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
       {permission?.granted ? (
         <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(r) => void onScanned(r)} />
       ) : null}
-      <Viewfinder frame={f} scanning={!denied} />
+      <Viewfinder frame={f} width={width} height={height} scanning={!denied} />
       {landscape ? (
         <View style={{ position: 'absolute', top: 0, bottom: 0, left: f.left + f.size + 48, right: insets.right + 24 }} className="justify-center gap-5">
           {title}
@@ -149,6 +150,23 @@ const SWEEP_MS = 1800;
 
 type Frame = { left: number; top: number; size: number };
 
+/** The window's corner radius: the brackets' inner curve, so no square corner shows outside them. */
+export const HOLE_RADIUS = BRACKET.radius - BRACKET.stroke;
+
+/** The screen with a rounded square cut out of it (even-odd fill: the inner path is a hole). */
+export function dimPath(width: number, height: number, { left, top, size }: Frame): string {
+  const r = HOLE_RADIUS;
+  const right = left + size;
+  const bottom = top + size;
+  return [
+    `M0 0H${width}V${height}H0Z`,
+    `M${left + r} ${top}H${right - r}A${r} ${r} 0 0 1 ${right} ${top + r}`,
+    `V${bottom - r}A${r} ${r} 0 0 1 ${right - r} ${bottom}`,
+    `H${left + r}A${r} ${r} 0 0 1 ${left} ${bottom - r}`,
+    `V${top + r}A${r} ${r} 0 0 1 ${left + r} ${top}Z`,
+  ].join('');
+}
+
 /**
  * Where the scan window sits. Portrait: centered across, a little above the middle, under the title. Landscape: on the
  * left of center, the words on its right.
@@ -163,22 +181,21 @@ export function scanFrame(width: number, height: number, insets: { top: number; 
 }
 
 /** The camera dimmed around a clear square, amber brackets at its corners, and a line sweeping it while it looks. */
-function Viewfinder({ frame: { left, top, size }, scanning }: { frame: Frame; scanning: boolean }) {
+function Viewfinder({ frame: { left, top, size }, width, height, scanning }: { frame: Frame; width: number; height: number; scanning: boolean }) {
   const sweep = useSharedValue(0);
   useEffect(() => {
     sweep.value = withRepeat(withTiming(1, { duration: SWEEP_MS, easing: Easing.inOut(Easing.quad) }), -1, true);
     return () => cancelAnimation(sweep);
   }, [sweep]);
   const lineStyle = useAnimatedStyle(() => ({ transform: [{ translateY: 16 + sweep.value * (size - 32) }] }));
-  const dim = 'absolute bg-black/60';
   const { arm, stroke, radius } = BRACKET;
   return (
     <View testID="scan-viewfinder" pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View className={dim} style={{ left: 0, right: 0, top: 0, height: top }} />
-      <View className={dim} style={{ left: 0, right: 0, top: top + size, bottom: 0 }} />
-      <View className={dim} style={{ left: 0, width: left, top, height: size }} />
-      <View className={dim} style={{ left: left + size, right: 0, top, height: size }} />
-      <View style={{ position: 'absolute', left, top, width: size, height: size }} className="bg-white/5">
+      {/* One shape with the window cut out, so the hole's corners round to match the brackets (Views can't cut a rounded hole). */}
+      <Svg testID="scan-dim" width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Path d={dimPath(width, height, { left, top, size })} fill="black" fillOpacity={0.6} fillRule="evenodd" />
+      </Svg>
+      <View style={{ position: 'absolute', left, top, width: size, height: size, borderRadius: HOLE_RADIUS }} className="bg-white/5">
         {scanning ? (
           <Animated.View testID="scan-line" style={[{ position: 'absolute', left: 16, right: 16, top: -6, height: 12 }, lineStyle]} className="justify-center">
             <View className="absolute inset-x-0 h-3 rounded-full bg-accent-tag" />
