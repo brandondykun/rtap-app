@@ -7,6 +7,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
+import { nameAndRank } from '@/features/account/name-and-rank';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { useObservable } from '@/hooks/use-observable';
@@ -310,7 +311,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           {lists.requests.map((r) => {
             const who = r.callsign || r.public_id;
             return (
-              <PersonRow key={r.id} name={who}>
+              <PersonRow key={r.id} name={who} detail={nameAndRank(r)}>
                 <SmallButton label={`Decline ${who}`} text="Decline" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
                 <SmallButton label={`Approve ${who}`} text="Approve" accent onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
               </PersonRow>
@@ -328,6 +329,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
             <PersonRow
               key={m.publicId}
               name={who}
+              detail={nameAndRank({ first_name: m.firstName, last_name: m.lastName, rank: m.rank })}
               tags={
                 <>
                   {m.isOwner ? <TeamTag text="OWNER" tone="accent" /> : null}

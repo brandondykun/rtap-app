@@ -33,8 +33,8 @@ export async function serverMission(db: AppDb, membersCanInvite: number, owner: 
   const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner };
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);
 }
-export async function serverMember(db: AppDb, publicId: string, callsign: string, isOwner: boolean, joinedAt: string) {
-  const data = { mission_id: M, public_id: publicId, callsign, is_owner: isOwner ? 1 : 0, state: 'active', departure_reason: '', joined_at: joinedAt };
+export async function serverMember(db: AppDb, publicId: string, callsign: string, isOwner: boolean, joinedAt: string, who: { first_name?: string; last_name?: string; rank?: string } = {}) {
+  const data = { mission_id: M, public_id: publicId, callsign, ...who, is_owner: isOwner ? 1 : 0, state: 'active', departure_reason: '', joined_at: joinedAt };
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`r-${publicId}`, JSON.stringify(data)]);
 }
 

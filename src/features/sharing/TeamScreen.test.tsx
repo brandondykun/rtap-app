@@ -415,6 +415,31 @@ describe('TeamScreen', () => {
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, false));
   });
 
+  it('a member row shows rank and name under the callsign; with none, no detail line', async () => {
+    const ctx = await sharedMission('owner');
+    await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z', { rank: 'SGT', first_name: 'John', last_name: 'Smith' });
+    await openTeam(ctx);
+    const members = within(await screen.findByTestId('team-members'));
+    expect(await members.findByText('SGT John Smith')).toBeTruthy();
+    expect(members.getAllByTestId('person-detail')).toHaveLength(1);
+  });
+
+  it('a member with no callsign is labelled by public ID and shows their name', async () => {
+    const ctx = await sharedMission('owner');
+    await serverMember(ctx.db, BRAVO, '', false, '2026-11-21T00:00:00Z', { first_name: 'Jane' });
+    await openTeam(ctx);
+    const members = within(await screen.findByTestId('team-members'));
+    expect(await members.findByText(BRAVO)).toBeTruthy();
+    expect(members.getByText('Jane')).toBeTruthy();
+  });
+
+  it('a pending request shows rank and name', async () => {
+    jest.mocked(api.listJoinRequests).mockResolvedValue({ ok: true, value: [{ ...REQUEST, rank: 'CPL', first_name: 'Jane', last_name: 'Doe' }] });
+    await openTeam(await sharedMission('owner'));
+    const requests = within(await screen.findByTestId('team-requests'));
+    expect(await requests.findByText('CPL Jane Doe')).toBeTruthy();
+  });
+
   it('a request from someone with no callsign names them by public ID in Approve and Decline', async () => {
     jest.mocked(api.listJoinRequests).mockResolvedValue({ ok: true, value: [{ ...REQUEST, callsign: '' }] });
     await openTeam(await sharedMission('owner'));

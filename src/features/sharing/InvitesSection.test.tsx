@@ -64,6 +64,18 @@ describe('InvitesSection', () => {
     expect(within(card).getByRole('button', { name: 'Decline' })).toBeTruthy();
   });
 
+  it("shows the inviter's rank and name after the callsign, and nothing extra when blank", async () => {
+    server([{ ...INVITE, invited_by_rank: 'SGT', invited_by_first_name: 'John', invited_by_last_name: 'Smith' } as api.Invite], []);
+    await loaded();
+    const view = await renderWithProviders(<InvitesSection />);
+    expect(screen.getByText('Invited by HAWK · SGT John Smith · 3 members')).toBeTruthy();
+    view.unmount();
+    server([{ ...INVITE, invited_by_rank: '', invited_by_first_name: '', invited_by_last_name: '' } as api.Invite], []);
+    await loaded();
+    await renderWithProviders(<InvitesSection />);
+    expect(screen.getByText('Invited by HAWK · 3 members')).toBeTruthy();
+  });
+
   it('requests show Waiting for approval with Cancel, and Declined with Dismiss', async () => {
     server([], [WAITING, DECLINED]);
     await loaded();

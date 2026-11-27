@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { nameAndRank } from '@/features/account/name-and-rank';
 import { useToast } from '@/stores/toast';
 
 import { acceptInvite, cancelRequest, declineInvite, type Invite, type JoinRequest, type SharingResult } from './api';
@@ -90,11 +91,12 @@ export function InvitesSection() {
 
 function InviteCard({ invite, disabled, onAccept, onDecline }: { invite: Invite; disabled: boolean; onAccept: () => void; onDecline: () => void }) {
   const from = invite.invited_by_callsign || 'Someone';
+  const line = nameAndRank({ first_name: invite.invited_by_first_name, last_name: invite.invited_by_last_name, rank: invite.invited_by_rank });
   return (
     <View testID="invite-card" className="gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
       <View className="gap-0.5">
         <Text className="text-lg font-bold text-text">{invite.mission.name}</Text>
-        <Text className="text-sm text-text-muted">{`Invited by ${from} · ${members(invite.mission.member_count)}`}</Text>
+        <Text className="text-sm text-text-muted">{`Invited by ${from}${line ? ` · ${line}` : ''} · ${members(invite.mission.member_count)}`}</Text>
       </View>
       <View className="flex-row gap-2">
         <CardButton label="Accept" primary disabled={disabled} onPress={onAccept} />

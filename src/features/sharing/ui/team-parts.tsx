@@ -37,18 +37,25 @@ export function TeamTag({ text, tone }: { text: string; tone: 'accent' | 'muted'
   );
 }
 
-/** A person on a Team card: their initials, their callsign (or public ID), tags, and what can be done on the right. */
-export function PersonRow({ name, tags, children }: { name: string; tags?: ReactNode; children?: ReactNode }) {
+/** A person on a Team card: their initials, their callsign (or public ID), rank and name under it, tags, and what can be done on the right. */
+export function PersonRow({ name, detail, tags, children }: { name: string; detail?: string; tags?: ReactNode; children?: ReactNode }) {
   return (
     <View className="min-h-[60px] flex-row items-center gap-3 px-3 py-3">
       <View className="h-9 w-9 items-center justify-center rounded-[10px] bg-surface-raised">
         <Text className="font-mono-bold text-[13px] text-text">{initials(name)}</Text>
       </View>
-      <View className="flex-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
-        <Text numberOfLines={1} className="shrink font-mono-bold text-base uppercase tracking-[2px] text-text">
-          {name}
-        </Text>
-        {tags}
+      <View className="flex-1 gap-0.5">
+        <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+          <Text numberOfLines={1} className="shrink font-mono-bold text-base uppercase tracking-[2px] text-text">
+            {name}
+          </Text>
+          {tags}
+        </View>
+        {detail ? (
+          <Text testID="person-detail" numberOfLines={1} className="text-sm text-text-muted">
+            {detail}
+          </Text>
+        ) : null}
       </View>
       {children}
     </View>
