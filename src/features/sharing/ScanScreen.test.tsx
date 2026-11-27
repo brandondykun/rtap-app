@@ -6,7 +6,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
 import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './codes';
-import { RESCAN_AFTER_MS, ScanScreen } from './ScanScreen';
+import { RESCAN_AFTER_MS, ScanScreen, scanFrame } from './ScanScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -90,6 +90,7 @@ describe('ScanScreen', () => {
     await scan(PERSON);
     expect(screen.getByTestId('scan-sending')).toBeTruthy();
     expect(screen.getByText('Sending the invite…')).toBeTruthy();
+    expect(screen.queryByText('Looking for a code')).toBeNull();
   });
 
   it('while the request to join is sent, says so with a spinner', async () => {
@@ -162,6 +163,33 @@ describe('ScanScreen', () => {
     expect(mockRequestPermission).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Allow camera'));
     expect(mockRequestPermission).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['mission', 'Join a mission', "Point at a mission's QR code", 'It scans on its own. The mission owner gets your request to join.'],
+    ['person', 'Invite a teammate', "Point at a teammate's QR code", 'It scans on its own. They find their code on their Account screen, and get an invite to this mission.'],
+  ] as const)('from %s: the title, what to point at, and Looking for a code', async (want, title, heading, body) => {
+    await renderWithProviders(<ScanScreen want={want} missionId={M} />);
+    expect(screen.getByRole('header', { name: title })).toBeTruthy();
+    expect(screen.getByText(heading)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+    expect(screen.getByTestId('scan-status')).toHaveTextContent('Looking for a code');
+    expect(screen.getByTestId('scan-line')).toBeTruthy();
+  });
+
+  it('camera denied: no status and no scan line', async () => {
+    mockPermission = { granted: false, canAskAgain: false, status: 'denied' };
+    await renderWithProviders(<ScanScreen want="mission" />);
+    expect(screen.queryByTestId('scan-status')).toBeNull();
+    expect(screen.queryByTestId('scan-line')).toBeNull();
+  });
+
+  it('places the window under the title in portrait, and left of the words in landscape', () => {
+    const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+    expect(scanFrame(390, 844, insets, false)).toEqual({ size: 278, left: 56, top: 232 });
+    expect(scanFrame(844, 390, { top: 0, bottom: 21, left: 47, right: 47 }, true)).toEqual({ size: 250, left: 196, top: 70 });
+    // A short phone: the window stays clear of the close button and title.
+    expect(scanFrame(320, 480, insets, false).top).toBe(143);
   });
 
   it('Close goes back', async () => {

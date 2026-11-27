@@ -14,8 +14,6 @@ const NEXT_SORT: Record<MissionSort, MissionSort> = { recent: 'oldest', oldest: 
 const SEARCH_BUTTON_FADE_MS = 200;
 
 type Props = {
-  /** How many missions are on this phone. */
-  count: number;
   /** Sorting, search and New only make sense with missions to show. */
   showControls: boolean;
   /** null when not searching. */
@@ -30,8 +28,8 @@ type Props = {
   landscape?: boolean;
 };
 
-/** MISSIONS and how many, search and New, and the search field while searching: the pinned top of the missions. */
-export function MissionsHeader({ count, showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
+/** MISSIONS, search, Scan to join and New, and the search field while searching: the pinned top of the missions. */
+export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
   // The last search, shown in the field while it closes.
@@ -41,18 +39,14 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, onS
     // While searching little of the screen shows above the keyboard: a tap anywhere on the header that isn't a control
     // closes it. pressed-feedback-exempt: the header's background, not a visible control.
     <Pressable testID="missions-header" accessible={false} onPress={Keyboard.dismiss} className={`pb-3 ${landscape ? 'pt-[6px]' : 'pt-4'}`}>
-      {/* As tall as the search button (h-12) even while it is hidden for searching, so nothing in the row moves. */}
-      <View testID="missions-header-row" className="min-h-12 flex-row items-center gap-3">
+      {/* As tall as the buttons (h-11) even while search is hidden for searching, so nothing in the row moves. */}
+      <View testID="missions-header-row" className="min-h-11 flex-row items-center gap-3">
         <View testID="missions-title-row" className="flex-1 flex-row items-center gap-x-3">
-          {/*
-            MISSIONS and the count share a baseline. The dev button sits beside them, outside that group, so neither its
-            icon nor the blank left when it hides can move the title.
-          */}
-          <View testID="missions-title-text" className="shrink flex-row flex-wrap items-baseline gap-x-3">
+          {/* The dev button sits beside the title, outside it, so neither its icon nor the blank left when it hides can move it. */}
+          <View testID="missions-title-text" className="shrink">
             <Text accessibilityRole="header" className="font-mono-bold text-[28px] leading-[34px] tracking-[1px] text-text">
               MISSIONS
             </Text>
-            {showControls ? <Text className="font-mono text-base text-text-muted">{count}</Text> : null}
           </View>
           {extra}
         </View>
@@ -68,8 +62,8 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, onS
               accessibilityRole="button"
               accessibilityLabel="Search missions"
               onPress={() => onQuery('')}
-              className="h-12 w-12 items-center justify-center rounded-xl active:opacity-60">
-              <Icon name="magnify" size={26} color={colors.text} />
+              className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-raised active:opacity-60">
+              <Icon name="magnify" size={24} color={colors.text} />
             </Pressable>
           </Animated.View>
         ) : null}
@@ -78,7 +72,7 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, onS
             accessibilityRole="button"
             accessibilityLabel="Scan to join"
             onPress={onScan}
-            className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-raised active:opacity-60">
+            className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-raised active:opacity-60">
             <Icon name="qrcode-scan" size={22} color={colors.text} />
           </Pressable>
         ) : null}
@@ -87,7 +81,7 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, onS
             accessibilityRole="button"
             accessibilityLabel="New mission"
             onPress={onNew}
-            className="h-10 flex-row items-center gap-1 rounded-xl bg-accent px-4 active:opacity-60">
+            className="h-11 flex-row items-center gap-1 rounded-xl bg-accent px-4 active:opacity-60">
             <Icon name="plus" size={22} color={colors['on-accent']} />
             <Text className="text-base font-bold text-on-accent">New</Text>
           </Pressable>
@@ -125,12 +119,17 @@ export function MissionsHeader({ count, showControls, query, onQuery, onNew, onS
   );
 }
 
-/** ON THIS DEVICE and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
-export function MissionsSortRow({ sort, onSort }: { sort: MissionSort; onSort: (sort: MissionSort) => void }) {
+/** ON THIS DEVICE · how many, and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
+export function MissionsSortRow({ count, sort, onSort }: { count: number; sort: MissionSort; onSort: (sort: MissionSort) => void }) {
   const { colors } = useTheme();
   return (
     <View testID="missions-sort-row" className="flex-row items-center gap-3 pt-1">
-      <Text className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">ON THIS DEVICE</Text>
+      <Text
+        testID="missions-on-device"
+        accessibilityLabel={`On this device, ${count} ${count === 1 ? 'mission' : 'missions'}`}
+        className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">
+        {`ON THIS DEVICE · ${count}`}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}

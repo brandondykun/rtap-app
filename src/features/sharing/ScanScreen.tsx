@@ -1,16 +1,18 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
+import { isLandscape } from '@/features/map/layout';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { inviteUser, requestToJoin } from './api';
 import { parseCode, scanMessage, type ScannedCode } from './codes';
-import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, sharingMessage } from './messages';
+import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_LOOKING, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, SCAN_TITLE, sharingMessage } from './messages';
 import type { ScanWant } from './open-scanner';
 
 /**
@@ -25,6 +27,7 @@ export const RESCAN_AFTER_MS = 2000;
 export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: string }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
   const [permission, requestPermission] = useCameraPermissions();
   const [message, setMessage] = useState<string | null>(null);
@@ -69,48 +72,135 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
 
   const denied = permission !== null && !permission.granted && permission.status === 'denied';
   const settingsOnly = denied && !permission.canAskAgain;
+  const landscape = isLandscape(width, height);
+  const f = scanFrame(width, height, insets, landscape);
+  const title = (
+    <Text accessibilityRole="header" className="font-mono-bold text-[15px] uppercase tracking-[5px] text-text">
+      {SCAN_TITLE[want]}
+    </Text>
+  );
+  const prompt = denied ? (
+    <View className={`gap-3 ${landscape ? 'items-start' : 'items-center'}`}>
+      <Text className={`text-base leading-6 text-text-body ${landscape ? '' : 'text-center'}`}>{settingsOnly ? CAMERA_DENIED : CAMERA_DENIED_ASK}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={settingsOnly ? 'Open Settings' : 'Allow camera'}
+        onPress={() => void (settingsOnly ? Linking.openSettings() : requestPermission())}
+        className="min-h-11 items-center justify-center rounded-xl bg-accent px-5 active:opacity-60">
+        <Text className="text-base font-bold text-on-accent">{settingsOnly ? 'Open Settings' : 'Allow camera'}</Text>
+      </Pressable>
+    </View>
+  ) : (
+    <View className="gap-2">
+      <Text className={`text-xl font-bold text-text ${landscape ? '' : 'text-center'}`}>{SCAN_PROMPT[want].heading}</Text>
+      <Text className={`text-base leading-6 text-text-body ${landscape ? '' : 'text-center'}`}>{SCAN_PROMPT[want].body}</Text>
+      {message ? <Text className={`pt-1 text-base font-semibold text-danger ${landscape ? '' : 'text-center'}`}>{message}</Text> : null}
+    </View>
+  );
+  // What the scanner is doing: looking (an amber dot), or sending what it read (a spinner).
+  const status = denied ? null : (
+    <View testID="scan-status" className="h-12 flex-row items-center gap-3 rounded-full border border-border bg-surface-chrome px-5">
+      {sending ? <ActivityIndicator testID="scan-sending" size="small" color={colors.accent} /> : <View className="h-2.5 w-2.5 rounded-full bg-accent" />}
+      <Text className="font-mono-bold text-[13px] uppercase tracking-[3px] text-text">{sending ? SCAN_SENDING[want] : SCAN_LOOKING}</Text>
+    </View>
+  );
   return (
-    <View className="flex-1 bg-black">
+    <View testID="scan-screen" className="flex-1 bg-surface-sunken">
       {permission?.granted ? (
-        <CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(r) => void onScanned(r)} />
+        <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={(r) => void onScanned(r)} />
+      ) : null}
+      <Viewfinder frame={f} scanning={!denied} />
+      {landscape ? (
+        <View style={{ position: 'absolute', top: 0, bottom: 0, left: f.left + f.size + 48, right: insets.right + 24 }} className="justify-center gap-5">
+          {title}
+          {prompt}
+          <View className="items-start pt-1">{status}</View>
+        </View>
       ) : (
-        <View className="flex-1" />
+        <>
+          <View style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, height: CLOSE_SIZE }} className="items-center justify-center" pointerEvents="none">
+            {title}
+          </View>
+          <View style={{ position: 'absolute', top: f.top + f.size + 36, left: insets.left + 24, right: insets.right + 24 }}>{prompt}</View>
+          <View style={{ position: 'absolute', bottom: insets.bottom + 24, left: 0, right: 0 }} className="items-center">
+            {status}
+          </View>
+        </>
       )}
-      <View style={{ position: 'absolute', top: insets.top + 8, left: insets.left + 16 }}>
+      <View style={{ position: 'absolute', top: insets.top + (landscape ? 16 : 8), left: insets.left + 16 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Close"
           onPress={() => router.back()}
-          className="h-10 w-10 items-center justify-center rounded-lg border border-border bg-surface-raised active:opacity-60">
-          <Icon name="close" size={20} color={colors.text} />
+          style={{ width: CLOSE_SIZE, height: CLOSE_SIZE }}
+          className="items-center justify-center rounded-xl border border-border bg-surface-chrome active:opacity-60">
+          <Icon name="close" size={24} color={colors.text} />
         </Pressable>
       </View>
-      <View
-        style={{ position: 'absolute', left: insets.left + 8, right: insets.right + 8, bottom: insets.bottom + 8 }}
-        className="gap-3 rounded-2xl border border-border bg-surface p-4">
-        {denied ? (
-          <>
-            <Text className="text-base text-text">{settingsOnly ? CAMERA_DENIED : CAMERA_DENIED_ASK}</Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={settingsOnly ? 'Open Settings' : 'Allow camera'}
-              onPress={() => void (settingsOnly ? Linking.openSettings() : requestPermission())}
-              className="min-h-10 items-center justify-center rounded-lg bg-accent px-4 active:opacity-60">
-              <Text className="font-bold text-on-accent">{settingsOnly ? 'Open Settings' : 'Allow camera'}</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text className="text-base font-semibold text-text">{SCAN_PROMPT[want]}</Text>
-            {sending ? (
-              <View className="flex-row items-center gap-2">
-                <ActivityIndicator testID="scan-sending" color={colors.accent} />
-                <Text className="text-sm text-text-muted">{SCAN_SENDING[want]}</Text>
-              </View>
-            ) : null}
-            {message ? <Text className="text-sm text-danger">{message}</Text> : null}
-          </>
-        )}
+    </View>
+  );
+}
+
+const CLOSE_SIZE = 44;
+/** The corner brackets: arm length, stroke and outer radius (points). */
+const BRACKET = { arm: 44, stroke: 4, radius: 22 } as const;
+/** How long the scan line takes to cross the window one way. */
+const SWEEP_MS = 1800;
+
+type Frame = { left: number; top: number; size: number };
+
+/**
+ * Where the scan window sits. Portrait: centered across, a little above the middle, under the title. Landscape: on the
+ * left of center, the words on its right.
+ */
+export function scanFrame(width: number, height: number, insets: { top: number; bottom: number; left: number; right: number }, landscape: boolean): Frame {
+  if (landscape) {
+    const size = Math.min(Math.round(height * 0.64), 300);
+    return { size, top: Math.round((height - size) / 2), left: Math.max(insets.left + 96, Math.round(width * 0.38 - size / 2)) };
+  }
+  const size = Math.min(width - 112, 300);
+  return { size, left: Math.round((width - size) / 2), top: Math.max(insets.top + 96, Math.round(height * 0.44 - size / 2)) };
+}
+
+/** The camera dimmed around a clear square, amber brackets at its corners, and a line sweeping it while it looks. */
+function Viewfinder({ frame: { left, top, size }, scanning }: { frame: Frame; scanning: boolean }) {
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    sweep.value = withRepeat(withTiming(1, { duration: SWEEP_MS, easing: Easing.inOut(Easing.quad) }), -1, true);
+    return () => cancelAnimation(sweep);
+  }, [sweep]);
+  const lineStyle = useAnimatedStyle(() => ({ transform: [{ translateY: 16 + sweep.value * (size - 32) }] }));
+  const dim = 'absolute bg-black/60';
+  const { arm, stroke, radius } = BRACKET;
+  return (
+    <View testID="scan-viewfinder" pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View className={dim} style={{ left: 0, right: 0, top: 0, height: top }} />
+      <View className={dim} style={{ left: 0, right: 0, top: top + size, bottom: 0 }} />
+      <View className={dim} style={{ left: 0, width: left, top, height: size }} />
+      <View className={dim} style={{ left: left + size, right: 0, top, height: size }} />
+      <View style={{ position: 'absolute', left, top, width: size, height: size }} className="bg-white/5">
+        {scanning ? (
+          <Animated.View testID="scan-line" style={[{ position: 'absolute', left: 16, right: 16, top: -6, height: 12 }, lineStyle]} className="justify-center">
+            <View className="absolute inset-x-0 h-3 rounded-full bg-accent-tag" />
+            <View className="h-0.5 rounded-full bg-accent" />
+          </Animated.View>
+        ) : null}
+        {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
+          <View
+            key={c}
+            className="border-accent"
+            style={{
+              position: 'absolute',
+              width: arm,
+              height: arm,
+              [c[0] === 't' ? 'top' : 'bottom']: -stroke,
+              [c[1] === 'l' ? 'left' : 'right']: -stroke,
+              [c[0] === 't' ? 'borderTopWidth' : 'borderBottomWidth']: stroke,
+              [c[1] === 'l' ? 'borderLeftWidth' : 'borderRightWidth']: stroke,
+              [`border${c[0] === 't' ? 'Top' : 'Bottom'}${c[1] === 'l' ? 'Left' : 'Right'}Radius`]: radius,
+            }}
+          />
+        ))}
       </View>
     </View>
   );

@@ -187,10 +187,18 @@ export const SCAN_SENDING = {
 } as const;
 /** Shown with a spinner on Team while pending invites are fetched again (back from the scanner, or after a typed invite). */
 export const UPDATING_INVITES = 'Updating pending invites…';
-export const SCAN_PROMPT = {
-  person: "Scan a person's code to invite them.",
-  mission: "Scan a mission's code to request to join.",
+/** The scanner's title, over the camera (shown in capitals). */
+export const SCAN_TITLE = {
+  person: 'Invite a teammate',
+  mission: 'Join a mission',
 } as const;
+/** The scanner's prompt: what to point at, and what happens once it reads. */
+export const SCAN_PROMPT = {
+  person: { heading: "Point at a teammate's QR code", body: 'It scans on its own. They find their code on their Account screen, and get an invite to this mission.' },
+  mission: { heading: "Point at a mission's QR code", body: 'It scans on its own. The mission owner gets your request to join.' },
+} as const;
+/** The scanner's status while nothing is being sent (shown in capitals). */
+export const SCAN_LOOKING = 'Looking for a code';
 /** Exact. */
 export const WRONG_KIND_MISSION = "That's a mission code. Scan a person's code to invite them.";
 /** Exact. */

@@ -6,7 +6,6 @@ import { renderWithProviders } from '@/test-utils/render';
 import { MissionsHeader, MissionsSortRow } from './MissionsHeader';
 
 const props = () => ({
-  count: 5,
   showControls: true,
   query: null as string | null,
   onQuery: jest.fn(),
@@ -26,13 +25,13 @@ describe('MissionsHeader', () => {
 
   // Search is the row's tallest control (48 pt): hiding it while searching must not shorten the row and pull MISSIONS
   // and New up.
-  it('keeps the title row as tall as the search button, searching or not', async () => {
+  it('keeps the title row as tall as the buttons, searching or not', async () => {
     const idle = await renderWithProviders(<MissionsHeader {...props()} />);
-    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-12(\s|$)/);
+    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-11(\s|$)/);
     await idle.unmount();
     await renderWithProviders(<MissionsHeader {...props()} query="" />);
     expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
-    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-12(\s|$)/);
+    expect(screen.getByTestId('missions-header-row').props.className).toMatch(/(^|\s)min-h-11(\s|$)/);
   });
 
   // Little of the screen shows above the keyboard while searching: a tap on the header (MISSIONS, the gaps) closes it.
@@ -67,11 +66,11 @@ describe('MissionsHeader', () => {
     }
   });
 
-  it('MISSIONS with the count beside it, search and New', async () => {
+  it('MISSIONS, search and New; the count is in the sort row, not by the title', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} />);
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    expect(screen.getByText('5')).toBeTruthy();
+    expect(screen.getByTestId('missions-title-text')).toHaveTextContent(/^MISSIONS$/);
     await fireEvent.press(screen.getByRole('button', { name: 'Search missions' }));
     expect(p.onQuery).toHaveBeenCalledWith('');
     await fireEvent.press(screen.getByRole('button', { name: 'New mission' }));
@@ -81,18 +80,15 @@ describe('MissionsHeader', () => {
   it('keeps the dev button beside MISSIONS, outside the row that lines up the title text', async () => {
     await renderWithProviders(<MissionsHeader {...props()} />);
     expect(screen.getByTestId('missions-title-row')).toHaveTextContent(/MISSIONS.*Seed 5k/);
-    // MISSIONS and the count share a baseline; anything else there (the wrench's icon glyph, or the blank left when it
-    // hides) would move the title. So the dev button sits beside that group, not in it.
-    const baseline = screen.getByTestId('missions-title-text');
-    expect(baseline.props.className).toContain('items-baseline');
-    expect(baseline).toHaveTextContent(/^MISSIONS\s*5$/);
-    expect(screen.getByTestId('missions-title-row').props.className).not.toContain('items-baseline');
+    // The wrench's icon glyph, or the blank left when it hides, would move the title: the dev button sits beside it.
+    expect(screen.getByTestId('missions-title-text')).toHaveTextContent(/^MISSIONS$/);
   });
 
-  it('ON THIS DEVICE and a sort button that toggles Recent and Oldest', async () => {
+  it('ON THIS DEVICE with how many, and a sort button that toggles Recent and Oldest', async () => {
     const p = { onSort: jest.fn() };
-    await renderWithProviders(<MissionsSortRow sort="recent" {...p} />);
-    expect(screen.getByText('ON THIS DEVICE')).toBeTruthy();
+    await renderWithProviders(<MissionsSortRow count={5} sort="recent" {...p} />);
+    expect(screen.getByText('ON THIS DEVICE · 5')).toBeTruthy();
+    expect(screen.getByLabelText('On this device, 5 missions')).toBeTruthy();
     expect(screen.getByText('Recent')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
     expect(p.onSort).toHaveBeenCalledWith('oldest');
@@ -100,7 +96,7 @@ describe('MissionsHeader', () => {
 
   it('sorted Oldest, the button says so and goes back to Recent', async () => {
     const p = { onSort: jest.fn() };
-    await renderWithProviders(<MissionsSortRow sort="oldest" {...p} />);
+    await renderWithProviders(<MissionsSortRow count={1} sort="oldest" {...p} />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest' }));
     expect(p.onSort).toHaveBeenCalledWith('recent');
   });
@@ -109,17 +105,16 @@ describe('MissionsHeader', () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} query="" />);
     expect(screen.getByLabelText('Search by name')).toBeTruthy();
-    expect(screen.queryByText('ON THIS DEVICE')).toBeNull();
+    expect(screen.queryByText(/ON THIS DEVICE/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(p.onQuery).toHaveBeenCalledWith(null);
   });
 
   it('no missions: no count, no controls, no ON THIS DEVICE', async () => {
-    await renderWithProviders(<MissionsHeader {...props()} count={0} showControls={false} />);
+    await renderWithProviders(<MissionsHeader {...props()} showControls={false} />);
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('ON THIS DEVICE')).toBeNull();
+    expect(screen.queryByText(/ON THIS DEVICE/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'New mission' })).toBeNull();
   });
 });

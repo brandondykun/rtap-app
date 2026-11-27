@@ -224,7 +224,6 @@ export function MissionsScreen() {
 
   const header = (
     <MissionsHeader
-      count={all.length}
       showControls={all.length > 0}
       query={query}
       onQuery={setQuery}
@@ -298,7 +297,7 @@ export function MissionsScreen() {
               <>
                 {query === null ? noticeCards : null}
                 <Reveal testID="missions-sort-reveal" shown={query === null}>
-                  <MissionsSortRow sort={sort} onSort={setSort} />
+                  <MissionsSortRow count={all.length} sort={sort} onSort={setSort} />
                 </Reveal>
               </>
             )
