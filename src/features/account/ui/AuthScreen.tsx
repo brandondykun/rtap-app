@@ -1,14 +1,11 @@
-import { Canvas, Path } from '@shopify/react-native-skia';
-import { useEffect, useMemo, type ComponentProps, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { Platform, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { KeyboardAwareScrollView, useKeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Icon } from '@/components/ui/Icon';
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageBackButton, PageEyebrow, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { useScrolled } from '@/hooks/use-scrolled';
-import { contourPaths, gridLines } from '@/features/landing/landing-art';
 import { isLandscape } from '@/features/map/layout';
-import { useTheme } from '@/theme/ThemeProvider';
 
 type Props = {
   /** The amber line over the title in portrait ("Welcome back"), written in capitals after a ◆. */
@@ -39,9 +36,6 @@ type Props = {
   footer?: ReactNode;
 };
 
-/** The design's sides: the page in portrait; in landscape, the left half's and the form's. */
-const PORTRAIT_SIDE = 16;
-const LANDSCAPE_SIDE = 56;
 /** Landscape form: room beside the divider, and beyond the safe area at the outer edge (at least FORM_SIDE in all). */
 const FORM_SIDE = 24;
 const FORM_EDGE_BEYOND_SAFE_AREA = 16;
@@ -65,9 +59,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
-  const eyebrowText = (
-    <Text className={`font-mono-bold text-sm tracking-[5px] ${warning ? 'text-danger' : 'text-accent'}`}>{`◆ ${eyebrow.toUpperCase()}`}</Text>
-  );
+  const eyebrowText = <PageEyebrow text={eyebrow} warning={warning} />;
   const insets = useSafeAreaInsets();
   const landscape = isLandscape(width, height);
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
@@ -77,7 +69,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
   if (landscape) {
     // Without the mark (whose own eyebrow heads it), the screen's eyebrow heads the title.
     const showMark = mark && !warning;
-    const leftWidth = Math.round(width * 0.49);
+    const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
     return (
       <View testID="auth-landscape" className="flex-1 flex-row bg-surface-sunken">
         <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
@@ -85,10 +77,10 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
           {/* Back stays put at the top of the column; the rest scrolls under it. */}
           {onBack ? (
             <>
-              <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
-                <BackButton onPress={onBack} />
+              <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
+                <PageBackButton onPress={onBack} />
               </View>
-              <TopDivider scrolled={asideScroll.scrolled} />
+              <PageTopDivider testID="auth-top-divider" scrolled={asideScroll.scrolled} />
             </>
           ) : null}
           {/* Keyboard-aware too: an aside can hold a field (Account's callsign card). */}
@@ -102,7 +94,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
               flexGrow: 1,
               paddingTop: onBack ? 0 : insets.top + 20,
               paddingBottom: insets.bottom + 24,
-              paddingLeft: Math.max(LANDSCAPE_SIDE, insets.left + 24),
+              paddingLeft: Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24),
               paddingRight: 24,
             }}
             alwaysBounceVertical={false}
@@ -144,17 +136,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
       {/* RTAP centred across the page, the back chevron over it at the left: they stay put while the form scrolls under them. */}
-      <View testID="auth-top" style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + PORTRAIT_SIDE, paddingRight: insets.right + PORTRAIT_SIDE }}>
-        <View className="min-h-11 justify-center">
-          <Text className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">RTAP</Text>
-          {onBack ? (
-            <View className="absolute left-0">
-              <BackButton onPress={onBack} />
-            </View>
-          ) : null}
-        </View>
-      </View>
-      <TopDivider scrolled={formScroll.scrolled} />
+      <PageTopBar testID="auth-top" onBack={onBack} />
+      <PageTopDivider testID="auth-top-divider" scrolled={formScroll.scrolled} />
       <FormScroll
         testID="auth-scroll"
         bottomOffset={bottomOffset}
@@ -164,8 +147,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
         contentContainerStyle={{
           flexGrow: 1,
           paddingBottom: insets.bottom + 24,
-          paddingLeft: insets.left + PORTRAIT_SIDE,
-          paddingRight: insets.right + PORTRAIT_SIDE,
+          paddingLeft: insets.left + PAGE_PORTRAIT_SIDE,
+          paddingRight: insets.right + PAGE_PORTRAIT_SIDE,
         }}
         showsVerticalScrollIndicator={false}>
         <View className="mt-12">{eyebrowText}</View>
@@ -194,20 +177,6 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, tone = 'de
 function Subtitle({ children }: { children: ReactNode }) {
   if (children == null) return null;
   return typeof children === 'string' ? <Text className="font-mono text-base leading-6 text-text-muted">{children}</Text> : <>{children}</>;
-}
-
-/** Under a pinned top: a faint line once the content has scrolled under it, as native headers show. */
-function TopDivider({ scrolled }: { scrolled: boolean }) {
-  return <View testID="auth-top-divider" className={`h-px ${scrolled ? 'bg-border-subtle' : 'bg-transparent'}`} />;
-}
-
-function BackButton({ onPress }: { onPress: () => void }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onPress} hitSlop={12} className="active:opacity-60 h-11 w-11 justify-center">
-      <Icon name="chevron-left" size={32} color={colors.text} />
-    </Pressable>
-  );
 }
 
 /** The mark's big RTAP is already large: past this text size it would overflow the left half. */
@@ -276,33 +245,4 @@ function useNoKeyboardTrackingOnIOS() {
 function FormScroll({ bottomOffset, ...props }: ComponentProps<typeof KeyboardAwareScrollView>) {
   if (Platform.OS === 'ios') return <ScrollView automaticallyAdjustKeyboardInsets {...props} />;
   return <KeyboardAwareScrollView bottomOffset={bottomOffset} {...props} />;
-}
-
-/** The backdrop's lines: fainter than the welcome screen's (0.08 grid, 0.14 contours) so they sit behind a form. */
-const GRID_OPACITY = 0.05;
-const CONTOUR_OPACITY = 0.08;
-
-/** The welcome screen's background, still: amber contours over a grid. */
-/** The account screens' topographic backdrop (faint grid and amber contours), filling `width` × `height` behind the content. */
-export function Backdrop({ width, height }: { width: number; height: number }) {
-  const { colors } = useTheme();
-  const contours = useMemo(() => contourPaths(width, height), [width, height]);
-  const grid = useMemo(() => gridLines(width, height), [width, height]);
-  const fill = { position: 'absolute' as const, top: 0, left: 0, width, height };
-  return (
-    <>
-      <View testID="auth-grid" pointerEvents="none" style={fill}>
-        <Canvas style={{ width, height }}>
-          <Path path={grid.path} style="stroke" strokeWidth={1} color={colors.text} opacity={GRID_OPACITY} />
-        </Canvas>
-      </View>
-      <View testID="auth-contours" pointerEvents="none" style={fill}>
-        <Canvas style={{ width, height }}>
-          {contours.map((d) => (
-            <Path key={d} path={d} style="stroke" strokeWidth={1} color={colors.accent} opacity={CONTOUR_OPACITY} />
-          ))}
-        </Canvas>
-      </View>
-    </>
-  );
 }

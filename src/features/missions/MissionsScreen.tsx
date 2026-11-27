@@ -8,7 +8,7 @@ import { map, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Reveal } from '@/components/ui/Reveal';
-import { Backdrop } from '@/features/account/ui/AuthScreen';
+import { Backdrop } from '@/components/ui/PageChrome';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';

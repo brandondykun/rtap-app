@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
@@ -6,11 +5,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { LANDSCAPE_HEADER_TOP } from '@/components/ui/ScreenHeader';
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageBackButton, PageEyebrow, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { useObservable } from '@/hooks/use-observable';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -63,7 +63,6 @@ const MAX_CONTENT_WIDTH = 720;
 export function TeamScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
   const myPublicId = user?.public_id ?? null;
@@ -88,77 +87,132 @@ export function TeamScreen({ missionId }: { missionId: string }) {
     wasFocused.current = focused;
   }, [focused, active, reload, missionId]);
 
-  const header = <TeamHeader name={name} />;
   let note: string | null = null;
   if (!ctx.synced) note = localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0);
   else if (access?.role === 'local') note = NOT_UPLOADED;
   else if (access?.role === 'departing') note = DEPARTING;
-  const panel =
-    ctx.synced && access && mission && (access.role === 'owner' || access.role === 'member') ? (
-      <TeamPanel
-        missionId={missionId}
-        missionName={name}
-        myPublicId={myPublicId ?? ''}
-        access={access}
-        membersCanInvite={mission.membersCanInvite}
-        lists={lists}
-        header={header}
-        landscape={landscape}
-      />
-    ) : null;
+  // Only an approver has anything here from the server (requests and invites) to pull again.
+  const refresh = active && access?.canInvite ? { refreshing: lists.refreshing, onRefresh: () => void lists.refresh() } : null;
+  const frame = (people: ReactNode, controls: ReactNode) => <TeamFrame name={name} landscape={landscape} refresh={refresh} people={people} controls={controls} />;
 
   return (
-    <View className="flex-1 bg-surface-sunken">
-      <ScrollView
-        testID="team-scroll"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingTop: insets.top + (landscape ? LANDSCAPE_HEADER_TOP : 12),
-          paddingBottom: insets.bottom + 24,
-          paddingLeft: insets.left + 16,
-          paddingRight: insets.right + 16,
-        }}
-        // Only an approver has anything here from the server (requests and invites) to pull again.
-        refreshControl={active && access?.canInvite ? <RefreshControl refreshing={lists.refreshing} onRefresh={() => void lists.refresh()} tintColor={colors['text-muted']} /> : undefined}>
-        <View className="w-full self-center" style={landscape ? undefined : { maxWidth: MAX_CONTENT_WIDTH }}>
-          {panel ?? (
-            <View className="gap-6">
-              {header}
-              {note ? <Text className="text-base text-text-muted">{note}</Text> : null}
-            </View>
-          )}
-        </View>
-      </ScrollView>
+    <View className="flex-1">
+      {ctx.synced && access && mission && (access.role === 'owner' || access.role === 'member') ? (
+        <TeamPanel
+          missionId={missionId}
+          missionName={name}
+          myPublicId={myPublicId ?? ''}
+          access={access}
+          membersCanInvite={mission.membersCanInvite}
+          lists={lists}
+          frame={frame}
+        />
+      ) : (
+        frame(note ? <Text className="text-base text-text-muted">{note}</Text> : null, null)
+      )}
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
       {focused ? <Toast top={insets.top + 8} landscape={landscape} /> : null}
     </View>
   );
 }
 
-/** Back, and TEAM over the mission's name. Pages draw their own header (see ScreenHeader). */
-function TeamHeader({ name }: { name: string }) {
+type FrameProps = {
+  name: string;
+  landscape: boolean;
+  refresh: { refreshing: boolean; onRefresh: () => void } | null;
+  people: ReactNode;
+  controls: ReactNode;
+};
+
+/**
+ * Team in the app's page chrome (see PageChrome), like Account: the topographic backdrop, Back, the amber ◆ TEAM over
+ * the mission's name, pinned while the rest scrolls under it. Portrait: RTAP across the top, then the people and the
+ * controls in one column. Landscape: the left column (backdrop, Back and the title pinned) holds the controls; the right
+ * holds the people.
+ */
+function TeamFrame({ name, landscape, refresh, people, controls }: FrameProps) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { colors } = useTheme();
-  return (
-    <View testID="team-header" className="flex-row items-center gap-4">
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={() => router.back()}
-        className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface active:opacity-60">
-        <Ionicons testID="team-back-chevron" name="chevron-back" size={24} color={colors.text} />
-      </Pressable>
-      <View className="flex-1">
-        <Text accessibilityRole="header" className="font-mono-bold text-[11px] tracking-[3px] text-text-muted" accessibilityLabel="Team">
-          TEAM
+  const { width, height } = useWindowDimensions();
+  const mainScroll = useScrolled();
+  const sideScroll = useScrolled();
+  const refreshControl = refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors['text-muted']} /> : undefined;
+  const title = (
+    <View testID="team-header" className="gap-2">
+      <PageEyebrow text="Team" />
+      {/* Shown once the mission has loaded (empty until then, it would only hold the line). */}
+      {name ? (
+        <Text
+          testID="team-mission-name"
+          accessibilityRole="header"
+          numberOfLines={2}
+          className={`font-mono-bold text-text ${landscape ? 'text-[32px] leading-[40px]' : 'text-4xl leading-[44px]'}`}>
+          {name}
         </Text>
-        {/* Shown once the mission has loaded (empty until then, it would only hold the line). */}
-        {name ? (
-          <Text testID="team-mission-name" numberOfLines={2} className="text-[28px] font-bold leading-[34px] text-text">
-            {name}
-          </Text>
-        ) : null}
+      ) : null}
+    </View>
+  );
+
+  if (landscape) {
+    const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
+    const leftSide = Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24);
+    return (
+      <View testID="team-landscape" className="flex-1 flex-row bg-surface-sunken">
+        <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
+          <Backdrop width={leftWidth} height={height} />
+          <View testID="team-top" className="gap-4 pb-4" style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24 }}>
+            <PageBackButton onPress={() => router.back()} />
+            {title}
+          </View>
+          <PageTopDivider testID="team-top-divider" scrolled={sideScroll.scrolled} />
+          <ScrollView
+            testID="team-side-scroll"
+            keyboardShouldPersistTaps="handled"
+            onScroll={sideScroll.onScroll}
+            scrollEventThrottle={sideScroll.scrollEventThrottle}
+            contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24, paddingLeft: leftSide, paddingRight: 24 }}
+            showsVerticalScrollIndicator={false}>
+            {controls}
+          </ScrollView>
+        </View>
+        <ScrollView
+          testID="team-scroll"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+            paddingLeft: 24,
+            paddingRight: Math.max(24, insets.right + 16),
+          }}
+          refreshControl={refreshControl}>
+          {people}
+        </ScrollView>
       </View>
+    );
+  }
+
+  const sides = { paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE };
+  return (
+    <View testID="team-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
+      <Backdrop width={width} height={height} />
+      <PageTopBar testID="team-top" onBack={() => router.back()} />
+      <View className="pb-4 pt-4" style={sides}>
+        {title}
+      </View>
+      <PageTopDivider testID="team-top-divider" scrolled={mainScroll.scrolled} />
+      <ScrollView
+        testID="team-scroll"
+        keyboardShouldPersistTaps="handled"
+        onScroll={mainScroll.onScroll}
+        scrollEventThrottle={mainScroll.scrollEventThrottle}
+        contentContainerStyle={{ ...sides, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
+        refreshControl={refreshControl}>
+        <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          {people}
+          {controls}
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -180,13 +234,13 @@ type PanelProps = {
   access: MissionAccess;
   membersCanInvite: boolean;
   lists: ReturnType<typeof useTeamLists>;
-  header: ReactNode;
-  landscape: boolean;
+  /** Lays the screen out: who is in it (and asking to join), and everything else (inviting, joining, leaving). */
+  frame: (people: ReactNode, controls: ReactNode) => ReactNode;
 };
 
 type Confirm = { kind: 'force'; member: Member } | { kind: 'leave' };
 
-function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, header, landscape }: PanelProps) {
+function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, frame }: PanelProps) {
   const ctx = useCommandContext();
   const router = useRouter();
   const { colors } = useTheme();
@@ -344,35 +398,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamSection>
     ) : null;
 
-  return (
-    <View>
-      {landscape ? (
-        <View className="flex-row gap-6">
-          <View className="flex-1 gap-6">
-            {header}
-            {error}
-            {requests}
-            {members}
-          </View>
-          <View className="flex-1 gap-6">
-            {invite}
-            {invites}
-            {joining}
-            {leaveButton}
-          </View>
-        </View>
-      ) : (
-        <View className="gap-6">
-          {header}
-          {error}
-          {requests}
-          {members}
-          {invite}
-          {invites}
-          {joining}
-          {leaveButton}
-        </View>
-      )}
+  const dialog = (
       <ConfirmDialog
         visible={confirm !== null}
         title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : 'Force remove') : ''}
@@ -385,7 +411,20 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
         onConfirm={() => void runConfirm()}
         onCancel={() => setConfirm(null)}
       />
-    </View>
+  );
+  return frame(
+    <View className="gap-6">
+      {requests}
+      {members}
+    </View>,
+    <View className="gap-6">
+      {error}
+      {invite}
+      {invites}
+      {joining}
+      {leaveButton}
+      {dialog}
+    </View>,
   );
 }
 

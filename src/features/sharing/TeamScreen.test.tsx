@@ -15,6 +15,8 @@ import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
 import { BRAVO, M, ME, OWNER, serverMember, serverMission, sharedMission, signIn, user } from './team-fixtures';
 
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
@@ -68,6 +70,7 @@ const INVITE = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  Object.assign(mockDims, { width: 390, height: 844 });
   mockFocused = true;
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
@@ -77,13 +80,40 @@ beforeEach(() => {
 });
 
 describe('TeamScreen', () => {
-  it('is a full screen titled Team, with Back and the mission it manages', async () => {
+  it("is a page like Account: Back and RTAP pinned, the amber ◆ TEAM over the mission's name, pinned too", async () => {
     await openTeam(await sharedMission('member'));
 
-    expect(screen.getByRole('header', { name: 'Team' })).toBeTruthy();
-    expect(screen.getByTestId('team-mission-name')).toHaveTextContent('Op Northfield');
-    await fireEvent.press(screen.getByLabelText('Back'));
+    const top = within(screen.getByTestId('team-top'));
+    expect(top.getByText('RTAP')).toBeTruthy();
+    await fireEvent.press(top.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('◆ TEAM')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Op Northfield' })).toBeTruthy();
+    // The title stays put while the members and controls scroll under it, with a line once they have.
+    const scroll = screen.getByTestId('team-scroll');
+    expect(within(scroll).queryByTestId('team-header')).toBeNull();
+    expect(within(scroll).getByTestId('team-members')).toBeTruthy();
+    expect(screen.getByTestId('auth-contours')).toBeTruthy();
+    expect(screen.getByTestId('team-top-divider').props.className).toContain('bg-transparent');
+    await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 390, height: 2000 }, layoutMeasurement: { width: 390, height: 600 } } });
+    expect(screen.getByTestId('team-top-divider').props.className).toContain('bg-border-subtle');
+  });
+
+  it('landscape: Back and the title pinned on the left over inviting and joining; the people on the right', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await openTeam(await sharedMission('owner'));
+
+    const top = within(screen.getByTestId('team-top'));
+    expect(top.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(top.getByRole('header', { name: 'Op Northfield' })).toBeTruthy();
+    const side = within(screen.getByTestId('team-side-scroll'));
+    expect(side.getByLabelText('Invite by ID')).toBeTruthy();
+    expect(side.getByLabelText('Show mission code')).toBeTruthy();
+    expect(side.queryByTestId('team-members')).toBeNull();
+    const people = within(screen.getByTestId('team-scroll'));
+    expect(people.getByTestId('team-members')).toBeTruthy();
+    expect(await people.findByTestId('team-requests')).toBeTruthy();
+    expect(people.queryByLabelText('Invite by ID')).toBeNull();
   });
 
   it('back on top from the scanner: asks for the invites at once, saying so while it does, and shows the new one', async () => {
