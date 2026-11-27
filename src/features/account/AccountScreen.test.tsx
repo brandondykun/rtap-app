@@ -83,7 +83,7 @@ describe('AccountScreen', () => {
     const callsignCard = screen.getByTestId('callsign-card');
     expect(within(callsignCard).getByText('VIPER 1')).toBeTruthy();
     expect(within(callsignCard).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
-    expect(within(callsignCard).getByText('How your team sees you once missions are shared.')).toBeTruthy();
+    expect(within(callsignCard).getByText('How your team sees you on shared missions.')).toBeTruthy();
     const details = screen.getByTestId('account-details');
     expect(within(details).getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(within(details).getByText('CONFIRMED')).toBeTruthy();

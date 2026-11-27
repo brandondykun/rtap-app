@@ -26,7 +26,7 @@ describe('CallsignScreen', () => {
   it('explains what the callsign is for', async () => {
     await renderWithProviders(<CallsignScreen />);
     expect(screen.getByRole('header', { name: 'Choose your callsign' })).toBeTruthy();
-    expect(screen.getByTestId('callsign-explainer')).toHaveTextContent(/team will see.*change it any time in Settings/);
+    expect(screen.getByTestId('callsign-explainer')).toHaveTextContent(/team sees it.*change it any time in Settings/);
   });
 
   it('counts as answered once shown, so swiping it away does not bring it back', async () => {

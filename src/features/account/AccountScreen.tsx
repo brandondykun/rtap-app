@@ -161,7 +161,7 @@ function SignedIn({ user }: { user: User }) {
       {editing && callsign.invalid ? null : (
         <>
           <View className="my-3 h-px bg-border" />
-          <Text className="font-mono text-sm text-text-muted">How your team sees you once missions are shared.</Text>
+          <Text className="font-mono text-sm text-text-muted">How your team sees you on shared missions.</Text>
         </>
       )}
     </View>

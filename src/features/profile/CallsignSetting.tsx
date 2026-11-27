@@ -35,7 +35,7 @@ export function CallsignSetting() {
         maxLength={CALLSIGN_MAX + 4}
         returnKeyType="done"
       />
-      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? callsignRefusal(text, signedIn) : 'How your team will see you once missions are shared.'}</Text>
+      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? callsignRefusal(text, signedIn) : 'How your team sees you on shared missions.'}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="About callsigns"

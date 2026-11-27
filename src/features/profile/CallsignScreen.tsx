@@ -14,9 +14,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 const POINTS: { icon: IconName; text: string }[] = [
   {
     icon: 'account-group-outline',
-    text: 'Your team will see it next to your position, and on the units, points, lines and areas you add, once missions are shared.',
+    text: 'Your team sees it next to your position on shared missions, and on the units, points, lines and areas you add.',
   },
-  { icon: 'cellphone', text: 'Until then it stays on this device.' },
+  { icon: 'cellphone', text: "Signed in, it's saved to your account. Signed out, it stays on this device." },
   {
     icon: 'pencil-outline',
     text: 'You can change it any time in Settings. Missions remember you, not the name, so a new callsign shows everywhere.',
