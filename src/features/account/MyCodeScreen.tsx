@@ -25,6 +25,7 @@ export function MyCodeScreen() {
       label={`My code, ${publicId}`}
       failedLabel="My code didn't load"
       owner={publicId}
+      ownerIsId
       heading={MY_CODE_HEADING}
       hint={MY_CODE_HINT}
       onClose={() => router.back()}

@@ -25,6 +25,8 @@ type Props = {
   busy?: boolean;
   /** A small mono line naming whose code it is (the mission's name, your public ID). */
   owner?: string;
+  /** The owner line is an ID to read out or type (your public ID): large, bold and letterspaced rather than muted. */
+  ownerIsId?: boolean;
   /** What to do with it, and how it works. */
   heading: string;
   hint: string;
@@ -38,7 +40,7 @@ type Props = {
  * sheet with the code on its white tile, whose code it is, what scanning it does, and a ✕ (see FormSheet). Portrait
  * stacks them; landscape puts the words beside the code so the sheet stays short.
  */
-export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, heading, hint, footer, onClose }: Props) {
+export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, ownerIsId = false, heading, hint, footer, onClose }: Props) {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
@@ -61,7 +63,14 @@ export function QrSheet({ id, title, value, label, failedLabel, error = null, on
   const align = landscape ? '' : 'text-center';
   const words = (
     <View className={`gap-1 ${landscape ? '' : 'items-center'}`}>
-      {owner ? <Text className={`font-mono text-sm text-text-muted ${align}`}>{owner}</Text> : null}
+      {owner ? (
+        <Text
+          testID={`${id}-owner`}
+          selectable={ownerIsId}
+          className={`${ownerIsId ? 'pb-2 font-mono-bold text-2xl tracking-[4px] text-text' : 'font-mono text-sm text-text-muted'} ${align}`}>
+          {owner}
+        </Text>
+      ) : null}
       <Text className={`text-base font-semibold text-text ${align}`}>{heading}</Text>
       {error ? (
         <View className={`gap-3 pt-1 ${landscape ? 'items-start' : 'items-center'}`}>

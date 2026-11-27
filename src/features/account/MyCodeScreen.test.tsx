@@ -21,7 +21,9 @@ describe('MyCodeScreen', () => {
     await renderWithProviders(<MyCodeScreen />);
     expect(screen.getByRole('header', { name: 'My code' })).toBeTruthy();
     expect(screen.getByLabelText('My code, VPRC-2345')).toBeTruthy();
-    expect(screen.getByText('VPRC-2345')).toBeTruthy();
+    // The ID stands out: it's what a teammate types when they can't scan.
+    expect(screen.getByTestId('my-code-owner')).toHaveTextContent('VPRC-2345');
+    expect(screen.getByTestId('my-code-owner').props.className).toContain('text-2xl');
     expect(screen.getByText('Your QR code')).toBeTruthy();
     expect(
       screen.getByText("A teammate scans it in RTAP to invite you to their mission, or types the ID above. Turn your screen brightness up if it won't scan."),
