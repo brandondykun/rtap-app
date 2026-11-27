@@ -174,16 +174,8 @@ export function SignInButtons({ stacked, onSignIn, onRegister }: { stacked: bool
   );
 }
 
-export function AccountButton({ compact = false, onPress }: { compact?: boolean; onPress: () => void }) {
+export function AccountButton({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
-  if (compact) {
-    return (
-      <Pressable accessibilityRole="button" accessibilityLabel="Account" onPress={onPress} hitSlop={8} className="active:opacity-60 min-h-11 flex-row items-center gap-0.5">
-        <Text className="text-base font-bold text-text">Account</Text>
-        <Icon name="chevron-right" size={20} color={colors['text-muted']} />
-      </Pressable>
-    );
-  }
   return (
     <Pressable
       accessibilityRole="button"

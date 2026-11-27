@@ -5,6 +5,9 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import { MissionsHeader, MissionsSortRow } from './MissionsHeader';
 
+const mockRouter = { push: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+
 const props = () => ({
   showControls: true,
   query: null as string | null,
@@ -20,6 +23,17 @@ describe('MissionsHeader', () => {
     await portrait.unmount();
     await renderWithProviders(<MissionsHeader {...props()} landscape />);
     expect(screen.getByTestId('missions-header').props.className).toMatch(/(^|\s)pt-\[6px\](\s|$)/);
+  });
+
+  it('landscape: ☰ ends the row and opens the app menu; portrait has it in the account panel instead', async () => {
+    const portrait = await renderWithProviders(<MissionsHeader {...props()} />);
+    expect(screen.queryByRole('button', { name: 'Menu' })).toBeNull();
+    await portrait.unmount();
+    await renderWithProviders(<MissionsHeader {...props()} landscape />);
+    const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
+    expect(labels.at(-1)).toBe('Menu');
+    await fireEvent.press(screen.getByRole('button', { name: 'Menu' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/menu');
   });
 
 

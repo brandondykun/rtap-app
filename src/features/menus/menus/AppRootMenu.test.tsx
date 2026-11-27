@@ -79,17 +79,11 @@ describe('AppRootMenu', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: 'm1' } });
   });
 
-  it('opens the About page', async () => {
-    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-    await fireEvent.press(screen.getByText('About'));
-    expect(useMenu.getState().stack).toEqual([]);
-    expect(mockRouter.push).toHaveBeenCalledWith('/about');
-  });
-
   it('opens Settings in place of the menu (its Close closes it)', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-    expect(rows.filter((l) => ['Switch mission', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Account', 'Settings', 'About']);
+    // Account and About moved to the missions screen's menu.
+    expect(rows.filter((l) => ['Switch mission', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Switch mission', 'Team', 'Settings']);
     await fireEvent.press(screen.getByText('Settings'));
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['settings']);
   });
@@ -135,37 +129,10 @@ describe('AppRootMenu', () => {
     view.unmount();
   });
 
-  it('names the app in the header and says what Settings and About hold', async () => {
+  it('names the app in the header and says what Settings holds', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     expect(screen.getByText('RTAP')).toBeTruthy();
     expect(screen.getByText('Grid format, units, display')).toBeTruthy();
-    expect(screen.getByText(/^Toolbar guide/)).toBeTruthy();
-  });
-
-  describe('Account', () => {
-    it('signed out, says so and opens Sign in over the menu', async () => {
-      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-      expect(screen.getByText('Sign in or create an account')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-      expect(mockRouter.push).toHaveBeenCalledWith('/account/sign-in?from=menu');
-      // Sign in's back returns to the menu; signing in closes it.
-      expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
-    });
-
-    it('signed in, shows the email and opens Account', async () => {
-      useAccount.setState({ user: SIGNED_IN });
-      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-      expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-      expect(mockRouter.push).toHaveBeenCalledWith('/account');
-    });
-
-    it('opening it answers the accounts note', async () => {
-      useAccount.setState({ accountsNote: 'show' });
-      await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-      await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-      expect(useAccount.getState().accountsNote).toBe('done');
-    });
   });
 
   describe('the accounts note', () => {
@@ -174,7 +141,7 @@ describe('AppRootMenu', () => {
       await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
       expect(screen.getByText(NOTE)).toBeTruthy();
       const order = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-      expect(order.indexOf('Sign in')).toBeLessThan(order.indexOf('Account'));
+      expect(order.indexOf('Sign in')).toBeLessThan(order.indexOf('Team'));
     });
 
     it('tapping it opens Sign in and answers it', async () => {

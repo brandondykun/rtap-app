@@ -42,7 +42,7 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByText('RTAP')).toBeTruthy();
   });
 
-  it('signed in: initials, callsign, email and ID; Account opens the account screen', async () => {
+  it('signed in: initials, callsign, email and ID; ☰ opens the app menu', async () => {
     useAccount.setState({ user: USER });
     await renderWithProviders(<MissionsAccountPanel />);
     expect(screen.getByText('WR')).toBeTruthy();
@@ -50,8 +50,9 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByText('userone@email.com')).toBeTruthy();
     expect(screen.getByText('UQRT-9HKU')).toBeTruthy();
     expect(screen.getByTestId('account-status-dot').props.className).toContain('bg-success');
-    await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/account');
+    expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Menu' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/menu');
   });
 
   it('signed in: the ID chip copies the public ID', async () => {
@@ -85,7 +86,7 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.queryByText('userone@email.com')).toBeNull();
     expect(screen.queryByTestId('missions-divider')).toBeNull();
     expect(screen.queryByText('RTAP')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Account' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
     const chip = screen.getByRole('button', { name: 'WHITE RABBIT. Show account' });
     expect(chip.props.accessibilityState).toMatchObject({ expanded: false });
     // The avatar (26 pt) sits concentric with the pill's rounded end: (36 - 2 border - 26) / 2 = 4 pt above, below and left.
@@ -102,6 +103,8 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByRole('header', { name: 'Sign in to join your team' })).toBeTruthy();
     expect(screen.getByText('Get a callsign and share missions with your team.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
+    // ☰ is there signed out too: About is in it.
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(mockRouter.push).toHaveBeenLastCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
     mockRouter.push.mockClear();
@@ -176,7 +179,7 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(folded.props.pointerEvents).toBe('none');
   });
 
-  it('accounts unavailable in this build: only RTAP, nothing to fold', async () => {
+  it('accounts unavailable in this build: only RTAP and ☰, nothing to fold', async () => {
     process.env.EXPO_PUBLIC_API_URL = '';
     useAccount.setState({ user: USER });
     useSettings.setState({ accountCollapsed: true });
@@ -185,5 +188,6 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.queryByText('WHITE RABBIT')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Show|Hide/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
   });
 });

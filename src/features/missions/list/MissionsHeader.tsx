@@ -5,6 +5,7 @@ import Animated from 'react-native-reanimated';
 import { Icon } from '@/components/ui/Icon';
 import { Reveal } from '@/components/ui/Reveal';
 import { TextField } from '@/components/ui/TextField';
+import { AppMenuButton } from '@/features/app-menu/AppMenuButton';
 import type { MissionSort } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -24,11 +25,14 @@ type Props = {
   onScan?: () => void;
   /** Dev-only buttons. */
   extra?: ReactNode;
-  /** Landscape: a little closer to the top of the screen (in line with RTAP in the account column). */
+  /**
+   * Landscape: a little closer to the top of the screen (in line with RTAP in the account column), and ☰ (the app menu)
+   * at the end of the row, the top right of the screen; portrait has it in the account panel above.
+   */
   landscape?: boolean;
 };
 
-/** MISSIONS, search, Scan to join and New, and the search field while searching: the pinned top of the missions. */
+/** MISSIONS, search, Scan to join, New and (landscape) ☰, and the search field while searching: the pinned top of the missions. */
 export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
@@ -86,6 +90,7 @@ export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, ex
             <Text className="text-base font-bold text-on-accent">New</Text>
           </Pressable>
         ) : null}
+        {landscape ? <AppMenuButton /> : null}
       </View>
       {/* The search field opens under the title row, pushing the missions down, and closes back up. */}
       <Reveal testID="missions-search" shown={showControls && searching}>
