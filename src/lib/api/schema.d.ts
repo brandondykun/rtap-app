@@ -1028,6 +1028,12 @@ export interface components {
             readonly invited_by: components["schemas"]["PublicUser"];
             /** @default  */
             readonly invited_by_callsign: string;
+            /** @default  */
+            readonly invited_by_first_name: string;
+            /** @default  */
+            readonly invited_by_last_name: string;
+            /** @default  */
+            readonly invited_by_rank: string;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1308,6 +1314,9 @@ export interface components {
             readonly id: string;
             readonly public_id: string;
             readonly callsign: string;
+            readonly first_name: string;
+            readonly last_name: string;
+            readonly rank: string;
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1456,6 +1465,9 @@ export interface components {
         };
         PatchedUserRequest: {
             preferred_callsign?: string;
+            first_name?: string;
+            last_name?: string;
+            rank?: string;
         };
         /**
          * @description * `team` - Team
@@ -1625,6 +1637,9 @@ export interface components {
             readonly email_confirmed: boolean;
             readonly public_id: string;
             preferred_callsign?: string;
+            first_name?: string;
+            last_name?: string;
+            rank?: string;
             /** Format: date-time */
             readonly date_joined: string;
             readonly subscription: components["schemas"]["Subscription"] | null;

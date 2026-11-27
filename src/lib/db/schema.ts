@@ -208,13 +208,17 @@ const activityLog: TableDef = {
  * A mission's members as the server keeps them: synced down only (changes go through the API, the connector never
  * uploads them). Keyed `synced_mission_members`, read as `mission_members` in both schemas; a file that doesn't sync has
  * none. The own row is sent while `departing`; others' departing rows are not. `departure_reason` is '' when unset,
- * `departure_token` (the departure's UUID, naming its copy) null when not departing, `joined_at` ISO text.
+ * `departure_token` (the departure's UUID, naming its copy) null when not departing, `joined_at` ISO text. `first_name`,
+ * `last_name` and `rank` are the member's optional profile, '' or null when unset.
  */
 const missionMembers: TableDef = {
   columns: {
     mission_id: column.text,
     public_id: column.text,
     callsign: column.text,
+    first_name: column.text,
+    last_name: column.text,
+    rank: column.text,
     is_owner: column.integer,
     /** `active` or `departing`. */
     state: column.text,

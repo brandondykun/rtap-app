@@ -13,15 +13,33 @@ import { Tables } from '@/lib/db/schema';
 export type MissionRole = 'owner' | 'member' | 'departing' | 'local';
 
 /** An active member of a mission, as sync sends it. */
-export type Member = { publicId: string; callsign: string; isOwner: boolean; joinedAt: string };
+export type Member = {
+  publicId: string;
+  callsign: string;
+  firstName: string;
+  lastName: string;
+  rank: string;
+  isOwner: boolean;
+  joinedAt: string;
+};
 
 export type MissionAccess = { role: MissionRole; canInvite: boolean; members: Member[] };
 
-type Row = { public_id: string; callsign: string; is_owner: number; state: string; joined_at: string; members_can_invite: number | null };
+type Row = {
+  public_id: string;
+  callsign: string;
+  first_name: string | null;
+  last_name: string | null;
+  rank: string | null;
+  is_owner: number;
+  state: string;
+  joined_at: string;
+  members_can_invite: number | null;
+};
 
 // Owner first, then by join time. The mission's switch comes along on every row (null in a file that doesn't sync).
 const ACCESS_SQL = `
-  SELECT public_id, callsign, is_owner, state, joined_at,
+  SELECT public_id, callsign, first_name, last_name, rank, is_owner, state, joined_at,
          (SELECT members_can_invite FROM ${Tables.missions} WHERE id = ?) AS members_can_invite
   FROM ${Tables.missionMembers}
   WHERE mission_id = ?
@@ -35,7 +53,15 @@ function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
   const mine = myPublicId === null ? undefined : rows.find((r) => r.public_id === myPublicId);
   const members = rows
     .filter((r) => r.state === 'active')
-    .map((r) => ({ publicId: r.public_id, callsign: r.callsign, isOwner: r.is_owner === 1, joinedAt: r.joined_at }));
+    .map((r) => ({
+      publicId: r.public_id,
+      callsign: r.callsign,
+      firstName: r.first_name ?? '',
+      lastName: r.last_name ?? '',
+      rank: r.rank ?? '',
+      isOwner: r.is_owner === 1,
+      joinedAt: r.joined_at,
+    }));
   if (!mine) return { role: 'local', canInvite: false, members: [] };
   const role: MissionRole = mine.state === 'departing' ? 'departing' : mine.is_owner === 1 ? 'owner' : 'member';
   const canInvite = role === 'owner' || (role === 'member' && mine.members_can_invite === 1);

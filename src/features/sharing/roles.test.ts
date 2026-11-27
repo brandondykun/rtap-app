@@ -14,7 +14,18 @@ const ME = 'MEME-2345';
 const OWNER = 'OWNR-2345';
 const OTHER = 'OTHR-2345';
 
-type MemberRow = { id: string; public_id: string; callsign: string; is_owner: number; state: string; departure_reason?: string; joined_at: string };
+type MemberRow = {
+  id: string;
+  public_id: string;
+  callsign: string;
+  is_owner: number;
+  state: string;
+  departure_reason?: string;
+  joined_at: string;
+  first_name?: string;
+  last_name?: string;
+  rank?: string;
+};
 
 /** Writes rows as the sync service does: straight into the synced tables' storage, bypassing the upload queue. */
 async function serverMission(db: AppDb, membersCanInvite: number, owner = OWNER): Promise<void> {
@@ -51,9 +62,9 @@ describe('observeMissionAccess', () => {
       role: 'owner',
       canInvite: true,
       members: [
-        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z' },
-        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z' },
-        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z' },
+        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '' },
+        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '' },
+        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z', firstName: '', lastName: '', rank: '' },
       ],
     });
   });
@@ -107,8 +118,18 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({
       role: 'departing',
       canInvite: false,
-      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z' }],
+      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '' }],
     });
+  });
+
+  it('members carry first name, last name and rank, each empty when the row has none', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 1);
+    await serverMembers(db, [owner(), { ...me(), first_name: 'Jane', last_name: 'Doe', rank: 'CPL' }]);
+
+    const { members } = await access(db);
+    expect(members.find((m) => m.publicId === ME)).toMatchObject({ firstName: 'Jane', lastName: 'Doe', rank: 'CPL' });
+    expect(members.find((m) => m.publicId === OWNER)).toMatchObject({ firstName: '', lastName: '', rank: '' });
   });
 
   it('local: a file that does not sync has no member rows', async () => {
