@@ -1,13 +1,16 @@
 import Constants from 'expo-constants';
 import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Linking, Pressable, ScrollView, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
-import { ScreenHeader } from '@/components/ui/ScreenHeader';
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { CrosshairGlyph } from '@/components/ui/CrosshairGlyph';
+import { isLandscape } from '@/features/map/layout';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { AVERAGE_HELP } from '@/features/location/average-help';
 import { SETTINGS_HELP, type SettingHelp } from '@/features/menus/menus/settings-help';
 import { OVERLAYS_HELP, type OverlayHelp } from '@/features/overlays/overlays-help';
@@ -42,20 +45,26 @@ const sectionNumber = (id: SectionId) => String(ABOUT_CONTENTS.findIndex((c) => 
 /** The scroll content's top padding: the sections' offsets are measured inside it. */
 const CONTENT_TOP = 16;
 
-export { LANDSCAPE_HEADER_TOP } from '@/components/ui/ScreenHeader';
-
-/** Readable line length on wide (landscape, tablet) screens. */
+/** Readable line length on wide screens in portrait (tablets). */
 const MAX_CONTENT_WIDTH = 720;
 
 /**
- * Full-screen About page (a route, not a menu): app info, what each toolbar button does, the map screen, items, missions,
- * overlays, Average mode, the value colors and what each setting does, under its own header (`ScreenHeader`).
+ * Full-screen About page (a route, not a menu), in the app's page chrome like Account and Team (see PageChrome): the
+ * topographic backdrop and a pinned bar, Back and ABOUT. App info, the training-only warning and the contents first, then
+ * what each toolbar button does, the map screen, items, missions, overlays, Average mode, the value colors and what each
+ * setting does. Landscape: the left column (the bar pinned) holds the app info, warning and contents; the guide scrolls
+ * on the right, and a contents row scrolls it there.
  */
 export function AboutScreen() {
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
   const version = Constants.expoConfig?.version ?? '—';
   const scroll = useRef<ScrollView>(null);
+  const mainScroll = useScrolled();
+  const sideScroll = useScrolled();
   // Where each section sits, so its contents row can scroll to it. Kept across renders; changing it redraws nothing.
   const [offsets] = useState(() => new Map<SectionId, number>());
   const at = (id: SectionId) => (e: LayoutChangeEvent) => void offsets.set(id, e.nativeEvent.layout.y);
@@ -64,20 +73,8 @@ export function AboutScreen() {
     // The section's title lands with the same room above it as the page's own top.
     if (y !== undefined) scroll.current?.scrollTo({ y, animated: true });
   };
-  return (
-    <View className="flex-1 bg-surface">
-      <ScreenHeader id="about" title="About" />
-      <ScrollView
-        ref={scroll}
-        testID="about-scroll"
-        contentContainerStyle={{
-          paddingTop: CONTENT_TOP,
-          paddingBottom: insets.bottom + 24,
-          // Clear of the notch and rounded corners in landscape.
-          paddingLeft: insets.left + 16,
-          paddingRight: insets.right + 16,
-        }}>
-        <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+  const intro = (
+    <>
           <IdentityCard version={version} />
           <View testID="about-warning" accessible className="flex-row items-start gap-3 rounded-2xl border border-accent bg-accent-subtle px-4 py-3">
             <Icon name="alert-outline" size={24} color={colors.accent} />
@@ -112,6 +109,10 @@ export function AboutScreen() {
             </View>
           </View>
 
+    </>
+  );
+  const guide = (
+    <>
           <View className="gap-2" onLayout={at('toolbar')}>
             <SectionTitle section="toolbar" />
             <View testID="about-tip" accessible className="flex-row items-center gap-4 rounded-2xl border border-border bg-surface-input px-4 py-4">
@@ -201,6 +202,63 @@ export function AboutScreen() {
           <Text className="text-center text-xs text-text-muted">
             Map data © Mapbox © OpenStreetMap. Symbols: milsymbol (MIL-STD-2525C). Magnetic model: WMM2025.
           </Text>
+    </>
+  );
+
+  if (landscape) {
+    const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
+    const leftSide = Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24);
+    return (
+      <View testID="about-landscape" className="flex-1 flex-row bg-surface-sunken">
+        <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
+          <Backdrop width={leftWidth} height={height} />
+          <PageTopBar
+            testID="about-top"
+            title="ABOUT"
+            onBack={() => router.back()}
+            style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
+          />
+          <PageTopDivider testID="about-top-divider" scrolled={sideScroll.scrolled} />
+          <ScrollView
+            testID="about-side-scroll"
+            onScroll={sideScroll.onScroll}
+            scrollEventThrottle={sideScroll.scrollEventThrottle}
+            contentContainerStyle={{ paddingTop: CONTENT_TOP, paddingBottom: insets.bottom + 24, paddingLeft: leftSide, paddingRight: 24 }}
+            showsVerticalScrollIndicator={false}>
+            <View className="gap-6">{intro}</View>
+          </ScrollView>
+        </View>
+        <ScrollView
+          ref={scroll}
+          testID="about-scroll"
+          contentContainerStyle={{
+            paddingTop: insets.top + 24,
+            paddingBottom: insets.bottom + 24,
+            paddingLeft: 24,
+            paddingRight: Math.max(24, insets.right + 16),
+          }}>
+          <View className="gap-6">{guide}</View>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const sides = { paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE };
+  return (
+    <View testID="about-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
+      <Backdrop width={width} height={height} />
+      <PageTopBar testID="about-top" title="ABOUT" onBack={() => router.back()} />
+      <PageTopDivider testID="about-top-divider" scrolled={mainScroll.scrolled} />
+      <ScrollView
+        ref={scroll}
+        testID="about-scroll"
+        onScroll={mainScroll.onScroll}
+        scrollEventThrottle={mainScroll.scrollEventThrottle}
+        contentContainerStyle={{ ...sides, paddingTop: CONTENT_TOP, paddingBottom: insets.bottom + 24 }}>
+        {/* One container: the sections' offsets (for the contents rows) are measured in it. */}
+        <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          {intro}
+          {guide}
         </View>
       </ScrollView>
     </View>

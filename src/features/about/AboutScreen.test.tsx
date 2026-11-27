@@ -1,5 +1,4 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { fireEvent, screen } from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import Constants from 'expo-constants';
 import { Linking, ScrollView, StyleSheet } from 'react-native';
 import * as SafeArea from 'react-native-safe-area-context';
@@ -14,7 +13,7 @@ import { themeColors } from '@/theme/tokens';
 import { VALUE_COLOR_GUIDE } from '@/theme/value-colors';
 
 import { ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
-import { ABOUT_CONTENTS, AboutScreen, LANDSCAPE_HEADER_TOP } from './AboutScreen';
+import { ABOUT_CONTENTS, AboutScreen } from './AboutScreen';
 
 
 const PORTRAIT = { width: 393, height: 852, scale: 3, fontScale: 1 };
@@ -130,38 +129,37 @@ describe('AboutScreen', () => {
     expect(screen.getByText('CTR').props.className).toContain('text-accent');
   });
 
-  it('draws its own header: a large Back button and the About title', async () => {
-    // The native iOS 26 back button flashes light as the page opens, so the app draws this header.
+  it("is a page like Account and Team: the topographic backdrop, Back and ABOUT pinned, a line once it scrolls", async () => {
     await renderWithProviders(<AboutScreen />);
-    expect(screen.getByRole('header', { name: 'About' })).toBeTruthy();
-    const back = screen.getByLabelText('Back');
-    expect(back).toHaveTextContent(/Back$/);
-    // 24 pt Back label and title, a smaller thin iOS chevron, and a little room under the bar.
-    expect(screen.getByText('Back').props.className).toContain('text-2xl');
-    expect(screen.getByRole('header', { name: 'About' }).props.className).toContain('text-2xl');
-    expect(screen.getByTestId('about-back-chevron').props.style).toEqual(expect.arrayContaining([expect.objectContaining({ fontSize: 26 })]));
-    expect(screen.getByTestId('about-header').props.className).toContain('pb-2');
-    expect(screen.getByTestId('about-back-chevron')).toHaveTextContent(String.fromCodePoint(Number(Ionicons.glyphMap['chevron-back'])));
-    // At least the 44 pt minimum touch target.
-    expect(back.props.className).toContain('min-h-11');
-    expect(back.props.className).toContain('min-w-11');
-    await fireEvent.press(back);
+    const top = within(screen.getByTestId('about-top'));
+    expect(top.getByRole('header', { name: 'ABOUT' })).toBeTruthy();
+    expect(screen.getByTestId('auth-contours')).toBeTruthy();
+    expect(within(screen.getByTestId('about-scroll')).queryByTestId('about-top')).toBeNull();
+    expect(screen.getByTestId('about-top-divider').props.className).toContain('bg-transparent');
+    await fireEvent.scroll(screen.getByTestId('about-scroll'), {
+      nativeEvent: { contentOffset: { x: 0, y: 40 }, contentSize: { width: 393, height: 4000 }, layoutMeasurement: { width: 393, height: 700 } },
+    });
+    expect(screen.getByTestId('about-top-divider').props.className).toContain('bg-border-subtle');
+    await fireEvent.press(top.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalled();
   });
 
-  it('keeps the header below the status bar and clear of the notch, with room above it in landscape', async () => {
-    // Landscape: iOS hides the status bar (top inset 0), so the header gets its own room above it.
+  it('landscape: the bar pinned on the left over the app info, warning and contents; the guide on the right', async () => {
     mockDims = LANDSCAPE;
     jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, right: 47, bottom: 21, left: 59 });
     await renderWithProviders(<AboutScreen />);
-    let header = StyleSheet.flatten(screen.getByTestId('about-header').props.style);
-    expect([header.paddingTop, header.paddingLeft, header.paddingRight]).toEqual([LANDSCAPE_HEADER_TOP, 59 + 8, 47 + 8]);
-    mockDims = PORTRAIT;
-    jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 59, right: 0, bottom: 34, left: 0 });
-    await screen.unmount();
-    await renderWithProviders(<AboutScreen />);
-    header = StyleSheet.flatten(screen.getByTestId('about-header').props.style);
-    expect(header.paddingTop).toBe(59);
+    expect(within(screen.getByTestId('about-top')).getByRole('header', { name: 'ABOUT' })).toBeTruthy();
+    const side = within(screen.getByTestId('about-side-scroll'));
+    expect(side.getByTestId('about-identity')).toBeTruthy();
+    expect(side.getByTestId('about-warning')).toBeTruthy();
+    expect(side.getByTestId('about-contents')).toBeTruthy();
+    const guide = within(screen.getByTestId('about-scroll'));
+    expect(guide.getByTestId('about-tip')).toBeTruthy();
+    expect(guide.queryByTestId('about-contents')).toBeNull();
+    // The guide clears the notch side and the home indicator.
+    const content = StyleSheet.flatten(screen.getByTestId('about-scroll').props.contentContainerStyle);
+    expect(content.paddingRight).toBe(47 + 16);
+    expect(content.paddingBottom).toBe(21 + 24);
   });
 
   it('lists every toolbar button under its group, with its icon tile, name and help', async () => {
@@ -178,14 +176,14 @@ describe('AboutScreen', () => {
     expect(StyleSheet.flatten(plotIcon.props.style).color).toBe(StyleSheet.flatten(unitIcon.props.style).color);
   });
 
-  it('keeps its content inside the safe area in landscape and scrolls', async () => {
-    jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 0, right: 47, bottom: 21, left: 59 });
+  it('keeps its content inside the safe area and scrolls under the pinned bar', async () => {
+    jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 59, right: 0, bottom: 34, left: 0 });
     await renderWithProviders(<AboutScreen />);
     const content = StyleSheet.flatten(screen.getByTestId('about-scroll').props.contentContainerStyle);
-    expect(content.paddingLeft).toBe(59 + 16);
-    expect(content.paddingRight).toBe(47 + 16);
-    expect(content.paddingBottom).toBe(21 + 24);
-    // The header above already sits below the status bar, so the content does not add the top inset.
+    expect(content.paddingLeft).toBe(16);
+    expect(content.paddingRight).toBe(16);
+    expect(content.paddingBottom).toBe(34 + 24);
+    // The bar above already sits below the status bar, so the content does not add the top inset.
     expect(content.paddingTop).toBe(16);
   });
 
