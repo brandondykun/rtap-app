@@ -10,11 +10,11 @@ import { useAccount } from '@/stores/account';
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
 /**
- * How long the native sheet takes to slide away (about 0.3 s on both platforms).
- * The row's screen is pushed after it: pushed in the same update as the sheet closes, the native stack slides it in
- * behind the closing sheet, and it just appears once the sheet is gone.
+ * The row's screen is pushed a moment after the sheet starts closing. Pushed in the same update as the close, the native
+ * stack slides it in behind the sheet and it just appears; a moment later it is its own push, and iOS holds it until the
+ * sheet is away. Waiting out the whole close (0.3 s) felt slow.
  */
-export const SHEET_CLOSE_MS = 300;
+export const SHEET_CLOSE_MS = 100;
 
 /**
  * The app menu, a form sheet over the missions (like New mission): Account (or Sign in while signed out) and About. A
