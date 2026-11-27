@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { useRouter, type Href } from 'expo-router';
+import { useRef } from 'react';
 
 import { LinkGroup, type Link } from '@/components/menu/LinkGroup';
 import { FormSheet } from '@/components/ui/FormSheet';
@@ -8,10 +9,16 @@ import { useAccount } from '@/stores/account';
 
 // Opened from here, the account screens close back to the missions when done.
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
+/**
+ * How long the native sheet takes to slide away (about 0.3 s on both platforms).
+ * The row's screen is pushed after it: pushed in the same update as the sheet closes, the native stack slides it in
+ * behind the closing sheet, and it just appears once the sheet is gone.
+ */
+export const SHEET_CLOSE_MS = 300;
 
 /**
  * The app menu, a form sheet over the missions (like New mission): Account (or Sign in while signed out) and About. A
- * row closes the sheet and opens its screen, so back returns to the missions. Account isn't there in a build with no
+ * row closes the sheet, then slides its screen in, so back returns to the missions. Account isn't there in a build with no
  * account server.
  */
 export function AppMenuScreen() {
@@ -19,9 +26,13 @@ export function AppMenuScreen() {
   const email = useAccount((s) => s.user?.email ?? null);
   const available = getApiUrl() !== null;
   const version = Constants.expoConfig?.version;
+  // One row only: the sheet is still showing (closing) while the screen waits to be pushed.
+  const leaving = useRef(false);
   const open = (to: Href) => {
+    if (leaving.current) return;
+    leaving.current = true;
     router.back();
-    router.push(to);
+    setTimeout(() => router.push(to), SHEET_CLOSE_MS);
   };
   const links: Link[] = [
     ...(available

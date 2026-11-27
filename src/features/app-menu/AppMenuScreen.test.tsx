@@ -4,7 +4,7 @@ import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { AppMenuScreen } from './AppMenuScreen';
+import { AppMenuScreen, SHEET_CLOSE_MS } from './AppMenuScreen';
 
 const mockRouter = { push: jest.fn(), back: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -13,9 +13,13 @@ const USER = { id: 'u1', email: 'me@test', email_confirmed: true, public_id: 'VP
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 
 beforeEach(() => {
+  jest.useFakeTimers();
   jest.clearAllMocks();
   useAccount.setState(DEFAULT_ACCOUNT);
   process.env.EXPO_PUBLIC_API_URL = apiUrl;
+});
+afterEach(() => {
+  jest.useRealTimers();
 });
 afterAll(() => {
   process.env.EXPO_PUBLIC_API_URL = apiUrl;
@@ -33,11 +37,23 @@ describe('AppMenuScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
-  it('About closes the sheet and opens the About screen', async () => {
+  it('About closes the sheet, then slides the About screen in once the sheet is away', async () => {
     await renderWithProviders(<AppMenuScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'About' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    // Pushed with the close, it would slide in behind the sheet and just appear.
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(SHEET_CLOSE_MS);
     expect(mockRouter.push).toHaveBeenCalledWith('/about');
+  });
+
+  it('a second tap while the sheet closes does nothing', async () => {
+    await renderWithProviders(<AppMenuScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'About' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+    jest.advanceTimersByTime(SHEET_CLOSE_MS);
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push.mock.calls).toEqual([['/about']]);
   });
 
   it('signed in: Account shows the email and opens the account screen', async () => {
@@ -46,6 +62,7 @@ describe('AppMenuScreen', () => {
     expect(screen.getByText('me@test')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(SHEET_CLOSE_MS);
     expect(mockRouter.push).toHaveBeenCalledWith('/account');
   });
 
@@ -54,6 +71,7 @@ describe('AppMenuScreen', () => {
     await renderWithProviders(<AppMenuScreen />);
     expect(screen.getByText('Sign in or create an account')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Account' }));
+    jest.advanceTimersByTime(SHEET_CLOSE_MS);
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
     expect(useAccount.getState().accountsNote).toBe('done');
   });
