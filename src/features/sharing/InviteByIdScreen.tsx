@@ -9,6 +9,7 @@ import { useToast } from '@/stores/toast';
 
 import { inviteUser } from './api';
 import { formatPersonCode, parseCode } from './codes';
+import { noteInvitesChanged } from './invites-changed';
 import { INVITE_BY_ID_HINT, inviteSent, NOT_A_PUBLIC_ID, sharingMessage } from './messages';
 
 /**
@@ -35,6 +36,7 @@ export function InviteByIdScreen({ missionId }: { missionId: string }) {
     busy.current = false;
     setSending(false);
     if (!r.ok) return setError(sharingMessage(r.error, 'invite'));
+    noteInvitesChanged(missionId);
     useToast.getState().show(inviteSent(r.value.invited_user?.preferred_callsign || scanned.publicId), 'info');
     router.back();
   };

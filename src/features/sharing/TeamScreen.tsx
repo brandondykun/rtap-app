@@ -35,6 +35,7 @@ import {
   UPDATING_INVITES,
   type SharingAction,
 } from './messages';
+import { takeInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
@@ -77,14 +78,15 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
 
-  // Back on top (from the scanner, after an invite): ask again at once rather than at the next timed refresh. Only the
-  // change from covered to on top counts; opening already asks.
+  // Back on top after an invite was sent (from the scanner or Invite by ID): ask again at once rather than at the next
+  // timed refresh. Only the change from covered to on top counts (opening already asks), and only after a send: closing
+  // those screens without sending leaves the invites alone.
   const { reload } = lists;
   const wasFocused = useRef(focused);
   useEffect(() => {
-    if (focused && !wasFocused.current && active) void reload();
+    if (focused && !wasFocused.current && active && takeInvitesChanged(missionId)) void reload();
     wasFocused.current = focused;
-  }, [focused, active, reload]);
+  }, [focused, active, reload, missionId]);
 
   const header = <TeamHeader name={name} />;
   let note: string | null = null;

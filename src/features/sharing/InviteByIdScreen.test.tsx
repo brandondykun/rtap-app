@@ -5,6 +5,7 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
+import { takeInvitesChanged } from './invites-changed';
 import { InviteByIdScreen } from './InviteByIdScreen';
 import { M } from './team-fixtures';
 
@@ -40,6 +41,8 @@ describe('InviteByIdScreen', () => {
     await waitFor(() => expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345'));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
     expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK' });
+    // Team asks for its invites again when it's back on top.
+    expect(takeInvitesChanged(M)).toBe(true);
   });
 
   it('something that is not a public ID sends nothing and says so in place of the hint', async () => {
@@ -49,6 +52,7 @@ describe('InviteByIdScreen', () => {
     expect(screen.queryByText(/Ask them for it/)).toBeNull();
     expect(api.inviteUser).not.toHaveBeenCalled();
     expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(takeInvitesChanged(M)).toBe(false);
   });
 
   it('a refusal says why and stays open with what was typed', async () => {

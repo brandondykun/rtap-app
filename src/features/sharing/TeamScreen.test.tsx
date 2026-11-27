@@ -11,6 +11,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 import * as api from './api';
 import { copyId } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
+import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
 import { BRAVO, M, ME, OWNER, serverMember, serverMission, sharedMission, signIn, user } from './team-fixtures';
 
@@ -93,6 +94,7 @@ describe('TeamScreen', () => {
 
     mockFocused = false;
     await rerenderTeam(view);
+    noteInvitesChanged(M);
     let answer: (v: Awaited<ReturnType<typeof api.listMissionInvites>>) => void = () => {};
     jest.mocked(api.listMissionInvites).mockImplementationOnce(() => new Promise((r) => (answer = r)));
     mockFocused = true;
@@ -102,6 +104,18 @@ describe('TeamScreen', () => {
     expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
     await act(async () => answer({ ok: true, value: [INVITE] }));
     expect(await screen.findByLabelText('Cancel invite to HAWK')).toBeTruthy();
+    expect(screen.queryByTestId('team-invites-updating')).toBeNull();
+  });
+
+  it('back on top without an invite sent (Invite by ID or the scanner closed): asks nothing and shows no updating', async () => {
+    const view = await openTeam(await sharedMission('owner'));
+    await waitFor(() => expect(api.listMissionInvites).toHaveBeenCalledTimes(1));
+    mockFocused = false;
+    await rerenderTeam(view);
+    mockFocused = true;
+    await rerenderTeam(view);
+    await act(async () => {});
+    expect(api.listMissionInvites).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('team-invites-updating')).toBeNull();
   });
 

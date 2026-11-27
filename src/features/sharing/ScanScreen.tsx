@@ -12,6 +12,7 @@ import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { inviteUser, requestToJoin } from './api';
+import { noteInvitesChanged } from './invites-changed';
 import { parseCode, scanMessage, type ScannedCode } from './codes';
 import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_LOOKING, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, SCAN_TITLE, sharingMessage } from './messages';
 import type { ScanWant } from './open-scanner';
@@ -231,6 +232,7 @@ async function send(scanned: ScannedCode, missionId: string | undefined): Promis
     if (!missionId) return { ok: false, message: SCAN_NO_MISSION };
     const r = await inviteUser(missionId, scanned.publicId);
     if (!r.ok) return { ok: false, message: sharingMessage(r.error, 'invite') };
+    noteInvitesChanged(missionId);
     return { ok: true, toast: inviteSent(r.value.invited_user.preferred_callsign || scanned.publicId) };
   }
   if (scanned.kind === 'mission') {

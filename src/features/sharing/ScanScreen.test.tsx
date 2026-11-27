@@ -6,6 +6,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import * as api from './api';
 import { CALLSIGN_REQUIRED } from './api';
 import { NOT_AN_RTAP_CODE, WRONG_KIND_MISSION, WRONG_KIND_PERSON } from './codes';
+import { takeInvitesChanged } from './invites-changed';
 import { dimPath, HOLE_RADIUS, RESCAN_AFTER_MS, ScanScreen, scanFrame } from './ScanScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
@@ -82,6 +83,7 @@ describe('ScanScreen', () => {
     expect(api.inviteUser).toHaveBeenCalledTimes(1);
     expect(api.inviteUser).toHaveBeenCalledWith(M, 'HAWK-2345');
     expect(useToast.getState().toast).toMatchObject({ message: 'Invite sent to HAWK', kind: 'info' });
+    expect(takeInvitesChanged(M)).toBe(true);
   });
 
   it('while the invite is sent, says so with a spinner', async () => {
