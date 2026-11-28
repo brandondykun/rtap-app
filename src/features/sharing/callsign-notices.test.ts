@@ -72,6 +72,22 @@ describe('watchCallsignNotes', () => {
     ]);
   });
 
+  it('waits while the account callsign is empty, then adds the notice with it', async () => {
+    const db = createSqlTestDb({ synced: true });
+    let account = '';
+    await server(db, [row(ME, 'HAWK 2', 'numbered')]);
+    const stop = watchCallsignNotes(db, ME, () => account);
+    await settle();
+    expect(await shown(db)).toEqual([]);
+    account = 'HAWK';
+    await server(db, [row(ME, 'HAWK 2', 'numbered')]);
+    await settle();
+    stop();
+    expect((await shown(db)).map((n) => n.text)).toEqual([
+      "Another member of Op Northfield already goes by HAWK, so you're HAWK 2 there. Change it on its Team screen.",
+    ]);
+  });
+
   it("another member's note adds nothing", async () => {
     const db = createSqlTestDb({ synced: true });
     await server(db, [row(OTHER, 'HAWK 2', 'numbered'), row(ME, 'RAVEN', '')]);

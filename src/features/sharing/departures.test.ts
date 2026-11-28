@@ -15,7 +15,7 @@ import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import * as api from './api';
 import { copyId, copyMission } from './copy-mission';
 import { checkDepartures, departingInUpload, leave, watchDepartures } from './departures';
-import { observeNotices } from './notices';
+import { addNotice, observeNotices } from './notices';
 
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
@@ -437,6 +437,17 @@ describe('checkDepartures', () => {
     await checkDepartures(db, ME, { syncing: true });
 
     expect(await listed(db)).toContain(M);
+  });
+
+  it('a callsign notice is no sign of a rejoin: the mission keeps its pending leave', async () => {
+    const db = await sharedFile();
+    await addNotice(db, { missionId: M, missionName: 'Op Northfield', reason: 'callsign_numbered', departedAt: '', now: 1, callsign: 'HAWK 2', otherCallsign: 'HAWK' });
+    await db.execute('INSERT INTO pending_leaves (id, mission_id, token, created_at) VALUES (?, ?, ?, ?)', [M, M, TOKEN, 1]);
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([]));
+
+    await checkDepartures(db, ME, { syncing: true });
+
+    expect(await db.getAll('SELECT mission_id FROM pending_leaves')).toEqual([{ mission_id: M }]);
   });
 
   it("a rejoin seen by a check settles the mission's old notice, so the next departure is noted", async () => {

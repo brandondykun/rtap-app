@@ -29,7 +29,7 @@ export function observeMissionGone(db: AppDb, missionId: string): Observable<Mis
          n.mission_name
        FROM (SELECT 1) AS one
        LEFT JOIN ${Tables.departedMissions} d ON d.mission_id = ?
-       LEFT JOIN (SELECT reason, mission_name FROM ${Tables.sharingNotices} WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1) n ON 1`,
+       LEFT JOIN (SELECT reason, mission_name FROM ${Tables.sharingNotices} WHERE mission_id = ? AND reason NOT LIKE 'callsign_%' ORDER BY created_at DESC LIMIT 1) n ON 1`,
       [missionId, missionId, missionId, missionId],
       [Tables.departedMissions, Tables.missions, Tables.sharingNotices],
     )

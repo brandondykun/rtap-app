@@ -148,7 +148,7 @@ export async function checkDepartures(db: AppDb, myPublicId: string, { syncing =
     `SELECT DISTINCT mission_id FROM ${Tables.missionMembers}
      WHERE public_id = ? AND state = 'active' AND mission_id NOT IN (SELECT value FROM json_each(?))
        AND (mission_id IN (SELECT mission_id FROM ${Tables.departedMissions})
-         OR mission_id IN (SELECT mission_id FROM ${Tables.sharingNotices} WHERE departed_at = ''))`,
+         OR mission_id IN (SELECT mission_id FROM ${Tables.sharingNotices} WHERE departed_at = '' AND reason NOT LIKE 'callsign_%'))`,
     [myPublicId, JSON.stringify(listed)],
   );
   if (rejoined.length > 0) await rejoinedIn(db, rejoined.map((m) => m.mission_id));
