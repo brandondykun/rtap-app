@@ -421,6 +421,25 @@ describe('observeHistory', () => {
   });
 });
 
+describe('member events', () => {
+  it('lists members joining, leaving, being removed and changing callsign; invites and join requests stay out', async () => {
+    const db = await syncedFile();
+    const member = (id: string, action: string, at: number, over: Partial<ServerEvent> = {}) => ({ id, occurred_at: at, subject: 'member', subject_id: 'HAWK-2345', action, subject_name: 'HAWK', item_kind: '', ...over });
+    await serverEvents(db, [
+      member('1', 'joined', NOW - 6000, { actor_callsign: 'HAWK' }),
+      member('2', 'callsign_changed', NOW - 5000, { actor_callsign: 'VIPER', changed_fields: '["callsign"]', new_values: '{"callsign":"VIPER"}' }),
+      member('3', 'removed', NOW - 4000, { actor_callsign: 'RAVEN', subject_name: 'VIPER' }),
+      member('4', 'left', NOW - 3000, { actor_callsign: 'KITE', subject_id: 'KITE-2345', subject_name: 'KITE' }),
+      { id: '5', occurred_at: NOW - 2000, subject: 'invite', subject_id: 'inv-1', action: 'sent' },
+      { id: '6', occurred_at: NOW - 1000, subject: 'join_request', subject_id: 'req-1', action: 'sent' },
+    ]);
+
+    const history = await until(observeHistory(db, M1, opts()), (h) => h.rows.length === 4);
+
+    expect(texts(history.rows)).toEqual(['KITE left the mission', 'RAVEN removed VIPER', 'VIPER changed callsign from HAWK to VIPER', 'HAWK joined the mission']);
+  });
+});
+
 describe('lastSyncedAt', () => {
   it('is null before a first sync, then the full sync time PowerSync keeps, in ms', async () => {
     const db = await syncedFile();

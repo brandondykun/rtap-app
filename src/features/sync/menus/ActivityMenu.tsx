@@ -62,7 +62,7 @@ const ROW_ICONS: Record<ActivityRow['category'], IconName> = {
 };
 
 /** A history row's icons: an item whose kind no source knows (a queued delete) gets a neutral shape. */
-const HISTORY_ICONS: Record<HistoryRow['category'], IconName> = { ...ROW_ICONS, item: 'shape-outline' };
+const HISTORY_ICONS: Record<HistoryRow['category'], IconName> = { ...ROW_ICONS, item: 'shape-outline', member: 'account-group-outline' };
 
 /** A unit's badge takes its affiliation's color, as on the map. */
 const AFFILIATION_COLORS: Record<Affiliation, 'friendly' | 'hostile' | 'neutral' | 'unknown'> = { friend: 'friendly', hostile: 'hostile', neutral: 'neutral', unknown: 'unknown' };
@@ -577,7 +577,7 @@ const HistoryListRow = memo(function HistoryListRow({
 }) {
   const { colors } = useTheme();
   const said = `${row.actor} ${row.text}`;
-  const item = opens && row.category !== 'item' && isItem(row.category) ? row.category : null;
+  const item = opens && row.category !== 'item' && row.category !== 'member' && isItem(row.category) ? row.category : null;
   const edits = row.count > 1 ? `${row.count} edits` : null;
   const hint = [unseen ? 'New' : null, time, edits, row.waiting ? 'Waiting to upload' : null].filter(Boolean).join('. ');
   const actor: Segment = { text: row.actor, style: row.self ? 'strong' : 'name' };

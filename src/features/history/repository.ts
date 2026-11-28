@@ -6,7 +6,7 @@ import { Tables } from '@/lib/db/schema';
 import { deviceTable, READ_ONLY_SYNCED_TABLES, SYNCED_TABLE_NAMES } from '@/lib/db/sync-config';
 
 import { HISTORY_DAYS } from './device-log';
-import { groupRows, type HistoryEntry, type HistoryRow, mergeEntries } from './rows';
+import { groupRows, type HistoryEntry, type HistoryRow, MEMBER_ACTIONS, mergeEntries } from './rows';
 
 const DAY_MS = 86_400_000;
 
@@ -17,8 +17,8 @@ const SUBJECTS: readonly Subject[] = ['mission', 'map_item', 'overlay', 'map_ite
 const ACTIONS: readonly Action[] = ['created', 'updated', 'deleted'];
 const inList = (values: readonly string[]) => values.map((v) => `'${v}'`).join(', ');
 
-/** SQL true for a server event Activity lists (its subjects and actions; members and invites wait for sharing). */
-export const LISTED_EVENT = `subject IN (${inList(SUBJECTS)}) AND action IN (${inList(ACTIONS)})`;
+/** SQL true for a server event Activity lists (its subjects and actions): map changes and members; not invites or join requests. */
+export const LISTED_EVENT = `((subject IN (${inList(SUBJECTS)}) AND action IN (${inList(ACTIONS)})) OR (subject = 'member' AND action IN (${inList(MEMBER_ACTIONS)})))`;
 
 const SUBJECT_OF_TABLE: Record<string, Subject> = {
   [Tables.missions]: 'mission',
@@ -39,7 +39,7 @@ const DEVICE_CREATED = `SELECT subject_id FROM ${Tables.activityLog} WHERE missi
 
 /**
  * Each source reads only its newest `limit + 1` rows of the mission inside the window (never the whole log): the extra
- * row only tells that there is more. Members and invites (other subjects and actions) are left to the sharing step.
+ * row only tells that there is more. Invites and join requests (other subjects) aren't listed.
  */
 const SERVER_SQL = `
   SELECT id, actor_public_id, actor_callsign, occurred_at, subject, subject_id, action, changed_fields, new_values,

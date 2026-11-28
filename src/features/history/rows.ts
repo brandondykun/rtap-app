@@ -9,15 +9,20 @@ export const GROUP_WINDOW_MS = 600_000;
 /** How many rows a page of history holds. */
 export const HISTORY_PAGE = 50;
 
+/** What happened to a member of the mission (the server's `member` events). */
+export const MEMBER_ACTIONS = ['joined', 'left', 'removed', 'force_removed', 'account_deleted', 'callsign_changed'] as const;
+export type MemberAction = (typeof MEMBER_ACTIONS)[number];
+
 export type HistoryEntry = {
   key: string;
   source: 'server' | 'queue' | 'device';
   self: boolean;
   callsign: string;
   missionId: string;
-  subject: 'mission' | 'map_item' | 'overlay' | 'map_item_overlay';
+  subject: 'mission' | 'map_item' | 'overlay' | 'map_item_overlay' | 'member';
   subjectId: string;
-  action: 'created' | 'updated' | 'deleted';
+  /** The member actions: a member's `subjectName` is their callsign at the time (a callsign change's old one). */
+  action: 'created' | 'updated' | 'deleted' | MemberAction;
   fields: string[];
   values: Record<string, unknown>;
   subjectName: string;
@@ -50,7 +55,7 @@ export type HistoryRow = {
   subject: HistoryEntry['subject'];
   subjectId: string;
   /** `item`: an item whose kind no source knows (a queued delete whose row and history are both gone). */
-  category: ItemCategory | 'item' | 'overlay' | 'mission';
+  category: ItemCategory | 'item' | 'overlay' | 'mission' | 'member';
   /** A unit's affiliation (its icon's color); null for anything else. */
   affiliation: Affiliation | null;
   /** The newest server event id among the row's entries by someone else: new in Activity when past what was seen. */
@@ -115,8 +120,36 @@ function renamed(lead: string, e: HistoryEntry, style: Segment['style']): Segmen
 
 type Described = { verb: string; parts: Segment[] };
 
+/** A member event: the actor is who did it; a callsign shows in mono, as on the map. */
+function memberParts(e: HistoryEntry): Described {
+  const who: Segment = e.subjectName.trim() ? { text: e.subjectName.trim(), style: 'name' } : plain('a member');
+  switch (e.action) {
+    case 'joined':
+      return { verb: 'joined', parts: [plain('joined the mission')] };
+    case 'left':
+      return { verb: 'left', parts: [plain('left the mission')] };
+    case 'removed':
+      return { verb: 'removed', parts: [plain('removed'), who] };
+    case 'force_removed':
+      return { verb: 'force removed', parts: [plain('force removed'), who, plain('from the mission')] };
+    case 'account_deleted':
+      return { verb: 'deleted account', parts: [plain('deleted their account and left the mission')] };
+    case 'callsign_changed': {
+      const to = typeof e.values.callsign === 'string' ? e.values.callsign : '';
+      const old = e.subjectName.trim();
+      return {
+        verb: 'changed callsign',
+        parts: [plain(old ? 'changed callsign from' : 'changed callsign'), ...(old ? [{ text: old, style: 'old' as const }] : []), plain('to'), { text: to, style: 'name' }],
+      };
+    }
+    default:
+      return { verb: 'changed', parts: [plain('changed'), who] };
+  }
+}
+
 function describeParts(e: HistoryEntry): Described {
   const name = e.subjectName;
+  if (e.subject === 'member') return memberParts(e);
   if (e.subject === 'mission') {
     if (e.action === 'created') return { verb: 'created', parts: [plain('created the mission')] };
     if (e.action === 'deleted') return { verb: 'deleted', parts: [plain('deleted the mission')] };
@@ -167,6 +200,7 @@ function unitAffiliation(e: HistoryEntry): Affiliation | null {
 }
 
 function categoryOf(e: HistoryEntry): HistoryRow['category'] {
+  if (e.subject === 'member') return 'member';
   if (e.subject === 'mission') return 'mission';
   if (e.subject === 'overlay') return 'overlay';
   return itemCategoryOf(e);
@@ -187,6 +221,8 @@ export function groupRows(entries: HistoryEntry[]): HistoryRow[] {
       prev.subjectId === e.subjectId &&
       last.verb === parts.verb &&
       parts.verb !== 'renamed' &&
+      // Each says who and when on its own (a callsign change shows the callsign it gave).
+      e.subject !== 'member' &&
       prev.waiting === (e.source === 'queue') &&
       last.entry.at - e.at <= GROUP_WINDOW_MS
     ) {

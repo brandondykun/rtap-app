@@ -268,3 +268,43 @@ describe('days', () => {
     expect(withDays(rows, now).map((i) => (i.type === 'day' ? i.label : i.key))).toEqual(['Today', 'a', 'b', '17 Nov', 'c']);
   });
 });
+
+describe('member events', () => {
+  const member = (action: HistoryEntry['action'], over: Partial<HistoryEntry> = {}) =>
+    entry({ subject: 'member', subjectId: 'HAWK-2345', action, subjectName: 'HAWK', itemKind: null, sidc: null, ...over });
+
+  it('says who joined, left, was removed or force removed, deleted their account, or changed their callsign', () => {
+    expect(describeEntry(member('joined', { callsign: 'HAWK' }))).toMatchObject({ actor: 'HAWK', text: 'joined the mission' });
+    expect(describeEntry(member('left', { callsign: 'HAWK' }))).toMatchObject({ actor: 'HAWK', text: 'left the mission' });
+    expect(describeEntry(member('removed', { callsign: 'RAVEN' }))).toMatchObject({ actor: 'RAVEN', text: 'removed HAWK' });
+    expect(describeEntry(member('force_removed', { callsign: 'RAVEN' }))).toMatchObject({ actor: 'RAVEN', text: 'force removed HAWK from the mission' });
+    expect(describeEntry(member('account_deleted', { callsign: 'HAWK' }))).toMatchObject({ actor: 'HAWK', text: 'deleted their account and left the mission' });
+    expect(describeEntry(member('callsign_changed', { callsign: 'VIPER', fields: ['callsign'], values: { callsign: 'VIPER' } }))).toMatchObject({
+      actor: 'VIPER',
+      text: 'changed callsign from HAWK to VIPER',
+    });
+  });
+
+  it('draws callsigns in mono like the map, and the old callsign struck through', () => {
+    expect(describeEntry(member('removed', { callsign: 'RAVEN' })).parts).toEqual([
+      { text: 'removed', style: 'plain' },
+      { text: 'HAWK', style: 'name' },
+    ]);
+    expect(describeEntry(member('callsign_changed', { callsign: 'VIPER', values: { callsign: 'VIPER' } })).parts).toEqual([
+      { text: 'changed callsign from', style: 'plain' },
+      { text: 'HAWK', style: 'old' },
+      { text: 'to', style: 'plain' },
+      { text: 'VIPER', style: 'name' },
+    ]);
+  });
+
+  it('a removed member with no callsign on record is "a member"', () => {
+    expect(text({ subject: 'member', action: 'removed', subjectName: '', itemKind: null, sidc: null })).toBe('removed a member');
+  });
+
+  it('are member rows, and never group with one another', () => {
+    const rows = groupRows([member('callsign_changed', { key: 'a', at: 2000, values: { callsign: 'B' } }), member('callsign_changed', { key: 'b', at: 1000, values: { callsign: 'A' } })]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ category: 'member', affiliation: null, subject: 'member', count: 1 });
+  });
+});
