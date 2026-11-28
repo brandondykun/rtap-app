@@ -51,6 +51,7 @@ describe('database', () => {
       // Server-owned: only a synced file's missions have them.
       members_can_invite: null,
       owner_public_id: null,
+      join_code: null,
     });
   });
 

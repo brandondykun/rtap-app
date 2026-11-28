@@ -27,7 +27,6 @@ jest.mock('./api', () => {
   const ok = (value: unknown) => jest.fn(async () => ({ ok: true, value }));
   return {
     ...actual,
-    getJoinCode: ok('join-code-0123456789ab'),
     resetJoinCode: ok('join-code-new-456789ab'),
     listJoinRequests: ok([]),
     listMissionInvites: ok([]),
@@ -517,7 +516,6 @@ describe('TeamScreen', () => {
     expect(screen.getByText('This mission stays on this device. Sign in and subscribe to sync it with your team.')).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
-    expect(api.getJoinCode).not.toHaveBeenCalled();
   });
 
   it("another account's missions open while signed in and subscribed: says why it doesn't sync and what to do", async () => {
@@ -540,6 +538,5 @@ describe('TeamScreen', () => {
 
     expect(screen.getByText("This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.")).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
-    expect(api.getJoinCode).not.toHaveBeenCalled();
   });
 });

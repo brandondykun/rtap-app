@@ -6,15 +6,24 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import * as api from './api';
 import { MissionCodeScreen } from './MissionCodeScreen';
-import { M, sharedMission } from './team-fixtures';
+import { JOIN_CODE, M, serverMission, sharedMission } from './team-fixtures';
 
 const mockRouter = { back: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('./api', () => ({
   ...jest.requireActual('./api'),
-  getJoinCode: jest.fn(async () => ({ ok: true, value: 'join-code-0123456789ab' })),
   resetJoinCode: jest.fn(async () => ({ ok: true, value: 'join-code-new-456789ab' })),
 }));
+
+// The QR drawing, as the text it encodes.
+jest.mock('react-native-qrcode-svg', () => {
+  const { Text } = jest.requireActual('react-native');
+  return function QRCode({ value }: { value: string }) {
+    return <Text testID="qr-value">{value}</Text>;
+  };
+});
+/** What the QR on screen holds. */
+const shown = () => String(screen.getByTestId('qr-value', { includeHiddenElements: true }).props.children);
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -30,7 +39,34 @@ describe('MissionCodeScreen', () => {
     expect(await screen.findByText('Op Northfield')).toBeTruthy();
     expect(screen.getByText('Scan in RTAP to request to join')).toBeTruthy();
     expect(screen.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
-    expect(api.getJoinCode).toHaveBeenCalledWith(M);
+  });
+
+  it('draws the code synced to this phone, with no call to the server (so it shows offline)', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
+    await screen.findByTestId('mission-code-qr');
+    expect(shown()).toBe(`rtap:j1:${JOIN_CODE}`);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('a code reset anywhere arrives by sync and replaces the one shown', async () => {
+    const ctx = await sharedMission('member');
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, ctx);
+    await screen.findByTestId('mission-code-qr');
+    await serverMission(ctx.db, 0, 'RAVN-2345', 'join-code-reset-elsewhere');
+    await waitFor(() => expect(shown()).toBe('rtap:j1:join-code-reset-elsewhere'));
+  });
+
+  it("a code that hasn't reached the phone yet says so and that it comes on its own, with no Try again", async () => {
+    const ctx = await sharedMission('member');
+    await serverMission(ctx.db, 0, 'RAVN-2345', null);
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, ctx);
+    expect(await screen.findByText("The mission code hasn't reached this phone yet. Connect to the internet; it shows here once it arrives.")).toBeTruthy();
+    expect(screen.getByTestId('mission-code-failed')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await serverMission(ctx.db, 0, 'RAVN-2345', JOIN_CODE);
+    expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
   });
 
   it('has a ✕ that closes it (iPhone landscape shows it full screen, with no swipe to close)', async () => {
@@ -55,21 +91,13 @@ describe('MissionCodeScreen', () => {
     await fireEvent.press(screen.getByLabelText('Reset'));
     await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
     await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
+    // At once, before sync brings it.
+    expect(shown()).toBe('rtap:j1:join-code-new-456789ab');
   });
 
-  it("a code that won't load says why, with Try again instead of a spinner forever; Try again loads it", async () => {
-    jest.mocked(api.getJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
-    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
-    expect(await screen.findByText("Couldn't load the mission code. You're offline. Connect to the internet, then tap Try again.")).toBeTruthy();
-    expect(screen.queryByTestId('mission-code-loading')).toBeNull();
-    expect(screen.getByTestId('mission-code-failed')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
-    expect(screen.queryByText(/Couldn't load/)).toBeNull();
-  });
   // Android never paints a view added inside one that clips to rounded corners after that one is on screen: the code
   // arrives after the sheet opens, so a clipping tile showed it as a blank white square.
-  it('neither the tile nor the code clips to its corners, so the code arriving late still shows on Android', async () => {
+  it('neither the tile nor the code clips to its corners, so a code arriving late (a reset) still shows on Android', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     const qr = await screen.findByTestId('mission-code-qr');
     expect(screen.getByTestId('mission-code-tile').props.className).not.toContain('overflow-hidden');

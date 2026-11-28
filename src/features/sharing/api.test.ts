@@ -8,7 +8,6 @@ import {
   cancelRequest,
   declineInvite,
   declineRequest,
-  getJoinCode,
   inviteUser,
   leaveMission,
   reachServer,
@@ -55,7 +54,6 @@ describe('sharing API calls', () => {
     ['listJoinRequests', () => listJoinRequests(M), 'GET', `/api/v1/missions/${M}/join-requests/`, undefined],
     ['approveRequest', () => approveRequest(M, ID), 'POST', `/api/v1/missions/${M}/join-requests/${ID}/approve/`, undefined],
     ['declineRequest', () => declineRequest(M, ID), 'POST', `/api/v1/missions/${M}/join-requests/${ID}/decline/`, undefined],
-    ['getJoinCode', () => getJoinCode(M), 'GET', `/api/v1/missions/${M}/join-code/`, undefined],
     ['resetJoinCode', () => resetJoinCode(M), 'POST', `/api/v1/missions/${M}/join-code/reset/`, undefined],
     ['setMembersCanInvite', () => setMembersCanInvite(M, false), 'PATCH', `/api/v1/missions/${M}/settings/`, { members_can_invite: false }],
     ['leaveMission', () => leaveMission(M, ID, false), 'POST', `/api/v1/missions/${M}/leave/`, { token: ID, keep_copy: false }],
@@ -77,7 +75,7 @@ describe('sharing API calls', () => {
 
   it('returns what the server sent', async () => {
     reply = () => json(200, { code: 'new-code' });
-    expect(await getJoinCode(M)).toEqual({ ok: true, value: 'new-code' });
+    expect(await resetJoinCode(M)).toEqual({ ok: true, value: 'new-code' });
     reply = () => json(200, { mission_id: M });
     expect(await acceptInvite(ID)).toEqual({ ok: true, value: { mission_id: M } });
   });

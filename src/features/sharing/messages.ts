@@ -193,6 +193,7 @@ export const MY_CODE_HINT = "A teammate scans it in RTAP to invite you to their 
 /** The mission code sheet. */
 export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
+export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this phone yet. Connect to the internet; it shows here once it arrives.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
 /** Under Invite by ID's field: where to find a public ID. */
 export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";

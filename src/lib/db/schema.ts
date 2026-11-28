@@ -31,10 +31,12 @@ const missions: TableDef = {
     updated_at: column.integer,
     /**
      * Server-owned (synced files only; null in a local file): 1 while members other than the owner may invite and
-     * answer join requests, and the owner's public ID. Changed through the API, never uploaded (the connector strips them).
+     * answer join requests, the owner's public ID, and the join code its QR shows. Changed through the API, never
+     * uploaded (the connector strips them).
      */
     members_can_invite: column.integer,
     owner_public_id: column.text,
+    join_code: column.text,
   },
 };
 
@@ -298,7 +300,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code'],
 };
 
 /**

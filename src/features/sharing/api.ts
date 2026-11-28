@@ -84,13 +84,6 @@ export const declineRequest = (missionId: string, requestId: string): Promise<Sh
 
 // The mission's code and settings
 
-/** The mission's join code (what its QR carries). */
-export const getJoinCode = (missionId: string): Promise<SharingResult<string>> =>
-  mapped(
-    call(() => api.GET('/api/v1/missions/{mission_id}/join-code/', missionPath(missionId))),
-    (v) => v.code,
-  );
-
 /** A new join code; the old one stops working. Owner only. */
 export const resetJoinCode = (missionId: string): Promise<SharingResult<string>> =>
   mapped(

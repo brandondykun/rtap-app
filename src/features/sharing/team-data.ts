@@ -11,12 +11,17 @@ import { teamLoadFailed } from './messages';
 export const TEAM_REFRESH_MS = 15_000;
 
 /** The mission as the Team screen names it, and its "Members can invite" switch (off in a file that doesn't sync). */
-export type TeamMission = { name: string; membersCanInvite: boolean };
+/** `joinCode`: what the mission's QR shows; null until it has synced to this phone. */
+export type TeamMission = { name: string; membersCanInvite: boolean; joinCode: string | null };
 
 export function observeTeamMission(db: AppDb, missionId: string): Observable<TeamMission | null> {
   return db
-    .watch<{ name: string; members_can_invite: number | null }>(`SELECT name, members_can_invite FROM ${Tables.missions} WHERE id = ?`, [missionId], [Tables.missions])
-    .pipe(map((rows) => (rows[0] ? { name: rows[0].name, membersCanInvite: rows[0].members_can_invite === 1 } : null)));
+    .watch<{ name: string; members_can_invite: number | null; join_code: string | null }>(
+      `SELECT name, members_can_invite, join_code FROM ${Tables.missions} WHERE id = ?`,
+      [missionId],
+      [Tables.missions],
+    )
+    .pipe(map((rows) => (rows[0] ? { name: rows[0].name, membersCanInvite: rows[0].members_can_invite === 1, joinCode: rows[0].join_code || null } : null)));
 }
 
 /** What the server holds for the Team screen: for approvers, the join requests and pending invites. */
