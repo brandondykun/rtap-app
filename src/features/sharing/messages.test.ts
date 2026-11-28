@@ -87,6 +87,7 @@ describe('sharingMessage: the next step names the button for each action', () =>
     ['not_found', 'declineRequest', 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.'],
     ['not_found', 'cancelInvite', 'That invite is already gone: it was answered or cancelled. The list is up to date now.'],
     ['not_found', 'remove', "They're no longer in this mission. There's nothing else to do."],
+    ['subscription_required', 'join', "Sharing needs an active subscription, and this account doesn't have one. Once you've subscribed, scan the code again to join this mission."],
     ['subscription_required', 'acceptInvite', "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again."],
   ])('%s, %s', (code, action, expected) => {
     expect(sharingMessage(err(code), action)).toBe(expected);

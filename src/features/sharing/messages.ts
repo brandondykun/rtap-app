@@ -74,6 +74,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'rate_limited':
       return `Too many tries in a short time. Wait ${waitFor(err.waitSeconds)}, then ${again}.`;
     case 'subscription_required':
+      // The scanner's message sits under the camera window: kept short.
+      if (action === 'join') return "Sharing needs an active subscription, and this account doesn't have one. Once you've subscribed, scan the code again to join this mission.";
       return `Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, ${again}.`;
     case 'sharing_disabled':
       return `Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; ${again} later.`;
