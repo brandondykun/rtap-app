@@ -7,7 +7,6 @@ import { MenuSegmented } from '@/components/menu/MenuSegmented';
 import { MenuToggle } from '@/components/menu/MenuToggle';
 import { TextField } from '@/components/ui/TextField';
 import { LocationOffNotice, LocationSettingsGroup } from '@/features/location/LocationSettings';
-import { CallsignSetting } from '@/features/profile/CallsignSetting';
 import { gmConversion, gridMagneticAngle } from '@/lib/geo/north/convert';
 import { declination } from '@/lib/geo/north/magnetic';
 import type { AngleUnit, NorthRef } from '@/lib/geo/types';
@@ -111,18 +110,14 @@ function ModelDeclinationHint() {
   return model !== null ? <Text className="text-sm text-text-muted">{`Declination here (true → magnetic, WMM2025):\n${formatEastWestBoth(model)}`}</Text> : null;
 }
 
-/** Location and Profile: the settings about you (the left column of the Settings screen in landscape). `onLeave` runs
+/** Location: where you are (the left column of the Settings screen in landscape). Your callsign is edited on Account,
+ * a mission's on its Team screen. `onLeave` runs
  * before Manual position → Change opens its box on the map. */
 export function YouSettings({ onLeave }: { onLeave?: () => void }) {
   return (
     <>
       <LocationOffNotice />
       <LocationSettingsGroup onLeave={onLeave} />
-      <MenuGroup title="Profile" icon="account-outline">
-        <MenuSection label="Callsign">
-          <CallsignSetting />
-        </MenuSection>
-      </MenuGroup>
     </>
   );
 }

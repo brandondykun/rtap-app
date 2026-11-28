@@ -19,12 +19,12 @@ const POINTS: { icon: IconName; text: string }[] = [
   { icon: 'cellphone', text: "Signed in, it's saved to your account. Signed out, it stays on this device." },
   {
     icon: 'pencil-outline',
-    text: 'You can change it any time in Settings. Missions remember you, not the name, so a new callsign shows everywhere.',
+    text: 'You can change it any time on Account, and set a different one in each mission on its Team screen. Missions remember you, not the name, so a new callsign shows everywhere.',
   },
 ];
 
 /**
- * The callsign sheet (a modal route): opened once on first launch, and from Settings' "About callsigns". Being shown
+ * The callsign sheet (a modal route): opened once on first launch. Being shown
  * counts as answered, so swiping it away is the same as Not now. Save needs a valid callsign; signed in, an empty field
  * says one is needed (signed out it shows the rule).
  */

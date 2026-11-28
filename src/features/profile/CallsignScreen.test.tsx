@@ -1,6 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
-import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -8,7 +7,6 @@ import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { CallsignScreen } from './CallsignScreen';
-import { CallsignSetting } from './CallsignSetting';
 
 type User = components['schemas']['User'];
 const signIn = () =>
@@ -23,18 +21,11 @@ beforeEach(() => {
   useAccount.setState(DEFAULT_ACCOUNT);
 });
 
-describe('CallsignSetting', () => {
-  it('says under the field that it is the default, with a per-mission one possible', async () => {
-    await renderWithProviders(<CallsignSetting />);
-    expect(screen.getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
-  });
-});
-
 describe('CallsignScreen', () => {
   it('explains what the callsign is for', async () => {
     await renderWithProviders(<CallsignScreen />);
     expect(screen.getByRole('header', { name: 'Choose your callsign' })).toBeTruthy();
-    expect(screen.getByTestId('callsign-explainer')).toHaveTextContent(/team sees it.*change it any time in Settings/);
+    expect(screen.getByTestId('callsign-explainer')).toHaveTextContent(/team sees it.*change it any time on Account, and set a different one in each mission on its Team screen/);
   });
 
   it('counts as answered once shown, so swiping it away does not bring it back', async () => {
@@ -85,27 +76,5 @@ describe('CallsignScreen', () => {
     await renderWithProviders(<CallsignScreen />);
     await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
     expect(screen.getByTestId('callsign-rule')).toHaveTextContent('Up to 16 letters, numbers, spaces or hyphens');
-  });
-});
-
-describe('CallsignSetting', () => {
-  it('signed in: emptying the callsign is refused with the reason, and the callsign stays', async () => {
-    signIn();
-    useProfile.getState().setCallsign('HAWK');
-    await renderWithProviders(<CallsignSetting />);
-    await fireEvent.changeText(screen.getByLabelText('Callsign'), '  ');
-    await fireEvent(screen.getByLabelText('Callsign'), 'blur');
-    expect(useProfile.getState().callsign).toBe('HAWK');
-    expect(screen.getByText(CALLSIGN_REQUIRED)).toBeTruthy();
-    expect(useAccount.getState().pendingCallsigns).toEqual({});
-  });
-
-  it('signed out: emptying the callsign clears it, as before', async () => {
-    useProfile.getState().setCallsign('HAWK');
-    await renderWithProviders(<CallsignSetting />);
-    await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
-    await fireEvent(screen.getByLabelText('Callsign'), 'blur');
-    expect(useProfile.getState().callsign).toBeNull();
-    expect(screen.queryByText(CALLSIGN_REQUIRED)).toBeNull();
   });
 });

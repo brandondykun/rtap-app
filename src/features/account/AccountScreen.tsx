@@ -29,7 +29,7 @@ import { FormError } from './ui/FormError';
 const COPIED_MS = 2000;
 
 /**
- * Account: the callsign (edited in its card by the same rules as in Settings); the email, CONFIRMED or a Confirm action;
+ * Account: the callsign (edited in its card); the email, CONFIRMED or a Confirm action;
  * the public ID with Copy; the subscription (Team until its end, else No subscription); Change password, Sign out and Delete account. Opening it refreshes
  * the user from the server; offline it shows the one stored on the phone. Nothing here touches the maps on this phone.
  */

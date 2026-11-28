@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useProfile } from '@/stores/profile';
 
 /**
- * A callsign field's editing rules, shared by Settings and Account: the text shows the stored callsign, follows a save
+ * A callsign field's editing rules, used by Account: the text shows the stored callsign, follows a save
  * made elsewhere unless an edit is under way, and `commit` (end of editing) saves through `save`, which normalizes it
  * and returns false (changing nothing) when it breaks the rule; `commit` returns whether the text now stored is the one
  * shown. `cancel` drops the edit and shows the stored callsign again. Text typed but never committed is still saved when

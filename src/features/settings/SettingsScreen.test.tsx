@@ -23,7 +23,7 @@ jest.mock('expo-router', () => ({
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
-const GROUPS = ['Location', 'Profile', 'Map', 'MGRS grid', 'Units', 'North & declination', 'Display'];
+const GROUPS = ['Location', 'Map', 'MGRS grid', 'Units', 'North & declination', 'Display'];
 const groupsIn = (testID: string) =>
   within(screen.getByTestId(testID))
     .getAllByTestId(/^menu-group-/)
@@ -90,53 +90,22 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('settings-top-divider')).toBeTruthy();
   });
 
-  it('landscape: Location and Profile on the left (it does not bounce), the other five scroll on the right', async () => {
+  it('landscape: Location on the left (it does not bounce), the other five scroll on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getByTestId('settings-landscape')).toBeTruthy();
     expect(screen.getByTestId('settings-side').props.bounces).toBe(false);
-    expect(groupsIn('settings-side')).toEqual(['Location', 'Profile']);
+    expect(groupsIn('settings-side')).toEqual(['Location']);
     expect(groupsIn('settings-scroll')).toEqual(['Map', 'MGRS grid', 'Units', 'North & declination', 'Display']);
     expect(screen.getByRole('header', { name: 'SETTINGS' })).toBeTruthy();
   });
 
-  it('starts with your callsign, saved in capitals when the edit finishes', async () => {
-    useProfile.getState().setCallsign('VIPER 6');
+  // The account callsign is edited on Account, a mission's on its Team screen: Settings has no callsign.
+  it('has no callsign field and no Profile group', async () => {
     await renderWithProviders(<SettingsScreen />);
-    expect(screen.getAllByTestId(/^menu-section-/).map((s) => s.props.testID)).toContain('menu-section-Callsign');
-    const field = screen.getByLabelText('Callsign');
-    expect(field.props.value).toBe('VIPER 6');
-    await fireEvent.changeText(field, 'red one');
-    expect(useProfile.getState().callsign).toBe('VIPER 6');
-    await fireEvent(field, 'submitEditing');
-    expect(useProfile.getState().callsign).toBe('RED ONE');
-    expect(field.props.value).toBe('RED ONE');
-  });
-
-  it('explains the rule and keeps the old callsign when the new one is not valid', async () => {
-    useProfile.getState().setCallsign('VIPER 6');
-    await renderWithProviders(<SettingsScreen />);
-    const field = screen.getByLabelText('Callsign');
-    await fireEvent.changeText(field, 'viper_6');
-    await fireEvent(field, 'blur');
-    expect(screen.getByText('Up to 16 letters, numbers, spaces or hyphens')).toBeTruthy();
-    expect(useProfile.getState().callsign).toBe('VIPER 6');
-  });
-
-  it('opens the callsign screen from About callsigns, and shows what it saved', async () => {
-    await renderWithProviders(<SettingsScreen />);
-    expect(screen.getByTestId('about-callsigns-icon')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'About callsigns' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/callsign');
-    await act(() => void useProfile.getState().setCallsign('HAWK'));
-    expect(screen.getByLabelText('Callsign').props.value).toBe('HAWK');
-  });
-
-  it('saves a typed callsign when the menu closes with the keyboard up', async () => {
-    await renderWithProviders(<SettingsScreen />);
-    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'hawk');
-    await screen.unmount();
-    expect(useProfile.getState().callsign).toBe('HAWK');
+    expect(screen.queryByLabelText('Callsign')).toBeNull();
+    expect(screen.queryByTestId('menu-group-Profile')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'About callsigns' })).toBeNull();
   });
 
   it('changes coordinate format, angle unit and north reference', async () => {
@@ -350,7 +319,6 @@ describe('SettingsScreen', () => {
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getAllByTestId(/^menu-group-/).map((g) => g.props.testID)).toEqual([
       'menu-group-Location',
-      'menu-group-Profile',
       'menu-group-Map',
       'menu-group-MGRS grid',
       'menu-group-Units',
