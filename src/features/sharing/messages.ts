@@ -161,10 +161,9 @@ export function sharingMessage(err: SharingError, action: SharingAction = 'gener
 
 // Team
 
-/** What the Team screen couldn't load, as the start of its error line. */
-export function teamLoadFailed(code: boolean, lists: boolean, err: SharingError): string {
-  const what = code && lists ? 'the mission code, join requests and invites' : code ? 'the mission code' : 'join requests and invites';
-  return `Couldn't load ${what}. ${sharingMessage(err, 'loadTeam')}`;
+/** Team's error line when its join requests and invites didn't load (the mission code syncs, so it never fails to). */
+export function teamLoadFailed(err: SharingError): string {
+  return `Couldn't load join requests and invites. ${sharingMessage(err, 'loadTeam')}`;
 }
 export const TRY_AGAIN = 'Try again';
 export const NOT_UPLOADED = "This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.";

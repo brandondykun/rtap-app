@@ -63,7 +63,7 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
     };
     await Promise.all([listJoinRequests(missionId).then((r) => take(r, setRequests)), listMissionInvites(missionId).then((r) => take(r, setInvites))]);
     if (gen !== generation.current) return;
-    setError(failed ? teamLoadFailed(false, true, failed) : null);
+    setError(failed ? teamLoadFailed(failed) : null);
   }, [missionId]);
 
   useEffect(() => {
