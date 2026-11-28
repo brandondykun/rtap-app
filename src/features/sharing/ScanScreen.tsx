@@ -1,7 +1,7 @@
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,6 +31,8 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { colors } = useTheme();
+  // A teammate's code is only scanned from Team, which iOS shows as a modal card: the scanner then opens over it.
+  const overModal = Platform.OS === 'ios' && want === 'person';
   const [permission, requestPermission] = useCameraPermissions();
   const [message, setMessage] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -130,8 +132,9 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         </>
       )}
       <View style={{ position: 'absolute', top: insets.top + (landscape ? 16 : 8), left: insets.left + 16 }}>
-        {/* The app's Back, as on every page that isn't the map (see PageChrome); the dimmed camera keeps it legible. */}
-        <PageBackButton onPress={() => router.back()} />
+        {/* The app's Back, as on every page that isn't the map (see PageChrome); the dimmed camera keeps it legible. On iOS,
+            opened from Team it sits over Team's modal card, so it closes with ✕ like a modal (Android slides it in as a page). */}
+        <PageBackButton onPress={() => router.back()} close={overModal} />
       </View>
     </View>
   );

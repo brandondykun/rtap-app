@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { Platform } from 'react-native';
 
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
@@ -205,5 +206,38 @@ describe('ScanScreen', () => {
     await renderWithProviders(<ScanScreen want="mission" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(mockRouter.back).toHaveBeenCalled();
+  });
+
+  it('on iOS, opened from Team (over its modal card), it closes with ✕ instead of Back', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await renderWithProviders(<ScanScreen want="person" missionId="m1" />);
+      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+      await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+      expect(mockRouter.back).toHaveBeenCalled();
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('on Android, opened from Team, it keeps Back (it slides in as a page there)', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await renderWithProviders(<ScanScreen want="person" missionId="m1" />);
+      expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('on iOS, opened from Missions (a page, not a modal), it keeps Back', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await renderWithProviders(<ScanScreen want="mission" />);
+      expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    } finally {
+      platform.restore();
+    }
   });
 });
