@@ -275,32 +275,36 @@ describe('SettingsScreen', () => {
     expect(screen.getByLabelText('Show center grid').props.value).toBe(false);
   });
 
-  it('shows or hides the MGRS grid (hidden by default) and its labels, which only switch while the grid shows', async () => {
+  it('shows or hides the MGRS grid (hidden by default); its other settings show only while the grid shows', async () => {
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getByLabelText('Show MGRS grid').props.value).toBe(false);
-    expect(screen.getByLabelText('Show grid labels')).toBeDisabled();
+    // Off: only the switch, not a row of disabled settings.
+    expect(screen.queryByLabelText('Show grid labels')).toBeNull();
+    expect(screen.queryByLabelText('Show 100 m grid lines')).toBeNull();
+    expect(screen.queryByTestId('menu-section-Grid color')).toBeNull();
+    expect(screen.queryByTestId('menu-section-Line strength')).toBeNull();
     await fireEvent(screen.getByLabelText('Show MGRS grid'), 'valueChange', true);
     expect(useSettings.getState().showMgrsGrid).toBe(true);
     expect(screen.getByLabelText('Show grid labels')).not.toBeDisabled();
+    expect(screen.getByTestId('menu-section-Grid color')).toBeTruthy();
+    expect(screen.getByTestId('menu-section-Line strength')).toBeTruthy();
     await fireEvent(screen.getByLabelText('Show grid labels'), 'valueChange', false);
     expect(useSettings.getState().showGridLabels).toBe(false);
   });
 
   it('shows or hides the 100 m grid lines (shown by default), only while the grid shows', async () => {
     await renderWithProviders(<SettingsScreen />);
-    expect(screen.getByLabelText('Show 100 m grid lines').props.value).toBe(true);
-    expect(screen.getByLabelText('Show 100 m grid lines')).toBeDisabled();
     await fireEvent(screen.getByLabelText('Show MGRS grid'), 'valueChange', true);
+    expect(screen.getByLabelText('Show 100 m grid lines').props.value).toBe(true);
     await fireEvent(screen.getByLabelText('Show 100 m grid lines'), 'valueChange', false);
     expect(useSettings.getState().showGrid100m).toBe(false);
   });
 
   it('picks the grid color from white (the default) to black, only while the grid shows', async () => {
     await renderWithProviders(<SettingsScreen />);
+    await fireEvent(screen.getByLabelText('Show MGRS grid'), 'valueChange', true);
     expect(screen.getByText('Grid color')).toBeTruthy();
     expect(screen.getByLabelText('White')).toBeSelected();
-    for (const shade of ['White', 'Light gray', 'Gray', 'Dark gray', 'Black', 'Yellow', 'Magenta']) expect(screen.getByLabelText(shade)).toBeDisabled();
-    await fireEvent(screen.getByLabelText('Show MGRS grid'), 'valueChange', true);
     await fireEvent.press(screen.getByLabelText('Black'));
     expect(useSettings.getState().gridColor).toBe('black');
     expect(screen.getByLabelText('Black')).toBeSelected();
@@ -347,7 +351,7 @@ describe('SettingsScreen', () => {
     await fireEvent.press(section.getByLabelText('Strong'));
     expect(useSettings.getState().gridStrength).toBe('strong');
     await act(async () => useSettings.setState({ showMgrsGrid: false }));
-    expect(section.getByLabelText('Light')).toBeDisabled();
+    expect(screen.queryByTestId('menu-section-Line strength')).toBeNull();
   });
 
   it('sets the unit and point symbol size (Medium by default)', async () => {

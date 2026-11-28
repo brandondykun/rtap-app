@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react-native';
 
+import { useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SETTINGS_HELP } from './settings-help';
@@ -18,6 +19,8 @@ jest.mock('expo-router', () => ({
  * section itself when it has no toggles), then its toggles.
  */
 async function menuSettings(): Promise<string[]> {
+  // The grid's other settings show only while the grid does: turn it on to list them all.
+  useSettings.setState({ showMgrsGrid: true });
   await renderWithProviders(<SettingsScreen />);
   return screen.getAllByTestId(/^menu-section-/).flatMap((section) => {
     const name = (section.props.testID as string).replace('menu-section-', '');

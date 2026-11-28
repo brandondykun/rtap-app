@@ -289,16 +289,25 @@ export function MapSettings() {
       <MenuGroup title="MGRS grid" icon="grid">
         <MenuSection label="Grid lines">
           <MenuToggle label="Show MGRS grid" value={showMgrsGrid} onValueChange={setShowMgrsGrid} />
-          <MenuToggle label="Show grid labels" value={showGridLabels} disabled={!showMgrsGrid} onValueChange={setShowGridLabels} />
-          <MenuToggle label="Show 100 m grid lines" value={showGrid100m} disabled={!showMgrsGrid} onValueChange={setShowGrid100m} />
+          {/* The grid's own settings show only while it does: off, there is nothing for them to change. */}
+          {showMgrsGrid ? (
+            <>
+              <MenuToggle label="Show grid labels" value={showGridLabels} onValueChange={setShowGridLabels} />
+              <MenuToggle label="Show 100 m grid lines" value={showGrid100m} onValueChange={setShowGrid100m} />
+            </>
+          ) : null}
         </MenuSection>
-        <MenuSection label="Grid color">
-          <MenuSegmented<GridShade> options={GRID_COLOR_OPTIONS} value={gridColor} disabled={!showMgrsGrid} onChange={setGridColor} />
-        </MenuSection>
-        <MenuSection label="Line strength">
-          <MenuSegmented<GridStrength> options={GRID_STRENGTH_OPTIONS} value={gridStrength} disabled={!showMgrsGrid} onChange={setGridStrength} />
-          <Text className="text-xs text-text-muted">Bolder lines show up better over busy or light ground.</Text>
-        </MenuSection>
+        {showMgrsGrid ? (
+          <>
+            <MenuSection label="Grid color">
+              <MenuSegmented<GridShade> options={GRID_COLOR_OPTIONS} value={gridColor} onChange={setGridColor} />
+            </MenuSection>
+            <MenuSection label="Line strength">
+              <MenuSegmented<GridStrength> options={GRID_STRENGTH_OPTIONS} value={gridStrength} onChange={setGridStrength} />
+              <Text className="text-xs text-text-muted">Bolder lines show up better over busy or light ground.</Text>
+            </MenuSection>
+          </>
+        ) : null}
       </MenuGroup>
       <MenuGroup title="North & declination" icon="compass-outline">
         <MenuSection label="North reference">
