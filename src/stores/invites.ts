@@ -18,6 +18,8 @@ type InvitesState = {
   settleJoined: (missionIds: ReadonlySet<string>) => void;
 };
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
 /** The fetch in flight and the account it is for: another account never takes it over. */
 let inFlight: { uid: string; promise: Promise<void> } | null = null;
 
@@ -38,7 +40,11 @@ export const useInvitesStore = create<InvitesState>((set, get) => ({
         const [invites, requests] = await Promise.all([myInvites(), myRequests()]);
         // Signed out or switched while the answer was out: it isn't this account's.
         if (useAccount.getState().user?.id !== uid) return;
-        set((s) => ({ invites: invites.ok ? invites.value : s.invites, requests: requests.ok ? requests.value : s.requests }));
+        // An answer the same as what is shown keeps the list it has, so a timed refresh that changes nothing redraws nothing.
+        set((s) => ({
+          invites: invites.ok && !same(invites.value, s.invites) ? invites.value : s.invites,
+          requests: requests.ok && !same(requests.value, s.requests) ? requests.value : s.requests,
+        }));
       } finally {
         if (inFlight?.uid === uid) inFlight = null;
       }

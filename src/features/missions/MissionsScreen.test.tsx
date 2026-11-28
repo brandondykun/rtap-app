@@ -24,7 +24,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { createMission, markMissionOpened } from './commands';
 import { findMission } from './repository';
-import { MissionsScreen } from './MissionsScreen';
+import { MISSIONS_INVITES_REFRESH_MS, MissionsScreen } from './MissionsScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 const mockFocus = { focused: true };
@@ -576,6 +576,28 @@ describe('MissionsScreen invites', () => {
       list.props.refreshControl.props.onRefresh();
     });
     expect(sharingApi.myInvites).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again every 15 s while Missions is on screen, so a new invite arrives on its own; stops once it has gone', async () => {
+    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
+    try {
+      useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
+      const view = await renderWithProviders(<MissionsScreen />, makeTestContext());
+      await screen.findByTestId('missions-scroll');
+      await waitFor(() => expect(sharingApi.myInvites).toHaveBeenCalled());
+      (sharingApi.myInvites as jest.Mock).mockClear();
+      (sharingApi.myInvites as jest.Mock).mockResolvedValueOnce({ ok: true, value: [invite] });
+      await act(async () => jest.advanceTimersByTime(MISSIONS_INVITES_REFRESH_MS));
+      expect(sharingApi.myInvites).toHaveBeenCalledTimes(1);
+      // The section shows whatever the store holds (the test above); the poll is what puts the new invite there.
+      await waitFor(() => expect(useInvitesStore.getState().invites).toEqual([invite]));
+      await view.unmount();
+      (sharingApi.myInvites as jest.Mock).mockClear();
+      await act(async () => jest.advanceTimersByTime(MISSIONS_INVITES_REFRESH_MS * 2));
+      expect(sharingApi.myInvites).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('Scan to join opens the scanner for a mission code, when signed in', async () => {
