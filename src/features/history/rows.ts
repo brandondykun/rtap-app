@@ -142,7 +142,7 @@ function memberParts(e: HistoryEntry): Described {
       const to = typeof e.values.callsign === 'string' ? e.values.callsign : '';
       const old = e.subjectName.trim();
       if (isNumbered(e)) {
-        return { verb: 'numbered callsign', parts: [plain('is now'), { text: to, style: 'name' }, plain(`here: another member already goes by ${old}`)] };
+        return { verb: 'numbered callsign', parts: [plain(e.self ? 'are now' : 'is now'), { text: to, style: 'name' }, plain(`here: another member already goes by ${old}`)] };
       }
       return {
         verb: 'changed callsign',
