@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
@@ -22,7 +22,7 @@ async function open(mine: { mission_callsign?: string; mission_rank?: string; ca
   await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z', mine);
   useAccount.setState({ user: { ...useAccount.getState().user!, preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
   await renderWithProviders(<MissionIdentityScreen missionId={M} />, ctx);
-  await screen.findByText(/Only in Op Northfield/);
+  await screen.findByText(/Set a different callsign and rank for Op Northfield/);
 }
 
 beforeEach(() => {
@@ -35,11 +35,26 @@ describe('MissionIdentityScreen', () => {
   it('is titled Callsign and rank with the note, and prefilled from the mission values', async () => {
     await open({ mission_callsign: 'RAVEN', mission_rank: 'CPT' });
     expect(screen.getByRole('header', { name: 'Callsign and rank' })).toBeTruthy();
-    expect(screen.getByText("Only in Op Northfield. Leave a field empty to use your account's: K9-BRAVO · SGT.")).toBeTruthy();
+    expect(screen.getByText("Set a different callsign and rank for Op Northfield. This will not affect your account callsign and rank. Leave empty to use K9-BRAVO · SGT.")).toBeTruthy();
     expect(screen.getByLabelText('Callsign').props.value).toBe('RAVEN');
     expect(screen.getByLabelText('Rank').props.value).toBe('CPT');
     expect(screen.getByLabelText('Callsign').props.placeholder).toBe('K9-BRAVO');
     expect(screen.getByLabelText('Rank').props.placeholder).toBe('SGT');
+  });
+
+  it('marks Rank optional while it is empty, and drops the mark once something is typed', async () => {
+    await open({});
+    const rank = screen.getByLabelText('Rank');
+    expect(rank.props.accessibilityHint).toBe('Optional');
+    expect(screen.getByTestId('rank-optional')).toHaveTextContent('Optional');
+    await fireEvent.changeText(rank, 'SGT');
+    expect(screen.queryByTestId('rank-optional')).toBeNull();
+  });
+
+  it('names only the account callsign when the account has no rank', async () => {
+    await open({});
+    await act(async () => useAccount.setState({ user: { ...useAccount.getState().user!, rank: '' } }));
+    expect(screen.getByText('Set a different callsign and rank for Op Northfield. This will not affect your account callsign and rank. Leave empty to use K9-BRAVO.')).toBeTruthy();
   });
 
   it('opens empty when the mission has none of its own', async () => {
@@ -124,7 +139,7 @@ describe('MissionIdentityScreen', () => {
     const ctx = await sharedMission('member');
     useAccount.setState({ user: { ...useAccount.getState().user!, public_id: 'NOT-LOADED', preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
     await renderWithProviders(<MissionIdentityScreen missionId={M} />, ctx);
-    await screen.findByText(/Only in Op Northfield/);
+    await screen.findByText(/Set a different callsign and rank for Op Northfield/);
     const button = screen.getByRole('button', { name: 'Save' });
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByLabelText('Rank'), 'CPT');

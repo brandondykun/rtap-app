@@ -96,7 +96,16 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
           <TextField
             clearable
             accessibilityLabel="Rank"
+            accessibilityHint="Optional"
             placeholder={accountRank || 'Rank'}
+            // Rank can stay empty: marked Optional until something is typed (then the × shows there).
+            trailing={
+              rankValue ? undefined : (
+                <Text testID="rank-optional" className="text-sm text-text-muted">
+                  Optional
+                </Text>
+              )
+            }
             value={rankValue}
             onChangeText={setRank}
             autoCapitalize="none"
@@ -107,7 +116,9 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
           />
         </View>
       </View>
-      <Text className="text-sm text-text-muted">{`Only in ${mission?.name ?? 'this mission'}. Leave a field empty to use your account's: ${account}.`}</Text>
+      <Text className="text-sm text-text-muted">
+        {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
+      </Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
     </FormSheet>
