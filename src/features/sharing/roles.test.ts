@@ -25,6 +25,9 @@ type MemberRow = {
   first_name?: string;
   last_name?: string;
   rank?: string;
+  mission_callsign?: string;
+  mission_rank?: string;
+  callsign_note?: string;
 };
 
 /** Writes rows as the sync service does: straight into the synced tables' storage, bypassing the upload queue. */
@@ -62,9 +65,9 @@ describe('observeMissionAccess', () => {
       role: 'owner',
       canInvite: true,
       members: [
-        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '' },
-        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '' },
-        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z', firstName: '', lastName: '', rank: '' },
+        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
+        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
+        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
       ],
     });
   });
@@ -118,7 +121,7 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({
       role: 'departing',
       canInvite: false,
-      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '' }],
+      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' }],
     });
   });
 
@@ -130,6 +133,16 @@ describe('observeMissionAccess', () => {
     const { members } = await access(db);
     expect(members.find((m) => m.publicId === ME)).toMatchObject({ firstName: 'Jane', lastName: 'Doe', rank: 'CPL' });
     expect(members.find((m) => m.publicId === OWNER)).toMatchObject({ firstName: '', lastName: '', rank: '' });
+  });
+
+  it('members carry the mission callsign, rank and note, empty when the row has none', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 1);
+    await serverMembers(db, [owner(), { ...me(), mission_callsign: 'GHOST', mission_rank: 'SGT', callsign_note: 'numbered' }]);
+
+    const { members } = await access(db);
+    expect(members.find((m) => m.publicId === ME)).toMatchObject({ missionCallsign: 'GHOST', missionRank: 'SGT', callsignNote: 'numbered' });
+    expect(members.find((m) => m.publicId === OWNER)).toMatchObject({ missionCallsign: '', missionRank: '', callsignNote: '' });
   });
 
   it('local: a file that does not sync has no member rows', async () => {

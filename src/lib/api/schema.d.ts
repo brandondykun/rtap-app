@@ -553,6 +553,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/missions/{mission_id}/me/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set my callsign and rank for this mission
+         * @description Any active member, subscribed or not. Send either or both; '' goes back to the account's. A value equal to the account's is stored as '' (it follows the account). Setting a callsign clears its automatic note. A callsign another active member shows is `callsign_taken` (409). Not an active member is 404.
+         */
+        patch: operations["v1_missions_me_partial_update"];
+        trace?: never;
+    };
     "/api/v1/missions/{mission_id}/settings/": {
         parameters: {
             query?: never;
@@ -1302,6 +1322,18 @@ export interface components {
              */
             id: string;
         };
+        MissionIdentity: {
+            /** @description What the mission shows. */
+            callsign: string;
+            /** @description What the mission shows. */
+            rank: string;
+            /** @description Set for this mission; '' follows the account. */
+            mission_callsign: string;
+            /** @description Set for this mission; '' follows the account. */
+            mission_rank: string;
+            /** @description 'numbered' or 'kept' when set automatically. */
+            callsign_note: string;
+        };
         /** @description A pending request to join a mission, as its approvers see it. */
         MissionJoinRequest: {
             /** Format: uuid */
@@ -1452,6 +1484,12 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["Event"][];
+        };
+        PatchedMissionIdentityUpdateRequest: {
+            /** @description The callsign for this mission only; '' goes back to the account's. */
+            callsign?: string;
+            /** @description The rank for this mission only; '' goes back to the account's. */
+            rank?: string;
         };
         PatchedMissionSettingsRequest: {
             /** @description Whether any member (not just the owner) can invite people and answer requests. */
@@ -2929,6 +2967,73 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_me_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedMissionIdentityUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedMissionIdentityUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedMissionIdentityUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionIdentity"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

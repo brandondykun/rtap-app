@@ -20,6 +20,7 @@ import {
   requestToJoin,
   resetJoinCode,
   setMembersCanInvite,
+  setMissionIdentity,
   type SharingResult,
 } from './api';
 
@@ -56,6 +57,7 @@ describe('sharing API calls', () => {
     ['declineRequest', () => declineRequest(M, ID), 'POST', `/api/v1/missions/${M}/join-requests/${ID}/decline/`, undefined],
     ['resetJoinCode', () => resetJoinCode(M), 'POST', `/api/v1/missions/${M}/join-code/reset/`, undefined],
     ['setMembersCanInvite', () => setMembersCanInvite(M, false), 'PATCH', `/api/v1/missions/${M}/settings/`, { members_can_invite: false }],
+    ['setMissionIdentity', () => setMissionIdentity(M, { callsign: 'GHOST', rank: '' }), 'PATCH', `/api/v1/missions/${M}/me/`, { callsign: 'GHOST', rank: '' }],
     ['leaveMission', () => leaveMission(M, ID, false), 'POST', `/api/v1/missions/${M}/leave/`, { token: ID, keep_copy: false }],
     ['reachServer', () => reachServer(), 'GET', '/api/v1/me/', undefined],
     ['removeMember', () => removeMember(M, 'ABCD-EF23', true), 'POST', `/api/v1/missions/${M}/members/ABCD-EF23/remove/`, { force: true }],

@@ -22,6 +22,7 @@ export type SharingAction =
   | 'remove'
   | 'resetCode'
   | 'setSwitch'
+  | 'missionIdentity'
   | 'loadTeam'
   | 'leave';
 
@@ -39,6 +40,7 @@ const AGAIN: Record<SharingAction, string> = {
   remove: 'try again',
   resetCode: 'tap Reset again',
   setSwitch: 'change the switch again',
+  missionIdentity: 'tap Save again',
   loadTeam: 'tap Try again',
   leave: 'tap Leave again',
 };
@@ -158,6 +160,11 @@ export const hasAppCopy = (code: string): boolean => appCopy({ code, message: ''
 export function sharingMessage(err: SharingError, action: SharingAction = 'general'): string {
   return appCopy(err, action) ?? `RTAP couldn't do that. Update the app, then ${AGAIN[action]}.`;
 }
+
+/** Exact: the callsign a member asked for in this mission is another member's. */
+export const callsignTaken = (callsign: string): string => `Another member of this mission already goes by ${callsign}. Choose another.`;
+/** Exact: under the account's callsign (Settings, Account, Name and rank). */
+export const CALLSIGN_DEFAULT_LINE = 'Your default. You can set a different callsign and rank in each mission on its Team screen.';
 
 // Team
 

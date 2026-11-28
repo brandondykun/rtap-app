@@ -221,6 +221,10 @@ const missionMembers: TableDef = {
     first_name: column.text,
     last_name: column.text,
     rank: column.text,
+    /** This mission's callsign and rank ('' or null: the account's), and `callsign_note` (`''`, `numbered` or `kept`). */
+    mission_callsign: column.text,
+    mission_rank: column.text,
+    callsign_note: column.text,
     is_owner: column.integer,
     /** `active` or `departing`. */
     state: column.text,

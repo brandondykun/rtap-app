@@ -13,6 +13,7 @@ export type JoinRequest = components['schemas']['JoinRequest'];
 export type MissionJoinRequest = components['schemas']['MissionJoinRequest'];
 export type Departure = components['schemas']['Departure'];
 export type InviteAccepted = components['schemas']['InviteAccepted'];
+export type MissionIdentity = components['schemas']['MissionIdentity'];
 export type MissionSettings = components['schemas']['MissionSettings'];
 
 export type { SharingError } from './messages';
@@ -93,6 +94,10 @@ export const resetJoinCode = (missionId: string): Promise<SharingResult<string>>
 
 export const setMembersCanInvite = (missionId: string, on: boolean) =>
   call(() => api.PATCH('/api/v1/missions/{mission_id}/settings/', { ...missionPath(missionId), body: { members_can_invite: on } }));
+
+/** The signed-in member's callsign and rank in this mission only; '' clears a field (the account's shows again). */
+export const setMissionIdentity = (missionId: string, body: { callsign: string; rank: string }): Promise<SharingResult<MissionIdentity>> =>
+  call(() => api.PATCH('/api/v1/missions/{mission_id}/me/', { ...missionPath(missionId), body }));
 
 // Leaving and removing
 

@@ -19,6 +19,11 @@ export type Member = {
   firstName: string;
   lastName: string;
   rank: string;
+  /** Their callsign and rank in this mission only ('' when they use their account's). */
+  missionCallsign: string;
+  missionRank: string;
+  /** Why the mission callsign differs from the one asked for: `numbered` or `kept`, else ''. */
+  callsignNote: '' | 'numbered' | 'kept';
   isOwner: boolean;
   joinedAt: string;
 };
@@ -31,6 +36,9 @@ type Row = {
   first_name: string | null;
   last_name: string | null;
   rank: string | null;
+  mission_callsign: string | null;
+  mission_rank: string | null;
+  callsign_note: string | null;
   is_owner: number;
   state: string;
   joined_at: string;
@@ -39,7 +47,8 @@ type Row = {
 
 // Owner first, then by join time. The mission's switch comes along on every row (null in a file that doesn't sync).
 const ACCESS_SQL = `
-  SELECT public_id, callsign, first_name, last_name, rank, is_owner, state, joined_at,
+  SELECT public_id, callsign, first_name, last_name, rank, mission_callsign, mission_rank, callsign_note,
+         is_owner, state, joined_at,
          (SELECT members_can_invite FROM ${Tables.missions} WHERE id = ?) AS members_can_invite
   FROM ${Tables.missionMembers}
   WHERE mission_id = ?
@@ -53,12 +62,15 @@ function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
   const mine = myPublicId === null ? undefined : rows.find((r) => r.public_id === myPublicId);
   const members = rows
     .filter((r) => r.state === 'active')
-    .map((r) => ({
+    .map((r): Member => ({
       publicId: r.public_id,
       callsign: r.callsign,
       firstName: r.first_name ?? '',
       lastName: r.last_name ?? '',
       rank: r.rank ?? '',
+      missionCallsign: r.mission_callsign ?? '',
+      missionRank: r.mission_rank ?? '',
+      callsignNote: r.callsign_note === 'numbered' || r.callsign_note === 'kept' ? r.callsign_note : '',
       isOwner: r.is_owner === 1,
       joinedAt: r.joined_at,
     }));
