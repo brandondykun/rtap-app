@@ -8,14 +8,13 @@ import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
+import { useLockedMission } from '@/stores/locked-mission';
 import { INITIAL_MENU, topMenu, useMenu } from '@/stores/menu';
 import { INITIAL_PLACING, usePlacing } from '@/stores/placing';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
 import { mapboxMock } from '@/test-utils/mapbox-mock';
 import { renderWithProviders } from '@/test-utils/render';
-
-import { VIEW_ONLY_TEXT } from './ui/ViewOnlyBanner';
 
 jest.mock('@rnmapbox/maps');
 jest.mock('@/config/env', () => ({ getMapboxToken: () => 'pk.test' }));
@@ -74,15 +73,23 @@ beforeEach(() => {
   useSettings.setState({ ...DEFAULT_SETTINGS, longPressAddUnit: true });
   useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
+  useLockedMission.setState({ missionId: null });
 });
 
 describe('a shared mission while the subscription has ended', () => {
-  it('lapsed member: add tools disabled, banner shown, long-press adds nothing, the item opens view-only', async () => {
+  it('lapsed member: the map goes back to Missions, which asks about the locked mission', async () => {
+    const { ctx, missionId } = await sharedMission('member', false);
+    await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(useLockedMission.getState().missionId).toBe(missionId);
+  });
+
+  // Until it has gone back, nothing on the map can change the mission.
+  it('lapsed member: add tools disabled, long-press adds nothing, the item opens view-only', async () => {
     const { ctx, missionId, itemId } = await sharedMission('member', false);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
 
-    expect(await screen.findByText(VIEW_ONLY_TEXT)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Make a copy' })).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
     for (const tool of ADD_TOOLS) expect(screen.getByLabelText(tool)).toBeDisabled();
     // Looking around still works.
     expect(screen.getByLabelText('MEASURE')).toBeEnabled();
@@ -111,30 +118,32 @@ describe('a shared mission while the subscription has ended', () => {
   it('lapsed member: Overlays can be shown or hidden, not added, renamed or deleted', async () => {
     const { ctx, missionId } = await sharedMission('member', false);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
-    await screen.findByText(VIEW_ONLY_TEXT);
+    await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
     await act(async () => useMenu.getState().openMenu('overlays', {}));
     expect(await screen.findByLabelText('Add overlay')).toBeDisabled();
     expect(screen.getByLabelText('New overlay name').props.editable).toBe(false);
     expect(screen.getByLabelText('Hide Base')).toBeTruthy();
   });
 
-  it('lapsed owner: editable, no banner', async () => {
+  it('lapsed owner: editable, and it stays on the map', async () => {
     const { ctx, missionId } = await sharedMission('owner', false);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeEnabled());
     // Give the access query its turn: it stays editable.
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     for (const tool of ADD_TOOLS) expect(screen.getByLabelText(tool)).toBeEnabled();
-    expect(screen.queryByText(VIEW_ONLY_TEXT)).toBeNull();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(useLockedMission.getState().missionId).toBeNull();
   });
 
-  it('subscribed member: editable, no banner', async () => {
+  it('subscribed member: editable, and it stays on the map', async () => {
     const { ctx, missionId } = await sharedMission('member', true);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeEnabled());
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     for (const tool of ADD_TOOLS) expect(screen.getByLabelText(tool)).toBeEnabled();
-    expect(screen.queryByText(VIEW_ONLY_TEXT)).toBeNull();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(useLockedMission.getState().missionId).toBeNull();
     await fireEvent.press(screen.getByLabelText('UNIT'));
     expect(screen.getByText('Tap map')).toBeTruthy();
   });

@@ -18,7 +18,7 @@ const MAX_TIMER_MS = 2 ** 31 - 1;
  * Whether the signed-in account has no active subscription in the last known `/me`. Turns true by itself when a running
  * subscription reaches its end while the screen is open.
  */
-function useLapsed(): boolean {
+export function useLapsed(): boolean {
   const user = useAccount((s) => s.user);
   const [now, setNow] = useState(Date.now);
   const expiresAt = activeSubscription(user, now)?.expires_at ?? null;

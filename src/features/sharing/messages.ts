@@ -339,10 +339,13 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const OPEN_MY_COPY = 'Open my copy';
 export const GO_TO_MISSIONS = 'Go to Missions';
 
-// A shared mission the user can only look at
+// A shared mission locked by an ended subscription (a member's, not the owner's)
 
-/** Exact. */
-export const VIEW_ONLY_TEXT = 'Your subscription has ended. This shared mission is view-only.';
+/** Under the name on its Missions card. */
+export const LOCKED_LINE = 'Locked: your subscription has ended';
+/** The popup when it's tapped, or when the map sends the user back to Missions because the subscription just ended. */
+export const lockedTitle = (name: string) => `${name} is locked`;
+export const LOCKED_MESSAGE = 'Your subscription has ended, so this shared mission no longer updates. Make a copy to keep using what this phone has, from its last sync.';
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
 

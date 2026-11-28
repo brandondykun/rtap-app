@@ -1,12 +1,14 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
+import { LOCKED_LINE, LOCKED_MESSAGE, lockedTitle } from '@/features/sharing/messages';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
+import { useLockedMission } from '@/stores/locked-mission';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
@@ -48,6 +50,7 @@ beforeEach(() => {
   useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
   useToast.setState({ toast: null });
   useInvitesStore.setState({ invites: [], requests: [] });
+  useLockedMission.setState({ missionId: null });
   useAccount.setState({
     ...DEFAULT_ACCOUNT,
     user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null } as User,
@@ -186,5 +189,75 @@ describe('MissionsScreen: what each role may do to a mission', () => {
       ),
     ).toBeTruthy();
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(2);
+  });
+});
+
+const DAY = 86_400_000;
+/** This account's subscription: running (ends tomorrow) or ended yesterday. */
+function subscribe(running: boolean) {
+  const subscription = { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + (running ? DAY : -DAY)).toISOString() } as User['subscription'];
+  useAccount.setState((s) => ({ user: s.user ? { ...s.user, subscription } : null }));
+}
+const card = (name: string) => screen.getByLabelText(`Open ${name}`);
+
+describe('MissionsScreen: a shared mission after the subscription ends', () => {
+  it("a lapsed member's mission is locked: it says so, and a tap asks instead of opening the map", async () => {
+    subscribe(false);
+    await setup();
+    expect(await within(card('Op Shared')).findByText(LOCKED_LINE)).toBeTruthy();
+    await fireEvent.press(card('Op Shared'));
+    expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
+    expect(screen.getByText(LOCKED_MESSAGE)).toBeTruthy();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    // It can still be left.
+    expect(screen.getByLabelText('Leave Op Shared')).toBeTruthy();
+  });
+
+  it('its own and phone-only missions stay open', async () => {
+    subscribe(false);
+    await setup();
+    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    for (const name of ['Op Mine', 'Op Local']) expect(within(card(name)).queryByText(LOCKED_LINE)).toBeNull();
+    await fireEvent.press(card('Op Mine'));
+    expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
+  });
+
+  it('a subscribed member opens it as before', async () => {
+    subscribe(true);
+    const { ids } = await setup();
+    expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull();
+    await fireEvent.press(card('Op Shared'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
+  });
+
+  it('Make a copy copies it as its own mission and opens the copy', async () => {
+    subscribe(false);
+    const { ids } = await setup();
+    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await fireEvent.press(card('Op Shared'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Make a copy' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
+    const opened = mockRouter.push.mock.calls[0][0] as { pathname: string; params: { missionId: string } };
+    expect(opened.pathname).toBe('/missions/[missionId]');
+    expect(opened.params.missionId).not.toBe(ids['Op Shared']);
+    expect(await screen.findByLabelText('Open Op Shared (copy)')).toBeTruthy();
+    expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull();
+  });
+
+  it('Cancel closes the popup', async () => {
+    subscribe(false);
+    await setup();
+    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await fireEvent.press(card('Op Shared'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull());
+    expect(useLockedMission.getState().missionId).toBeNull();
+  });
+
+  it('sent back from the map: the popup is up for that mission', async () => {
+    subscribe(false);
+    const { ids } = await setup();
+    await act(async () => useLockedMission.getState().show(ids['Op Shared']));
+    expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
   });
 });

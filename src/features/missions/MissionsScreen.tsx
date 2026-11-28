@@ -12,14 +12,26 @@ import { Backdrop } from '@/components/ui/PageChrome';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
+import { copyMission } from '@/features/sharing/copy-mission';
 import { leave } from '@/features/sharing/departures';
-import { KEEP_A_COPY, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTitle } from '@/features/sharing/messages';
+import {
+  COPY_FAILED,
+  KEEP_A_COPY,
+  LEAVE_MESSAGE,
+  leaveMessages,
+  LEAVE_WITHOUT_COPY,
+  leaveTitle,
+  LOCKED_MESSAGE,
+  lockedTitle,
+  MAKE_A_COPY,
+} from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
-import { missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
+import { isViewOnly, missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
+import { useLapsed } from '@/features/sharing/use-mission-access';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -29,6 +41,7 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { retryRestore } from '@/lib/sync/first-copy';
 import { useAccount } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
+import { useLockedMission } from '@/stores/locked-mission';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
@@ -108,6 +121,11 @@ export function MissionsScreen() {
   // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
   // or deletes; a member leaves.
   const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
+  // A member's shared mission after their subscription ended is locked: it no longer syncs, so it isn't opened (a stale
+  // shared map would look live). A tap, or the map going back here when it ends, asks instead: Make a copy or Cancel.
+  const lapsed = useLapsed();
+  const isLocked = (missionId: string) => isViewOnly(shares.get(missionId)?.role ?? 'local', lapsed);
+  const lockedId = useLockedMission((s) => s.missionId);
   const { refresh: refreshInvites, requests } = useInvites();
   // Approved while Missions is open: the mission arrives through sync, and its waiting request goes with it.
   useEffect(() => {
@@ -136,6 +154,29 @@ export function MissionsScreen() {
 
   const openCreate = () => router.push('/missions/new');
   const openMission = (missionId: string) => router.push({ pathname: '/missions/[missionId]', params: { missionId } });
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copying = useRef(false);
+  const askLocked = (missionId: string) => {
+    setCopyError(null);
+    useLockedMission.getState().show(missionId);
+  };
+  const copyLocked = async () => {
+    const missionId = useLockedMission.getState().missionId;
+    const publicId = useAccount.getState().user?.public_id;
+    if (copying.current || !missionId || !publicId) return;
+    copying.current = true;
+    setCopyError(null);
+    try {
+      const copy = await copyMission(ctx.db, missionId, { purpose: 'manual', userPublicId: publicId, now: Date.now() });
+      useLockedMission.getState().clear();
+      openMission(copy);
+    } catch (error) {
+      console.error('[sharing] make a copy failed', error);
+      setCopyError(COPY_FAILED);
+    } finally {
+      copying.current = false;
+    }
+  };
 
   // Swipe-to-delete: one row open at a time, and every delete goes through the confirmation.
   const openRow = useRef<SwipeableMethods | null>(null);
@@ -221,7 +262,8 @@ export function MissionsScreen() {
     [landscape, insets.left, accountColumnWidth, width],
   );
   // A refused mission can't be opened, so it's never the one highlighted.
-  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
+  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id) && !isLocked(m.id)))?.id ?? null;
+  const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
   const listed = sortMissions(filterMissions(all, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => {
     const share = shares.get(m.id);
@@ -231,9 +273,10 @@ export function MissionsScreen() {
       counts: countsOf(m.id),
       mark: marks.get(m.id) ?? null,
       shared: cardShare(share),
+      locked: isLocked(m.id),
       now,
       lastOpened: m.id === lastOpenedId,
-      onOpen: () => openMission(m.id),
+      onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),
       onRename: actions.rename ? () => openRename(m.id) : undefined,
       onDelete: actions.remove === 'delete' ? () => askDelete(m, countsOf(m.id)) : undefined,
       onLeave: actions.remove === 'leave' ? () => askLeave(m) : undefined,
@@ -382,6 +425,16 @@ export function MissionsScreen() {
         onConfirm={() => void confirmLeave(true)}
         onCancel={() => setLeaving(null)}
         error={leaveError}
+      />
+      <ConfirmDialog
+        visible={lockedMission !== null}
+        title={lockedMission ? lockedTitle(lockedMission.name) : ''}
+        message={LOCKED_MESSAGE}
+        confirmLabel={MAKE_A_COPY}
+        tone="accent"
+        onConfirm={() => void copyLocked()}
+        onCancel={() => useLockedMission.getState().clear()}
+        error={copyError}
       />
     </View>
   );

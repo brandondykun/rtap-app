@@ -4,6 +4,7 @@ import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSw
 import { Icon } from '@/components/ui/Icon';
 import type { SyncMark } from '@/features/sync/repository';
 import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
+import { LOCKED_LINE } from '@/features/sharing/messages';
 import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -29,13 +30,16 @@ export type CardProps = {
   mark?: SyncMark | null;
   /** The user's place in it when it's shared; null (or left out) for a mission only on this phone. */
   shared?: CardShare | null;
+  /** A member's shared mission after their subscription ended: dimmed, with a lock and why; a tap asks (Missions' popup). */
+  locked?: boolean;
 };
 
 /**
  * A mission in the list: thumbnail, name, when it was opened and where, and its counts. The last-opened mission sorts
  * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron. A synced file's missions
  * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
- * it uploads. A shared mission carries the shared mark (Shared · members, Owner or Member) under its name.
+ * it uploads. A shared mission carries the shared mark (Shared · members, Owner or Member) under its name. A locked one
+ * is dimmed, says why under its name, and ends in a lock instead of the chevron.
  */
 export function MissionCard({
   mission,
@@ -48,6 +52,7 @@ export function MissionCard({
   onOpenActions,
   mark = null,
   shared = null,
+  locked = false,
   lastOpened = false,
 }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
@@ -58,14 +63,16 @@ export function MissionCard({
   return (
     <MissionSwipeRow
       name={mission.name}
-      hint={cardHint(lastOpened, shared)}
+      hint={cardHint(lastOpened, shared, locked)}
       onPress={onOpen}
       onRename={onRename}
       onDelete={onDelete}
       onLeave={onLeave}
       onOpenActions={onOpenActions}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
-      <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
+      <View className={locked ? 'opacity-50' : undefined}>
+        <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
+      </View>
       <View className="flex-1 gap-1">
         <View className="flex-row items-center gap-2">
           <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
@@ -81,6 +88,14 @@ export function MissionCard({
           ) : null}
         </View>
         {shared ? <SharedTag role={shared.role} members={shared.members} /> : null}
+        {locked ? (
+          <View testID="mission-card-locked" className="flex-row items-center gap-1.5">
+            <Icon name="lock" size={14} color={colors['text-muted']} />
+            <Text numberOfLines={1} className="shrink text-sm font-semibold text-text-muted">
+              {LOCKED_LINE}
+            </Text>
+          </View>
+        ) : null}
         <Text numberOfLines={1} className="text-sm text-text-muted">
           {opened}
           {square ? (
@@ -95,7 +110,7 @@ export function MissionCard({
           {mark ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
         </View>
       </View>
-      <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+      <Icon name={locked ? 'lock' : 'chevron-right'} size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
     </MissionSwipeRow>
   );
 }

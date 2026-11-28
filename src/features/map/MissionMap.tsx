@@ -703,7 +703,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
       {plotEntryOpen ? <QuickPlotEntry landscape={landscape} /> : null}
       <ManualLocationEntry landscape={landscape} />
       {plotTemp && !plotEntryOpen && landscape ? <QuickPlotCard landscape panel={panel} canSave={!viewOnly} /> : null}
-      <MapTopLeft panel={panel} viewOnlyMissionId={viewOnly ? missionId : null} />
+      <MapTopLeft panel={panel} />
       <MenuHost landscape={landscape} missionId={missionId} />
       {focused ? <Toast top={insets.top + toastTop(toolbar, landscape)} landscape={landscape} /> : null}
       {/* Over everything: previous / next / Done on top of the keyboard, for any field on the map screen. */}

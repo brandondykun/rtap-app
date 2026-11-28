@@ -6,8 +6,10 @@ import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
 import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
 import { MissionGoneDialog } from '@/features/sharing/ui/MissionGoneDialog';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import type { CommandContext } from '@/lib/db/command-context';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { useLockedMission } from '@/stores/locked-mission';
 
 import { MissingTokenScreen } from './MissingTokenScreen';
 import { MissionMap } from './MissionMap';
@@ -85,6 +87,15 @@ export function MapScreen({ missionId }: { missionId: string }) {
     const timer = setTimeout(leave, leftElsewhere.copyWaitMs);
     return () => clearTimeout(timer);
   }, [elsewhere, focused, copyTo, waiting, router, leave]);
+
+  // Locked (a member's shared mission, and the subscription has ended, now or before it opened): it no longer syncs, so
+  // the map doesn't stay up looking live. Back to Missions, whose popup offers Make a copy. A mission gone has its own.
+  const { viewOnly } = useMissionAccess(missionId);
+  useEffect(() => {
+    if (!focused || !viewOnly || gone !== null) return;
+    useLockedMission.getState().show(missionId);
+    leave();
+  }, [focused, viewOnly, gone, missionId, leave]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;

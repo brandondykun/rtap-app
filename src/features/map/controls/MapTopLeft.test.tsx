@@ -26,17 +26,6 @@ describe('MapTopLeft', () => {
     expect(screen.getByTestId('location-banner')).toHaveStyle({ marginTop: bannerTop() - topLeftStackTop() });
   });
 
-  it('leads with the view-only banner, under the logo row, and keeps it while a panel is open', async () => {
-    const first = await renderWithProviders(<MapTopLeft panel={null} viewOnlyMissionId="m1" />);
-    await act(async () => usePresence.getState().setLocationStatus('denied'));
-    expect(screen.getByTestId('view-only-banner')).toBeTruthy();
-    expect(screen.getByTestId('location-banner')).toHaveStyle({ marginTop: 0 });
-    await first.unmount();
-    await renderWithProviders(<MapTopLeft panel={{ side: 'left', size: 320 }} viewOnlyMissionId="m1" />);
-    expect(screen.getByTestId('view-only-banner')).toBeTruthy();
-    expect(screen.queryByTestId('location-banner')).toBeNull();
-  });
-
   it('hides the notice while a panel is open and moves right of a left drawer', async () => {
     const { rerender } = await renderWithProviders(<MapTopLeft panel={null} />);
     await act(async () => usePresence.getState().setLocationStatus('denied'));
