@@ -52,18 +52,36 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
   const [refreshing, setRefreshing] = useState(false);
   // Bumped whenever what to fetch changes: an older answer then has nothing to say.
   const generation = useRef(0);
+  // What the lists last held, as fetched (they start empty).
+  const lastRequests = useRef('[]');
+  const lastInvites = useRef('[]');
+  const lastError = useRef<string | null>(null);
 
   const fetchLists = useCallback(async () => {
     const gen = generation.current;
     let failed: SharingError | null = null;
-    const take = <T>(r: SharingResult<T>, set: (v: T) => void) => {
+    // The same answer as last time sets nothing, so a timed refresh that changes nothing redraws nothing.
+    const take = <T>(r: SharingResult<T>, last: { current: string }, set: (v: T) => void) => {
       if (gen !== generation.current) return;
-      if (r.ok) set(r.value);
-      else failed ??= r.error;
+      if (!r.ok) {
+        failed ??= r.error;
+        return;
+      }
+      const seen = JSON.stringify(r.value);
+      if (seen === last.current) return;
+      last.current = seen;
+      set(r.value);
     };
-    await Promise.all([listJoinRequests(missionId).then((r) => take(r, setRequests)), listMissionInvites(missionId).then((r) => take(r, setInvites))]);
+    await Promise.all([
+      listJoinRequests(missionId).then((r) => take(r, lastRequests, setRequests)),
+      listMissionInvites(missionId).then((r) => take(r, lastInvites, setInvites)),
+    ]);
     if (gen !== generation.current) return;
-    setError(failed ? teamLoadFailed(failed) : null);
+    const message = failed ? teamLoadFailed(failed) : null;
+    if (message !== lastError.current) {
+      lastError.current = message;
+      setError(message);
+    }
   }, [missionId]);
 
   useEffect(() => {

@@ -193,13 +193,29 @@ describe('TeamScreen', () => {
     expect(await screen.findByText('Invite sent to HAWK.')).toBeTruthy();
   });
 
-  it('pulls to refresh requests and invites', async () => {
-    await openTeam(await sharedMission('owner'));
-    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
+  it('pulls to refresh requests and invites on Android', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await openTeam(await sharedMission('owner'));
+      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
 
-    await act(async () => screen.getByTestId('team-scroll').props.refreshControl.props.onRefresh());
-    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
-    expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
+      await act(async () => screen.getByTestId('team-scroll').props.refreshControl.props.onRefresh());
+      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
+      expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('has no pull to refresh on iOS, where it stops the card taking taps (the timed refresh covers it)', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+    try {
+      await openTeam(await sharedMission('owner'));
+      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
+      expect(screen.getByTestId('team-scroll').props.refreshControl).toBeUndefined();
+    } finally {
+      platform.restore();
+    }
   });
 
   it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {

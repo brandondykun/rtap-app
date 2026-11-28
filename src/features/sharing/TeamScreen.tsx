@@ -56,7 +56,7 @@ const MAX_CONTENT_WIDTH = 720;
  * Any active member sees the members and can open the mission's QR code; the owner also resets the code, turns "Members
  * can invite" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
- * Requests, invites and the code come from the server (on open, every 15 s and on pull-to-refresh); the members and the
+ * Requests, invites and the code come from the server (on open, every 15 s and, on Android, on pull-to-refresh); the members and the
  * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
  * Landscape puts the people on the left and inviting and joining on the right.
  */
@@ -147,7 +147,9 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
   const { width, height } = useWindowDimensions();
   const mainScroll = useScrolled();
   const sideScroll = useScrolled();
-  const refreshControl = refresh ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors['text-muted']} /> : undefined;
+  // Android only: in the iOS card, a pull-to-refresh control left untouched stops the whole screen taking taps a few
+  // seconds after it opens (seen on iPhone). The timed refresh and the refresh after each action cover iOS.
+  const refreshControl = refresh && !isCard() ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors['text-muted']} /> : undefined;
   const codeButton = onShowCode ? <PageTopButton icon="qrcode" label="Show mission code" onPress={onShowCode} /> : undefined;
   // Shown once the mission has loaded (empty until then, it would only hold the line).
   const title = name ? (
