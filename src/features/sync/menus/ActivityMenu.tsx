@@ -18,6 +18,7 @@ import { defineMenu, type MenuComponentProps } from '@/features/menus/define-men
 import { initials } from '@/features/missions/format';
 import type { ItemCategory } from '@/features/symbology/categories';
 import type { Affiliation } from '@/features/symbology/presets';
+import { observeMissionAccess } from '@/features/sharing/roles';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
@@ -157,8 +158,17 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const user = useAccount((s) => s.user);
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
   const connected = useSyncConnection((s) => s.connected);
-  // The phone's callsign (the open account's): the initials on your own rows.
-  const selfInitials = initials(useProfile((s) => s.callsign) ?? '');
+  // Your callsign in this mission (the phone's when it doesn't sync, or you're not a member): the initials on your own rows.
+  const phoneCallsign = useProfile((s) => s.callsign) ?? '';
+  const missionCallsign = useObservable(
+    () =>
+      observeMissionAccess(ctx.db, missionId, selfPublicId).pipe(
+        map((a) => (selfPublicId === null ? '' : (a.members.find((m) => m.publicId === selfPublicId)?.callsign ?? ''))),
+      ),
+    '',
+    [ctx, missionId, selfPublicId],
+  );
+  const selfInitials = initials(missionCallsign || phoneCallsign);
   // The times shown move on every minute; the history's window moves on when more is loaded.
   const [clock, setClock] = useState(() => Date.now());
   const [page, setPage] = useState(() => ({ limit: HISTORY_PAGE, now: Date.now() }));

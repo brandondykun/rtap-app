@@ -74,8 +74,12 @@ export function mergeEntries(server: HistoryEntry[], queue: HistoryEntry[], devi
   return [...keptServer, ...queue, ...keptDevice].sort((a, b) => b.at - a.at || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+/** A callsign the server numbered on its own: the row is told by the old callsign, as the actor, since the new one is the shown. */
+const isNumbered = (e: HistoryEntry): boolean => e.subject === 'member' && e.action === 'callsign_changed' && e.values.note === 'numbered' && e.subjectName.trim() !== '';
+
 function actorOf(e: HistoryEntry): string {
-  return e.self ? 'You' : e.callsign || 'Someone';
+  if (e.self) return 'You';
+  return isNumbered(e) ? e.subjectName.trim() : e.callsign || 'Someone';
 }
 
 /** The item's category; `item` when no source knows its kind or symbol. */
@@ -137,6 +141,9 @@ function memberParts(e: HistoryEntry): Described {
     case 'callsign_changed': {
       const to = typeof e.values.callsign === 'string' ? e.values.callsign : '';
       const old = e.subjectName.trim();
+      if (isNumbered(e)) {
+        return { verb: 'numbered callsign', parts: [plain('is now'), { text: to, style: 'name' }, plain(`here: another member already goes by ${old}`)] };
+      }
       return {
         verb: 'changed callsign',
         parts: [plain(old ? 'changed callsign from' : 'changed callsign'), ...(old ? [{ text: old, style: 'old' as const }] : []), plain('to'), { text: to, style: 'name' }],

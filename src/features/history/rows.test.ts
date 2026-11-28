@@ -285,6 +285,19 @@ describe('member events', () => {
     });
   });
 
+  it('an automatic numbering is told by the old callsign, as the actor', () => {
+    const numbered = member('callsign_changed', { callsign: 'HAWK 2', subjectName: 'HAWK', fields: ['callsign'], values: { callsign: 'HAWK 2', note: 'numbered' } });
+    const d = describeEntry(numbered);
+    expect(d).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: another member already goes by HAWK' });
+    expect(d.parts).toEqual([
+      { text: 'is now', style: 'plain' },
+      { text: 'HAWK 2', style: 'name' },
+      { text: 'here: another member already goes by HAWK', style: 'plain' },
+    ]);
+    expect(groupRows([numbered])[0]).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: another member already goes by HAWK' });
+    expect(describeEntry({ ...numbered, self: true }).actor).toBe('You');
+  });
+
   it('draws callsigns in mono like the map, and the old callsign struck through', () => {
     expect(describeEntry(member('removed', { callsign: 'RAVEN' })).parts).toEqual([
       { text: 'removed', style: 'plain' },

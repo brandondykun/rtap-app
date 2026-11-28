@@ -14,6 +14,7 @@ import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
+import { useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
@@ -544,6 +545,25 @@ describe('Recent changes', () => {
     await openActivity(await recentFile(true));
     await screen.findByText('No changes yet');
     expect(spy).toHaveBeenLastCalledWith(expect.anything(), M1, expect.objectContaining({ selfPublicId: 'PUB-a' }));
+  });
+
+  it("your own rows' initials come from your callsign in this mission, not the phone's", async () => {
+    syncingAccount();
+    useProfile.setState({ callsign: 'HAWK' });
+    usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: 'HAWK', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
+    const ctx = await recentFile(true);
+    await ctx.db.execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
+      'r-me',
+      JSON.stringify({ mission_id: M1, public_id: 'PUB-a', callsign: 'GHOST', is_owner: 0, state: 'active', joined_at: '2026-11-22T00:00:00Z', departure_reason: '' }),
+    ]);
+    await ctx.db.execute('INSERT INTO ps_data__synced_mission_events (id, data) VALUES (?, ?)', [
+      '5',
+      JSON.stringify({ mission_id: M1, actor_public_id: 'PUB-a', actor_callsign: 'GHOST', occurred_at: Date.now() - MIN, subject: 'map_item', subject_id: 'Alpha', action: 'created', changed_fields: '[]', new_values: '{}', subject_name: 'Alpha', item_kind: 'point', sidc: null }),
+    ]);
+    await openActivity(ctx);
+    await screen.findByLabelText('You added Alpha');
+    await waitFor(() => expect(screen.getByText('GH')).toBeTruthy());
+    expect(screen.queryByText('HA')).toBeNull();
   });
 
   it('prunes the device log when the panel opens', async () => {
