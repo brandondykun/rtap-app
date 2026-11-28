@@ -65,6 +65,10 @@ describe('AboutScreen', () => {
     expect(ABOUT_CONTENTS[ids.indexOf('identity')]).toMatchObject({ title: 'Callsign and rank', summary: 'Your defaults, and a different callsign or rank in each mission' });
     expect(screen.getByRole('header', { name: 'Callsign and rank' })).toBeTruthy();
     expect(IDENTITY_HELP.map((h) => h.title)).toEqual(['Your defaults', 'Per mission', 'Unique in a mission', 'In Activity']);
+    // Edit sits in the open on Team, not in a menu.
+    expect(IDENTITY_HELP.find((h) => h.title === 'Per mission')?.help).toBe(
+      "A mission can have its own: tap Edit under You in this mission on its Team screen. Only that mission's team sees them. Leave them empty to use your defaults.",
+    );
     for (const h of IDENTITY_HELP) expect(screen.getByTestId(`identity-help-${h.title}`)).toHaveTextContent(h.help, { exact: false });
   });
 

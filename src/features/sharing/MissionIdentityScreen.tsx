@@ -18,7 +18,7 @@ import { observeMissionAccess, type MissionAccess } from './roles';
 import { observeTeamMission, type TeamMission } from './team-data';
 
 /**
- * The Callsign and rank sheet (from your own row on Team): a callsign and rank used only in this mission. Empty fields
+ * The Callsign and rank sheet (from Edit under You in this mission, on Team): a callsign and rank used only in this mission. Empty fields
  * use the account's. Prefilled with what you set for this mission; a failed save keeps the sheet open with the reason
  * and what was typed.
  */

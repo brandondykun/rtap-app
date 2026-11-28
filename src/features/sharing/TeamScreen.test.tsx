@@ -219,7 +219,8 @@ describe('TeamScreen', () => {
     expect(members.getByText('OWNER')).toBeTruthy();
     expect(members.getByText('YOU')).toBeTruthy();
     expect(members.getByText('K9-BRAVO')).toBeTruthy();
-    expect(members.getByLabelText('More for RAVEN')).toBeTruthy();
+    // The owner's own row has no ⋯: their callsign and rank are edited from You in this mission.
+    expect(members.queryByLabelText('More for RAVEN')).toBeNull();
     await fireEvent.press(members.getByLabelText('More for K9-BRAVO'));
     expect(screen.getByLabelText('Remove K9-BRAVO')).toBeTruthy();
     expect(screen.getByLabelText('Force remove K9-BRAVO')).toBeTruthy();
@@ -239,7 +240,7 @@ describe('TeamScreen', () => {
 
     expect(await screen.findByText('RAVEN')).toBeTruthy();
     expect(screen.getByLabelText('Show mission code')).toBeTruthy();
-    expect(screen.getByText('K9-BRAVO')).toBeTruthy();
+    expect(within(screen.getByTestId('team-members')).getByText('K9-BRAVO')).toBeTruthy();
     expect(screen.getByLabelText('Show mission code')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
     expect(screen.queryByLabelText('Members can invite')).toBeNull();
@@ -406,54 +407,63 @@ describe('TeamScreen', () => {
     error.mockRestore();
   });
 
-  it("the owner has no Leave; their own row's ⋯ has only the mission callsign and rank", async () => {
+  it("the owner's own row has no ⋯: no Leave, and the callsign and rank live in their own card", async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-members');
-    await fireEvent.press(screen.getByLabelText('More for RAVEN'));
-    expect(screen.getByLabelText('Callsign and rank in this mission')).toBeTruthy();
+    expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
     expect(screen.queryByLabelText('Leave mission')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Callsign and rank in this mission'));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/identity/[missionId]', params: { missionId: M } });
   });
 
-  it("a member's own ⋯ lists Callsign and rank in this mission before Leave mission, and it opens the sheet", async () => {
+  it("a member's own ⋯ has only Leave mission", async () => {
     await openTeam(await sharedMission('member'));
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
-    const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(labels.indexOf('Callsign and rank in this mission')).toBeGreaterThan(-1);
-    expect(labels.indexOf('Callsign and rank in this mission')).toBeLessThan(labels.indexOf('Leave mission'));
-    await fireEvent.press(screen.getByLabelText('Callsign and rank in this mission'));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/identity/[missionId]', params: { missionId: M } });
+    expect(screen.getByLabelText('Leave mission')).toBeTruthy();
+    expect(screen.queryByLabelText('Callsign and rank in this mission')).toBeNull();
   });
 
-  describe('own-row notes', () => {
-    const note = async (who: { mission_callsign?: string; mission_rank?: string; callsign_note?: string }, shown = 'K9-BRAVO 2') => {
+  describe('You in this mission', () => {
+    const card = async (who: { mission_callsign?: string; mission_rank?: string; callsign_note?: string }, shown = 'K9-BRAVO 2', rank = '') => {
       const ctx = await sharedMission('member');
-      await serverMember(ctx.db, BRAVO, shown, false, '2026-11-21T00:00:00Z', who);
+      await serverMember(ctx.db, BRAVO, shown, false, '2026-11-21T00:00:00Z', { rank, ...who });
       await serverMember(ctx.db, OWNER, 'RAVEN', true, '2026-11-20T00:00:00Z', { mission_callsign: 'RAVEN', callsign_note: 'numbered' });
       useAccount.setState({ user: { ...useAccount.getState().user!, preferred_callsign: 'K9-BRAVO' } });
       await openTeam(ctx);
-      return within(await screen.findByTestId('team-members'));
+      return within(await screen.findByTestId('team-you'));
     };
 
+    it('sits above the members, outside any menu, and Edit opens the sheet', async () => {
+      const you = await card({}, 'K9-BRAVO', 'SGT');
+      expect(screen.getByText('You in this mission')).toBeTruthy();
+      expect(you.getByText('K9-BRAVO · SGT')).toBeTruthy();
+      const order = screen.getAllByTestId(/^team-(you|members)$/).map((n) => n.props.testID);
+      expect(order).toEqual(['team-you', 'team-members']);
+      await fireEvent.press(you.getByRole('button', { name: 'Edit your callsign and rank in this mission' }));
+      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/identity/[missionId]', params: { missionId: M } });
+    });
+
+    it('with nothing set: your account\'s, and how to change it here', async () => {
+      const you = await card({}, 'K9-BRAVO');
+      expect(you.getByText("Your account's callsign and rank. Tap Edit to use different ones in this mission.")).toBeTruthy();
+    });
+
     it('numbered', async () => {
-      const members = await note({ mission_callsign: 'K9-BRAVO 2', callsign_note: 'numbered' });
-      expect(members.getByText("Another member already goes by K9-BRAVO, so you're K9-BRAVO 2 here. Tap ⋯ to change it.")).toBeTruthy();
+      const you = await card({ mission_callsign: 'K9-BRAVO 2', callsign_note: 'numbered' });
+      expect(you.getByText("Another member already goes by K9-BRAVO, so you're K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
     });
 
     it('kept', async () => {
-      const members = await note({ callsign_note: 'kept' });
-      expect(members.getByText("Another member already goes by K9-BRAVO, so you're still K9-BRAVO 2 here. Tap ⋯ to change it.")).toBeTruthy();
+      const you = await card({ callsign_note: 'kept' });
+      expect(you.getByText("Another member already goes by K9-BRAVO, so you're still K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
     });
 
     it('set', async () => {
-      const members = await note({ mission_rank: 'CPT' });
-      expect(members.getByText('Set for this mission. Tap ⋯ to change it.')).toBeTruthy();
+      const you = await card({ mission_rank: 'CPT' }, 'K9-BRAVO', 'CPT');
+      expect(you.getByText('Set for this mission. Tap Edit to change it.')).toBeTruthy();
     });
 
-    it("shows no note on others' rows or when nothing is set", async () => {
-      const members = await note({});
-      expect(members.queryByTestId('person-note')).toBeNull();
+    it('the member rows carry no note', async () => {
+      await card({ mission_callsign: 'K9-BRAVO 2', callsign_note: 'numbered' });
+      expect(within(screen.getByTestId('team-members')).queryByTestId('person-note')).toBeNull();
     });
   });
 
