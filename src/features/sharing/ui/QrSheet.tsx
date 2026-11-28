@@ -10,7 +10,7 @@ import { TRY_AGAIN } from '../messages';
 import { QrCode } from './QrCode';
 
 type Props = {
-  /** Names its test IDs: `<id>-form`, `<id>-qr`, `<id>-loading`, `<id>-failed`. */
+  /** Names its test IDs: `<id>-form`, `<id>-tile`, `<id>-qr`, `<id>-loading`, `<id>-failed`. */
   id: string;
   /** The sheet's title (Mission code, My code). */
   title: string;
@@ -46,9 +46,12 @@ export function QrSheet({ id, title, value, label, failedLabel, error = null, on
   const landscape = isLandscape(width, height);
   const size = landscape ? Math.min(height - 150, 220) : Math.min(width - 96, 264);
   const box = (
+    // No overflow-hidden here or on the code: Android never paints a view added inside one that clips to rounded corners
+    // once it's on screen, and the mission code arrives after the sheet opens (it showed as a blank white tile).
     <View
+      testID={`${id}-tile`}
       style={{ width: size, height: size }}
-      className={`items-center justify-center overflow-hidden rounded-lg ${value ? 'bg-qr-background' : 'border border-border bg-surface-input'}`}>
+      className={`items-center justify-center rounded-lg ${value ? 'bg-qr-background' : 'border border-border bg-surface-input'}`}>
       {value ? (
         <QrCode testID={`${id}-qr`} value={value} size={size - 16} label={label} />
       ) : error ? (

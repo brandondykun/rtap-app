@@ -67,4 +67,12 @@ describe('MissionCodeScreen', () => {
     expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
     expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
+  // Android never paints a view added inside one that clips to rounded corners after that one is on screen: the code
+  // arrives after the sheet opens, so a clipping tile showed it as a blank white square.
+  it('neither the tile nor the code clips to its corners, so the code arriving late still shows on Android', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
+    const qr = await screen.findByTestId('mission-code-qr');
+    expect(screen.getByTestId('mission-code-tile').props.className).not.toContain('overflow-hidden');
+    expect(qr.props.className).not.toContain('overflow-hidden');
+  });
 });
