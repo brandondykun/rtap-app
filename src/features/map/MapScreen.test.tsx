@@ -31,7 +31,7 @@ import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
-import { MapScreen } from './MapScreen';
+import { leftElsewhere, MapScreen } from './MapScreen';
 
 jest.mock('@rnmapbox/maps');
 
@@ -301,6 +301,60 @@ describe('MapScreen', () => {
       await openThenGo('mission_deleted', { copy: true });
       expect(await screen.findByText('Mission deleted')).toBeTruthy();
       expect(screen.getByText('Op Iron has been deleted. Your copy is kept on this phone: open it to keep working, or go to Missions.')).toBeTruthy();
+    });
+
+    describe('left on another phone (the person did it): no popup', () => {
+      async function openThenLeftElsewhere({ copy, copyHere }: { copy: boolean; copyHere: boolean }) {
+        const ctx = makeTestContext();
+        const r = await createMission(ctx, { name: 'Op Iron' });
+        const c = copyHere ? await createMission(ctx, { name: 'Op Iron' }) : null;
+        if (!r.ok || (c && !c.ok)) throw new Error('setup');
+        const copyId = c && c.ok ? c.value.id : copy ? 'copy-not-synced-yet' : null;
+        await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+        await screen.findByTestId('map-view');
+        await act(async () => {
+          // As the phone records it once sync took the mission off: a dismissed notice naming the other phone's copy.
+          await addNotice(ctx.db, { missionId: r.value.id, missionName: 'Op Iron', reason: copy ? 'left' : 'left_no_copy', departedAt: '', now: Date.now(), dismissed: true, copyId });
+          await ctx.db.execute('DELETE FROM missions WHERE id = ?', [r.value.id]);
+        });
+        return { ctx, copyId };
+      }
+
+      it('with the copy on the phone: switches the map to it', async () => {
+        const { copyId } = await openThenLeftElsewhere({ copy: true, copyHere: true });
+        await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } }));
+        expect(screen.queryByTestId('mission-gone')).toBeNull();
+      });
+
+      it('without a copy: back to Missions', async () => {
+        await openThenLeftElsewhere({ copy: false, copyHere: false });
+        await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+        expect(screen.queryByTestId('mission-gone')).toBeNull();
+      });
+
+      it('with the copy still to sync: waits for it, then switches to it', async () => {
+        const { ctx } = await openThenLeftElsewhere({ copy: true, copyHere: false });
+        await act(async () => {});
+        expect(mockRouter.replace).not.toHaveBeenCalled();
+        expect(mockRouter.back).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('mission-gone')).toBeNull();
+        await act(async () => {
+          await ctx.db.execute("INSERT INTO missions (id, name, created_at, updated_at) VALUES ('copy-not-synced-yet', 'Op Iron', 2, 2)");
+        });
+        await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: 'copy-not-synced-yet' } }));
+      });
+
+      it('with the copy still to sync: goes back to Missions if it hasn\'t come in time', async () => {
+        const wait = leftElsewhere.copyWaitMs;
+        leftElsewhere.copyWaitMs = 50;
+        try {
+          await openThenLeftElsewhere({ copy: true, copyHere: false });
+          await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+          expect(mockRouter.replace).not.toHaveBeenCalled();
+        } finally {
+          leftElsewhere.copyWaitMs = wait;
+        }
+      });
     });
 
     it("isn't shown while another screen is over the map", async () => {

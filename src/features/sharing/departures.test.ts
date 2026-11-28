@@ -97,6 +97,11 @@ const onPhoneSince = async (db: AppDb, at = Date.parse(T1) - 86_400_000) => {
   await db.execute(`INSERT OR REPLACE INTO ${Tables.accountOnPhone} (id, opened_at) VALUES ('this', ?)`, [at]);
   return db;
 };
+/** Every departure notice the phone keeps, shown or dismissed, by reason (a leave on another phone is kept dismissed). */
+const noted = async (db: AppDb) =>
+  (await db.getAll<{ reason: string; dismissed: number }>(`SELECT reason, dismissed_at IS NOT NULL AS dismissed FROM sharing_notices WHERE reason NOT LIKE 'callsign_%'`)).map(
+    (r) => `${r.reason}${r.dismissed ? ' (dismissed)' : ''}`,
+  );
 const notices = async (db: AppDb) => (await firstValueFrom(observeNotices(db))).map((n) => n.text);
 const listed = async (db: AppDb) => (await firstValueFrom(observeMissionSummaries(db))).map((m) => m.id);
 const has = async (db: AppDb, sql: string, params: (string | number)[] = []) => (await db.getOptional(sql, params)) !== null;
@@ -253,7 +258,7 @@ describe('watchDepartures', () => {
     expect(api.ackDeparture).not.toHaveBeenCalled();
   });
 
-  it('left with a copy on the account\'s other phone, and sync takes the mission off first: the map offers the copy once it syncs here', async () => {
+  it('left with a copy on the account\'s other phone, and sync takes the mission off first: no notice, and the copy is known once it syncs here', async () => {
     const db = await sharedFile();
     watch(db);
     await until(async () => (await listed(db)).length === 1);
@@ -262,8 +267,10 @@ describe('watchDepartures', () => {
     const sub = observeMissionGone(db, M).subscribe((g) => gone.push(g));
 
     await syncRemoves(db);
-    await until(async () => (await notices(db)).length > 0);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    await until(async () => (await noted(db)).length > 0);
+    // A leave on another phone tells nothing on Missions: the person did it.
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
     // The other phone's copy (same id: made from the same departure) hasn't synced here yet: nothing to open.
     await until(() => gone.at(-1) != null);
     expect(gone.at(-1)).toMatchObject({ reason: 'left', copyId: null });
@@ -374,12 +381,13 @@ describe('mission_departing in the connector', () => {
     expect(queued.length).toBeGreaterThan(0);
     expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
     expect(await db.getAll('SELECT * FROM sync_problems')).toEqual([]);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
     expect(await listed(db)).toEqual([copy]);
     expect(onDeparted).toHaveBeenCalled();
   });
 
-  it('left on another phone without a copy: no copy, the queued edits dropped with the mission, and a notice saying so', async () => {
+  it('left on another phone without a copy: no copy, the queued edits dropped with the mission, and no notice shown', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
     await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
@@ -392,23 +400,25 @@ describe('mission_departing in the connector', () => {
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf()])).toBe(false);
     expect(await db.getAll('SELECT id FROM missions WHERE created_by = ?', [ME])).toEqual([]);
     expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone without keeping a copy.']);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left_no_copy (dismissed)']);
     expect(await listed(db)).toEqual([]);
   });
 });
 
 describe('checkDepartures', () => {
-  it('an ended left departure on a late phone: notice You left … on another phone', async () => {
+  it('an ended left departure on a late phone: kept dismissed (the person left, on another phone)', async () => {
     const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false)]));
 
     await checkDepartures(db, ME);
 
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
     expect(api.ackDeparture).not.toHaveBeenCalled();
   });
 
-  it('left on another phone without a copy, mission still here: no copy, hidden, notice saying so', async () => {
+  it('left on another phone without a copy, mission still here: no copy, hidden, no notice shown', async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { keepCopy: false })]));
 
@@ -416,7 +426,8 @@ describe('checkDepartures', () => {
 
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf()])).toBe(false);
     expect(await listed(db)).toEqual([]);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone without keeping a copy.']);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left_no_copy (dismissed)']);
   });
 
   it("left on another phone with a copy, mission still here: copied with the leave's token and hidden", async () => {
@@ -424,7 +435,8 @@ describe('checkDepartures', () => {
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: TOKEN2 })]));
     await checkDepartures(db, ME);
     expect(await listed(db)).toEqual([await copyOf(TOKEN2)]);
-    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
   });
 
   it('a departure from before the account was on this phone makes no notice (this phone never had the mission)', async () => {
@@ -975,7 +987,8 @@ describe('leave', () => {
       jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: TOKEN2 })]));
       await checkDepartures(db, ME);
 
-      expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+      expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
     });
 
     it('an upload refused as mission_departing while the leave awaits its answer: no notice once it succeeds', async () => {

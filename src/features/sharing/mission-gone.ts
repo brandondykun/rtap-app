@@ -9,7 +9,13 @@ import type { NoticeReason } from './notices';
  * The open mission is gone from this account (removed, force removed, deleted by its owner, or left on another phone):
  * why, its name, and the departure copy to open instead when one is on the phone.
  */
-export type MissionGone = { reason: NoticeReason; name: string; copyId: string | null };
+export type MissionGone = {
+  reason: NoticeReason;
+  name: string;
+  copyId: string | null;
+  /** A copy is known (made on the account's other phone) but hasn't synced to this phone yet. */
+  awaitingCopy: boolean;
+};
 
 type Row = { departed: number; here: number; copy_id: string | null; copy_here: number; reason: string | null; mission_name: string | null };
 
@@ -39,7 +45,7 @@ export function observeMissionGone(db: AppDb, missionId: string): Observable<Mis
         if (!r) return null;
         const noticed = r.reason !== null;
         if (!r.departed && !(r.here === 0 && noticed)) return null;
-        return { reason: (r.reason ?? '') as NoticeReason, name: r.mission_name ?? '', copyId: r.copy_here ? r.copy_id : null };
+        return { reason: (r.reason ?? '') as NoticeReason, name: r.mission_name ?? '', copyId: r.copy_here ? r.copy_id : null, awaitingCopy: r.copy_id !== null && !r.copy_here };
       }),
     );
 }

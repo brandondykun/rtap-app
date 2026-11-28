@@ -12,6 +12,9 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { MissingTokenScreen } from './MissingTokenScreen';
 import { MissionMap } from './MissionMap';
 
+/** How long the map waits (ms) for a copy made on the account's other phone to sync here before going back to Missions. */
+export const leftElsewhere = { copyWaitMs: 15_000 };
+
 /** Loads the mission before the map mounts; unknown or deleted missions return to the list. */
 export function MapScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
@@ -44,13 +47,14 @@ export function MapScreen({ missionId }: { missionId: string }) {
     if (focused && opened?.status === 'missing') leave();
   }, [focused, opened, leave]);
 
-  // Gone while open (removed, deleted, left on another phone): a popup says so and offers the copy or Missions. Held once
+  // Gone while open (removed, deleted): a popup says so and offers the copy or Missions (left on another phone: below). Held once
   // seen, with its database, so sync taking the original off the phone doesn't close it before the user answers.
   const [held, setHeld] = useState<{ ctx: CommandContext; gone: MissionGone } | null>(null);
   useEffect(() => {
     const sub = observeMissionGone(ctx.db, missionId).subscribe({
       next: (gone) => {
-        if (gone) setHeld((h) => (h?.ctx === ctx ? h : { ctx, gone }));
+        // Held as first seen, but a copy that turns up later (synced from the account's other phone) is taken in.
+        if (gone) setHeld((h) => (h?.ctx === ctx ? (gone.copyId && !h.gone.copyId ? { ctx, gone: { ...h.gone, copyId: gone.copyId, awaitingCopy: false } } : h) : { ctx, gone }));
       },
       error: (error) => console.error('[sharing] mission gone watch', error),
     });
@@ -63,12 +67,31 @@ export function MapScreen({ missionId }: { missionId: string }) {
     else leave();
   };
 
+  // Left on the account's other phone: the person did it, so no popup. On to the copy (once it has synced here, waiting
+  // up to leftElsewhere.copyWaitMs), else back to Missions.
+  const elsewhere = gone !== null && (gone.reason === 'left' || gone.reason === 'left_no_copy');
+  const copyTo = elsewhere ? gone.copyId : null;
+  const waiting = elsewhere && copyTo === null && gone.awaitingCopy;
+  useEffect(() => {
+    if (!elsewhere || !focused) return;
+    if (copyTo) {
+      router.replace({ pathname: '/missions/[missionId]', params: { missionId: copyTo } });
+      return;
+    }
+    if (!waiting) {
+      leave();
+      return;
+    }
+    const timer = setTimeout(leave, leftElsewhere.copyWaitMs);
+    return () => clearTimeout(timer);
+  }, [elsewhere, focused, copyTo, waiting, router, leave]);
+
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
   return (
     <>
       <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />
-      <MissionGoneDialog gone={focused ? gone : null} onOpenCopy={() => answer('copy')} onMissions={() => answer('missions')} />
+      <MissionGoneDialog gone={focused && !elsewhere ? gone : null} onOpenCopy={() => answer('copy')} onMissions={() => answer('missions')} />
     </>
   );
 }

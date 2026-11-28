@@ -79,7 +79,10 @@ async function noteIn(tx: AppDbTx, gone: Gone, now: number, { here = true, copyI
   if (!here && reason === 'removed') reason = 'removed_not_here';
   if (!here && reason === 'mission_deleted') reason = 'mission_deleted_not_here';
   await clearPendingIn(tx, gone.missionId);
-  await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason, departedAt: gone.departedAt, now, copyId: otherCopy });
+  // A leave on the account's other phone: the person did it, so Missions doesn't tell them (kept, dismissed, so it isn't
+  // added again; the open map still learns why it went).
+  const elsewhere = reason === 'left' || reason === 'left_no_copy';
+  await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason, departedAt: gone.departedAt, now, copyId: otherCopy, dismissed: elsewhere });
 }
 
 /**
