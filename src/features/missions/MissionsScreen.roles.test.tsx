@@ -146,7 +146,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     const { ctx } = await setup();
     await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    expect(await screen.findByText("You're offline, so you're still in Op Shared. Connect to the internet, then tap Leave again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't reach the server, so leaving Op Shared was unsuccessful. Make sure you're online, then try again.")).toBeTruthy();
     expect(sharingApi.leaveMission).not.toHaveBeenCalled();
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(1);
   });

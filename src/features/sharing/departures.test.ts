@@ -567,7 +567,7 @@ describe('leave', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'offline', message: "You're offline, so you're still in Op Northfield. Connect to the internet, then tap Leave again." },
+      error: { code: 'offline', message: "Couldn't reach the server, so leaving Op Northfield was unsuccessful. Make sure you're online, then try again." },
     });
     expect(api.leaveMission).not.toHaveBeenCalled();
     expect(await mine(db)).toEqual([]);

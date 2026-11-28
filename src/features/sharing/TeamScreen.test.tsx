@@ -369,7 +369,7 @@ describe('TeamScreen', () => {
     await openLeave();
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
-    expect(await screen.findByText("You're offline, so you're still in Op Northfield. Connect to the internet, then tap Leave again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't reach the server, so leaving Op Northfield was unsuccessful. Make sure you're online, then try again.")).toBeTruthy();
     expect(api.leaveMission).not.toHaveBeenCalled();
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
   });

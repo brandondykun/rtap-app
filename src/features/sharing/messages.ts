@@ -256,7 +256,7 @@ export const leaveMessages = {
   notOnPhone: "That mission isn't on this phone any more, so there's nothing to leave.",
   signedOut: (name: string, copied = false) =>
     `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this phone.' : ''} Sign in, then tap Leave again.`,
-  offline: (name: string) => `You're offline, so you're still in ${name}. Connect to the internet, then tap Leave again.`,
+  offline: (name: string) => `Couldn't reach the server, so leaving ${name} was unsuccessful. Make sure you're online, then try again.`,
   unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
   copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
   /** `nextStep`: the refusal's reason and what to do about it, as whole sentences (`refusalNextStep`). */
