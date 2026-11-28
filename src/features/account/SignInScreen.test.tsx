@@ -15,6 +15,8 @@ import { reconcileCallsign } from './callsign-sync';
 import { NOT_SAVED } from './request';
 import { deviceLabel } from './device-label';
 import { restorePassword } from './restore-handoff';
+import { DEV_ACCOUNTS_HINT, devAccounts } from '@/features/dev/DevAccountsDialog';
+
 import { SignInScreen } from './SignInScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
@@ -279,5 +281,58 @@ describe('SignInScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/forgot', params: { email: 'viper1@ridgeline.team', from: 'welcome', screens: '2' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/register', params: { from: 'welcome' } });
+  });
+});
+
+describe('SignInScreen dev accounts (dev builds only)', () => {
+  // Made-up accounts: the real ones live only in the git-ignored map/.env.development.local.
+  const FAKE = 'alpha@test.dev:alpha-pass!, bravo@test.dev:bravo:pass, charlie@test.dev:charlie-pass';
+  const saved = process.env.EXPO_PUBLIC_DEV_ACCOUNTS;
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_DEV_ACCOUNTS = FAKE;
+  });
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_DEV_ACCOUNTS = saved;
+  });
+
+  it('Dev accounts lists them as User 1, User 2…; picking one fills in its email and password and closes the list', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Dev accounts' }));
+    const list = screen.getByTestId('dev-accounts');
+    for (const name of ['User 1', 'User 2', 'User 3']) expect(within(list).getByRole('button', { name })).toBeTruthy();
+    expect(within(list).getByText('bravo@test.dev')).toBeTruthy();
+    await fireEvent.press(within(list).getByRole('button', { name: 'User 2' }));
+    expect(email().props.value).toBe('bravo@test.dev');
+    // Split at the first colon only: a password may hold one.
+    expect(password().props.value).toBe('bravo:pass');
+    expect(screen.queryByTestId('dev-accounts')).toBeNull();
+  });
+
+  it('with none set, says where to add them', async () => {
+    process.env.EXPO_PUBLIC_DEV_ACCOUNTS = '';
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Dev accounts' }));
+    expect(within(screen.getByTestId('dev-accounts')).getByText(DEV_ACCOUNTS_HINT)).toBeTruthy();
+  });
+
+  it('Cancel closes the list and fills nothing', async () => {
+    await renderWithProviders(<SignInScreen from="welcome" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Dev accounts' }));
+    await fireEvent.press(within(screen.getByTestId('dev-accounts')).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('dev-accounts')).toBeNull();
+    expect(email().props.value).toBe('');
+  });
+
+  it('is not there in a release build, and reads no accounts there', async () => {
+    const g = global as unknown as { __DEV__: boolean };
+    const dev = g.__DEV__;
+    g.__DEV__ = false;
+    try {
+      expect(devAccounts()).toEqual([]);
+      await renderWithProviders(<SignInScreen from="welcome" />);
+      expect(screen.queryByRole('button', { name: 'Dev accounts' })).toBeNull();
+    } finally {
+      g.__DEV__ = dev;
+    }
   });
 });

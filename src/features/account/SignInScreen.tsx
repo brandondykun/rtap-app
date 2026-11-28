@@ -14,6 +14,8 @@ import { handOffRestorePassword } from './restore-handoff';
 import { useCombineConfirm } from './use-combine-confirm';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
+import { DevAccountsDialog } from '@/features/dev/DevAccountsDialog';
+
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 
@@ -42,6 +44,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [devAccounts, setDevAccounts] = useState(false);
   const { confirm, dialog } = useCombineConfirm();
 
   /** Back, and Continue without an account: on to the missions from the welcome, closed from the menu. */
@@ -153,6 +156,8 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
       <View className="gap-3">
         <AuthButton title="Sign in" variant="primary" onPress={() => void submit()} busy={busy} />
         <FormError message={formError} />
+        {/* Dev builds only: fill in one of the test accounts. */}
+        {__DEV__ ? <AuthButton title="Dev accounts" variant="secondary" onPress={() => setDevAccounts(true)} /> : null}
       </View>
       {landscape ? null : (
         <>
@@ -165,6 +170,18 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
         </>
       )}
       {dialog}
+      {__DEV__ ? (
+        <DevAccountsDialog
+          visible={devAccounts}
+          onClose={() => setDevAccounts(false)}
+          onPick={(a) => {
+            setDevAccounts(false);
+            setEmail(a.email);
+            setPassword(a.password);
+            setFieldErrors({});
+          }}
+        />
+      ) : null}
     </AuthScreen>
   );
 }
