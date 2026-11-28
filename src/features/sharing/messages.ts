@@ -282,8 +282,12 @@ export function refusalNextStep(error: SharingError): string {
  * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
  * `left_here_no_copy` (left on this phone, with or without a copy, its answer not heard), or '' when unknown.
  */
-export function noticeLine(reason: string, name: string): string {
+export function noticeLine(reason: string, name: string, callsign = '', accountCallsign = ''): string {
   switch (reason) {
+    case 'callsign_numbered':
+      return `Another member of ${name} already goes by ${accountCallsign}, so you're ${callsign} there. Change it on its Team screen.`;
+    case 'callsign_kept':
+      return `Another member of ${name} already goes by ${accountCallsign}, so you're still ${callsign} there. Change it on its Team screen.`;
     case 'removed':
       return `You were removed from ${name}. Your copy is kept on this phone.`;
     case 'mission_deleted':

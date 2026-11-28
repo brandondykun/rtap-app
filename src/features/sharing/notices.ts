@@ -17,13 +17,15 @@ import { noticeLine } from './messages';
  * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
  * `left_here_no_copy` (left on this phone, the answer never heard: it went through), or '' when the phone can't tell.
  */
-export type NoticeReason = Departure['reason'] | 'left_no_copy' | 'left_here' | 'left_here_no_copy' | '';
+export type NoticeReason = Departure['reason'] | 'left_no_copy' | 'left_here' | 'left_here_no_copy' | 'callsign_numbered' | 'callsign_kept' | '';
 
 /** A departure's notice reason: a leave without a copy says so. */
 export const noticeReason = (reason: Departure['reason'] | null, keepCopy: boolean): NoticeReason =>
   reason === 'left' && !keepCopy ? 'left_no_copy' : (reason ?? '');
 
 export type Notice = { id: string; missionId: string; missionName: string; reason: NoticeReason; departedAt: string; text: string };
+
+const isCallsignReason = (reason: NoticeReason) => reason === 'callsign_numbered' || reason === 'callsign_kept';
 
 export type NewNotice = {
   missionId: string;
@@ -34,17 +36,20 @@ export type NewNotice = {
   now: number;
   /** Added already dismissed: kept only so it isn't added again (the user left on this phone, and knows). */
   dismissed?: boolean;
+  /** A callsign notice: the callsign shown in the mission, and the account's own. */
+  callsign?: string;
+  otherCallsign?: string;
 };
 
 /** A notice's line (the copy is in `messages`). */
-export function noticeText({ missionName, reason }: { missionName: string; reason: NoticeReason }): string {
-  return noticeLine(reason, missionName);
+export function noticeText({ missionName, reason, callsign = '', otherCallsign = '' }: { missionName: string; reason: NoticeReason; callsign?: string; otherCallsign?: string }): string {
+  return noticeLine(reason, missionName, callsign, otherCallsign);
 }
 
-type Row = { id: string; mission_id: string; mission_name: string; reason: string; departed_at: string; dismissed_at: number | null };
+type Row = { id: string; mission_id: string; mission_name: string; reason: string; departed_at: string; dismissed_at: number | null; callsign: string | null; other_callsign: string | null };
 
 const find = (tx: AppDbTx, missionId: string, departedAt: string) =>
-  tx.getOptional<Row>(`SELECT * FROM ${Tables.sharingNotices} WHERE mission_id = ? AND departed_at = ?`, [missionId, departedAt]);
+  tx.getOptional<Row>(`SELECT * FROM ${Tables.sharingNotices} WHERE mission_id = ? AND departed_at = ? AND reason NOT LIKE 'callsign_%'`, [missionId, departedAt]);
 
 /**
  * Adds a notice inside a write the caller holds, unless it's there already. With a known time, a notice for the
@@ -53,6 +58,17 @@ const find = (tx: AppDbTx, missionId: string, departedAt: string) =>
  */
 export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
   const dismissedAt = n.dismissed ? n.now : null;
+  if (isCallsignReason(n.reason)) {
+    // A callsign notice is its own: one per mission, kind and callsign (kept once dismissed), apart from departures.
+    const callsign = n.callsign ?? '';
+    const seen = await tx.getOptional<Row>(`SELECT * FROM ${Tables.sharingNotices} WHERE mission_id = ? AND reason = ? AND callsign = ?`, [n.missionId, n.reason, callsign]);
+    if (seen) return;
+    await tx.execute(
+      `INSERT INTO ${Tables.sharingNotices} (id, mission_id, mission_name, reason, departed_at, created_at, dismissed_at, callsign, other_callsign) VALUES (?, ?, ?, ?, '', ?, ?, ?, ?)`,
+      [newId(), n.missionId, n.missionName, n.reason, n.now, dismissedAt, callsign, n.otherCallsign ?? ''],
+    );
+    return;
+  }
   const unknown = await find(tx, n.missionId, '');
   if (n.departedAt === '') {
     if (unknown) {
@@ -90,8 +106,8 @@ export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
  * keeps showing but is settled with `now` as its time, so the next departure gets a notice of its own.
  */
 export async function settleUnknownNoticeIn(tx: AppDbTx, missionId: string, now: number): Promise<void> {
-  await tx.execute(`DELETE FROM ${Tables.sharingNotices} WHERE mission_id = ? AND departed_at = '' AND dismissed_at IS NOT NULL`, [missionId]);
-  await tx.execute(`UPDATE ${Tables.sharingNotices} SET departed_at = ? WHERE mission_id = ? AND departed_at = ''`, [new Date(now).toISOString(), missionId]);
+  await tx.execute(`DELETE FROM ${Tables.sharingNotices} WHERE mission_id = ? AND departed_at = '' AND dismissed_at IS NOT NULL AND reason NOT LIKE 'callsign_%'`, [missionId]);
+  await tx.execute(`UPDATE ${Tables.sharingNotices} SET departed_at = ? WHERE mission_id = ? AND departed_at = '' AND reason NOT LIKE 'callsign_%'`, [new Date(now).toISOString(), missionId]);
 }
 
 /** `addNoticeIn` in a write of its own. */
@@ -109,7 +125,7 @@ export function observeNotices(db: AppDb): Observable<Notice[]> {
       map((rows) =>
         rows.map((r) => {
           const reason = r.reason as NoticeReason;
-          return { id: r.id, missionId: r.mission_id, missionName: r.mission_name, reason, departedAt: r.departed_at, text: noticeText({ missionName: r.mission_name, reason }) };
+          return { id: r.id, missionId: r.mission_id, missionName: r.mission_name, reason, departedAt: r.departed_at, text: noticeText({ missionName: r.mission_name, reason, callsign: r.callsign ?? '', otherCallsign: r.other_callsign ?? '' }) };
         }),
       ),
     );

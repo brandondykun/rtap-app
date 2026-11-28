@@ -37,6 +37,32 @@ describe('noticeText', () => {
   });
 });
 
+describe('callsign notices', () => {
+  const cs = (reason: string, callsign: string, extra: { dismissed?: boolean } = {}) => ({ ...notice(reason, '', extra), callsign, otherCallsign: 'HAWK' });
+
+  it('read from the shown and the account callsign', () => {
+    expect(noticeText({ missionName: 'Op Northfield', reason: 'callsign_numbered', callsign: 'HAWK 2', otherCallsign: 'HAWK' })).toBe(
+      "Another member of Op Northfield already goes by HAWK, so you're HAWK 2 there. Change it on its Team screen.",
+    );
+    expect(noticeText({ missionName: 'Op Northfield', reason: 'callsign_kept', callsign: 'RAVEN', otherCallsign: 'HAWK' })).toBe(
+      "Another member of Op Northfield already goes by HAWK, so you're still RAVEN there. Change it on its Team screen.",
+    );
+  });
+
+  it('are one per mission, kind and callsign, kept once dismissed, and apart from departure notices', async () => {
+    const db = createSqlTestDb();
+    await addNotice(db, cs('callsign_numbered', 'HAWK 2'));
+    await addNotice(db, cs('callsign_numbered', 'HAWK 2'));
+    await addNotice(db, notice('removed', ''));
+    expect(await shown(db)).toHaveLength(2);
+    await dismissNotice(db, (await shown(db)).find((n) => n.reason === 'callsign_numbered')!.id, 5);
+    await addNotice(db, cs('callsign_numbered', 'HAWK 2'));
+    expect((await shown(db)).map((n) => n.reason)).toEqual(['removed']);
+    await addNotice(db, cs('callsign_numbered', 'HAWK 3'));
+    expect(await shown(db)).toHaveLength(2);
+  });
+});
+
 describe('addNotice', () => {
   it('notices do not repeat: one per mission and departure time, kept once dismissed', async () => {
     const db = createSqlTestDb();

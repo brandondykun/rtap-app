@@ -249,6 +249,9 @@ const sharingNotices: TableDef = {
     created_at: column.integer,
     /** When the person dismissed it: no longer shown, still kept so it isn't added again. */
     dismissed_at: column.integer,
+    /** A callsign notice (`callsign_numbered` / `callsign_kept`): the callsign shown in the mission, and the account's. */
+    callsign: column.text,
+    other_callsign: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };

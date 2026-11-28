@@ -17,6 +17,7 @@ import { KEEP_A_COPY, LEAVE_MESSAGE, leaveMessages, LEAVE_WITHOUT_COPY, leaveTit
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
+import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
@@ -118,6 +119,11 @@ export function MissionsScreen() {
     setRefreshing(true);
     void refreshInvites().finally(() => setRefreshing(false));
   };
+  // Tells the member once when a mission numbered or kept their callsign (the note is on their own synced row).
+  useEffect(() => {
+    if (myPublicId === null || !ctx.synced) return;
+    return watchCallsignNotes(ctx.db, myPublicId, () => useAccount.getState().user?.preferred_callsign ?? '');
+  }, [ctx, myPublicId]);
   const openScan = signedIn ? () => openScanner('mission') : undefined;
 
   const openCreate = () => router.push('/missions/new');
