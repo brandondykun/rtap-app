@@ -10,7 +10,7 @@ import { teamLoadFailed } from './messages';
 /** How often the Team screen asks again for requests and pending invites while it is open. */
 export const TEAM_REFRESH_MS = 15_000;
 
-/** The mission as the Team screen names it, and its "Members can invite" switch (off in a file that doesn't sync). */
+/** The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync). */
 /** `joinCode`: what the mission's QR shows; null until it has synced to this phone. */
 export type TeamMission = { name: string; membersCanInvite: boolean; joinCode: string | null };
 

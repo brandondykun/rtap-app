@@ -82,7 +82,7 @@ function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
 
 /**
  * The user's role in a mission, whether they may invite and answer join requests (the owner always; a member while the
- * mission's "Members can invite" is on), and its active members, owner first. Live: follows sync.
+ * mission's "Members can add people" is on), and its active members, owner first. Live: follows sync.
  */
 export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: string | null): Observable<MissionAccess> {
   return db.watch<Row>(ACCESS_SQL, [missionId, missionId], [MEMBERS_TABLE, Tables.missions]).pipe(

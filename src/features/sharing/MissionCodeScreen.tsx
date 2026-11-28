@@ -9,7 +9,16 @@ import { useAccount } from '@/stores/account';
 
 import { resetJoinCode } from './api';
 import { formatMissionCode } from './codes';
-import { MISSION_CODE_HEADING, MISSION_CODE_HINT, MISSION_CODE_NOT_SYNCED, RESET_CODE_CONFIRM, RESET_CODE_HINT, sharingMessage } from './messages';
+import {
+  MISSION_CODE_ASKS_APPROVER,
+  MISSION_CODE_HEADING,
+  MISSION_CODE_HINT,
+  MISSION_CODE_NOT_SYNCED,
+  missionCodeAsks,
+  RESET_CODE_CONFIRM,
+  RESET_CODE_HINT,
+  sharingMessage,
+} from './messages';
 import { observeMissionAccess, type MissionAccess } from './roles';
 import { observeTeamMission, type TeamMission } from './team-data';
 import { QrSheet, SheetButton } from './ui/QrSheet';
@@ -18,7 +27,7 @@ import { QrSheet, SheetButton } from './ui/QrSheet';
  * The mission's QR code, a form sheet over Team (like New mission), for someone to scan in RTAP and ask to join. The
  * code comes with the mission's sync, so it shows at once and offline, and a reset made anywhere replaces it. Until it
  * has reached this phone the sheet says so; it shows on its own once it arrives. The owner can reset it, after a
- * confirm. Landscape puts the words beside the code, so the sheet stays short.
+ * confirm; a member is told instead that scanning only asks to join, and who approves. Landscape puts the words beside the code, so the sheet stays short.
  */
 export function MissionCodeScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
@@ -28,6 +37,9 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   // undefined: not read from the phone yet.
   const mission = useObservable<TeamMission | null | undefined>(() => observeTeamMission(ctx.db, missionId), undefined, [ctx, missionId]);
   const owner = access?.role === 'owner';
+  // A member is told that scanning only asks to join, and who answers: the owner, or (while members can add people) them.
+  const ownerCallsign = access?.members.find((m) => m.isOwner)?.callsign;
+  const asks = access && !owner ? (access.canInvite ? MISSION_CODE_ASKS_APPROVER : ownerCallsign ? missionCodeAsks(ownerCallsign) : null) : null;
   const synced = mission?.joinCode ?? null;
 
   // The owner's reset shows its new code at once, until sync brings any code other than the one it replaced (the same
@@ -70,6 +82,10 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
                 }}
               />
             </View>
+          ) : asks ? (
+            <Text testID="mission-code-asks" className="text-sm text-text-muted">
+              {asks}
+            </Text>
           ) : undefined
         }
         onClose={() => router.back()}

@@ -86,7 +86,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'callsign_required':
       return CALLSIGN_REQUIRED;
     case 'not_allowed_to_invite':
-      return 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can invite.';
+      return 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can add people.';
     case 'not_mission_owner':
       return action === 'cancelInvite'
         ? "Only the person who sent this invite or the mission's owner can cancel it. Ask one of them to."
@@ -203,8 +203,11 @@ export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this pho
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
 /** Under Invite by ID's field: where to find a public ID. */
 export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";
-/** Under Members can invite, the owner's switch. */
-export const MEMBERS_CAN_INVITE_HINT = 'Let members add people too, not just you.';
+/** Under Members can add people, the owner's switch: what it lets members do. */
+export const MEMBERS_CAN_INVITE_HINT = 'Invite people and approve requests to join.';
+/** Under the mission code for a member: scanning only asks; who answers. */
+export const missionCodeAsks = (ownerCallsign: string) => `Anyone who scans this asks to join. ${ownerCallsign} approves requests.`;
+export const MISSION_CODE_ASKS_APPROVER = 'Anyone who scans this asks to join. Requests show on Team, where you can approve them.';
 /** The scanner's title, over the camera (shown in capitals). */
 export const SCAN_TITLE = {
   person: 'Invite a teammate',

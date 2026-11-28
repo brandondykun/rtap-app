@@ -54,7 +54,7 @@ const MAX_CONTENT_WIDTH = 720;
 /**
  * Manage team: the full-screen hub for who is in the mission and how others join it, opened from the menu's Team row.
  * Any active member sees the members and can open the mission's QR code; the owner also resets the code, turns "Members
- * can invite" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
+ * can add people" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
  * Requests, invites and the code come from the server (on open, every 15 s and, on Android, on pull-to-refresh); the members and the
  * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
@@ -426,7 +426,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamSection>
     ) : null;
   const invite = approver ? <InviteSection missionId={missionId} /> : null;
-  // Only the owner sets whether members can invite; everyone else just sees what it allows (Invite someone or not).
+  // Only the owner sets whether members can add people; everyone else just sees what it allows (Invite someone or not).
   const membersCanInviteCard = owner ? (
     <TeamCard>
       <SwitchRow missionId={missionId} synced={membersCanInvite} />
@@ -472,7 +472,7 @@ function youNote(m: Member, accountCallsign: string): string {
 /** A member's name: their callsign, or their public ID when they have none. */
 const memberName = (member: Member) => member.callsign || member.publicId;
 
-/** "Members can invite": the owner's switch. Held as set until sync brings it back. */
+/** "Members can add people" (members_can_invite): the owner's switch. Held as set until sync brings it back. */
 function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }) {
   const { colors } = useTheme();
   // What the owner set, shown until sync brings any change to the switch (theirs, or a newer one from another phone).
@@ -485,11 +485,11 @@ function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }
   return (
     <View className="min-h-[72px] flex-row items-center gap-4 px-3 py-3">
       <View className="flex-1">
-        <Text className="text-lg font-bold text-text">Members can invite</Text>
+        <Text className="text-lg font-bold text-text">Members can add people</Text>
         <Text className="text-base text-text-muted">{MEMBERS_CAN_INVITE_HINT}</Text>
       </View>
       <Switch
-        accessibilityLabel="Members can invite"
+        accessibilityLabel="Members can add people"
         value={shown}
         onValueChange={(on) => void change(on)}
         trackColor={{ false: colors.border, true: colors.accent }}

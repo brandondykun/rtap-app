@@ -109,7 +109,7 @@ describe('TeamScreen', () => {
   it('portrait: the members come last, after inviting, the switch, requests and pending invites', async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-invites');
-    const order = ['Invite by ID', 'Members can invite', 'Approve K9-ALPHA', 'Cancel invite to HAWK', 'More for K9-BRAVO'];
+    const order = ['Invite by ID', 'Members can add people', 'Approve K9-ALPHA', 'Cancel invite to HAWK', 'More for K9-BRAVO'];
     const all = screen.getAllByLabelText(new RegExp(`^(${order.join('|')})$`)).map((n) => n.props.accessibilityLabel);
     expect(all).toEqual(order);
   });
@@ -221,7 +221,8 @@ describe('TeamScreen', () => {
   it('owner sees the code with Reset, the switch, requests, members with Remove / Force remove, invites and Invite', async () => {
     await openTeam(await sharedMission('owner'));
 
-    expect(await screen.findByLabelText('Members can invite')).toBeTruthy();
+    expect(await screen.findByLabelText('Members can add people')).toBeTruthy();
+    expect(screen.getByText('Invite people and approve requests to join.')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Show mission code'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/code/[missionId]', params: { missionId: M } });
 
@@ -259,7 +260,7 @@ describe('TeamScreen', () => {
     expect(within(screen.getByTestId('team-members')).getByText('K9-BRAVO')).toBeTruthy();
     expect(screen.getByLabelText('Show mission code')).toBeTruthy();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
-    expect(screen.queryByLabelText('Members can invite')).toBeNull();
+    expect(screen.queryByLabelText('Members can add people')).toBeNull();
     expect(screen.queryByTestId('team-requests')).toBeNull();
     expect(screen.queryByTestId('team-invites')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
@@ -275,7 +276,7 @@ describe('TeamScreen', () => {
     expect(await screen.findByTestId('team-requests')).toBeTruthy();
     expect(screen.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
     expect(screen.getByLabelText('Invite by scanning a code')).toBeTruthy();
-    expect(screen.queryByLabelText('Members can invite')).toBeNull();
+    expect(screen.queryByLabelText('Members can add people')).toBeNull();
     expect(screen.queryByLabelText('Reset code')).toBeNull();
     // Only their own row's ⋯ (Leave): none on anyone else's.
     expect(screen.queryByLabelText('More for RAVEN')).toBeNull();
@@ -540,7 +541,7 @@ describe('TeamScreen', () => {
 
   it('the owner turns the switch on', async () => {
     await openTeam(await sharedMission('owner'));
-    await fireEvent(await screen.findByLabelText('Members can invite'), 'valueChange', true);
+    await fireEvent(await screen.findByLabelText('Members can add people'), 'valueChange', true);
     await waitFor(() => expect(api.setMembersCanInvite).toHaveBeenCalledWith(M, true));
   });
 

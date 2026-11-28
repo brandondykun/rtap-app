@@ -16,7 +16,7 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['join_code_invalid', "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that."],
     ['already_member', "They're already in this mission, so there's nothing else to do."],
     ['already_requested', "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions."],
-    ['not_allowed_to_invite', 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can invite.'],
+    ['not_allowed_to_invite', 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can add people.'],
     ['callsign_required', CALLSIGN_REQUIRED],
     ['not_mission_owner', "Only the mission's owner can do that. Ask the owner to do it."],
     ['user_not_found', 'No account has that ID. Check it with your teammate, then try again.'],

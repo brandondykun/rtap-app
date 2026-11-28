@@ -76,6 +76,22 @@ describe('MissionCodeScreen', () => {
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
+  it('tells a member that scanning only asks to join, and who approves', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
+    expect(await screen.findByText('Anyone who scans this asks to join. RAVEN approves requests.')).toBeTruthy();
+  });
+
+  it('tells a member who can add people that requests show on Team for them to approve', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member', 1));
+    expect(await screen.findByText('Anyone who scans this asks to join. Requests show on Team, where you can approve them.')).toBeTruthy();
+  });
+
+  it('the owner gets the reset line, not the approval line', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
+    await screen.findByLabelText('Reset code');
+    expect(screen.queryByText(/Anyone who scans this asks to join/)).toBeNull();
+  });
+
   it('only the owner can reset it', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     await screen.findByTestId('mission-code-qr');
