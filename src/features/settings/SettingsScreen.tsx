@@ -7,7 +7,7 @@ import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, Pag
 import { isLandscape } from '@/features/map/layout';
 import { useScrolled } from '@/hooks/use-scrolled';
 
-import { MapSettings, YouSettings } from './SettingsGroups';
+import { MapSettings, UnitsSettings, YouSettings } from './SettingsGroups';
 
 /** Room between the pinned bar and the first group. */
 const CONTENT_TOP = 8;
@@ -18,8 +18,9 @@ const GROUP_INSET = 16;
 
 /**
  * Settings, a full screen over the map (opened from the map menu; Back returns to the map), in the standard page frame.
- * Portrait: every group in one scroll, Location first. Landscape: Location and Profile in the left column, which isn't
- * meant to scroll (it only can when very large text would otherwise cut a setting off), and the rest on the right.
+ * Portrait: every group in one scroll: Units, Location, then the rest. Landscape: Units in the left column, which isn't
+ * meant to scroll (it only can when very large text would otherwise cut a setting off), and Location then the rest on
+ * the right.
  * Manual position → Change leaves for the map, where the Set manually box opens.
  */
 export function SettingsScreen() {
@@ -54,7 +55,7 @@ export function SettingsScreen() {
             bounces={false}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingTop: CONTENT_TOP, paddingBottom: insets.bottom + 8, paddingLeft: leftSide - GROUP_INSET, paddingRight: 24 - GROUP_INSET }}>
-            <YouSettings onLeave={back} />
+            <UnitsSettings />
           </FormScroll>
         </View>
         <FormScroll
@@ -66,6 +67,7 @@ export function SettingsScreen() {
             paddingLeft: 24 - GROUP_INSET,
             paddingRight: Math.max(24, insets.right + 16) - GROUP_INSET,
           }}>
+          <YouSettings onLeave={back} />
           <MapSettings />
         </FormScroll>
       </View>
@@ -96,6 +98,7 @@ export function SettingsScreen() {
           paddingBottom: insets.bottom + 24,
         }}>
         <View className="w-full self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          <UnitsSettings />
           <YouSettings onLeave={back} />
           <MapSettings />
         </View>

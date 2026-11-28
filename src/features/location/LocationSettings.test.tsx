@@ -51,11 +51,16 @@ describe('Location in Settings', () => {
     expect(screen.getByLabelText('GPS').props.accessibilityState).toMatchObject({ disabled: true });
   });
 
-  it('has no notice while location is on, and Location comes first', async () => {
+  it('has no notice while location is on, and Location comes right after Units', async () => {
     usePresence.getState().setLocationStatus('granted');
     await renderSettings();
     expect(screen.queryByText(NOTICE)).toBeNull();
-    expect(screen.getAllByTestId(/^menu-section-/)[0].props.testID).toBe('menu-section-Use my position from');
+    expect(screen.getAllByTestId(/^menu-section-/).slice(0, 4).map((n) => n.props.testID)).toEqual([
+      'menu-section-Coordinates',
+      'menu-section-Angles',
+      'menu-section-Altitude',
+      'menu-section-Use my position from',
+    ]);
     expect(screen.getByLabelText('GPS').props.accessibilityState).toMatchObject({ selected: true, disabled: false });
   });
 

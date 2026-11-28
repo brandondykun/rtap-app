@@ -23,7 +23,7 @@ jest.mock('expo-router', () => ({
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
-const GROUPS = ['Location', 'Map', 'MGRS grid', 'Units', 'North & declination', 'Display'];
+const GROUPS = ['Units', 'Location', 'Map', 'MGRS grid', 'North & declination', 'Display'];
 const groupsIn = (testID: string) =>
   within(screen.getByTestId(testID))
     .getAllByTestId(/^menu-group-/)
@@ -40,7 +40,7 @@ beforeEach(() => {
 });
 
 describe('SettingsScreen', () => {
-  it('portrait: a pinned SETTINGS bar with Close (a modal), then every group in one scroll, Location first', async () => {
+  it('portrait: a pinned SETTINGS bar with Close (a modal), then every group in one scroll, Units first', async () => {
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getByRole('header', { name: 'SETTINGS' })).toBeTruthy();
     expect(screen.getByTestId('settings-portrait')).toBeTruthy();
@@ -90,13 +90,13 @@ describe('SettingsScreen', () => {
     expect(screen.getByTestId('settings-top-divider')).toBeTruthy();
   });
 
-  it('landscape: Location on the left (it does not bounce), the other five scroll on the right', async () => {
+  it('landscape: Units on the left (it does not bounce), Location then the rest scroll on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getByTestId('settings-landscape')).toBeTruthy();
     expect(screen.getByTestId('settings-side').props.bounces).toBe(false);
-    expect(groupsIn('settings-side')).toEqual(['Location']);
-    expect(groupsIn('settings-scroll')).toEqual(['Map', 'MGRS grid', 'Units', 'North & declination', 'Display']);
+    expect(groupsIn('settings-side')).toEqual(['Units']);
+    expect(groupsIn('settings-scroll')).toEqual(['Location', 'Map', 'MGRS grid', 'North & declination', 'Display']);
     expect(screen.getByRole('header', { name: 'SETTINGS' })).toBeTruthy();
   });
 
@@ -318,10 +318,10 @@ describe('SettingsScreen', () => {
   it('groups the settings under titled headings, in order', async () => {
     await renderWithProviders(<SettingsScreen />);
     expect(screen.getAllByTestId(/^menu-group-/).map((g) => g.props.testID)).toEqual([
+      'menu-group-Units',
       'menu-group-Location',
       'menu-group-Map',
       'menu-group-MGRS grid',
-      'menu-group-Units',
       'menu-group-North & declination',
       'menu-group-Display',
     ]);

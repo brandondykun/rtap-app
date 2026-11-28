@@ -6,6 +6,9 @@ export type SettingHelp = { name: string; choices?: string; help: string };
 
 /** What each setting does (shown on the About page), in Settings menu order. A test keeps it in step with the menu. */
 export const SETTINGS_HELP: readonly SettingHelp[] = [
+  { name: 'Coordinates', choices: 'MGRS · Lat/Lon', help: 'How positions show in the readouts and menus.' },
+  { name: 'Angles', choices: 'Degrees · Mils', help: 'The unit for bearings and the G-M angle. A full circle is 360° or 6400 mils.' },
+  { name: 'Altitude', choices: 'Meters · Feet', help: 'The unit for altitudes (yours, the OP\'s, units\' and points\'), GPS accuracy and the OP eye height.' },
   {
     name: 'Use my position from',
     choices: 'GPS · Manual',
@@ -43,9 +46,6 @@ export const SETTINGS_HELP: readonly SettingHelp[] = [
     choices: 'Light · Medium · Strong',
     help: 'How bold the grid lines are. Light is faint and see-through; Strong is wider and solid, for busy or light ground like cities and desert.',
   },
-  { name: 'Coordinates', choices: 'MGRS · Lat/Lon', help: 'How positions show in the readouts and menus.' },
-  { name: 'Angles', choices: 'Degrees · Mils', help: 'The unit for bearings and the G-M angle. A full circle is 360° or 6400 mils.' },
-  { name: 'Altitude', choices: 'Meters · Feet', help: 'The unit for altitudes (yours, the OP\'s, units\' and points\'), GPS accuracy and the OP eye height.' },
   {
     name: 'North reference',
     choices: 'Grid · Magnetic · True',

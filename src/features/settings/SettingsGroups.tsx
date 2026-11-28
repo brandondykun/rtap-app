@@ -110,9 +110,8 @@ function ModelDeclinationHint() {
   return model !== null ? <Text className="text-sm text-text-muted">{`Declination here (true → magnetic, WMM2025):\n${formatEastWestBoth(model)}`}</Text> : null;
 }
 
-/** Location: where you are (the left column of the Settings screen in landscape). Your callsign is edited on Account,
- * a mission's on its Team screen. `onLeave` runs
- * before Manual position → Change opens its box on the map. */
+/** Location: where you are (after Units in portrait; first on the right in landscape). Your callsign is edited on
+ * Account, a mission's on its Team screen. `onLeave` runs before Manual position → Change opens its box on the map. */
 export function YouSettings({ onLeave }: { onLeave?: () => void }) {
   return (
     <>
@@ -122,16 +121,54 @@ export function YouSettings({ onLeave }: { onLeave?: () => void }) {
   );
 }
 
-/** Map, MGRS grid, Units, North & declination and Display. */
-export function MapSettings() {
+/** Units: coordinates, angles and altitude (the left column of the Settings screen in landscape; first in portrait). */
+export function UnitsSettings() {
   const coordinateFormat = useSettings((s) => s.coordinateFormat);
-  const angleUnit = useSettings((s) => s.angleUnit);
-  const northRef = useSettings((s) => s.northRef);
-  const override = useSettings((s) => s.declinationOverrideDeg);
   const setCoordinateFormat = useSettings((s) => s.setCoordinateFormat);
+  const angleUnit = useSettings((s) => s.angleUnit);
   const setAngleUnit = useSettings((s) => s.setAngleUnit);
   const altitudeUnit = useSettings((s) => s.altitudeUnit);
   const setAltitudeUnit = useSettings((s) => s.setAltitudeUnit);
+  return (
+    <MenuGroup title="Units" icon="ruler">
+      <MenuSection label="Coordinates">
+        <MenuSegmented<CoordinateFormat>
+          options={[
+            { value: 'mgrs', label: 'MGRS' },
+            { value: 'latlon', label: 'Lat/Lon' },
+          ]}
+          value={coordinateFormat}
+          onChange={setCoordinateFormat}
+        />
+      </MenuSection>
+      <MenuSection label="Angles">
+        <MenuSegmented<AngleUnit>
+          options={[
+            { value: 'deg', label: 'Degrees' },
+            { value: 'mil', label: 'Mils' },
+          ]}
+          value={angleUnit}
+          onChange={setAngleUnit}
+        />
+      </MenuSection>
+      <MenuSection label="Altitude">
+        <MenuSegmented<AltitudeUnit>
+          options={[
+            { value: 'm', label: 'Meters' },
+            { value: 'ft', label: 'Feet' },
+          ]}
+          value={altitudeUnit}
+          onChange={setAltitudeUnit}
+        />
+      </MenuSection>
+    </MenuGroup>
+  );
+}
+
+/** Map, MGRS grid, North & declination and Display. */
+export function MapSettings() {
+  const northRef = useSettings((s) => s.northRef);
+  const override = useSettings((s) => s.declinationOverrideDeg);
   const setNorthRef = useSettings((s) => s.setNorthRef);
   const setDeclinationOverride = useSettings((s) => s.setDeclinationOverride);
   const basemap = useSettings((s) => s.basemap);
@@ -261,38 +298,6 @@ export function MapSettings() {
         <MenuSection label="Line strength">
           <MenuSegmented<GridStrength> options={GRID_STRENGTH_OPTIONS} value={gridStrength} disabled={!showMgrsGrid} onChange={setGridStrength} />
           <Text className="text-xs text-text-muted">Bolder lines show up better over busy or light ground.</Text>
-        </MenuSection>
-      </MenuGroup>
-      <MenuGroup title="Units" icon="ruler">
-        <MenuSection label="Coordinates">
-          <MenuSegmented<CoordinateFormat>
-            options={[
-              { value: 'mgrs', label: 'MGRS' },
-              { value: 'latlon', label: 'Lat/Lon' },
-            ]}
-            value={coordinateFormat}
-            onChange={setCoordinateFormat}
-          />
-        </MenuSection>
-        <MenuSection label="Angles">
-          <MenuSegmented<AngleUnit>
-            options={[
-              { value: 'deg', label: 'Degrees' },
-              { value: 'mil', label: 'Mils' },
-            ]}
-            value={angleUnit}
-            onChange={setAngleUnit}
-          />
-        </MenuSection>
-        <MenuSection label="Altitude">
-          <MenuSegmented<AltitudeUnit>
-            options={[
-              { value: 'm', label: 'Meters' },
-              { value: 'ft', label: 'Feet' },
-            ]}
-            value={altitudeUnit}
-            onChange={setAltitudeUnit}
-          />
         </MenuSection>
       </MenuGroup>
       <MenuGroup title="North & declination" icon="compass-outline">
