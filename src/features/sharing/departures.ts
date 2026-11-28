@@ -9,6 +9,7 @@ import { ackDeparture, type Departure, leaveMission, myDepartures, reachServer, 
 import { copyId, copyMissionIn } from './copy-mission';
 import { leaveMessages, refusalNextStep } from './messages';
 import type { NoticeReason } from './notices';
+import { onPhoneSince } from './account-on-phone';
 import { addNoticeIn, noticeReason, settleUnknownNoticeIn } from './notices';
 
 /**
@@ -96,16 +97,6 @@ async function depart(db: AppDb, gone: Gone, myPublicId: string): Promise<boolea
     await hideIn(tx, gone.missionId, gone.departedAt, now, { copyId });
     return true;
   });
-}
-
-/**
- * When this account's file was first checked for departures on this phone (ms), recorded now on the first check. A
- * departure from before then is one this phone never had.
- */
-async function onPhoneSince(db: AppDb): Promise<number> {
-  await db.execute(`INSERT OR IGNORE INTO ${Tables.accountOnPhone} (id, opened_at) VALUES ('this', ?)`, [Date.now()]);
-  const row = await db.getOptional<{ opened_at: number }>(`SELECT opened_at FROM ${Tables.accountOnPhone} WHERE id = 'this'`);
-  return row?.opened_at ?? 0;
 }
 
 /** Departures being handled, by mission: one at a time, so a watch and a check never both copy. */

@@ -4,6 +4,7 @@
 import { firstValueFrom } from 'rxjs';
 
 import type { AppDb } from '@/lib/db/app-db';
+import { Tables } from '@/lib/db/schema';
 import { closeSqlTestDbs, createSqlTestDb } from '@/lib/db/sql-test-db';
 
 import { watchCallsignNotes } from './callsign-notices';
@@ -13,7 +14,7 @@ const MISSION = '01111111-1111-4111-8111-111111111111';
 const ME = 'MEME-2345';
 const OTHER = 'OTHR-2345';
 
-async function server(db: AppDb, rows: { id: string; public_id: string; callsign: string; callsign_note: string }[]) {
+async function server(db: AppDb, rows: { id: string; public_id: string; callsign: string; callsign_note: string; callsign_note_at?: string }[]) {
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [
     MISSION,
     JSON.stringify({ name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: 0, owner_public_id: OTHER }),
@@ -27,6 +28,9 @@ async function server(db: AppDb, rows: { id: string; public_id: string; callsign
 const shown = (db: AppDb) => firstValueFrom(observeNotices(db));
 const settle = () => new Promise((r) => setTimeout(r, 50));
 const row = (public_id: string, callsign: string, callsign_note: string) => ({ id: `r-${public_id}`, public_id, callsign, callsign_note });
+
+/** This account's file reached the phone at `at` (ms). */
+const onPhoneSince = (db: AppDb, at: number) => db.execute(`INSERT OR REPLACE INTO ${Tables.accountOnPhone} (id, opened_at) VALUES ('this', ?)`, [at]);
 
 afterEach(closeSqlTestDbs);
 
@@ -45,6 +49,29 @@ describe('watchCallsignNotes', () => {
     const again = watchCallsignNotes(db, ME, () => 'HAWK');
     await settle();
     again();
+    expect(await shown(db)).toHaveLength(1);
+  });
+
+  it('a note set before the account reached this phone is old news: no notice, now or later', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await onPhoneSince(db, Date.parse('2026-11-25T00:00:00Z'));
+    await server(db, [{ ...row(ME, 'HAWK 2', 'numbered'), callsign_note_at: '2026-11-22T00:00:00Z' }]);
+    const stop = watchCallsignNotes(db, ME, () => 'HAWK');
+    await settle();
+    stop();
+    const again = watchCallsignNotes(db, ME, () => 'HAWK');
+    await settle();
+    again();
+    expect(await shown(db)).toEqual([]);
+  });
+
+  it('a note set after the account reached this phone is told', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await onPhoneSince(db, Date.parse('2026-11-25T00:00:00Z'));
+    await server(db, [{ ...row(ME, 'HAWK 2', 'numbered'), callsign_note_at: '2026-11-26T00:00:00Z' }]);
+    const stop = watchCallsignNotes(db, ME, () => 'HAWK');
+    await settle();
+    stop();
     expect(await shown(db)).toHaveLength(1);
   });
 

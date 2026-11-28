@@ -226,6 +226,8 @@ const missionMembers: TableDef = {
     mission_callsign: column.text,
     mission_rank: column.text,
     callsign_note: column.text,
+    /** When the note was set (ISO, null without one): a phone only tells the person about a note set after the account reached it. */
+    callsign_note_at: column.text,
     is_owner: column.integer,
     /** `active` or `departing`. */
     state: column.text,
