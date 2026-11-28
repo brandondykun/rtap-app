@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { callsignRefusal, saveCallsign } from '@/features/account/callsign-sync';
 import { Icon } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { CALLSIGN_MAX } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -35,7 +36,7 @@ export function CallsignSetting() {
         maxLength={CALLSIGN_MAX + 4}
         returnKeyType="done"
       />
-      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? callsignRefusal(text, signedIn) : 'How your team sees you on shared missions.'}</Text>
+      <Text className={`text-sm ${error ? 'text-danger' : 'text-text-muted'}`}>{error ? callsignRefusal(text, signedIn) : CALLSIGN_DEFAULT_LINE}</Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="About callsigns"

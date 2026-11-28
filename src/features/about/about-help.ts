@@ -48,6 +48,20 @@ export const ITEMS_HELP: readonly OverlayHelp[] = [
   },
 ];
 
+/** Callsign and rank, and the per-mission ones, for the About page. */
+export const IDENTITY_HELP: readonly OverlayHelp[] = [
+  { title: 'Your defaults', help: 'Your account callsign and rank are used in every mission, and in invites and requests to join.' },
+  {
+    title: 'Per mission',
+    help: "A mission can have its own: tap ⋯ on your row on its Team screen. Only that mission's team sees them. Leave them empty to use your defaults.",
+  },
+  {
+    title: 'Unique in a mission',
+    help: 'No two members of a mission share a callsign. If yours is taken when you join, you get a number (HAWK 2) and a notice saying so. Change it any time.',
+  },
+  { title: 'In Activity', help: 'Activity shows each person by the callsign they had in that mission at the time, and notes when it changes.' },
+];
+
 /** Missions, for the About page. */
 export const MISSIONS_HELP: readonly OverlayHelp[] = [
   {

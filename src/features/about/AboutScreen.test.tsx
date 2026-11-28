@@ -12,7 +12,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 import { VALUE_COLOR_GUIDE } from '@/theme/value-colors';
 
-import { ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
+import { IDENTITY_HELP, ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
 import { ABOUT_CONTENTS, AboutScreen } from './AboutScreen';
 
 
@@ -56,6 +56,16 @@ describe('AboutScreen', () => {
     for (const [prefix, items] of [['map-help', MAP_HELP], ['items-help', ITEMS_HELP], ['missions-help', MISSIONS_HELP]] as const) {
       for (const h of items) expect(screen.getByTestId(`${prefix}-${h.title}`)).toHaveTextContent(h.help, { exact: false });
     }
+  });
+
+  it('explains callsign and rank per mission, after Missions', async () => {
+    await renderWithProviders(<AboutScreen />);
+    const ids = ABOUT_CONTENTS.map((c) => c.id);
+    expect(ids.indexOf('identity')).toBe(ids.indexOf('missions') + 1);
+    expect(ABOUT_CONTENTS[ids.indexOf('identity')]).toMatchObject({ title: 'Callsign and rank', summary: 'Your defaults, and a different callsign or rank in each mission' });
+    expect(screen.getByRole('header', { name: 'Callsign and rank' })).toBeTruthy();
+    expect(IDENTITY_HELP.map((h) => h.title)).toEqual(['Your defaults', 'Per mission', 'Unique in a mission', 'In Activity']);
+    for (const h of IDENTITY_HELP) expect(screen.getByTestId(`identity-help-${h.title}`)).toHaveTextContent(h.help, { exact: false });
   });
 
   it('explains overlays: what they are, Base, showing and hiding, adding items, managing them', async () => {

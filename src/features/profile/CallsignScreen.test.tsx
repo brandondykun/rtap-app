@@ -1,5 +1,6 @@
 import { fireEvent, screen } from '@testing-library/react-native';
 
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import type { components } from '@/lib/api/schema';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -20,6 +21,13 @@ beforeEach(() => {
   jest.clearAllMocks();
   useProfile.setState(DEFAULT_PROFILE);
   useAccount.setState(DEFAULT_ACCOUNT);
+});
+
+describe('CallsignSetting', () => {
+  it('says under the field that it is the default, with a per-mission one possible', async () => {
+    await renderWithProviders(<CallsignSetting />);
+    expect(screen.getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
+  });
 });
 
 describe('CallsignScreen', () => {

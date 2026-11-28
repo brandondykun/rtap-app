@@ -4,6 +4,7 @@ import { NO_CONNECTION } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { saveTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { NameAndRankScreen } from './NameAndRankScreen';
@@ -55,6 +56,7 @@ describe('NameAndRankScreen', () => {
     expect(screen.getByLabelText('First name').props.value).toBe('John');
     expect(screen.getByLabelText('Last name').props.value).toBe('Smith');
     expect(screen.getByText('Only people on your missions see these, and anyone you invite or ask to join.')).toBeTruthy();
+    expect(screen.getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
   });
 
   it('opens empty for a user cached before these existed', async () => {

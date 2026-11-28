@@ -8,6 +8,7 @@ import { PageTopButton } from '@/components/ui/PageChrome';
 import { useCallsignDraft } from '@/features/profile/use-callsign-draft';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { CALLSIGN_MAX } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
@@ -161,7 +162,7 @@ function SignedIn({ user }: { user: User }) {
       {editing && callsign.invalid ? null : (
         <>
           <View className="my-3 h-px bg-border" />
-          <Text className="font-mono text-sm text-text-muted">How your team sees you on shared missions.</Text>
+          <Text className="font-mono text-sm text-text-muted">{CALLSIGN_DEFAULT_LINE}</Text>
         </>
       )}
     </View>

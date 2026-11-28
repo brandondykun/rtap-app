@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react-native';
 
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SETTINGS_HELP } from './settings-help';
@@ -30,6 +31,10 @@ async function menuSettings(): Promise<string[]> {
 describe('SETTINGS_HELP', () => {
   it('explains every setting on the Settings screen, in screen order, and nothing that is gone', async () => {
     expect(SETTINGS_HELP.map((h) => h.name)).toEqual(await menuSettings());
+  });
+
+  it('says the Callsign is a default, with a different one per mission', () => {
+    expect(SETTINGS_HELP.find((h) => h.name === 'Callsign')!.help).toContain(CALLSIGN_DEFAULT_LINE);
   });
 
   it('gives each an explanation', () => {

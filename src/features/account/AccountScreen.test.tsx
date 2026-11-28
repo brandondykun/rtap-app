@@ -12,6 +12,7 @@ import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useToast } from '@/stores/toast';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { AccountScreen } from './AccountScreen';
@@ -83,7 +84,7 @@ describe('AccountScreen', () => {
     const callsignCard = screen.getByTestId('callsign-card');
     expect(within(callsignCard).getByText('VIPER 1')).toBeTruthy();
     expect(within(callsignCard).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
-    expect(within(callsignCard).getByText('How your team sees you on shared missions.')).toBeTruthy();
+    expect(within(callsignCard).getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
     const details = screen.getByTestId('account-details');
     expect(within(details).getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(within(details).getByText('CONFIRMED')).toBeTruthy();

@@ -6,6 +6,7 @@ import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
 import { isLandscape } from '@/features/map/layout';
+import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { api } from '@/lib/api/client';
 import { type ApiFailure, failureMessage } from '@/lib/api/errors';
 import { useAccount } from '@/stores/account';
@@ -110,6 +111,7 @@ export function NameAndRankScreen() {
         </View>
       </View>
       <Text className="text-sm text-text-muted">Only people on your missions see these, and anyone you invite or ask to join.</Text>
+      <Text className="text-sm text-text-muted">{CALLSIGN_DEFAULT_LINE}</Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       <SheetButtons submitLabel="Save" busy={saving} onSubmit={() => void save()} onCancel={close} />
     </FormSheet>
