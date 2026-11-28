@@ -255,6 +255,11 @@ const sharingNotices: TableDef = {
     /** A callsign notice (`callsign_numbered` / `callsign_kept`): the callsign shown in the mission, and the account's. */
     callsign: column.text,
     other_callsign: column.text,
+    /**
+     * The departure copy's id when the departure keeps one but it wasn't made here (the mission had already gone from
+     * this phone): the copy made on the account's other phone, which arrives with sync. Null otherwise.
+     */
+    copy_id: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };

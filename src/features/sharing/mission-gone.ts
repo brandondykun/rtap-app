@@ -15,7 +15,8 @@ type Row = { departed: number; here: number; copy_id: string | null; copy_here: 
 
 /**
  * Watches whether `missionId` has gone while it is open: hidden after a departure, or no longer on the phone with a
- * notice saying why. Null while it is still the user's. The reason and name come from the mission's latest notice.
+ * notice saying why. Null while it is still the user's. The reason and name come from the mission's latest notice; the
+ * copy is the one made here, else the notice's (made on the account's other phone), once it is on the phone.
  */
 export function observeMissionGone(db: AppDb, missionId: string): Observable<MissionGone | null> {
   return db
@@ -23,13 +24,13 @@ export function observeMissionGone(db: AppDb, missionId: string): Observable<Mis
       `SELECT
          EXISTS (SELECT 1 FROM ${Tables.departedMissions} WHERE mission_id = ?) AS departed,
          EXISTS (SELECT 1 FROM ${Tables.missions} WHERE id = ?) AS here,
-         d.copy_id,
-         EXISTS (SELECT 1 FROM ${Tables.missions} WHERE id = d.copy_id) AS copy_here,
+         COALESCE(d.copy_id, n.copy_id) AS copy_id,
+         EXISTS (SELECT 1 FROM ${Tables.missions} WHERE id = COALESCE(d.copy_id, n.copy_id)) AS copy_here,
          n.reason,
          n.mission_name
        FROM (SELECT 1) AS one
        LEFT JOIN ${Tables.departedMissions} d ON d.mission_id = ?
-       LEFT JOIN (SELECT reason, mission_name FROM ${Tables.sharingNotices} WHERE mission_id = ? AND reason NOT LIKE 'callsign_%' ORDER BY created_at DESC LIMIT 1) n ON 1`,
+       LEFT JOIN (SELECT reason, mission_name, copy_id FROM ${Tables.sharingNotices} WHERE mission_id = ? AND reason NOT LIKE 'callsign_%' ORDER BY created_at DESC LIMIT 1) n ON 1`,
       [missionId, missionId, missionId, missionId],
       [Tables.departedMissions, Tables.missions, Tables.sharingNotices],
     )

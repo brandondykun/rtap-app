@@ -73,13 +73,13 @@ const leftHereIn = async (tx: AppDbTx, gone: Gone) =>
  * The departure's notice, inside a write. A leave this phone made whose answer it never heard (or heard after an upload
  * did) says the user left, not "on another phone". The mission's pending leave token goes: that leave is over.
  */
-async function noteIn(tx: AppDbTx, gone: Gone, now: number, { here = true }: { here?: boolean } = {}): Promise<void> {
+async function noteIn(tx: AppDbTx, gone: Gone, now: number, { here = true, copyId: otherCopy = null }: { here?: boolean; copyId?: string | null } = {}): Promise<void> {
   let reason: NoticeReason = (await leftHereIn(tx, gone)) ? (gone.keepCopy ? 'left_here' : 'left_here_no_copy') : noticeReason(gone.reason || null, gone.keepCopy);
   // No copy was made on this phone: the line mustn't say one is kept here.
   if (!here && reason === 'removed') reason = 'removed_not_here';
   if (!here && reason === 'mission_deleted') reason = 'mission_deleted_not_here';
   await clearPendingIn(tx, gone.missionId);
-  await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason, departedAt: gone.departedAt, now });
+  await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason, departedAt: gone.departedAt, now, copyId: otherCopy });
 }
 
 /**
@@ -130,7 +130,9 @@ async function handleListed(db: AppDb, d: Departure, myPublicId: string, hadHere
     const since = await onPhoneSince(db);
     const at = Date.parse(gone.departedAt);
     if (!hadHere && Number.isFinite(at) && at < since) return;
-    await db.writeTransaction((tx) => noteIn(tx, gone, Date.now(), { here: false }));
+    // A copy kept on the account's other phone has this departure's id, and arrives with sync: the map can offer it.
+    const otherCopy = copies(gone) && gone.token ? await copyId('departure', myPublicId, gone.missionId, gone.token) : null;
+    await db.writeTransaction((tx) => noteIn(tx, gone, Date.now(), { here: false, copyId: otherCopy }));
   });
 }
 

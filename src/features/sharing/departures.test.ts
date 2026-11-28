@@ -16,6 +16,7 @@ import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import * as api from './api';
 import { copyId, copyMission } from './copy-mission';
 import { checkDepartures, departingInUpload, leave, watchDepartures } from './departures';
+import { observeMissionGone, type MissionGone } from './mission-gone';
 import { addNotice, observeNotices } from './notices';
 
 jest.mock('./api', () => {
@@ -250,6 +251,28 @@ describe('watchDepartures', () => {
     expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
     expect(await listed(db)).toEqual([]);
     expect(api.ackDeparture).not.toHaveBeenCalled();
+  });
+
+  it('left with a copy on the account\'s other phone, and sync takes the mission off first: the map offers the copy once it syncs here', async () => {
+    const db = await sharedFile();
+    watch(db);
+    await until(async () => (await listed(db)).length === 1);
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false)]));
+    const gone: (MissionGone | null)[] = [];
+    const sub = observeMissionGone(db, M).subscribe((g) => gone.push(g));
+
+    await syncRemoves(db);
+    await until(async () => (await notices(db)).length > 0);
+    expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    // The other phone's copy (same id: made from the same departure) hasn't synced here yet: nothing to open.
+    await until(() => gone.at(-1) != null);
+    expect(gone.at(-1)).toMatchObject({ reason: 'left', copyId: null });
+
+    // It arrives with the account's own sync.
+    await server(db, 'missions', await copyOf(), { name: 'Op Northfield', created_at: 2, updated_at: 2, created_by: ME });
+    await until(() => gone.at(-1)?.copyId != null);
+    expect(gone.at(-1)).toMatchObject({ reason: 'left', copyId: await copyOf() });
+    sub.unsubscribe();
   });
 
   it('a mission that leaves sync with no departure known gets the fallback notice', async () => {

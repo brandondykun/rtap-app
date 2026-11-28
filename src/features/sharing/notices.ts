@@ -49,6 +49,8 @@ export type NewNotice = {
   dismissed?: boolean;
   /** A callsign notice: the callsign shown in the mission, and the account's own. */
   callsign?: string;
+  /** A departure copy made on another phone (this one no longer had the mission): its id, to open once it syncs here. */
+  copyId?: string | null;
   otherCallsign?: string;
 };
 
@@ -99,15 +101,15 @@ export async function addNoticeIn(tx: AppDbTx, n: NewNotice): Promise<void> {
     }
     if (unknown) {
       await tx.execute(
-        `UPDATE ${Tables.sharingNotices} SET departed_at = ?, reason = ?, mission_name = ?, dismissed_at = COALESCE(dismissed_at, ?) WHERE id = ?`,
-        [n.departedAt, n.reason, n.missionName, dismissedAt, unknown.id],
+        `UPDATE ${Tables.sharingNotices} SET departed_at = ?, reason = ?, mission_name = ?, dismissed_at = COALESCE(dismissed_at, ?), copy_id = COALESCE(copy_id, ?) WHERE id = ?`,
+        [n.departedAt, n.reason, n.missionName, dismissedAt, n.copyId ?? null, unknown.id],
       );
       return;
     }
   }
   await tx.execute(
-    `INSERT INTO ${Tables.sharingNotices} (id, mission_id, mission_name, reason, departed_at, created_at, dismissed_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [newId(), n.missionId, n.missionName, n.reason, n.departedAt, n.now, dismissedAt],
+    `INSERT INTO ${Tables.sharingNotices} (id, mission_id, mission_name, reason, departed_at, created_at, dismissed_at, copy_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [newId(), n.missionId, n.missionName, n.reason, n.departedAt, n.now, dismissedAt, n.copyId ?? null],
   );
 }
 
