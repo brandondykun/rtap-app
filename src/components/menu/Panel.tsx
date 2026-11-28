@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { KeyboardController, KeyboardEvents, useKeyboardHandler } from 'react-native-keyboard-controller';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -76,6 +76,8 @@ const TAB_LABEL_LENGTH = 104;
 const SLIDE_MS = 220;
 /** How long a portrait sheet waits for its content to be measured before opening anyway. */
 const MEASURE_WAIT_MS = 250;
+/** A measured height within this many points of the last is the same height (Android re-measures a pixel either way). */
+const MEASURE_SLACK = 1;
 /**
  * Scrolled further than this shows the header hairline. Android can come to rest a fraction of a point below the
  * top (its offsets are whole pixels), which must still count as the top.
@@ -131,6 +133,13 @@ export function Panel({
   // The menu's header, drawn pinned above the scroll view (MenuHeader hands it over), and its measured height.
   const [header, setHeader] = useState<MenuHeaderProps | null>(null);
   const [headerHeight, setHeaderHeight] = useState<number | null>(null);
+  // A header laid out at 0 (inside a sheet with no height yet, on Android) isn't a measurement: the sheet would open short,
+  // then grow. And, as for the content, under a point of difference is a pixel's re-measuring, not a new height.
+  const onHeaderLayout = useCallback((e: LayoutChangeEvent) => {
+    const height = e.nativeEvent.layout.height;
+    if (height <= 0) return;
+    setHeaderHeight((prev) => (prev !== null && Math.abs(prev - height) < MEASURE_SLACK ? prev : height));
+  }, []);
   // Whether content is scrolled under the header (its hairline and shadow), for the content it was reported by. A report
   // for other content counts for nothing: iOS hands React a scroll after the tap that opened the next menu, so the last
   // menu's "scrolled" can land after the switch. New content opens at the top, or where it was left.
@@ -179,10 +188,11 @@ export function Panel({
   const onFrameRef = useRef(onFrameChange);
   // The drawer is laid out at its full width from the first frame and slides in from the left (transform only, on the
   // UI thread): growing its width instead would re-lay out the menu every frame, its content reflowing as it widens.
-  const size = useSharedValue(landscape ? target : 0);
+  // A sheet starts laid out at its tallest, below the screen, until it opens (see `placed`).
+  const size = useSharedValue(landscape ? target : minimized ? 0 : heights.full);
   const dragStart = useSharedValue(0);
   /** Drawer slide: 0 open, -width minimized (and where a new drawer starts, off to the left). */
-  const offset = useSharedValue(landscape ? -target : 0);
+  const offset = useSharedValue(landscape ? -target : minimized ? 0 : heights.full);
 
   // The panel's scroll view, or the list of a menu that scrolls itself.
   const scroller = useRef<PanelScrollable | null>(null);
@@ -242,7 +252,9 @@ export function Panel({
       const entry = growOnly && typeof contentKey === 'object' && contentKey !== null ? contentKey : null;
       const fitted = entry ? Math.max(contentHeight, tallest.current.get(entry) ?? 0) : contentHeight;
       if (entry) tallest.current.set(entry, fitted);
-      setMeasured({ key: contentKey, height: fitted });
+      // Under a point of difference is Android re-measuring a pixel either way as the sheet settles: keep the height, or
+      // the sheet and the map under it move again for nothing.
+      setMeasured((prev) => (prev && prev.key === contentKey && Math.abs(prev.height - fitted) < MEASURE_SLACK ? prev : { key: contentKey, height: fitted }));
       const target = pendingY.current;
       if (target === null) return;
       const reachable = Math.max(0, contentHeight - viewportHeight.current);
@@ -265,12 +277,23 @@ export function Panel({
   /** Where the slide was last sent, so opening (which slides the sheet itself) isn't restarted by the slide below. */
   const slideTo = useRef<number | null>(null);
 
+  /** Whether the sheet has had a height of its own yet (it opens by sliding up once, from below the screen). */
+  const placed = useRef(false);
+
   useEffect(() => {
-    if (waiting) return;
+    if (waiting) {
+      // Waiting to open, the sheet is laid out at its tallest but below the screen: at no height its header measured 0
+      // (Android), so it opened short and grew once the header showed, moving the map twice.
+      if (!landscape && !placed.current && !hidden) {
+        size.set(heights.full);
+        offset.set(heights.full);
+      }
+      return;
+    }
     // Ease out: the sheet starts moving at once and settles, which reads as quick. The drawer's width is never animated
     // (see `size`): it takes a new width at once, on rotation or a window resize.
     if (landscape) size.set(target);
-    else if (size.get() === 0 && !hidden) {
+    else if (!placed.current && !hidden) {
       // Opening: laid out once at its height and slid up from below the screen. Growing it from nothing would re-lay out
       // the sheet and its content every frame (a list draws more rows as it grows), and frames drop.
       size.set(target);
@@ -278,10 +301,11 @@ export function Panel({
       offset.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
       slideTo.current = 0;
     } else size.set(withTiming(target, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    placed.current = true;
     if (!hidden) onFrameRef.current({ side: landscape ? 'left' : 'bottom', size: target });
     // Minimized in portrait the reopen bar runs along the bottom, under the grid readouts.
     else onFrameRef.current(landscape ? null : { side: 'bottom', size: minimizedBarSize(insets.bottom) });
-  }, [target, landscape, hidden, waiting, size, offset, insets.bottom]);
+  }, [target, landscape, hidden, waiting, size, offset, insets.bottom, heights.full]);
 
   // A measurement that never comes (nothing to lay out) must not keep the sheet closed.
   useEffect(() => {
@@ -529,7 +553,7 @@ export function Panel({
               {/* Opaque, so the shadow is only cast below it, never seen through it. */}
               <View
                 testID="menu-panel-header"
-                onLayout={(e) => setHeaderHeight(e.nativeEvent.layout.height)}
+                onLayout={onHeaderLayout}
                 style={{ paddingTop: landscape ? 4 : 0, backgroundColor: colors.surface, boxShadow: scrolled ? HEADER_SHADOW : undefined }}>
                 <MenuHeaderRow {...header} />
                 {/* A hairline once content scrolls under the header. */}

@@ -64,6 +64,25 @@ describe('Panel', () => {
     timing.mockRestore();
   });
 
+  // Closed at no height, the sheet laid its header out at 0 (Android): its real height came only once the sheet opened,
+  // so it opened short and grew, moving the map twice. Waiting, it is laid out at a real height, below the screen.
+  it('while waiting to open, is laid out at a real height but kept below the screen, and reports nothing', async () => {
+    const onFrameChange = jest.fn();
+    await render(
+      <Panel landscape={false} detents={['peek', 'half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={onFrameChange}>
+        <Text>content</Text>
+      </Panel>,
+    );
+    const style = StyleSheet.flatten(screen.getByTestId('menu-panel').props.style);
+    const full = detentHeights(metrics()).full;
+    expect(style.height).toBe(full);
+    expect(style.transform).toEqual(expect.arrayContaining([{ translateY: full }]));
+    expect(onFrameChange).not.toHaveBeenCalled();
+    await measure(180);
+    expect(onFrameChange.mock.calls).toEqual([[{ side: 'bottom', size: 180 + SHEET_CHROME_HEIGHT }]]);
+    expect(StyleSheet.flatten(screen.getByTestId('menu-panel').props.style).height).toBe(180 + SHEET_CHROME_HEIGHT);
+  });
+
   it('opens a left drawer in landscape', async () => {
     const onFrameChange = jest.fn();
     await render(
@@ -295,6 +314,37 @@ describe('Panel', () => {
       await measure(180);
       // The header is the drag area, so there is no grip row to count.
       expect(onFrameChange).toHaveBeenLastCalledWith({ side: 'bottom', size: 180 + SHEET_EDGE_HEIGHT + 52 });
+    });
+
+    // Android lays the header out at 0 before its real height: opening then would open 43 pt short and grow, moving the map twice.
+    it('opens once, at the full height, when the header is first laid out at nothing', async () => {
+      const onFrameChange = jest.fn();
+      await render(withHeader(onFrameChange));
+      const header = screen.getByTestId('menu-panel-header');
+      await fireEvent(header, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 0 } } });
+      await measure(180);
+      expect(onFrameChange).not.toHaveBeenCalled();
+      await fireEvent(header, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height: 52 } } });
+      expect(onFrameChange.mock.calls).toEqual([[{ side: 'bottom', size: 180 + SHEET_EDGE_HEIGHT + 52 }]]);
+    });
+
+    // Android re-measures the header and content a pixel taller, then shorter, as the sheet settles: each new size
+    // moved the map again (Activity flip-flopped ten times in half a second).
+    it('ignores the header and content measuring less than a point different; a real change still resizes it', async () => {
+      const onFrameChange = jest.fn();
+      await render(withHeader(onFrameChange));
+      const header = screen.getByTestId('menu-panel-header');
+      const layoutHeader = (height: number) => fireEvent(header, 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } });
+      await layoutHeader(43.05);
+      await measure(273.14);
+      expect(onFrameChange).toHaveBeenCalledTimes(1);
+      for (const [h, c] of [[42.67, 273.52], [43.05, 273.14], [43.05, 273.52], [42.67, 273.14]]) {
+        await layoutHeader(h);
+        await measure(c);
+      }
+      expect(onFrameChange).toHaveBeenCalledTimes(1);
+      await measure(320);
+      expect(onFrameChange).toHaveBeenLastCalledWith({ side: 'bottom', size: 320 + SHEET_EDGE_HEIGHT + 43.05 });
     });
 
     it('shows the next menu\'s header when the menu changes, and none once a menu without one is shown', async () => {
