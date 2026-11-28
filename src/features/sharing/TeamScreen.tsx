@@ -336,7 +336,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const me = access.members.find((m) => m.publicId === myPublicId) ?? null;
   // Your callsign and rank here, in the open above the list (not in a menu), with Edit.
   const you = me ? (
-    <TeamSection testID="team-you" label="You in this mission">
+    <TeamSection testID="team-you" label="Mission rank and callsign">
       <TeamCard>
         <View className="min-h-[60px] flex-row items-center gap-3 px-3 py-3">
           <View className="flex-1 gap-0.5">
@@ -464,7 +464,7 @@ function youNote(m: Member, accountCallsign: string): string {
   if (m.callsignNote === 'numbered') return `Another member already goes by ${accountCallsign}, so you're ${m.callsign} here. Tap Edit to change it.`;
   if (m.callsignNote === 'kept') return `Another member already goes by ${accountCallsign}, so you're still ${m.callsign} here. Tap Edit to change it.`;
   if (m.missionCallsign || m.missionRank) return 'Set for this mission. Tap Edit to change it.';
-  return "Your account's callsign and rank. Tap Edit to use different ones in this mission.";
+  return "Set a different callsign and rank for this mission.";
 }
 
 /** A member's name: their callsign, or their public ID when they have none. */

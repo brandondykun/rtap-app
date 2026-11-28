@@ -219,7 +219,7 @@ describe('TeamScreen', () => {
     expect(members.getByText('OWNER')).toBeTruthy();
     expect(members.getByText('YOU')).toBeTruthy();
     expect(members.getByText('K9-BRAVO')).toBeTruthy();
-    // The owner's own row has no ⋯: their callsign and rank are edited from You in this mission.
+    // The owner's own row has no ⋯: their callsign and rank are edited from Mission rank and callsign.
     expect(members.queryByLabelText('More for RAVEN')).toBeNull();
     await fireEvent.press(members.getByLabelText('More for K9-BRAVO'));
     expect(screen.getByLabelText('Remove K9-BRAVO')).toBeTruthy();
@@ -421,7 +421,7 @@ describe('TeamScreen', () => {
     expect(screen.queryByLabelText('Callsign and rank in this mission')).toBeNull();
   });
 
-  describe('You in this mission', () => {
+  describe('Mission rank and callsign', () => {
     const card = async (who: { mission_callsign?: string; mission_rank?: string; callsign_note?: string }, shown = 'K9-BRAVO 2', rank = '') => {
       const ctx = await sharedMission('member');
       await serverMember(ctx.db, BRAVO, shown, false, '2026-11-21T00:00:00Z', { rank, ...who });
@@ -433,7 +433,7 @@ describe('TeamScreen', () => {
 
     it('sits above the members, outside any menu, and Edit opens the sheet', async () => {
       const you = await card({}, 'K9-BRAVO', 'SGT');
-      expect(screen.getByText('You in this mission')).toBeTruthy();
+      expect(screen.getByText('Mission rank and callsign')).toBeTruthy();
       expect(you.getByText('K9-BRAVO · SGT')).toBeTruthy();
       const order = screen.getAllByTestId(/^team-(you|members)$/).map((n) => n.props.testID);
       expect(order).toEqual(['team-you', 'team-members']);
@@ -443,7 +443,7 @@ describe('TeamScreen', () => {
 
     it('with nothing set: your account\'s, and how to change it here', async () => {
       const you = await card({}, 'K9-BRAVO');
-      expect(you.getByText("Your account's callsign and rank. Tap Edit to use different ones in this mission.")).toBeTruthy();
+      expect(you.getByText("Set a different callsign and rank for this mission.")).toBeTruthy();
     });
 
     it('numbered', async () => {
