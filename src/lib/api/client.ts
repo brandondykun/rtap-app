@@ -120,7 +120,7 @@ function send(request: Request, tokens: TokenPair | null): Promise<Response> {
 
 /**
  * Every API request: adds the bearer token, refreshes first when it has expired (or is about to), and on a 401
- * refreshes and retries once. Network failures throw (a TypeError from fetch, or OfflineError when the needed
+ * refreshes and retries once. Network failures throw (expo/fetch's FetchError, React Native fetch's TypeError, or OfflineError when the needed
  * refresh couldn't reach the server); no API URL throws UnavailableError before anything is sent.
  */
 async function authFetch(request: Request): Promise<Response> {

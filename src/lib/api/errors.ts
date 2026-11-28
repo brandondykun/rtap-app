@@ -54,12 +54,20 @@ function waitSeconds(body: unknown, response?: Response): number {
 }
 
 /**
+ * expo/fetch's error for a request that couldn't be sent (no network, host unreachable, aborted). Its class isn't
+ * exported and sets no name, but every message starts with this prefix (expo/src/winter/fetch/FetchErrors.ts).
+ */
+const isFetchError = (e: unknown) => e instanceof Error && e.message.startsWith('fetch failed: ');
+
+/**
  * Turns what a call produced into one failure: a thrown error (network, offline, unavailable), or the error body
  * `openapi-fetch` returned with its `response`. The API's error shape is `{ code, detail, fields?, data? }`.
  */
 export function toFailure(error: unknown, response?: Response): ApiFailure {
   if (error instanceof UnavailableError) return { kind: 'unavailable' };
-  if (error instanceof OfflineError || error instanceof TypeError) return { kind: 'offline' };
+  // A request that couldn't go out: expo/fetch (the app's global fetch) throws a FetchError; React Native's own fetch a
+  // TypeError.
+  if (error instanceof OfflineError || error instanceof TypeError || isFetchError(error)) return { kind: 'offline' };
   if (response?.status === 429) return { kind: 'rate_limited', waitSeconds: waitSeconds(error, response) };
   const status = response?.status ?? 0;
   if (isRecord(error) && typeof error.code === 'string' && typeof error.detail === 'string') {

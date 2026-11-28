@@ -5,6 +5,21 @@ const json = (status: number, headers: Record<string, string> = {}) =>
   new Response(null, { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
 describe('toFailure', () => {
+  it("maps expo/fetch's FetchError (the app's fetch, when the request can't go out) to offline", () => {
+    // expo/fetch replaces the global fetch and throws its own FetchError, not a TypeError, with no network.
+    // As expo/fetch defines it (expo/src/winter/fetch/FetchErrors.ts): it sets no name, and prefixes the message.
+    class FetchError extends Error {
+      constructor(message: string) {
+        super(`fetch failed: ${message}`);
+      }
+    }
+    expect(toFailure(new FetchError('java.net.UnknownHostException: Unable to resolve host'))).toEqual({ kind: 'offline' });
+  });
+
+  it('an error of our own, thrown while sending, is not taken for offline', () => {
+    expect(toFailure(new Error('boom'))).toMatchObject({ kind: 'api', code: 'unknown' });
+  });
+
   it('maps a network TypeError to offline', () => {
     expect(toFailure(new TypeError('Network request failed'))).toEqual({ kind: 'offline' });
   });
