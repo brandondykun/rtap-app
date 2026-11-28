@@ -17,7 +17,7 @@ jest.mock('./api', () => ({
   setMissionIdentity: jest.fn(async () => ({ ok: true, value: {} })),
 }));
 
-async function open(mine: { mission_callsign?: string; mission_rank?: string } = {}) {
+async function open(mine: { mission_callsign?: string; mission_rank?: string; callsign_note?: string } = {}) {
   const ctx = await sharedMission('member');
   await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z', mine);
   useAccount.setState({ user: { ...useAccount.getState().user!, preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
@@ -78,9 +78,59 @@ describe('MissionIdentityScreen', () => {
   it('offline keeps it open with the sharing message', async () => {
     jest.mocked(api.setMissionIdentity).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'x' } } as never);
     await open();
+    await fireEvent.changeText(screen.getByLabelText('Rank'), 'CPT');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     const { sharingMessage } = jest.requireActual('./messages');
     expect(await screen.findByText(sharingMessage({ code: 'offline', message: 'x' }, 'missionIdentity'))).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('a numbered member who changes only the rank sends no callsign (it stays automatic)', async () => {
+    await open({ mission_callsign: 'K9-BRAVO 2', callsign_note: 'numbered' });
+    expect(screen.getByLabelText('Callsign').props.value).toBe('K9-BRAVO 2');
+    await fireEvent.changeText(screen.getByLabelText('Rank'), 'CPT');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { rank: 'CPT' });
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a changed callsign alone sends no rank', async () => {
+    await open({ mission_callsign: 'RAVEN', mission_rank: 'CPT' });
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'ghost');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { callsign: 'GHOST' });
+  });
+
+  it('an unchanged save sends nothing and goes back', async () => {
+    await open({ mission_callsign: 'K9-BRAVO 2', mission_rank: 'CPT', callsign_note: 'numbered' });
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), ' k9-bravo  2 ');
+    await fireEvent.changeText(screen.getByLabelText('Rank'), ' CPT ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(api.setMissionIdentity).not.toHaveBeenCalled();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('a cleared callsign refused as taken names the account callsign', async () => {
+    jest.mocked(api.setMissionIdentity).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_taken', message: 'x' } } as never);
+    await open({ mission_callsign: 'RAVEN' });
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { callsign: '' });
+    expect(await screen.findByText('Another member of this mission already goes by K9-BRAVO. Choose another.')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('Save is disabled until your own member row has loaded', async () => {
+    const ctx = await sharedMission('member');
+    useAccount.setState({ user: { ...useAccount.getState().user!, public_id: 'NOT-LOADED', preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
+    await renderWithProviders(<MissionIdentityScreen missionId={M} />, ctx);
+    await screen.findByText(/Only in Op Northfield/);
+    const button = screen.getByRole('button', { name: 'Save' });
+    expect(button.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByLabelText('Rank'), 'CPT');
+    await fireEvent.press(button);
+    await fireEvent(screen.getByLabelText('Rank'), 'submitEditing');
+    expect(api.setMissionIdentity).not.toHaveBeenCalled();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 

@@ -12,7 +12,7 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 
-import { setMissionIdentity } from './api';
+import { setMissionIdentity, type SetMissionIdentityBody } from './api';
 import { callsignTaken, sharingMessage } from './messages';
 import { observeMissionAccess, type MissionAccess } from './roles';
 import { observeTeamMission, type TeamMission } from './team-data';
@@ -45,18 +45,26 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
   const close = () => router.back();
 
   const save = async () => {
-    if (busy.current) return;
+    // Until the own row loads there is nothing to compare with: saving then would clear what was set.
+    if (busy.current || !mine) return;
     setError(null);
     const typed = callsignValue.trim();
     const normalized = typed === '' ? '' : normalizeCallsign(typed);
     if (normalized === null) return setError(CALLSIGN_RULE);
+    // Only what changed is sent: sending a prefilled automatic callsign (HAWK 2) would make it a chosen one.
+    const body: SetMissionIdentityBody = {};
+    if (normalized !== mine.missionCallsign) body.callsign = normalized;
+    const trimmedRank = rankValue.trim();
+    if (trimmedRank !== mine.missionRank.trim()) body.rank = trimmedRank;
+    if (body.callsign === undefined && body.rank === undefined) return router.back();
     busy.current = true;
     setSaving(true);
-    const result = await setMissionIdentity(missionId, { callsign: normalized, rank: rankValue.trim() });
+    const result = await setMissionIdentity(missionId, body);
     busy.current = false;
     setSaving(false);
     if (!result.ok) {
-      setError(result.error.code === 'callsign_taken' ? callsignTaken(normalized) : sharingMessage(result.error, 'missionIdentity'));
+      // A cleared field is refused when the account callsign it goes back to is shown by someone else.
+      setError(result.error.code === 'callsign_taken' ? callsignTaken(normalized || accountCallsign) : sharingMessage(result.error, 'missionIdentity'));
       return;
     }
     router.back();
@@ -101,7 +109,7 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
       </View>
       <Text className="text-sm text-text-muted">{`Only in ${mission?.name ?? 'this mission'}. Leave a field empty to use your account's: ${account}.`}</Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <SheetButtons submitLabel="Save" busy={saving} onSubmit={() => void save()} onCancel={close} />
+      <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
     </FormSheet>
   );
 }

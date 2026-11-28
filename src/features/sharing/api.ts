@@ -95,8 +95,11 @@ export const resetJoinCode = (missionId: string): Promise<SharingResult<string>>
 export const setMembersCanInvite = (missionId: string, on: boolean) =>
   call(() => api.PATCH('/api/v1/missions/{mission_id}/settings/', { ...missionPath(missionId), body: { members_can_invite: on } }));
 
+/** What to change: a field left out stays as it is. */
+export type SetMissionIdentityBody = components['schemas']['PatchedMissionIdentityUpdateRequest'];
+
 /** The signed-in member's callsign and rank in this mission only; '' clears a field (the account's shows again). */
-export const setMissionIdentity = (missionId: string, body: { callsign: string; rank: string }): Promise<SharingResult<MissionIdentity>> =>
+export const setMissionIdentity = (missionId: string, body: SetMissionIdentityBody): Promise<SharingResult<MissionIdentity>> =>
   call(() => api.PATCH('/api/v1/missions/{mission_id}/me/', { ...missionPath(missionId), body }));
 
 // Leaving and removing
