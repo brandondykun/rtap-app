@@ -260,6 +260,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const router = useRouter();
   const { colors } = useTheme();
   const owner = access.role === 'owner';
+  const accountCallsign = useAccount((s) => s.user?.preferred_callsign) ?? '';
   const approver = access.canInvite;
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
@@ -342,6 +343,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
               key={m.publicId}
               name={who}
               detail={nameAndRank({ first_name: m.firstName, last_name: m.lastName, rank: m.rank })}
+              note={m.publicId === myPublicId ? ownNote(m, accountCallsign) : undefined}
               tags={
                 <>
                   {m.isOwner ? <TeamTag text="OWNER" tone="accent" /> : null}
@@ -362,9 +364,20 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
                   ]}
                 />
               ) : null}
-              {/* A member's own row: Leave (the owner can't leave; they delete the mission from Missions). */}
-              {!owner && m.publicId === myPublicId ? (
-                <MemberMenu who={who} items={[{ text: 'Leave mission', label: 'Leave mission', icon: 'logout', danger: true, onPress: () => askConfirm({ kind: 'leave' }) }]} />
+              {/* Your own row: your callsign and rank for this mission, and Leave (the owner can't leave; they delete the mission from Missions). */}
+              {m.publicId === myPublicId ? (
+                <MemberMenu
+                  who={who}
+                  items={[
+                    {
+                      text: 'Callsign and rank in this mission',
+                      label: 'Callsign and rank in this mission',
+                      icon: 'account-edit-outline',
+                      onPress: () => router.push({ pathname: '/team/identity/[missionId]', params: { missionId } }),
+                    },
+                    ...(owner ? [] : [{ text: 'Leave mission', label: 'Leave mission', icon: 'logout' as const, danger: true, onPress: () => askConfirm({ kind: 'leave' }) }]),
+                  ]}
+                />
               ) : null}
             </PersonRow>
           );
@@ -429,6 +442,14 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     </View>,
     members,
   );
+}
+
+/** What your own row says about the callsign and rank shown here: why it changed, or that you set it for this mission. */
+function ownNote(m: Member, accountCallsign: string): string | undefined {
+  if (m.callsignNote === 'numbered') return `Another member already goes by ${accountCallsign}, so you're ${m.callsign} here. Tap ⋯ to change it.`;
+  if (m.callsignNote === 'kept') return `Another member already goes by ${accountCallsign}, so you're still ${m.callsign} here. Tap ⋯ to change it.`;
+  if (m.missionCallsign || m.missionRank) return 'Set for this mission. Tap ⋯ to change it.';
+  return undefined;
 }
 
 /** A member's name: their callsign, or their public ID when they have none. */

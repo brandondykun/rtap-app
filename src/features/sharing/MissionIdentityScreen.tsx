@@ -1,0 +1,107 @@
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Text, useWindowDimensions, View } from 'react-native';
+
+import { FormSheet } from '@/components/ui/FormSheet';
+import { SheetButtons } from '@/components/ui/SheetButtons';
+import { TextField } from '@/components/ui/TextField';
+import { RANK_MAX } from '@/features/account/NameAndRankScreen';
+import { isLandscape } from '@/features/map/layout';
+import { useObservable } from '@/hooks/use-observable';
+import { useCommandContext } from '@/lib/db/command-context-provider';
+import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
+import { useAccount } from '@/stores/account';
+
+import { setMissionIdentity } from './api';
+import { callsignTaken, sharingMessage } from './messages';
+import { observeMissionAccess, type MissionAccess } from './roles';
+import { observeTeamMission, type TeamMission } from './team-data';
+
+/**
+ * The Callsign and rank sheet (from your own row on Team): a callsign and rank used only in this mission. Empty fields
+ * use the account's. Prefilled with what you set for this mission; a failed save keeps the sheet open with the reason
+ * and what was typed.
+ */
+export function MissionIdentityScreen({ missionId }: { missionId: string }) {
+  const router = useRouter();
+  const ctx = useCommandContext();
+  const user = useAccount((s) => s.user);
+  const myPublicId = user?.public_id ?? null;
+  const mission = useObservable<TeamMission | null>(() => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
+  const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
+  const mine = access?.members.find((m) => m.publicId === myPublicId);
+  const accountCallsign = user?.preferred_callsign ?? '';
+  const accountRank = user?.rank ?? '';
+
+  // Prefilled once, when the own row first arrives (typing is never overwritten).
+  const [callsign, setCallsign] = useState<string | null>(null);
+  const [rank, setRank] = useState<string | null>(null);
+  const callsignValue = callsign ?? mine?.missionCallsign ?? '';
+  const rankValue = rank ?? mine?.missionRank ?? '';
+  const [saving, setSaving] = useState(false);
+  // A ref, not state: a second tap in the same frame must see the first tap's lock.
+  const busy = useRef(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => router.back();
+
+  const save = async () => {
+    if (busy.current) return;
+    setError(null);
+    const typed = callsignValue.trim();
+    const normalized = typed === '' ? '' : normalizeCallsign(typed);
+    if (normalized === null) return setError(CALLSIGN_RULE);
+    busy.current = true;
+    setSaving(true);
+    const result = await setMissionIdentity(missionId, { callsign: normalized, rank: rankValue.trim() });
+    busy.current = false;
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error.code === 'callsign_taken' ? callsignTaken(normalized) : sharingMessage(result.error, 'missionIdentity'));
+      return;
+    }
+    router.back();
+  };
+
+  // As Name and rank: iPhone landscape shows the sheet full screen, so the ✕ closes it and the fields share a row.
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
+  const account = accountRank ? `${accountCallsign} · ${accountRank}` : accountCallsign;
+
+  return (
+    <FormSheet testID="mission-identity-form" title="Callsign and rank" onClose={close} closeButton>
+      <View testID="mission-identity-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
+        <View className={landscape ? 'flex-1' : undefined}>
+          <TextField
+            clearable
+            accessibilityLabel="Callsign"
+            placeholder={accountCallsign || 'Callsign'}
+            value={callsignValue}
+            onChangeText={setCallsign}
+            autoFocus
+            autoCapitalize="characters"
+            maxLength={CALLSIGN_MAX}
+            returnKeyType="next"
+            invalid={error !== null}
+          />
+        </View>
+        <View className={landscape ? 'flex-1' : undefined}>
+          <TextField
+            clearable
+            accessibilityLabel="Rank"
+            placeholder={accountRank || 'Rank'}
+            value={rankValue}
+            onChangeText={setRank}
+            autoCapitalize="none"
+            maxLength={RANK_MAX}
+            returnKeyType="done"
+            onSubmitEditing={() => void save()}
+            invalid={error !== null}
+          />
+        </View>
+      </View>
+      <Text className="text-sm text-text-muted">{`Only in ${mission?.name ?? 'this mission'}. Leave a field empty to use your account's: ${account}.`}</Text>
+      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <SheetButtons submitLabel="Save" busy={saving} onSubmit={() => void save()} onCancel={close} />
+    </FormSheet>
+  );
+}

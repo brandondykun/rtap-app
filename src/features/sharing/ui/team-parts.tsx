@@ -38,7 +38,7 @@ export function TeamTag({ text, tone }: { text: string; tone: 'accent' | 'muted'
 }
 
 /** A person on a Team card: their initials, their callsign (or public ID), rank and name under it, tags, and what can be done on the right. */
-export function PersonRow({ name, detail, tags, children }: { name: string; detail?: string; tags?: ReactNode; children?: ReactNode }) {
+export function PersonRow({ name, detail, note, tags, children }: { name: string; detail?: string; note?: string; tags?: ReactNode; children?: ReactNode }) {
   return (
     <View className="min-h-[60px] flex-row items-center gap-3 px-3 py-3">
       <View className="h-9 w-9 items-center justify-center rounded-[10px] bg-surface-raised">
@@ -54,6 +54,11 @@ export function PersonRow({ name, detail, tags, children }: { name: string; deta
         {detail ? (
           <Text testID="person-detail" numberOfLines={1} className="text-sm text-text-muted">
             {detail}
+          </Text>
+        ) : null}
+        {note ? (
+          <Text testID="person-note" className="text-sm text-text-muted">
+            {note}
           </Text>
         ) : null}
       </View>
