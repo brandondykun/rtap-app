@@ -15,9 +15,20 @@ import { noticeLine } from './messages';
 
 /**
  * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
- * `left_here_no_copy` (left on this phone, the answer never heard: it went through), or '' when the phone can't tell.
+ * `left_here_no_copy` (left on this phone, the answer never heard: it went through), `removed_not_here` /
+ * `mission_deleted_not_here` (the mission had already gone from this phone, so no copy was made here), or '' when the
+ * phone can't tell.
  */
-export type NoticeReason = Departure['reason'] | 'left_no_copy' | 'left_here' | 'left_here_no_copy' | 'callsign_numbered' | 'callsign_kept' | '';
+export type NoticeReason =
+  | Departure['reason']
+  | 'left_no_copy'
+  | 'left_here'
+  | 'left_here_no_copy'
+  | 'removed_not_here'
+  | 'mission_deleted_not_here'
+  | 'callsign_numbered'
+  | 'callsign_kept'
+  | '';
 
 /** A departure's notice reason: a leave without a copy says so. */
 export const noticeReason = (reason: Departure['reason'] | null, keepCopy: boolean): NoticeReason =>

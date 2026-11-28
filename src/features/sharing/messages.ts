@@ -297,6 +297,10 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
       return `You were removed from ${name}. Your copy is kept on this phone.`;
     case 'mission_deleted':
       return `${name} was deleted by its owner. Your copy is kept on this phone.`;
+    case 'removed_not_here':
+      return `You were removed from ${name}.`;
+    case 'mission_deleted_not_here':
+      return `${name} was deleted by its owner.`;
     case 'left':
       return `You left ${name} on another phone and kept a copy.`;
     case 'left_no_copy':

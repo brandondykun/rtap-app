@@ -72,8 +72,11 @@ const leftHereIn = async (tx: AppDbTx, gone: Gone) =>
  * The departure's notice, inside a write. A leave this phone made whose answer it never heard (or heard after an upload
  * did) says the user left, not "on another phone". The mission's pending leave token goes: that leave is over.
  */
-async function noteIn(tx: AppDbTx, gone: Gone, now: number): Promise<void> {
-  const reason: NoticeReason = (await leftHereIn(tx, gone)) ? (gone.keepCopy ? 'left_here' : 'left_here_no_copy') : noticeReason(gone.reason || null, gone.keepCopy);
+async function noteIn(tx: AppDbTx, gone: Gone, now: number, { here = true }: { here?: boolean } = {}): Promise<void> {
+  let reason: NoticeReason = (await leftHereIn(tx, gone)) ? (gone.keepCopy ? 'left_here' : 'left_here_no_copy') : noticeReason(gone.reason || null, gone.keepCopy);
+  // No copy was made on this phone: the line mustn't say one is kept here.
+  if (!here && reason === 'removed') reason = 'removed_not_here';
+  if (!here && reason === 'mission_deleted') reason = 'mission_deleted_not_here';
   await clearPendingIn(tx, gone.missionId);
   await addNoticeIn(tx, { missionId: gone.missionId, missionName: gone.name, reason, departedAt: gone.departedAt, now });
 }
@@ -93,6 +96,16 @@ async function depart(db: AppDb, gone: Gone, myPublicId: string): Promise<boolea
     await hideIn(tx, gone.missionId, gone.departedAt, now, { copyId });
     return true;
   });
+}
+
+/**
+ * When this account's file was first checked for departures on this phone (ms), recorded now on the first check. A
+ * departure from before then is one this phone never had.
+ */
+async function onPhoneSince(db: AppDb): Promise<number> {
+  await db.execute(`INSERT OR IGNORE INTO ${Tables.accountOnPhone} (id, opened_at) VALUES ('this', ?)`, [Date.now()]);
+  const row = await db.getOptional<{ opened_at: number }>(`SELECT opened_at FROM ${Tables.accountOnPhone} WHERE id = 'this'`);
+  return row?.opened_at ?? 0;
 }
 
 /** Departures being handled, by mission: one at a time, so a watch and a check never both copy. */
@@ -115,12 +128,18 @@ const handlePending = (db: AppDb, gone: Gone, myPublicId: string) =>
   });
 
 /** A departure the server lists: pending ones handled, ended ones copied (if kept) and hidden if still here, else noted. */
-async function handleListed(db: AppDb, d: Departure, myPublicId: string): Promise<void> {
+async function handleListed(db: AppDb, d: Departure, myPublicId: string, hadHere = false): Promise<void> {
   const gone: Gone = { missionId: d.mission_id, name: d.mission_name, reason: d.reason, departedAt: d.departed_at, token: d.token, keepCopy: d.keep_copy };
   if (d.pending) return handlePending(db, gone, myPublicId);
   await once(d.mission_id, async () => {
     if (await depart(db, gone, myPublicId)) return;
-    await db.writeTransaction((tx) => noteIn(tx, gone, Date.now()));
+    // Not on the phone. From before this account's file was here: the phone never had it, so there's nothing to tell.
+    // Since then: it went from this phone without a copy being made here, so the notice doesn't claim one.
+    // (`hadHere`: the phone was seen to have it, so it is told whenever it went.)
+    const since = await onPhoneSince(db);
+    const at = Date.parse(gone.departedAt);
+    if (!hadHere && Number.isFinite(at) && at < since) return;
+    await db.writeTransaction((tx) => noteIn(tx, gone, Date.now(), { here: false }));
   });
 }
 
@@ -130,14 +149,20 @@ async function handleListed(db: AppDb, d: Departure, myPublicId: string): Promis
  * copy) and hidden if the mission is still on the phone, and noted with their reason. While the file syncs
  * (`syncing`), a hidden mission with no departure any more and active again is shown again (rejoined); a file that
  * doesn't sync has its member rows frozen from before the departure, so there nothing is shown again (only the watch's
- * rules apply, once it syncs). Quiet when offline; returns the departures, null if it couldn't ask.
+ * rules apply, once it syncs). A listed departure of a mission no longer on the phone is noted only if it went after
+ * this account's file was first checked here, or the caller saw the phone have it (`hadHere`, its mission id): else
+ * the phone never had it. Quiet when offline; returns the departures, null if it couldn't ask.
  */
-export async function checkDepartures(db: AppDb, myPublicId: string, { syncing = false }: { syncing?: boolean } = {}): Promise<Departure[] | null> {
+export async function checkDepartures(
+  db: AppDb,
+  myPublicId: string,
+  { syncing = false, hadHere }: { syncing?: boolean; hadHere?: string } = {},
+): Promise<Departure[] | null> {
   const r = await myDepartures();
   if (!r.ok) return null;
   for (const d of r.value) {
     try {
-      await handleListed(db, d, myPublicId);
+      await handleListed(db, d, myPublicId, d.mission_id === hadHere);
     } catch (error) {
       console.error('[sharing] departure', error);
     }
@@ -172,7 +197,8 @@ const rejoinedIn = (db: AppDb, missionIds: string[]) =>
  */
 async function noteGone(db: AppDb, missionId: string, name: string, myPublicId: string): Promise<void> {
   // Only a watch of a syncing file sees a mission go.
-  const listed = await checkDepartures(db, myPublicId, { syncing: true });
+  // The phone had it (it was watched going): its departure gets a notice whenever it was.
+  const listed = await checkDepartures(db, myPublicId, { syncing: true, hadHere: missionId });
   if (listed?.some((d) => d.mission_id === missionId)) return;
   await db.writeTransaction(async (tx) => {
     await clearPendingIn(tx, missionId);
@@ -224,7 +250,7 @@ export function watchDepartures(db: AppDb, myPublicId: string): () => void {
           const gone: Gone = { missionId: r.mission_id, name: r.name ?? names.get(r.mission_id) ?? '', reason, departedAt: '', token: r.departure_token, keepCopy: true };
           await handlePending(db, gone, myPublicId);
         } else {
-          const listed = await checkDepartures(db, myPublicId, { syncing: true });
+          const listed = await checkDepartures(db, myPublicId, { syncing: true, hadHere: r.mission_id });
           if (listed === null) {
             // Couldn't ask: tried again on the row's next change (or the next check of departures).
             handled.delete(key);

@@ -17,6 +17,7 @@ export const Tables = {
   sharingNotices: 'sharing_notices',
   departedMissions: 'departed_missions',
   pendingLeaves: 'pending_leaves',
+  accountOnPhone: 'account_on_phone',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -289,6 +290,16 @@ const pendingLeaves: TableDef = {
   },
 };
 
+/**
+ * When this file (one account's missions on this phone) was first checked for departures, as one row (`id` 'this'):
+ * a departure from before then is one this phone never had, so it gets no notice. Never synced.
+ */
+const accountOnPhone: TableDef = {
+  columns: {
+    opened_at: column.integer,
+  },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -358,6 +369,7 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.sharingNotices]: localOnly(sharingNotices),
     [Tables.departedMissions]: localOnly(departedMissions),
     [Tables.pendingLeaves]: localOnly(pendingLeaves),
+    [Tables.accountOnPhone]: localOnly(accountOnPhone),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,

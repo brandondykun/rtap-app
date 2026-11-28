@@ -8,6 +8,7 @@ import { observeMissionSummaries } from '@/features/missions/repository';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
+import { Tables } from '@/lib/db/schema';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 import { createConnector } from '@/lib/sync/connector';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
@@ -90,6 +91,11 @@ async function syncRemoves(db: AppDb) {
 /** A command context on a synced test file. */
 const ctxOf = (db: AppDb) => ({ ...makeTestContext(db), synced: true });
 
+/** This account's file has been on the phone since before T1 (a late phone, not one the account is new to). */
+const onPhoneSince = async (db: AppDb, at = Date.parse(T1) - 86_400_000) => {
+  await db.execute(`INSERT OR REPLACE INTO ${Tables.accountOnPhone} (id, opened_at) VALUES ('this', ?)`, [at]);
+  return db;
+};
 const notices = async (db: AppDb) => (await firstValueFrom(observeNotices(db))).map((n) => n.text);
 const listed = async (db: AppDb) => (await firstValueFrom(observeMissionSummaries(db))).map((m) => m.id);
 const has = async (db: AppDb, sql: string, params: (string | number)[] = []) => (await db.getOptional(sql, params)) !== null;
@@ -370,7 +376,7 @@ describe('mission_departing in the connector', () => {
 
 describe('checkDepartures', () => {
   it('an ended left departure on a late phone: notice You left … on another phone', async () => {
-    const db = createSqlTestDb({ synced: true });
+    const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false)]));
 
     await checkDepartures(db, ME);
@@ -398,8 +404,29 @@ describe('checkDepartures', () => {
     expect(await notices(db)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
   });
 
-  it('force removed: <name> was removed from this phone by its owner', async () => {
+  it('a departure from before the account was on this phone makes no notice (this phone never had the mission)', async () => {
     const db = createSqlTestDb({ synced: true });
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('mission_deleted', false), departure('force_removed', false)]));
+    await checkDepartures(db, ME);
+    expect(await notices(db)).toEqual([]);
+  });
+
+  it('a late phone that no longer has the mission says why, without claiming a copy it never made', async () => {
+    const db = await onPhoneSince(createSqlTestDb({ synced: true }));
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('mission_deleted', false)]));
+    await checkDepartures(db, ME);
+    expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner.']);
+  });
+
+  it('removed, on a late phone that no longer has the mission: no copy claimed', async () => {
+    const db = await onPhoneSince(createSqlTestDb({ synced: true }));
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', false)]));
+    await checkDepartures(db, ME);
+    expect(await notices(db)).toEqual(['You were removed from Op Northfield.']);
+  });
+
+  it('force removed: <name> was removed from this phone by its owner', async () => {
+    const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('force_removed', false)]));
     await checkDepartures(db, ME);
     expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
@@ -480,7 +507,7 @@ describe('checkDepartures', () => {
   });
 
   it("notices don't repeat, also once dismissed", async () => {
-    const db = createSqlTestDb({ synced: true });
+    const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', false)]));
     await checkDepartures(db, ME);
     await checkDepartures(db, ME);
