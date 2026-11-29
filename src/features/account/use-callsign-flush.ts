@@ -11,13 +11,13 @@ import { flushPendingCallsign } from './callsign-sync';
  */
 export function useCallsignFlush(): void {
   useEffect(() => {
-    onRequestSucceeded(() => void flushPendingCallsign());
+    const stopRequests = onRequestSucceeded(() => void flushPendingCallsign());
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void flushPendingCallsign();
     });
     void flushPendingCallsign();
     return () => {
-      onRequestSucceeded(null);
+      stopRequests();
       sub.remove();
     };
   }, []);

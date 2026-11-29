@@ -22,7 +22,8 @@ const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGo
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useIsFocused: () => true,
-  useNavigation: () => ({ addListener: () => () => {}, dispatch: jest.fn() }),
+  useNavigation: () => ({ addListener: () => () => {}, dispatch: jest.fn(), getState: () => undefined }),
+  useRoute: () => ({ key: 'map' }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
 

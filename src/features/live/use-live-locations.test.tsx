@@ -10,17 +10,46 @@ import { INITIAL_TEAMMATES, useTeammates } from '@/stores/teammates';
 
 import type { LiveSocketOptions } from './live-socket';
 import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
-import { setSharing } from './sharing-switch';
+import { resetLiveDeleteBackoff, setSharing } from './sharing-switch';
 import { useLiveLocations } from './use-live-locations';
 
-const mockState = { role: 'member' as MissionRole, lapsed: false, synced: true, focused: true };
+const mockState = { role: 'member' as MissionRole, lapsed: false, synced: true };
 
 jest.mock('@/features/sharing/use-mission-access', () => ({
   useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false }),
   useLapsed: () => mockState.lapsed,
 }));
 jest.mock('@/lib/db/command-context-provider', () => ({ useCommandContext: () => ({ synced: mockState.synced }) }));
-jest.mock('expo-router', () => ({ useIsFocused: () => mockState.focused }));
+/** The root stack the map screen sits in: route names bottom to top, and the screen's navigation events. */
+type Route = { key: string; name: string };
+const MAP_KEY = 'map-1';
+const mockNav = {
+  routes: [] as Route[],
+  listeners: new Map<string, Set<() => void>>(),
+  getState: () => ({ index: mockNav.routes.length - 1, routes: mockNav.routes }),
+  addListener: (type: string, cb: () => void) => {
+    const set = mockNav.listeners.get(type) ?? new Set();
+    set.add(cb);
+    mockNav.listeners.set(type, set);
+    return () => set.delete(cb);
+  },
+  emit: (type: string) => mockNav.listeners.get(type)?.forEach((cb) => cb()),
+};
+jest.mock('expo-router', () => ({ useNavigation: () => mockNav, useRoute: () => ({ key: MAP_KEY }) }));
+/** Opens a route over the stack's top, as the root stack would: the map blurs and the stack's state changes. */
+const pushRoute = (name: string, key = `${name}-${mockNav.routes.length}`) =>
+  act(async () => {
+    const wasTop = mockNav.routes[mockNav.routes.length - 1]?.key === MAP_KEY;
+    mockNav.routes = [...mockNav.routes, { key, name }];
+    mockNav.emit('state');
+    if (wasTop) mockNav.emit('blur');
+  });
+const popRoute = () =>
+  act(async () => {
+    mockNav.routes = mockNav.routes.slice(0, -1);
+    mockNav.emit('state');
+    if (mockNav.routes[mockNav.routes.length - 1]?.key === MAP_KEY) mockNav.emit('focus');
+  });
 
 /** A stand-in for the live socket: records what's sent and lets a test play the server. */
 type FakeLive = {
@@ -87,8 +116,14 @@ const response = (status: number, body?: object) =>
 
 beforeEach(() => {
   jest.useFakeTimers({ now: 1_700_000_000_000 });
+  resetLiveDeleteBackoff();
   mockSockets.length = 0;
-  Object.assign(mockState, { role: 'member', lapsed: false, synced: true, focused: true });
+  Object.assign(mockState, { role: 'member', lapsed: false, synced: true });
+  mockNav.routes = [
+    { key: 'index-0', name: 'index' },
+    { key: MAP_KEY, name: 'missions/[missionId]' },
+  ];
+  mockNav.listeners.clear();
   mockDelete.mockReset().mockResolvedValue(response(204));
   appStateCb = null;
   Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true, writable: true });
@@ -125,7 +160,6 @@ describe('useLiveLocations: when it connects', () => {
     ['a file that does not sync', () => (mockState.synced = false)],
     ['signed out', () => useAccount.setState({ user: null })],
     ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
-    ['the map not on top', () => (mockState.focused = false)],
   ])('opens no socket for %s', async (_name, arrange) => {
     arrange();
     await render();
@@ -147,6 +181,45 @@ describe('useLiveLocations: when it connects', () => {
     // The new snapshot replaces: whoever went while away isn't left over.
     await act(async () => latest().receive({ type: 'snapshot', members: [mate('BBB222')] }));
     expect(Object.keys(useTeammates.getState().byPublicId)).toEqual(['BBB222']);
+  });
+
+  it.each(['menu', 'settings', 'team/[missionId]', 'team/identity/[missionId]', 'about'])(
+    'keeps the socket open and teammates shown under %s over the map',
+    async (name) => {
+      await render();
+      const live = latest();
+      await act(async () => live.receive({ type: 'snapshot', members: [mate('AAA111')] }));
+      await pushRoute(name);
+      await act(async () => jest.advanceTimersByTime(5000));
+      expect(live.closed).toBe(false);
+      expect(mockSockets).toHaveLength(1);
+      expect(Object.keys(useTeammates.getState().byPublicId)).toEqual(['AAA111']);
+      await popRoute();
+      expect(live.closed).toBe(false);
+      expect(mockSockets).toHaveLength(1);
+    },
+  );
+
+  it("closes when another mission's map opens over it, and reopens when that map closes", async () => {
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [mate('AAA111')] }));
+    await pushRoute('missions/[missionId]', 'map-2');
+    expect(live.closed).toBe(true);
+    expect(useTeammates.getState().byPublicId).toEqual({});
+    expect(mockSockets).toHaveLength(1);
+    await popRoute();
+    expect(mockSockets).toHaveLength(2);
+    expect(latest().closed).toBe(false);
+  });
+
+  it("closes when a sheet over the map opens another mission's map (Team's copy)", async () => {
+    await render();
+    const live = latest();
+    await pushRoute('team/[missionId]');
+    expect(live.closed).toBe(false);
+    await pushRoute('missions/[missionId]', 'map-2');
+    expect(live.closed).toBe(true);
   });
 
   it('applies position and gone messages', async () => {
@@ -372,6 +445,47 @@ describe('useLiveLocations: what it sends', () => {
     await flush();
     expect(mockDelete).toHaveBeenCalledTimes(1);
     expect(useSettings.getState().liveDeletePending).toBe(false);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['a server error', async () => response(500, { code: 'server_error', detail: 'x' })],
+    ['a rate limit', async () => response(429, { code: 'rate_limited', detail: 'x' })],
+    ['no connection', () => Promise.reject(new TypeError('Network request failed'))],
+  ])('while the map is open, retries an owed DELETE after %s, backing off 2, 5, 10, then every 30 s', async (_name, fail) => {
+    mockDelete.mockImplementation(fail);
+    await render();
+    await act(async () => setSharing(false));
+    await flush();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    const callsAfter = async (ms: number) => {
+      await act(async () => jest.advanceTimersByTime(ms));
+      await flush();
+      return mockDelete.mock.calls.length;
+    };
+    expect(await callsAfter(1000)).toBe(1);
+    expect(await callsAfter(1000)).toBe(2); // 2 s
+    expect(await callsAfter(4000)).toBe(2);
+    expect(await callsAfter(1000)).toBe(3); // 5 s
+    expect(await callsAfter(9000)).toBe(3);
+    expect(await callsAfter(1000)).toBe(4); // 10 s
+    expect(await callsAfter(29_000)).toBe(4);
+    expect(await callsAfter(1000)).toBe(5); // 30 s
+    expect(await callsAfter(30_000)).toBe(6); // and 30 s from then on
+    mockDelete.mockReset().mockResolvedValue(response(204));
+    expect(await callsAfter(30_000)).toBe(1);
+    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(await callsAfter(120_000)).toBe(1);
+  });
+
+  it('does not retry on the tick with the app in the background', async () => {
+    mockDelete.mockRejectedValue(new TypeError('Network request failed'));
+    await render();
+    await act(async () => setSharing(false));
+    await flush();
+    await act(async () => appStateCb?.('background'));
+    await act(async () => jest.advanceTimersByTime(60_000));
+    await flush();
+    expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 
   it('does not try the DELETE signed out', async () => {

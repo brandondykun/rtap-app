@@ -8,6 +8,20 @@ import { useSettings } from '@/stores/settings';
 let inflight: Promise<void> | null = null;
 
 /**
+ * After a DELETE that may work later (no connection, a rate limit, a server error), an open map waits this long before
+ * trying again: 2 s, 5 s, 10 s, then every 30 s.
+ */
+const RETRY_BACKOFF_MS = [2000, 5000, 10_000, 30_000];
+let failures = 0;
+let retryAtMs = 0;
+
+/** Starts the backoff over: the next retry on the tick is due at once. */
+export function resetLiveDeleteBackoff(): void {
+  failures = 0;
+  retryAtMs = 0;
+}
+
+/**
  * Whether a failed DELETE is settled anyway: 503 `live_unavailable` (nothing is shared), a 401 (the session ended, and
  * its positions with it) or any other refusal, which a retry wouldn't change. No connection, a rate limit and a
  * server error are tried again later.
@@ -28,11 +42,26 @@ export function runPendingLiveDelete(): Promise<void> {
   if (!useSettings.getState().liveDeletePending || useAccount.getState().user === null) return Promise.resolve();
   inflight = (async () => {
     const result = await request(() => api.DELETE('/api/v1/live/position/'));
-    if ('data' in result || settled(result.failure)) useSettings.getState().setLiveDeletePending(false);
+    if ('data' in result || settled(result.failure)) {
+      useSettings.getState().setLiveDeletePending(false);
+      resetLiveDeleteBackoff();
+      return;
+    }
+    retryAtMs = Date.now() + RETRY_BACKOFF_MS[Math.min(failures, RETRY_BACKOFF_MS.length - 1)];
+    failures += 1;
   })().finally(() => {
     inflight = null;
   });
   return inflight;
+}
+
+/**
+ * For an open map's 1 s tick: runs the owed DELETE once the backoff after its last failure has passed. The back-online
+ * signals (the app coming back, a request succeeding, sync connecting) call `runPendingLiveDelete` directly instead.
+ */
+export function retryPendingLiveDeleteWhenDue(): void {
+  if (Date.now() < retryAtMs) return;
+  void runPendingLiveDelete();
 }
 
 /**
@@ -42,6 +71,9 @@ export function runPendingLiveDelete(): Promise<void> {
 export function setSharing(on: boolean): void {
   useSettings.getState().setShareLocation(on);
   // On with a DELETE still owed (off while offline) tries it again: the first position waits for it.
-  if (!on) useSettings.getState().setLiveDeletePending(true);
+  if (!on) {
+    useSettings.getState().setLiveDeletePending(true);
+    resetLiveDeleteBackoff();
+  }
   void runPendingLiveDelete();
 }

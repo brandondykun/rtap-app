@@ -24,14 +24,22 @@ export function onSessionEnded(handler: (() => void) | null): void {
   sessionEndedHandler = handler;
 }
 
-let requestSucceededHandler: (() => void) | null = null;
+const requestSucceededHandlers = new Set<() => void>();
 
 /**
- * Registers what happens after a signed-in request got a successful answer (proof the server is reachable). The
- * account feature registers its callsign flush; src/lib can't import it. The handler must not loop through the client.
+ * Registers what happens after a signed-in request got a successful answer (proof the server is reachable), and returns
+ * the call that removes it. The callsign flush and the owed live DELETE register here; src/lib can't import them. A
+ * handler must not loop through the client.
  */
-export function onRequestSucceeded(handler: (() => void) | null): void {
-  requestSucceededHandler = handler;
+export function onRequestSucceeded(handler: () => void): () => void {
+  requestSucceededHandlers.add(handler);
+  return () => {
+    requestSucceededHandlers.delete(handler);
+  };
+}
+
+function requestSucceeded(): void {
+  requestSucceededHandlers.forEach((handler) => handler());
 }
 
 const isExpiring = (tokens: TokenPair) => Date.parse(tokens.access_expires_at) - EXPIRY_MARGIN_MS <= Date.now();
@@ -134,14 +142,14 @@ async function authFetch(request: Request): Promise<Response> {
     tokens = await loadTokens();
   }
   const response = await send(request, tokens);
-  if (response.ok && tokens) requestSucceededHandler?.();
+  if (response.ok && tokens) requestSucceeded();
   if (response.status !== 401 || !tokens) return response;
 
   const refreshed = await refreshIfStale(tokens);
   if (refreshed === 'offline') throw new OfflineError();
   if (refreshed === 'ended') return response;
   const second = await send(retry, await loadTokens());
-  if (second.ok) requestSucceededHandler?.();
+  if (second.ok) requestSucceeded();
   return second;
 }
 

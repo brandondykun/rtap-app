@@ -74,7 +74,6 @@ beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   sessionEndedHandler.mockClear();
   onSessionEnded(sessionEndedHandler);
-  onRequestSucceeded(null);
 });
 
 describe('api client', () => {
@@ -89,16 +88,26 @@ describe('api client', () => {
 
   it('tells the success handler after a signed-in request succeeds, not signed out or on failure', async () => {
     const handler = jest.fn();
-    onRequestSucceeded(handler);
+    const other = jest.fn();
+    const stop = onRequestSucceeded(handler);
+    const stopOther = onRequestSucceeded(other);
     server = rotatingServer(1);
     await api.GET('/api/v1/me/');
     expect(handler).not.toHaveBeenCalled();
     await saveTokens(pair(1));
     await api.GET('/api/v1/me/');
     expect(handler).toHaveBeenCalledTimes(1);
+    expect(other).toHaveBeenCalledTimes(1);
     server.resource = () => jsonResponse(500, { detail: 'x' });
     await api.GET('/api/v1/me/');
     expect(handler).toHaveBeenCalledTimes(1);
+    // Each registration is removed on its own.
+    stopOther();
+    server.resource = () => jsonResponse(200, USER);
+    await api.GET('/api/v1/me/');
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(other).toHaveBeenCalledTimes(1);
+    stop();
   });
 
   it('sends no bearer header when signed out', async () => {

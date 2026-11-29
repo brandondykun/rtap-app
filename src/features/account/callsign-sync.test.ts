@@ -56,7 +56,6 @@ beforeEach(async () => {
   useAccount.setState({ ...DEFAULT_ACCOUNT });
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   mockDb.open = 'rtap.db';
-  onRequestSucceeded(null);
   await saveTokens({
     access: 'a',
     refresh: 'r',
@@ -237,8 +236,9 @@ describe('flushPendingCallsign', () => {
     echoServer(user('VIPER 1'));
     signIn(user('VIPER 1'));
     useAccount.setState({ pendingCallsigns: pending('EAGLE 2') });
-    onRequestSucceeded(() => void flushPendingCallsign());
+    const stop = onRequestSucceeded(() => void flushPendingCallsign());
     await flushPendingCallsign();
+    stop();
     expect(patches()).toHaveLength(1);
   });
 

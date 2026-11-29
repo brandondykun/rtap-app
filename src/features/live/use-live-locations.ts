@@ -1,4 +1,4 @@
-import { useIsFocused } from 'expo-router';
+import { useNavigation, useRoute } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -12,9 +12,12 @@ import { useTeammates } from '@/stores/teammates';
 
 import { openLiveSocket, type LiveSocket } from './live-socket';
 import { shouldSend, type LiveFix, type SentFix } from './send-policy';
-import { runPendingLiveDelete } from './sharing-switch';
+import { retryPendingLiveDeleteWhenDue, runPendingLiveDelete } from './sharing-switch';
 
-/** How often a connected map checks whether a send is due (a turn held back by the 2 s limit, the 15 s keepalive). */
+/**
+ * How often a connected map checks whether a send is due (a turn held back by the 2 s limit, the 15 s keepalive), and
+ * an open map whether an owed DELETE's retry is due.
+ */
 const CHECK_MS = 1000;
 
 /** The app isn't in the background. A brief iOS `inactive` (Control Center, a system prompt) keeps the connection. */
@@ -25,6 +28,31 @@ function useAppInForeground(): boolean {
     return () => sub.remove();
   }, []);
   return foreground;
+}
+
+/** The mission map's route in the root stack (src/app/missions/[missionId].tsx). */
+const MAP_ROUTE = 'missions/[missionId]';
+
+/**
+ * Another mission's map has opened over this one (directly, or from a sheet over it such as Team's copy), so this map
+ * gives up its socket: one open map at a time. Sheets and pages over the map (menu, Settings, Team) don't count: the
+ * map is still open under them, and its teammates stay live.
+ */
+function useCoveredByAnotherMap(): boolean {
+  const navigation = useNavigation();
+  const { key } = useRoute();
+  const [covered, setCovered] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const routes = navigation.getState()?.routes ?? [];
+      const at = routes.findIndex((route) => route.key === key);
+      setCovered(at >= 0 && routes.slice(at + 1).some((route) => route.name === MAP_ROUTE));
+    };
+    check();
+    const stops = [navigation.addListener('state', check), navigation.addListener('blur', check), navigation.addListener('focus', check)];
+    return () => stops.forEach((stop) => stop());
+  }, [navigation, key]);
+  return covered;
 }
 
 /**
@@ -53,9 +81,10 @@ function currentFix(nowMs: number): CurrentFix {
 
 /**
  * Live locations for the open mission's map: while it's a shared mission (owner or member), the file syncs, the
- * subscription is active, the server has live locations on, the map is on top and the app in the foreground, keeps one
- * live socket open for it. Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS
- * position goes out with Share my location on, as `shouldSend` allows, never while a DELETE is still owed.
+ * subscription is active, the server has live locations on, the map screen is open (sheets and pages over it don't
+ * matter; another mission's map over it does) and the app in the foreground, keeps one live socket open for it.
+ * Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS position goes out
+ * with Share my location on, as `shouldSend` allows, never while a DELETE is still owed.
  */
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
@@ -63,14 +92,21 @@ export function useLiveLocations(missionId: string): void {
   const lapsed = useLapsed();
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
-  const focused = useIsFocused();
+  const covered = useCoveredByAnotherMap();
   const foreground = useAppInForeground();
-  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && !lapsed && focused && foreground;
+  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && !lapsed && !covered && foreground;
 
-  // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in.
+  // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in, and then on the 1 s tick
+  // once the backoff after its last failure has passed.
+  const deletePending = useSettings((s) => s.liveDeletePending);
   useEffect(() => {
     if (foreground && publicId !== null) void runPendingLiveDelete();
   }, [foreground, publicId]);
+  useEffect(() => {
+    if (!foreground || publicId === null || !deletePending) return;
+    const timer = setInterval(retryPendingLiveDeleteWhenDue, CHECK_MS);
+    return () => clearInterval(timer);
+  }, [foreground, publicId, deletePending]);
 
   useEffect(() => {
     if (!connect) return;
