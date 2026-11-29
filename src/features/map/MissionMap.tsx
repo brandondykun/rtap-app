@@ -9,6 +9,7 @@ import type { PanelFrame } from '@/components/menu/panel-geometry';
 import { Toast } from '@/components/ui/Toast';
 import { useSessionEndedNotice } from '@/features/account/session-ended';
 import { notifyPlaced, notifySelected } from '@/features/feedback/feedback';
+import { useLiveLocations } from '@/features/live/use-live-locations';
 import { ManualLocationEntry } from '@/features/location/ManualLocationEntry';
 import { toggleAveraging } from '@/features/location/average-actions';
 import { useAverageWatch } from '@/features/location/use-average-watch';
@@ -158,6 +159,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
     saver.touch();
   }, [saver]);
   useSelfLocation();
+  // A shared mission's live socket: teammates in, this phone's position out.
+  useLiveLocations(missionId);
   useAverageWatch();
   const averageOn = useGpsAverage((s) => s.phase !== 'off');
   const averageHeld = useGpsAverage((s) => s.phase === 'paused');

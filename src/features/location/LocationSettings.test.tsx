@@ -140,5 +140,7 @@ describe('Share my location in Settings', () => {
     expect(screen.getByLabelText(LIVE_SWITCH_LABEL).props.value).toBe(true);
     await fireEvent(screen.getByLabelText(LIVE_SWITCH_LABEL), 'valueChange', false);
     expect(useSettings.getState().shareLocation).toBe(false);
+    // Off owes the server a DELETE of this phone's position (this build has no API, so it stays owed).
+    expect(useSettings.getState().liveDeletePending).toBe(true);
   });
 });

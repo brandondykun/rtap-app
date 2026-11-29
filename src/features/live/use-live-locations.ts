@@ -1,0 +1,132 @@
+import { useIsFocused } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+
+import { useLapsed, useMissionAccess } from '@/features/sharing/use-mission-access';
+import { useCommandContext } from '@/lib/db/command-context-provider';
+import { normalizeDeg } from '@/lib/geo/units/angle';
+import { useAccount } from '@/stores/account';
+import { usePresence } from '@/stores/presence';
+import { useSettings } from '@/stores/settings';
+import { useTeammates } from '@/stores/teammates';
+
+import { openLiveSocket, type LiveSocket } from './live-socket';
+import { shouldSend, type LiveFix, type SentFix } from './send-policy';
+import { runPendingLiveDelete } from './sharing-switch';
+
+/** How often a connected map checks whether a send is due (a turn held back by the 2 s limit, the 15 s keepalive). */
+const CHECK_MS = 1000;
+
+/** The app isn't in the background. A brief iOS `inactive` (Control Center, a system prompt) keeps the connection. */
+function useAppInForeground(): boolean {
+  const [foreground, setForeground] = useState(() => AppState.currentState !== 'background');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setForeground(state !== 'background'));
+    return () => sub.remove();
+  }, []);
+  return foreground;
+}
+
+/** The fix to share now, or null: none yet, or a manual one (it isn't where the person is). */
+function currentFix(): (LiveFix & { accuracy: number }) | null {
+  const { selfPosition, selfHeading } = usePresence.getState();
+  if (!selfPosition || selfPosition.manual) return null;
+  return {
+    lat: selfPosition.position.lat,
+    lon: selfPosition.position.lon,
+    heading: selfHeading === null ? null : normalizeDeg(selfHeading),
+    accuracy: Math.max(0, selfPosition.accuracyM ?? 0),
+    at: Math.round(selfPosition.timestamp),
+  };
+}
+
+/**
+ * Live locations for the open mission's map: while it's a shared mission (owner or member), the file syncs, the
+ * subscription is active, the server has live locations on, the map is on top and the app in the foreground, keeps one
+ * live socket open for it. Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS
+ * position goes out with Share my location on, as `shouldSend` allows, never while a DELETE is still owed.
+ */
+export function useLiveLocations(missionId: string): void {
+  const ctx = useCommandContext();
+  const { role } = useMissionAccess(missionId);
+  const lapsed = useLapsed();
+  const publicId = useAccount((s) => s.user?.public_id ?? null);
+  const liveOn = useAccount((s) => s.user?.live_locations === true);
+  const focused = useIsFocused();
+  const foreground = useAppInForeground();
+  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && !lapsed && focused && foreground;
+
+  // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in.
+  useEffect(() => {
+    if (foreground && publicId !== null) void runPendingLiveDelete();
+  }, [foreground, publicId]);
+
+  useEffect(() => {
+    if (!connect) return;
+    let socket: LiveSocket | null = null;
+    let last: SentFix | null = null;
+
+    const trySend = () => {
+      const settings = useSettings.getState();
+      if (!socket || !settings.shareLocation || settings.liveDeletePending) return;
+      const fix = currentFix();
+      const now = Date.now();
+      if (!fix || !shouldSend(last, fix, now)) return;
+      if (socket.send({ type: 'position', ...fix })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
+    };
+
+    const timer = setInterval(trySend, CHECK_MS);
+    const stopWatching = [
+      usePresence.subscribe(trySend),
+      useSettings.subscribe((s, prev) => {
+        if (prev.shareLocation && !s.shareLocation) socket?.send({ type: 'stop' });
+        // Turned on, or the owed DELETE went through (the server has nothing of this phone): the current fix at once.
+        const fresh = (!prev.shareLocation && s.shareLocation) || (prev.liveDeletePending && !s.liveDeletePending);
+        if (!fresh) return;
+        last = null;
+        trySend();
+      }),
+    ];
+    const stop = () => {
+      clearInterval(timer);
+      stopWatching.forEach((unsubscribe) => unsubscribe());
+      useTeammates.getState().clear();
+    };
+
+    socket = openLiveSocket({
+      missionId,
+      onMessage: (message) => {
+        const teammates = useTeammates.getState();
+        switch (message.type) {
+          case 'snapshot':
+            teammates.replace(missionId, message.members, Date.now());
+            // A new connection: the server may have nothing of this phone. An owed DELETE goes first.
+            last = null;
+            void runPendingLiveDelete();
+            trySend();
+            return;
+          case 'position': {
+            const { type: _type, ...member } = message;
+            teammates.upsert(missionId, member, Date.now());
+            return;
+          }
+          case 'gone':
+            teammates.remove(message.publicId);
+            return;
+        }
+      },
+      // Refused for good (removed, subscription ended, live off): stays closed until something here changes.
+      onFinalClose: () => {
+        socket = null;
+        stop();
+      },
+    });
+
+    return () => {
+      const current = socket;
+      socket = null;
+      current?.close();
+      stop();
+    };
+  }, [connect, missionId, publicId]);
+}
