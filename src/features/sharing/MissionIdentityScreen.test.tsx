@@ -90,6 +90,17 @@ describe('MissionIdentityScreen', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
+  // Only the field at fault turns red: the rank was fine.
+  it('a taken callsign marks only the callsign field', async () => {
+    jest.mocked(api.setMissionIdentity).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_taken', message: 'x' } } as never);
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'raven');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByText('Another member of this mission already goes by RAVEN. Choose another.');
+    expect(screen.getByLabelText('Callsign').props.className).toContain('border-danger');
+    expect(screen.getByLabelText('Rank').props.className).not.toContain('border-danger');
+  });
+
   it('offline keeps it open with the sharing message', async () => {
     jest.mocked(api.setMissionIdentity).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'x' } } as never);
     await open();
@@ -155,5 +166,7 @@ describe('MissionIdentityScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByText(CALLSIGN_RULE)).toBeTruthy();
     expect(api.setMissionIdentity).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Callsign').props.className).toContain('border-danger');
+    expect(screen.getByLabelText('Rank').props.className).not.toContain('border-danger');
   });
 });

@@ -41,7 +41,8 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second tap in the same frame must see the first tap's lock.
   const busy = useRef(false);
-  const [error, setError] = useState<string | null>(null);
+  // The field at fault turns red: `callsign` for a taken or invalid callsign, `both` for anything else.
+  const [error, setError] = useState<{ text: string; field: 'callsign' | 'both' } | null>(null);
   const close = () => router.back();
 
   const save = async () => {
@@ -50,7 +51,7 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
     setError(null);
     const typed = callsignValue.trim();
     const normalized = typed === '' ? '' : normalizeCallsign(typed);
-    if (normalized === null) return setError(CALLSIGN_RULE);
+    if (normalized === null) return setError({ text: CALLSIGN_RULE, field: 'callsign' });
     // Only what changed is sent: sending a prefilled automatic callsign (HAWK 2) would make it a chosen one.
     const body: SetMissionIdentityBody = {};
     if (normalized !== mine.missionCallsign) body.callsign = normalized;
@@ -64,7 +65,11 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
     setSaving(false);
     if (!result.ok) {
       // A cleared field is refused when the account callsign it goes back to is shown by someone else.
-      setError(result.error.code === 'callsign_taken' ? callsignTaken(normalized || accountCallsign) : sharingMessage(result.error, 'missionIdentity'));
+      setError(
+        result.error.code === 'callsign_taken'
+          ? { text: callsignTaken(normalized || accountCallsign), field: 'callsign' }
+          : { text: sharingMessage(result.error, 'missionIdentity'), field: 'both' },
+      );
       return;
     }
     router.back();
@@ -112,14 +117,14 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
             maxLength={RANK_MAX}
             returnKeyType="done"
             onSubmitEditing={() => void save()}
-            invalid={error !== null}
+            invalid={error?.field === 'both'}
           />
         </View>
       </View>
       <Text className="text-sm text-text-muted">
         {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
       </Text>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
       <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
     </FormSheet>
   );
