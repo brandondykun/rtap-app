@@ -882,7 +882,7 @@ export interface paths {
         put?: never;
         /**
          * Send this phone's live position to a mission
-         * @description Same checks and rules as the live socket's `position` message. 204 when accepted, and also when the fix is more than 30 seconds ahead of the server's clock (ignored). 404 when not an active member, 403 `subscription_required`, 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off.
+         * @description Same checks and rules as the live socket's `position` message. 204 when accepted. A fix more than 30 seconds ahead of the server's clock is stored at the server's time. 404 when not an active member, 403 `subscription_required`, 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off or unavailable.
          */
         post: operations["v1_missions_position_create"];
         delete?: never;
@@ -903,7 +903,7 @@ export interface paths {
         post?: never;
         /**
          * Stop sharing this phone's position in every mission
-         * @description Clears the calling session's live positions everywhere and tells each mission's members. Needs no subscription, so turning sharing off always works. 503 `live_unavailable` when live locations are off.
+         * @description Clears the calling session's live positions everywhere and tells each mission's members. Needs no subscription, so turning sharing off always works. 503 `live_unavailable` when live locations are off or unavailable.
          */
         delete: operations["v1_live_position_destroy"];
         options?: never;
