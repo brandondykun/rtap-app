@@ -1,9 +1,10 @@
 import { useMemo, type ReactNode } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/ui/Icon';
+import { isLandscape } from '@/features/map/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 // A swipe down the sheet's top strip closes it: far enough, or fast enough.
@@ -37,6 +38,10 @@ export function FormSheet({
   const insets = useSafeAreaInsets();
   // Android's sheet runs under the navigation bar, has no native grabber, and needs the sheet's corner radius.
   const android = Platform.OS === 'android';
+  // Android landscape: the keyboard takes most of the screen, so less room above the title lifts the fields clear of it.
+  // The grabber still clears the title.
+  const { width, height } = useWindowDimensions();
+  const top = android && isLandscape(width, height) ? 'pt-6' : 'pt-10';
   // Android's sheet doesn't follow a drag on its content, so its top strip closes it on a downward swipe instead.
   const dismissSwipe = useMemo(
     () =>
@@ -53,7 +58,7 @@ export function FormSheet({
   return (
     <View
       testID={testID}
-      className={`gap-4 bg-surface pt-10 ${android ? 'rounded-t-[28px]' : ''}`}
+      className={`gap-4 bg-surface ${top} ${android ? 'rounded-t-[28px]' : ''}`}
       style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: (android ? insets.bottom : 0) + 32 }}>
       {/* Same title style as the map menus' headers. */}
       <View className={`flex-row items-center gap-3 ${closeButton ? 'min-h-11' : ''}`}>
