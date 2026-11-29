@@ -414,7 +414,7 @@ export function makeTeammateIconStyle(scale: number): SymbolLayerStyle {
   return teammateIconBase(MAP_IMAGE_IDS.teammate, scale);
 }
 
-/** A teammate's direction marker, circling the symbol: turns to their heading, with the map. */
+/** A teammate's direction cone, like your own, under the symbol: turns to their heading, with the map. */
 export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   return {
     ...teammateIconBase(MAP_IMAGE_IDS.teammateHeading, scale),
@@ -424,8 +424,8 @@ export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   };
 }
 
-/** Teammate gap (pt) from the position to the top of its label: clear of the direction marker when it points down. */
-const TEAMMATE_LABEL_GAP_PT = 18;
+/** Teammate gap (pt) from the position to the top of its label: just below the symbol. */
+const TEAMMATE_LABEL_GAP_PT = 13;
 
 /**
  * A teammate's callsign (and, when stale, its age on a second line), below the symbol. No chip behind it: a thin dark

@@ -96,7 +96,12 @@ describe('TeammatesLayer', () => {
     expect(style).not.toHaveProperty('iconRotate');
   });
 
-  it('turns only the direction marker, with the map, and only for a teammate with a heading', async () => {
+  it('draws the direction cone under the symbol, and the callsign on top', async () => {
+    await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
+    expect(Object.keys(mapboxMock().__props.SymbolLayer).filter((id) => id.startsWith('teammates-'))).toEqual(['teammates-headings', 'teammates-icons', 'teammates-labels']);
+  });
+
+  it('turns only the direction cone, with the map, and only for a teammate with a heading', async () => {
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
     const props = mapboxMock().__props;
     const headings = props.SymbolLayer['teammates-headings'];

@@ -12,8 +12,8 @@ import {
   DRAFT_RING_SIZE,
   LABEL_CHIP_SPEC,
   SELF_ICON_SIZE,
+  TEAMMATE_CONE_RADIUS,
   TEAMMATE_ICON_SIZE,
-  TEAMMATE_MARKER,
   TEAMMATE_SIDC,
   TEAMMATE_STROKE_WIDTH,
   TEAMMATE_SYMBOL_SIZE,
@@ -25,11 +25,13 @@ const colors = mapColors('dark');
 const S = SELF_ICON_SIZE;
 const C = S / 2;
 
-// View cone: ±25° wedge pointing north, radius 30.
-const CONE_R = 30;
-const dx = CONE_R * Math.sin((25 * Math.PI) / 180);
-const dy = CONE_R * Math.cos((25 * Math.PI) / 180);
-const cone = `<path d="M${C} ${C} L${C - dx} ${C - dy} A${CONE_R} ${CONE_R} 0 0 1 ${C + dx} ${C - dy} Z" fill="${colors.self}" fill-opacity="0.35"/>`;
+// View cone: ±25° wedge pointing north from the center `c`, `r` long. Yours is 30; teammates' is shorter.
+function viewCone(c: number, r: number): string {
+  const dx = r * Math.sin((25 * Math.PI) / 180);
+  const dy = r * Math.cos((25 * Math.PI) / 180);
+  return `<path d="M${c} ${c} L${c - dx} ${c - dy} A${r} ${r} 0 0 1 ${c + dx} ${c - dy} Z" fill="${colors.self}" fill-opacity="0.35"/>`;
+}
+const cone = viewCone(C, 30);
 // White-ringed disc (ring uses the primary text color) with a dark north-pointing arrow.
 const disc = `<circle cx="${C}" cy="${C}" r="11" fill="${colors.self}" stroke="${colors.text}" stroke-width="3"/>`;
 const selfArrowPath = `M${C} ${C - 8} L${C + 6} ${C + 7} L${C} ${C + 3.5} L${C - 6} ${C + 7} Z`;
@@ -64,8 +66,8 @@ const manualDot = `<circle cx="${C}" cy="${C}" r="3" fill="${colors.self}"/>`;
 writeScaled('self-manual', svg(manualRing + manualDot));
 
 // A teammate (live locations): the friendly dismounted infantry symbol, filled like friendly units, centered on its
-// canvas; and, on a canvas of the same size, a small north-pointing triangle outside it that the layer turns to the
-// teammate's heading (the symbol itself stays upright).
+// canvas; and, on a canvas of the same size, your own icon's view cone (shorter), which the layer draws under the
+// symbol and turns to the teammate's heading (the symbol itself stays upright).
 const TS = TEAMMATE_ICON_SIZE;
 const TC = TS / 2;
 const mateSvg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${TS}" height="${TS}" viewBox="0 0 ${TS} ${TS}">${body}</svg>`;
@@ -73,9 +75,7 @@ const mate = new ms.Symbol(TEAMMATE_SIDC, { size: TEAMMATE_SYMBOL_SIZE, fillColo
 const mateAnchor = mate.getAnchor();
 const mateSymbol = `<g transform="translate(${TC - mateAnchor.x} ${TC - mateAnchor.y})">${mate.asSVG().replace('<svg ', '<svg overflow="visible" ')}</g>`;
 writeScaled('teammate', mateSvg(mateSymbol));
-const { baseRadius, tipRadius, halfWidth } = TEAMMATE_MARKER;
-const marker = `<path d="M${TC} ${TC - tipRadius} L${TC + halfWidth} ${TC - baseRadius} L${TC - halfWidth} ${TC - baseRadius} Z" fill="${colors.friendly}" stroke="black" stroke-width="1.2" stroke-linejoin="round"/>`;
-writeScaled('teammate-heading', mateSvg(marker));
+writeScaled('teammate-heading', mateSvg(viewCone(TC, TEAMMATE_CONE_RADIUS)));
 
 // Chips are drawn at 3× and saved under their @3x name (see LABEL_CHIP_SPEC for why there is no scale option).
 const { sizePx, radiusPx, scale: chipScale } = LABEL_CHIP_SPEC;

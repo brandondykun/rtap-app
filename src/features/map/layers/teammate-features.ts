@@ -16,7 +16,7 @@ export type TeammateFeatureCollection = {
 
 /**
  * One feature per teammate with a member row (`names`: public ID to the callsign Team shows; someone not synced yet
- * isn't drawn). The direction marker turns to the heading, or is left out when there is none; a stale one is dimmed and has its
+ * isn't drawn). The direction cone turns to the heading, or is left out when there is none; a stale one is dimmed and has its
  * age under the callsign.
  */
 export function teammateFeatures(byPublicId: Record<string, Teammate>, names: ReadonlyMap<string, string>, nowMs: number): TeammateFeatureCollection {
