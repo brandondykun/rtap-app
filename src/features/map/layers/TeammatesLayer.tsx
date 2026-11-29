@@ -10,7 +10,7 @@ import { useTeammates } from '@/stores/teammates';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { POINT_LABEL_MIN_ZOOM } from './PointsLayer';
-import { makeTeammateIconStyle, makeTeammateLabelStyle } from './styles';
+import { makeTeammateHeadingStyle, makeTeammateIconStyle, makeTeammateLabelStyle } from './styles';
 import { teammateFeatures } from './teammate-features';
 import { useLabelTextSize } from './use-label-text-size';
 import { useSymbolScale } from './use-symbol-scale';
@@ -46,6 +46,7 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   const symbolScale = useSymbolScale();
   const showLabels = useSettings((s) => s.showMapLabels);
   const iconStyle = useMemo(() => makeTeammateIconStyle(symbolScale), [symbolScale]);
+  const headingStyle = useMemo(() => makeTeammateHeadingStyle(symbolScale), [symbolScale]);
   const labelStyle = useMemo(
     () => ({ ...makeTeammateLabelStyle(colors, labelSize, symbolScale), visibility: showLabels ? 'visible' : 'none' }) as const,
     [colors, labelSize, symbolScale, showLabels],
@@ -53,7 +54,9 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   return (
     <ShapeSource id="teammates" shape={shape}>
       <SymbolLayer id="teammates-icons" style={iconStyle} />
-      {/* Callsigns hide when zoomed out, like point labels; the dots always show. */}
+      {/* Only the marker turns, so the symbol stays upright like unit symbols. */}
+      <SymbolLayer id="teammates-headings" style={headingStyle} filter={['get', 'hasHeading']} />
+      {/* Callsigns hide when zoomed out, like point labels; the symbols always show. */}
       <SymbolLayer id="teammates-labels" style={labelStyle} minZoomLevel={POINT_LABEL_MIN_ZOOM} />
     </ShapeSource>
   );

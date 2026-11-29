@@ -1,8 +1,6 @@
 import { formatAge } from '@/features/live/age';
 import type { Teammate } from '@/stores/teammates';
 
-import { MAP_IMAGE_IDS } from '../images/map-images';
-
 /** A position older than this is dimmed and shows its age. */
 export const STALE_AFTER_MS = 60_000;
 
@@ -12,13 +10,13 @@ export type TeammateFeatureCollection = {
     type: 'Feature';
     id: string;
     geometry: { type: 'Point'; coordinates: [number, number] };
-    properties: { icon: string; heading: number; label: string; stale: boolean };
+    properties: { hasHeading: boolean; heading: number; label: string; stale: boolean };
   }[];
 };
 
 /**
  * One feature per teammate with a member row (`names`: public ID to the callsign Team shows; someone not synced yet
- * isn't drawn). The arrow turns to the heading, or is left out when there is none; a stale one is dimmed and has its
+ * isn't drawn). The direction marker turns to the heading, or is left out when there is none; a stale one is dimmed and has its
  * age under the callsign.
  */
 export function teammateFeatures(byPublicId: Record<string, Teammate>, names: ReadonlyMap<string, string>, nowMs: number): TeammateFeatureCollection {
@@ -33,7 +31,7 @@ export function teammateFeatures(byPublicId: Record<string, Teammate>, names: Re
       id: t.publicId,
       geometry: { type: 'Point', coordinates: [t.lon, t.lat] },
       properties: {
-        icon: t.heading === null ? MAP_IMAGE_IDS.teammateNoHeading : MAP_IMAGE_IDS.teammate,
+        hasHeading: t.heading !== null,
         heading: t.heading ?? 0,
         label: stale ? `${name}\n${formatAge(age)}` : name,
         stale,

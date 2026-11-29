@@ -1,6 +1,5 @@
 import type { Teammate } from '@/stores/teammates';
 
-import { MAP_IMAGE_IDS } from '../images/map-images';
 import { STALE_AFTER_MS, teammateFeatures } from './teammate-features';
 
 const NOW = 1_000_000;
@@ -11,16 +10,16 @@ const names = new Map([
 ]);
 
 describe('teammateFeatures', () => {
-  it('makes one feature per teammate, labelled with their callsign and turned to their heading', () => {
+  it('makes one feature per teammate, labelled with their callsign, with their heading for the direction marker', () => {
     const { features } = teammateFeatures({ a: mate('a'), b: mate('b', { heading: 270 }) }, names, NOW);
     expect(features).toHaveLength(2);
-    expect(features[0]).toMatchObject({ id: 'a', geometry: { type: 'Point', coordinates: [-77, 38.9] }, properties: { icon: MAP_IMAGE_IDS.teammate, heading: 90, label: 'ALPHA', stale: false } });
+    expect(features[0]).toMatchObject({ id: 'a', geometry: { type: 'Point', coordinates: [-77, 38.9] }, properties: { hasHeading: true, heading: 90, label: 'ALPHA', stale: false } });
     expect(features[1].properties).toMatchObject({ heading: 270, label: 'BRAVO' });
   });
 
-  it('draws a plain dot, with no arrow to turn, when the heading is not known', () => {
+  it('leaves the direction marker off when the heading is not known', () => {
     const { features } = teammateFeatures({ a: mate('a', { heading: null }) }, names, NOW);
-    expect(features[0].properties).toMatchObject({ icon: MAP_IMAGE_IDS.teammateNoHeading, heading: 0 });
+    expect(features[0].properties).toMatchObject({ hasHeading: false, heading: 0 });
   });
 
   it('keeps a position up to 60 s old as it is', () => {

@@ -8,6 +8,7 @@ import { mapboxMock } from '@/test-utils/mapbox-mock';
 import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 
+import { MAP_IMAGE_IDS } from '../images/map-images';
 import { TeammatesLayer } from './TeammatesLayer';
 import { makeTeammateLabelStyle } from './styles';
 import * as members from '@/features/sharing/roles';
@@ -75,6 +76,7 @@ describe('TeammatesLayer', () => {
     const props = mapboxMock().__props;
     expect(props.SymbolLayer['teammates-labels'].minZoomLevel).toBe(POINT_LABEL_MIN_ZOOM);
     expect(props.SymbolLayer['teammates-icons'].minZoomLevel).toBeUndefined();
+    expect(props.SymbolLayer['teammates-headings'].minZoomLevel).toBeUndefined();
   });
 
   it('has no press handler, and its label style follows the label size and a crisp outline', async () => {
@@ -87,10 +89,25 @@ describe('TeammatesLayer', () => {
     expect(props.SymbolLayer['teammates-labels'].style).toMatchObject(makeTeammateLabelStyle(themeColors('dark'), 15, 1));
   });
 
-  it('turns the icon with the map', async () => {
+  it('draws the infantry symbol upright, dimmed when stale', async () => {
+    await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
+    const style = mapboxMock().__props.SymbolLayer['teammates-icons'].style;
+    expect(style).toMatchObject({ iconImage: MAP_IMAGE_IDS.teammate, iconAllowOverlap: true, iconOpacity: ['case', ['get', 'stale'], 0.5, 1] });
+    expect(style).not.toHaveProperty('iconRotate');
+  });
+
+  it('turns only the direction marker, with the map, and only for a teammate with a heading', async () => {
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
     const props = mapboxMock().__props;
-    expect(props.SymbolLayer['teammates-icons'].style).toMatchObject({ iconRotate: ['get', 'heading'], iconRotationAlignment: 'map', iconAllowOverlap: true });
+    const headings = props.SymbolLayer['teammates-headings'];
+    expect(headings.filter).toEqual(['get', 'hasHeading']);
+    expect(headings.style).toMatchObject({
+      iconImage: MAP_IMAGE_IDS.teammateHeading,
+      iconRotate: ['get', 'heading'],
+      iconRotationAlignment: 'map',
+      iconAllowOverlap: true,
+      iconOpacity: ['case', ['get', 'stale'], 0.5, 1],
+    });
     expect(props.SymbolLayer['teammates-labels'].style).toMatchObject({ textColor: themeColors('dark')['map-label-text'] });
   });
 });

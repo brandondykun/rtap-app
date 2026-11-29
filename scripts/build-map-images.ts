@@ -3,10 +3,21 @@
  * tokens). Run: npm run build:map-images
  */
 import { Resvg } from '@resvg/resvg-js';
+import ms from 'milsymbol';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { DRAFT_RING_RADIUS, DRAFT_RING_SIZE, LABEL_CHIP_SPEC, SELF_ICON_SIZE } from '../src/features/map/images/map-image-specs';
+import {
+  DRAFT_RING_RADIUS,
+  DRAFT_RING_SIZE,
+  LABEL_CHIP_SPEC,
+  SELF_ICON_SIZE,
+  TEAMMATE_ICON_SIZE,
+  TEAMMATE_MARKER,
+  TEAMMATE_SIDC,
+  TEAMMATE_STROKE_WIDTH,
+  TEAMMATE_SYMBOL_SIZE,
+} from '../src/features/map/images/map-image-specs';
 import { mapColors } from '../src/theme/tokens';
 
 const OUT_DIR = join(__dirname, '..', 'assets/map');
@@ -52,12 +63,19 @@ const manualRing = `<circle cx="${C}" cy="${C}" r="11" fill="${colors['surface-i
 const manualDot = `<circle cx="${C}" cy="${C}" r="3" fill="${colors.self}"/>`;
 writeScaled('self-manual', svg(manualRing + manualDot));
 
-// A teammate (live locations): a smaller disc in the teammate color with a white ring and the same dark arrow, so it
-// never passes for your own blue one. No view cone: only the heading is shared.
-const mateDisc = `<circle cx="${C}" cy="${C}" r="9" fill="${colors.teammate}" stroke="${colors.text}" stroke-width="2.5"/>`;
-const mateArrow = `<path d="M${C} ${C - 6.5} L${C + 5} ${C + 5.5} L${C} ${C + 3} L${C - 5} ${C + 5.5} Z" fill="${colors['surface-input']}"/>`;
-writeScaled('teammate', svg(mateDisc + mateArrow));
-writeScaled('teammate-no-heading', svg(mateDisc + dot));
+// A teammate (live locations): the friendly dismounted infantry symbol, filled like friendly units, centered on its
+// canvas; and, on a canvas of the same size, a small north-pointing triangle outside it that the layer turns to the
+// teammate's heading (the symbol itself stays upright).
+const TS = TEAMMATE_ICON_SIZE;
+const TC = TS / 2;
+const mateSvg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${TS}" height="${TS}" viewBox="0 0 ${TS} ${TS}">${body}</svg>`;
+const mate = new ms.Symbol(TEAMMATE_SIDC, { size: TEAMMATE_SYMBOL_SIZE, fillColor: colors.friendly, strokeWidth: TEAMMATE_STROKE_WIDTH });
+const mateAnchor = mate.getAnchor();
+const mateSymbol = `<g transform="translate(${TC - mateAnchor.x} ${TC - mateAnchor.y})">${mate.asSVG().replace('<svg ', '<svg overflow="visible" ')}</g>`;
+writeScaled('teammate', mateSvg(mateSymbol));
+const { baseRadius, tipRadius, halfWidth } = TEAMMATE_MARKER;
+const marker = `<path d="M${TC} ${TC - tipRadius} L${TC + halfWidth} ${TC - baseRadius} L${TC - halfWidth} ${TC - baseRadius} Z" fill="${colors.friendly}" stroke="black" stroke-width="1.2" stroke-linejoin="round"/>`;
+writeScaled('teammate-heading', mateSvg(marker));
 
 // Chips are drawn at 3× and saved under their @3x name (see LABEL_CHIP_SPEC for why there is no scale option).
 const { sizePx, radiusPx, scale: chipScale } = LABEL_CHIP_SPEC;

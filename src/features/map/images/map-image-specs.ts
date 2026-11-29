@@ -3,6 +3,21 @@
 /** Self icon canvas at @1x, in px (generated at @1x/@2x/@3x). The icon points north; the layer rotates it. */
 export const SELF_ICON_SIZE = 64;
 
+/**
+ * A teammate (live locations): the friendly dismounted infantry symbol (MIL-STD-2525D, symbol set 27, infantry), drawn
+ * smaller than unit symbols. Its direction marker is a separate image on a canvas of the same size, so both center on
+ * the position and only the marker turns.
+ */
+export const TEAMMATE_SIDC = '10032700001101010000';
+/** Teammate canvas at @1x, in px (generated at @1x/@2x/@3x): room for the marker circling the symbol. */
+export const TEAMMATE_ICON_SIZE = 40;
+/** milsymbol size for the teammate symbol (unit symbols are 30, shown at 0.8): about 19 pt tall, frame included. */
+export const TEAMMATE_SYMBOL_SIZE = 16;
+/** Frame and infantry-cross width in milsymbol units (100 = symbol size), so the lines come out about 1.4 pt like units'. */
+export const TEAMMATE_STROKE_WIDTH = 9;
+/** The direction marker: a small triangle whose base clears the symbol's farthest corner. */
+export const TEAMMATE_MARKER = { baseRadius: 12, tipRadius: 17, halfWidth: 3.75 } as const;
+
 /** Draft selection ring canvas at @1x, in px (generated at @1x/@2x/@3x). */
 export const DRAFT_RING_SIZE = 72;
 export const DRAFT_RING_RADIUS = 24;

@@ -401,25 +401,34 @@ export function makeGridAreaLabelStyle(grid: GridColors): SymbolLayerStyle {
   };
 }
 
-/** A teammate's dot and arrow (live locations): turns with the heading, dimmed while the position is old. */
+const teammateIconBase = (image: string, scale: number): SymbolLayerStyle => ({
+  iconImage: image,
+  iconSize: scale,
+  iconOpacity: ['case', ['get', 'stale'], 0.5, 1],
+  iconAllowOverlap: true,
+  iconIgnorePlacement: true,
+});
+
+/** A teammate's infantry symbol (live locations): upright like unit symbols, dimmed while the position is old. */
 export function makeTeammateIconStyle(scale: number): SymbolLayerStyle {
+  return teammateIconBase(MAP_IMAGE_IDS.teammate, scale);
+}
+
+/** A teammate's direction marker, circling the symbol: turns to their heading, with the map. */
+export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   return {
-    iconImage: ['get', 'icon'],
+    ...teammateIconBase(MAP_IMAGE_IDS.teammateHeading, scale),
     iconRotate: ['get', 'heading'],
     iconRotationAlignment: 'map',
     iconPitchAlignment: 'map',
-    iconSize: scale,
-    iconOpacity: ['case', ['get', 'stale'], 0.5, 1],
-    iconAllowOverlap: true,
-    iconIgnorePlacement: true,
   };
 }
 
-/** Teammate gap (pt) from the dot's center to the top of its label: just below the disc. */
-const TEAMMATE_LABEL_GAP_PT = 13;
+/** Teammate gap (pt) from the position to the top of its label: clear of the direction marker when it points down. */
+const TEAMMATE_LABEL_GAP_PT = 18;
 
 /**
- * A teammate's callsign (and, when stale, its age on a second line), below the dot. No chip behind it: a thin dark
+ * A teammate's callsign (and, when stale, its age on a second line), below the symbol. No chip behind it: a thin dark
  * outline, one pixel wide and unblurred, keeps the white text readable on any basemap.
  */
 export function makeTeammateLabelStyle(colors: Record<SemanticToken, string>, textSize = LABEL_TEXT_SIZES.medium, symbolScale = 1): SymbolLayerStyle {

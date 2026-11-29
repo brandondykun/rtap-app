@@ -122,8 +122,6 @@ const dark = {
   neutral: 'green-300',
   unknown: 'yellow-300',
   self: 'sky-400',
-  /** A teammate's dot on the map (live locations): magenta, distinct from your blue dot and from every affiliation color. Not a value color. */
-  teammate: 'fuchsia-500',
   /** New in Activity (someone else's change not seen yet): its rows' dots and the toolbar's. Not a value color. */
   unseen: 'sky-400',
   'map-label-bg': { color: 'neutral-950', alpha: 0.85 },
