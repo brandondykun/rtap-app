@@ -610,4 +610,29 @@ describe('TeamScreen', () => {
     expect(screen.getByText("This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.")).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
   });
+
+  // The file still syncs after the subscription ends, but nothing uploads or downloads: staying connected won't share it.
+  it('a mission not shared on an account whose subscription has ended: says to subscribe, not to stay connected', async () => {
+    const ctx = makeTestContext({ synced: true });
+    await serverMission(ctx.db, 0, ME);
+    signIn(ME);
+    useAccount.setState({ user: { ...useAccount.getState().user!, subscription: null } });
+    await openTeam(ctx);
+
+    expect(screen.getByText("This mission isn't shared. Subscribe to share it with your team.")).toBeTruthy();
+    expect(screen.queryByText(/hasn't uploaded yet/)).toBeNull();
+    expect(screen.queryByTestId('team-qr')).toBeNull();
+  });
+
+  it('shows the note in a card with an icon', async () => {
+    const ctx = makeTestContext({ synced: true });
+    await serverMission(ctx.db, 0, ME);
+    signIn(ME);
+    await openTeam(ctx);
+
+    const card = screen.getByTestId('team-note');
+    expect(card.props.className).toContain('rounded-2xl');
+    expect(within(card).getByTestId('team-note-icon')).toBeTruthy();
+    expect(within(card).getByText(/hasn't uploaded yet/)).toBeTruthy();
+  });
 });

@@ -29,6 +29,7 @@ import {
   LEAVE_WITHOUT_COPY,
   leaveTitle,
   MEMBERS_CAN_INVITE_HINT,
+  NOT_SHARED_NO_SUBSCRIPTION,
   NOT_UPLOADED,
   sharingMessage,
   TRY_AGAIN,
@@ -39,6 +40,7 @@ import { takeInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
 import { observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
+import { useLapsed } from './use-mission-access';
 import { MemberMenu } from './ui/MemberMenu';
 import { PersonRow, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
 
@@ -88,10 +90,12 @@ export function TeamScreen({ missionId }: { missionId: string }) {
     wasFocused.current = focused;
   }, [focused, active, reload, missionId]);
 
-  let note: string | null = null;
-  if (!ctx.synced) note = localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0);
-  else if (access?.role === 'local') note = NOT_UPLOADED;
-  else if (access?.role === 'departing') note = DEPARTING;
+  // A syncing file stays one after the subscription ends, when nothing uploads: a mission not shared yet needs one again.
+  const lapsed = useLapsed();
+  let note: { text: string; icon: IconName } | null = null;
+  if (!ctx.synced) note = { text: localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0), icon: 'cloud-off-outline' };
+  else if (access?.role === 'local') note = lapsed ? { text: NOT_SHARED_NO_SUBSCRIPTION, icon: 'lock-outline' } : { text: NOT_UPLOADED, icon: 'cloud-upload-outline' };
+  else if (access?.role === 'departing') note = { text: DEPARTING, icon: 'account-remove-outline' };
   // Only an approver has anything here from the server (requests and invites) to pull again.
   const refresh = active && access?.canInvite ? { refreshing: lists.refreshing, onRefresh: () => void lists.refresh() } : null;
   const showCode = active ? () => router.push({ pathname: '/team/code/[missionId]', params: { missionId } }) : null;
@@ -112,10 +116,23 @@ export function TeamScreen({ missionId }: { missionId: string }) {
           frame={frame}
         />
       ) : (
-        frame(note ? <Text className="text-base text-text-muted">{note}</Text> : null, null)
+        frame(note ? <TeamNote text={note.text} icon={note.icon} /> : null, null)
       )}
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
       {focused ? <Toast top={(isCard() && !landscape ? 0 : insets.top) + 8} landscape={landscape} /> : null}
+    </View>
+  );
+}
+
+/** Why there's no team to show, and what to do: in a card like Team's others (TeamCard), with an amber icon. */
+function TeamNote({ text, icon }: { text: string; icon: IconName }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="team-note" className="flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
+      <View testID="team-note-icon" className="h-10 w-10 items-center justify-center rounded-full bg-accent-subtle">
+        <Icon name={icon} size={22} color={colors.accent} />
+      </View>
+      <Text className="flex-1 text-base text-text">{text}</Text>
     </View>
   );
 }

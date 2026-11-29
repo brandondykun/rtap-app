@@ -176,6 +176,8 @@ export function teamLoadFailed(err: SharingError): string {
 }
 export const TRY_AGAIN = 'Try again';
 export const NOT_UPLOADED = "This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.";
+/** Team, for a mission not shared yet on an account whose subscription has ended: nothing uploads, so staying connected won't share it. */
+export const NOT_SHARED_NO_SUBSCRIPTION = "This mission isn't shared. Subscribe to share it with your team.";
 export const DEPARTING = "You're no longer in this mission, so there's no team to show. Go back to Missions; a notice there says what happened.";
 export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it again; it looks like ABCD-2345.";
 /** Exact. */
