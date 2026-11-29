@@ -27,17 +27,28 @@ function useAppInForeground(): boolean {
   return foreground;
 }
 
-/** The fix to share now, or null: none yet, or a manual one (it isn't where the person is). */
-function currentFix(): (LiveFix & { accuracy: number }) | null {
+/**
+ * A GPS fix this old isn't sent, even by the keepalive: a phone that lost GPS stops updating, so teammates see
+ * its position dim with its age instead of looking fresh.
+ */
+export const MAX_FIX_AGE_MS = 15_000;
+
+type CurrentFix = { kind: 'none' } | { kind: 'manual' } | { kind: 'gps'; fix: LiveFix & { accuracy: number } };
+
+/** The position to share now: none yet (or too old), a manual one (never shared: it isn't where the person is), or a GPS fix. */
+function currentFix(nowMs: number): CurrentFix {
   const { selfPosition, selfHeading } = usePresence.getState();
-  if (!selfPosition || selfPosition.manual) return null;
-  return {
+  if (!selfPosition) return { kind: 'none' };
+  if (selfPosition.manual) return { kind: 'manual' };
+  if (nowMs - selfPosition.timestamp >= MAX_FIX_AGE_MS) return { kind: 'none' };
+  const fix = {
     lat: selfPosition.position.lat,
     lon: selfPosition.position.lon,
     heading: selfHeading === null ? null : normalizeDeg(selfHeading),
     accuracy: Math.max(0, selfPosition.accuracyM ?? 0),
     at: Math.round(selfPosition.timestamp),
   };
+  return { kind: 'gps', fix };
 }
 
 /**
@@ -69,9 +80,17 @@ export function useLiveLocations(missionId: string): void {
     const trySend = () => {
       const settings = useSettings.getState();
       if (!socket || !settings.shareLocation || settings.liveDeletePending) return;
-      const fix = currentFix();
       const now = Date.now();
-      if (!fix || !shouldSend(last, fix, now)) return;
+      const current = currentFix(now);
+      if (current.kind === 'manual') {
+        // Switched to a manual position: take the last GPS fix down once, rather than leave it for 15 min. The next GPS
+        // fix goes out at once.
+        if (last && socket.send({ type: 'stop' })) last = null;
+        return;
+      }
+      if (current.kind === 'none') return;
+      const { fix } = current;
+      if (!shouldSend(last, fix, now)) return;
       if (socket.send({ type: 'position', ...fix })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
     };
 
@@ -79,7 +98,10 @@ export function useLiveLocations(missionId: string): void {
     const stopWatching = [
       usePresence.subscribe(trySend),
       useSettings.subscribe((s, prev) => {
-        if (prev.shareLocation && !s.shareLocation) socket?.send({ type: 'stop' });
+        if (prev.shareLocation && !s.shareLocation) {
+          socket?.send({ type: 'stop' });
+          last = null;
+        }
         // Turned on, or the owed DELETE went through (the server has nothing of this phone): the current fix at once.
         const fresh = (!prev.shareLocation && s.shareLocation) || (prev.liveDeletePending && !s.liveDeletePending);
         if (!fresh) return;

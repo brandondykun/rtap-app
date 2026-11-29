@@ -75,7 +75,7 @@ const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
 });
 
 const mate = (publicId: string): ServerMember => ({ publicId, lat: 45.1, lon: -75.1, heading: 10, accuracy: 4, ageMs: 1000 });
-const fix = (over: Partial<SelfPosition> = {}): SelfPosition => ({ position: { lat: 45, lon: -75 }, accuracyM: 5, timestamp: 1_700_000_000_000, ...over });
+const fix = (over: Partial<SelfPosition> = {}): SelfPosition => ({ position: { lat: 45, lon: -75 }, accuracyM: 5, timestamp: Date.now(), ...over });
 
 let appStateCb: ((s: AppStateStatus) => void) | null = null;
 const latest = () => mockSockets[mockSockets.length - 1];
@@ -217,11 +217,54 @@ describe('useLiveLocations: what it sends', () => {
     // Sent once 2 s have passed.
     await act(async () => jest.advanceTimersByTime(1000));
     expect(positionsSent(live)).toHaveLength(2);
+    // Still: the same place, a new fix every few seconds.
+    const stillFixes = setInterval(() => usePresence.getState().setSelfPosition(fix({ position: { lat: 45.0005, lon: -75 } })), 5000);
     // Still: nothing until 15 s.
     await act(async () => jest.advanceTimersByTime(13_000));
     expect(positionsSent(live)).toHaveLength(2);
     await act(async () => jest.advanceTimersByTime(2000));
     expect(positionsSent(live)).toHaveLength(3);
+    clearInterval(stillFixes);
+  });
+
+  it('stops sending when GPS stops, so teammates see the position age, and resumes with a fresh fix', async () => {
+    usePresence.setState({ selfPosition: fix(), selfHeading: null });
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [] }));
+    expect(positionsSent(live)).toHaveLength(1);
+    // No new fix for 20 s, then 30 s: nothing at the 15 s or 30 s marks.
+    await act(async () => jest.advanceTimersByTime(20_000));
+    expect(positionsSent(live)).toHaveLength(1);
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(positionsSent(live)).toHaveLength(1);
+    await act(async () => usePresence.getState().setSelfPosition(fix()));
+    expect(positionsSent(live)).toHaveLength(2);
+    expect(positionsSent(live)[1]).toMatchObject({ at: Date.now() });
+  });
+
+  it('switching to a manual position sends stop once, and back to GPS resumes with the next fix', async () => {
+    usePresence.setState({ selfPosition: fix(), selfHeading: null });
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [] }));
+    expect(live.sent.map((m) => m.type)).toEqual(['position']);
+    await act(async () => usePresence.getState().setSelfPosition(fix({ position: { lat: 46, lon: -76 }, manual: true })));
+    await act(async () => jest.advanceTimersByTime(30_000));
+    await act(async () => usePresence.getState().setSelfHeading(200));
+    expect(live.sent.map((m) => m.type)).toEqual(['position', 'stop']);
+    await act(async () => usePresence.getState().setSelfPosition(fix({ position: { lat: 45.001, lon: -75 } })));
+    expect(live.sent.map((m) => m.type)).toEqual(['position', 'stop', 'position']);
+    expect(live.sent[2]).toMatchObject({ lat: 45.001, lon: -75 });
+  });
+
+  it('sends no stop for a manual position when nothing was shared', async () => {
+    usePresence.setState({ selfPosition: fix({ manual: true }) });
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [] }));
+    await act(async () => jest.advanceTimersByTime(5000));
+    expect(live.sent).toEqual([]);
   });
 
   it('never sends a manual position', async () => {
@@ -240,6 +283,8 @@ describe('useLiveLocations: what it sends', () => {
     const live = latest();
     await act(async () => live.receive({ type: 'snapshot', members: [] }));
     await act(async () => jest.advanceTimersByTime(30_000));
+    expect(positionsSent(live)).toEqual([]);
+    await act(async () => usePresence.getState().setSelfPosition(fix()));
     expect(positionsSent(live)).toEqual([]);
     await act(async () => setSharing(true));
     expect(positionsSent(live)).toHaveLength(1);
@@ -293,6 +338,8 @@ describe('useLiveLocations: what it sends', () => {
     await act(async () => jest.advanceTimersByTime(20_000));
     expect(positionsSent(live)).toEqual([]);
     expect(mockDelete).toHaveBeenCalledTimes(1);
+    await act(async () => usePresence.getState().setSelfPosition(fix()));
+    expect(positionsSent(live)).toEqual([]);
     await act(async () => answer(response(204)));
     expect(useSettings.getState().liveDeletePending).toBe(false);
     expect(positionsSent(live)).toHaveLength(1);
