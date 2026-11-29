@@ -465,12 +465,12 @@ describe('TeamScreen', () => {
 
     it('numbered', async () => {
       const you = await card({ mission_callsign: 'K9-BRAVO 2', callsign_note: 'numbered' });
-      expect(you.getByText("Another member already goes by K9-BRAVO, so you're K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
+      expect(you.getByText("K9-BRAVO is already taken in this mission, so you're K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
     });
 
     it('kept', async () => {
       const you = await card({ callsign_note: 'kept' });
-      expect(you.getByText("Another member already goes by K9-BRAVO, so you're still K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
+      expect(you.getByText("K9-BRAVO is already taken in this mission, so you're still K9-BRAVO 2 here. Tap Edit to change it.")).toBeTruthy();
     });
 
     it('set', async () => {

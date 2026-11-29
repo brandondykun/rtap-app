@@ -293,9 +293,9 @@ export function refusalNextStep(error: SharingError): string {
 export function noticeLine(reason: string, name: string, callsign = '', accountCallsign = ''): string {
   switch (reason) {
     case 'callsign_numbered':
-      return `Another member of ${name} already goes by ${accountCallsign}, so you're ${callsign} there. Change it on its Team screen.`;
+      return `${accountCallsign} is already taken in ${name}, so you're ${callsign} there. Change it on its Team screen.`;
     case 'callsign_kept':
-      return `Another member of ${name} already goes by ${accountCallsign}, so you're still ${callsign} there. Change it on its Team screen.`;
+      return `${accountCallsign} is already taken in ${name}, so you're still ${callsign} there. Change it on its Team screen.`;
     case 'removed':
       return `You were removed from ${name}. Your copy is kept on this phone.`;
     case 'mission_deleted':

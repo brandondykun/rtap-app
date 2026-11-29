@@ -41,7 +41,7 @@ describe('watchCallsignNotes', () => {
     const stop = watchCallsignNotes(db, ME, () => 'HAWK');
     await settle();
     expect((await shown(db)).map((n) => n.text)).toEqual([
-      "Another member of Op Northfield already goes by HAWK, so you're HAWK 2 there. Change it on its Team screen.",
+      "HAWK is already taken in Op Northfield, so you're HAWK 2 there. Change it on its Team screen.",
     ]);
     await server(db, [row(ME, 'HAWK 2', 'numbered')]);
     await settle();
@@ -95,7 +95,7 @@ describe('watchCallsignNotes', () => {
     await settle();
     stop();
     expect((await shown(db)).map((n) => n.text)).toEqual([
-      "Another member of Op Northfield already goes by VIPER, so you're still HAWK there. Change it on its Team screen.",
+      "VIPER is already taken in Op Northfield, so you're still HAWK there. Change it on its Team screen.",
     ]);
   });
 
@@ -111,7 +111,7 @@ describe('watchCallsignNotes', () => {
     await settle();
     stop();
     expect((await shown(db)).map((n) => n.text)).toEqual([
-      "Another member of Op Northfield already goes by HAWK, so you're HAWK 2 there. Change it on its Team screen.",
+      "HAWK is already taken in Op Northfield, so you're HAWK 2 there. Change it on its Team screen.",
     ]);
   });
 

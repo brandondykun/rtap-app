@@ -42,10 +42,10 @@ describe('callsign notices', () => {
 
   it('read from the shown and the account callsign', () => {
     expect(noticeText({ missionName: 'Op Northfield', reason: 'callsign_numbered', callsign: 'HAWK 2', otherCallsign: 'HAWK' })).toBe(
-      "Another member of Op Northfield already goes by HAWK, so you're HAWK 2 there. Change it on its Team screen.",
+      "HAWK is already taken in Op Northfield, so you're HAWK 2 there. Change it on its Team screen.",
     );
     expect(noticeText({ missionName: 'Op Northfield', reason: 'callsign_kept', callsign: 'RAVEN', otherCallsign: 'HAWK' })).toBe(
-      "Another member of Op Northfield already goes by HAWK, so you're still RAVEN there. Change it on its Team screen.",
+      "HAWK is already taken in Op Northfield, so you're still RAVEN there. Change it on its Team screen.",
     );
   });
 

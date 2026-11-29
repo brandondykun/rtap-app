@@ -288,15 +288,15 @@ describe('member events', () => {
   it('an automatic numbering is told by the old callsign, as the actor', () => {
     const numbered = member('callsign_changed', { callsign: 'HAWK 2', subjectName: 'HAWK', fields: ['callsign'], values: { callsign: 'HAWK 2', note: 'numbered' } });
     const d = describeEntry(numbered);
-    expect(d).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: another member already goes by HAWK' });
+    expect(d).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: the callsign HAWK was already taken' });
     expect(d.parts).toEqual([
       { text: 'is now', style: 'plain' },
       { text: 'HAWK 2', style: 'name' },
-      { text: 'here: another member already goes by HAWK', style: 'plain' },
+      { text: 'here: the callsign HAWK was already taken', style: 'plain' },
     ]);
-    expect(groupRows([numbered])[0]).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: another member already goes by HAWK' });
+    expect(groupRows([numbered])[0]).toMatchObject({ actor: 'HAWK', text: 'is now HAWK 2 here: the callsign HAWK was already taken' });
     const mine = describeEntry({ ...numbered, self: true });
-    expect(mine).toMatchObject({ actor: 'You', text: 'are now HAWK 2 here: another member already goes by HAWK' });
+    expect(mine).toMatchObject({ actor: 'You', text: 'are now HAWK 2 here: the callsign HAWK was already taken' });
     expect(mine.parts[1]).toEqual({ text: 'HAWK 2', style: 'name' });
   });
 

@@ -480,8 +480,8 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 
 /** Under your callsign and rank here: why it changed, that you set it for this mission, or that it's your account's. */
 function youNote(m: Member, accountCallsign: string): string {
-  if (m.callsignNote === 'numbered') return `Another member already goes by ${accountCallsign}, so you're ${m.callsign} here. Tap Edit to change it.`;
-  if (m.callsignNote === 'kept') return `Another member already goes by ${accountCallsign}, so you're still ${m.callsign} here. Tap Edit to change it.`;
+  if (m.callsignNote === 'numbered') return `${accountCallsign} is already taken in this mission, so you're ${m.callsign} here. Tap Edit to change it.`;
+  if (m.callsignNote === 'kept') return `${accountCallsign} is already taken in this mission, so you're still ${m.callsign} here. Tap Edit to change it.`;
   if (m.missionCallsign || m.missionRank) return 'Set for this mission. Tap Edit to change it.';
   return "Set a different callsign and rank for this mission.";
 }
