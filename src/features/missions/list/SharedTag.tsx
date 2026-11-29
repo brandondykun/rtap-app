@@ -15,6 +15,13 @@ export type CardShare = { role: 'owner' | 'member'; members: number };
 export const cardShare = (share: MissionShare | undefined): CardShare | null =>
   share && (share.role === 'owner' || share.role === 'member') && share.members > 1 ? { role: share.role, members: share.members } : null;
 
+/**
+ * Whether a mission goes under Missions' Shared filter: someone else is in it (the user owns it or is a member), or the
+ * user is leaving it. Personal is the rest: only on this phone, or uploaded with nobody else in it yet.
+ */
+export const isSharedMission = (share: MissionShare | undefined): boolean =>
+  share !== undefined && (share.role === 'departing' || share.role === 'member' || share.members > 1);
+
 /** What a screen reader says after the mission's name: last opened, then shared, then locked. */
 export const cardHint = (lastOpened: boolean, shared: CardShare | null, locked = false): string | undefined =>
   [lastOpened ? 'Last opened' : null, shared ? sharedLabel(shared.role, shared.members) : null, locked ? LOCKED_LINE : null].filter(Boolean).join('. ') || undefined;

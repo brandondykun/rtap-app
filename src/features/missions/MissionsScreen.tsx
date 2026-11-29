@@ -24,6 +24,8 @@ import {
   LOCKED_MESSAGE,
   lockedTitle,
   MAKE_A_COPY,
+  NO_PERSONAL_MISSIONS,
+  NO_SHARED_MISSIONS,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
@@ -52,10 +54,10 @@ import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard, RefusedMissionCard } from './list/MissionCard';
 import { NoticeCard } from './list/NoticeCard';
-import { cardShare } from './list/SharedTag';
+import { cardShare, isSharedMission } from './list/SharedTag';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
-import { MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
+import { MissionsFilterRow, MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
 import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
@@ -104,6 +106,8 @@ export function MissionsScreen() {
   );
   const sort = useSettings((s) => s.missionSort);
   const setSort = useSettings((s) => s.setMissionSort);
+  const chosenFilter = useSettings((s) => s.missionFilter);
+  const setFilter = useSettings((s) => s.setMissionFilter);
   const [search, setQuery] = useState<string | null>(null);
   // With no missions there is nothing to search: the account section and the empty state show (see confirmDelete).
   const query = missions !== null && missions.length === 0 ? null : search;
@@ -264,7 +268,13 @@ export function MissionsScreen() {
   // A refused mission can't be opened, so it's never the one highlighted.
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id) && !isLocked(m.id)))?.id ?? null;
   const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
-  const listed = sortMissions(filterMissions(all, query ?? ''), sort);
+  // All / Shared / Personal: shown once any mission is shared; until then (and so for anyone without a subscription)
+  // every mission is listed, whatever was chosen before.
+  const sharedCount = all.filter((m) => isSharedMission(shares.get(m.id))).length;
+  const showFilter = sharedCount > 0;
+  const filter = showFilter ? chosenFilter : 'all';
+  const inFilter = filter === 'all' ? all : all.filter((m) => isSharedMission(shares.get(m.id)) === (filter === 'shared'));
+  const listed = sortMissions(filterMissions(inFilter, query ?? ''), sort);
   const cardProps = (m: MissionSummary) => {
     const share = shares.get(m.id);
     const actions = missionActions(share?.role ?? 'local');
@@ -358,6 +368,9 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
+                {showFilter ? (
+                  <MissionsFilterRow counts={{ all: all.length, shared: sharedCount, personal: all.length - sharedCount }} filter={filter} onFilter={setFilter} />
+                ) : null}
                 <Reveal testID="missions-sort-reveal" shown={query === null}>
                   <MissionsSortRow count={all.length} sort={sort} onSort={setSort} />
                 </Reveal>
@@ -365,7 +378,11 @@ export function MissionsScreen() {
             )
           }
           ListEmptyComponent={
-            query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
+            query?.trim() ? (
+              <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text>
+            ) : missions !== null && filter !== 'all' ? (
+              <Text className="py-8 text-center text-base text-text-muted">{filter === 'shared' ? NO_SHARED_MISSIONS : NO_PERSONAL_MISSIONS}</Text>
+            ) : null
           }
           ListFooterComponent={missions === null ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.

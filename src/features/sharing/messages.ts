@@ -349,6 +349,11 @@ export const LOCKED_MESSAGE = 'Your subscription has ended, so this shared missi
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
 
+// Missions' All / Shared / Personal filter, when the chosen one has nothing in it
+
+export const NO_SHARED_MISSIONS = 'No shared missions. Tap All to see every mission.';
+export const NO_PERSONAL_MISSIONS = 'No personal missions. Every mission here is shared. Tap All to see them.';
+
 // The shared mark on mission cards
 
 export type ShareRole = 'owner' | 'member';

@@ -19,6 +19,9 @@ export type MissionSort = 'recent' | 'oldest';
 export type PanelBackground = 'clear' | 'light' | 'heavy' | 'solid';
 export const PANEL_BACKGROUNDS: readonly PanelBackground[] = ['clear', 'light', 'heavy', 'solid'];
 export const MISSION_SORTS: readonly MissionSort[] = ['recent', 'oldest'];
+/** Which missions the Missions list shows: every one, those shared with anyone else, or the user's own personal ones. */
+export type MissionFilter = 'all' | 'shared' | 'personal';
+export const MISSION_FILTERS: readonly MissionFilter[] = ['all', 'shared', 'personal'];
 /** How bold the MGRS grid lines are: wider and less see-through from light to strong. */
 export type GridStrength = 'light' | 'medium' | 'strong';
 export const GRID_STRENGTHS: readonly GridStrength[] = ['light', 'medium', 'strong'];
@@ -66,6 +69,8 @@ type SettingsValues = {
   labelSize: LabelSize;
   symbolSize: SymbolSize;
   missionSort: MissionSort;
+  /** Missions' All / Shared / Personal filter (it shows only once a mission is shared; until then every mission is listed). */
+  missionFilter: MissionFilter;
   /** The account section at the top of the missions (who is signed in, or the sign-in prompt) folded down to a chip or rail. */
   accountCollapsed: boolean;
   panelBackground: PanelBackground;
@@ -97,6 +102,7 @@ type SettingsActions = {
   setLabelSize: (size: LabelSize) => void;
   setSymbolSize: (size: SymbolSize) => void;
   setMissionSort: (sort: MissionSort) => void;
+  setMissionFilter: (filter: MissionFilter) => void;
   setAccountCollapsed: (collapsed: boolean) => void;
   setPanelBackground: (level: PanelBackground) => void;
   /** One-tap toggle used by the readout: grid ↔ magnetic (true north goes to grid). */
@@ -133,6 +139,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   labelSize: 'medium',
   symbolSize: 'medium',
   missionSort: 'recent',
+  missionFilter: 'all',
   accountCollapsed: false,
   panelBackground: 'heavy',
 };
@@ -185,6 +192,7 @@ function mergePersisted(persisted: unknown, current: SettingsState): SettingsSta
     labelSize: pick(p.labelSize, ['small', 'medium', 'large'], current.labelSize),
     symbolSize: pick(p.symbolSize, ['small', 'medium', 'large'], current.symbolSize),
     missionSort: pick(p.missionSort, MISSION_SORTS, current.missionSort),
+    missionFilter: pick(p.missionFilter, MISSION_FILTERS, current.missionFilter),
     accountCollapsed: typeof p.accountCollapsed === 'boolean' ? p.accountCollapsed : current.accountCollapsed,
     panelBackground: pick(p.panelBackground, PANEL_BACKGROUNDS, current.panelBackground),
   };
@@ -222,6 +230,7 @@ export const useSettings = create<SettingsState>()(
       setLabelSize: (labelSize) => set({ labelSize }),
       setSymbolSize: (symbolSize) => set({ symbolSize }),
       setMissionSort: (missionSort) => set({ missionSort }),
+      setMissionFilter: (missionFilter) => set({ missionFilter }),
       setAccountCollapsed: (accountCollapsed) => set({ accountCollapsed }),
       setPanelBackground: (panelBackground) => set({ panelBackground }),
       toggleGridMagnetic: () => set({ northRef: get().northRef === 'grid' ? 'magnetic' : 'grid' }),
@@ -236,7 +245,7 @@ export const useSettings = create<SettingsState>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, accountCollapsed, panelBackground }) => ({
+      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, missionFilter, accountCollapsed, panelBackground }) => ({
         coordinateFormat,
         angleUnit,
         northRef,
@@ -262,6 +271,7 @@ export const useSettings = create<SettingsState>()(
         labelSize,
         symbolSize,
         missionSort,
+        missionFilter,
         accountCollapsed,
         panelBackground,
       }),

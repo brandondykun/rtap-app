@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon';
 import { Reveal } from '@/components/ui/Reveal';
 import { TextField } from '@/components/ui/TextField';
 import { AppMenuButton } from '@/features/app-menu/AppMenuButton';
-import type { MissionSort } from '@/stores/settings';
+import type { MissionFilter, MissionSort } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const SORT_LABEL: Record<MissionSort, string> = { recent: 'Recent', oldest: 'Oldest' };
@@ -145,6 +145,37 @@ export function MissionsSortRow({ count, sort, onSort }: { count: number; sort: 
         <Text className="text-base font-bold text-text">{SORT_LABEL[sort]}</Text>
         <Icon name="chevron-down" size={20} color={colors['text-muted']} />
       </Pressable>
+    </View>
+  );
+}
+
+const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', shared: 'Shared', personal: 'Personal' };
+
+/**
+ * All, Shared and Personal, each with its count: which missions the list shows. One at a time; the chosen pill is
+ * outlined and filled in amber, like the Layers menu's unit filter.
+ */
+export function MissionsFilterRow({ counts, filter, onFilter }: { counts: Record<MissionFilter, number>; filter: MissionFilter; onFilter: (filter: MissionFilter) => void }) {
+  return (
+    <View testID="missions-filter" className="flex-row gap-1.5">
+      {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
+        const selected = key === filter;
+        const n = counts[key];
+        return (
+          <Pressable
+            key={key}
+            testID={`missions-filter-${key}`}
+            accessibilityRole="button"
+            accessibilityLabel={`${FILTER_LABEL[key]}, ${n} ${n === 1 ? 'mission' : 'missions'}`}
+            accessibilityState={{ selected }}
+            onPress={() => onFilter(key)}
+            hitSlop={{ top: 4, bottom: 4 }}
+            className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-subtle' : 'border-border'}`}>
+            <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
+            <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

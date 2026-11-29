@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
-import { LOCKED_LINE, LOCKED_MESSAGE, lockedTitle } from '@/features/sharing/messages';
+import { LOCKED_LINE, LOCKED_MESSAGE, lockedTitle, NO_PERSONAL_MISSIONS } from '@/features/sharing/messages';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
@@ -264,4 +264,61 @@ describe('MissionsScreen: a shared mission after the subscription ends', () => {
     await act(async () => useLockedMission.getState().show(ids['Op Shared']));
     expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
   });
+});
+
+const listedNames = () => screen.queryAllByLabelText(/^Open /).map((n) => (n.props.accessibilityLabel as string).slice('Open '.length));
+
+describe('MissionsScreen: All, Shared and Personal filters', () => {
+  beforeEach(() => subscribe(true));
+
+  it('shows the three with their counts: shared is anyone else in it (or being left), personal the rest', async () => {
+    await setup();
+    expect(screen.getByLabelText('All, 5 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Shared, 3 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+    expect(screen.getByLabelText('All, 5 missions').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('Shared lists only shared missions, Personal only the rest, and the choice is kept', async () => {
+    await setup();
+    await fireEvent.press(screen.getByLabelText('Shared, 3 missions'));
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Gone', 'Op Mine', 'Op Shared']));
+    expect(useSettings.getState().missionFilter).toBe('shared');
+    await fireEvent.press(screen.getByLabelText('Personal, 2 missions'));
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Local', 'Op Solo']));
+    expect(useSettings.getState().missionFilter).toBe('personal');
+    await fireEvent.press(screen.getByLabelText('All, 5 missions'));
+    await waitFor(() => expect(listedNames()).toHaveLength(5));
+  });
+
+  it('a search looks only within the chosen filter', async () => {
+    await setup();
+    await fireEvent.press(screen.getByLabelText('Personal, 2 missions'));
+    await fireEvent.press(screen.getByLabelText('Search missions'));
+    await fireEvent.changeText(screen.getByLabelText('Search by name'), 'Op');
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Local', 'Op Solo']));
+    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+  });
+
+  it('with nothing shared there are no filters, and every mission shows even if Shared was chosen before', async () => {
+    useSettings.setState({ missionFilter: 'shared' });
+    const ctx = makeTestContext({ synced: true });
+    for (const name of ['Op One', 'Op Two']) await createMission(ctx, { name });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('Open Op One');
+    expect(screen.getByLabelText('Open Op Two')).toBeTruthy();
+    expect(screen.queryByTestId('missions-filter')).toBeNull();
+  });
+});
+
+it('a filter with nothing in it says so', async () => {
+  subscribe(true);
+  const ctx = makeTestContext({ synced: true });
+  const r = await createMission(ctx, { name: 'Op Shared' });
+  if (!r.ok) throw new Error('setup');
+  await member(ctx.db, r.value.id, OWNER, true);
+  await member(ctx.db, r.value.id, ME, false);
+  await renderWithProviders(<MissionsScreen />, ctx);
+  await fireEvent.press(await screen.findByLabelText('Personal, 0 missions'));
+  expect(await screen.findByText(NO_PERSONAL_MISSIONS)).toBeTruthy();
 });
