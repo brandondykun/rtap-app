@@ -10,6 +10,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 // A swipe down the sheet's top strip closes it: far enough, or fast enough.
 const DISMISS_DISTANCE = 48;
 const DISMISS_VELOCITY = 600;
+// The ✕'s width (h-11 w-11).
+const CLOSE_SIZE = 44;
 
 /**
  * The inside of the app's form sheet: a route shown with `presentation: 'formSheet'` and `fitToContents` (see the
@@ -77,12 +79,20 @@ export function FormSheet({
         ) : null}
       </View>
       {android ? (
-        // Over the grabber and the title row; after the title so it takes the touches.
-        <GestureDetector gesture={dismissSwipe}>
-          <View testID="sheet-grabber" className="absolute left-0 right-0 top-0 h-16 items-center pt-3">
+        <>
+          <View testID="sheet-grabber" pointerEvents="none" className="absolute left-0 right-0 top-0 items-center pt-3">
             <View className="h-1 w-8 rounded-full bg-text-muted opacity-40" />
           </View>
-        </GestureDetector>
+          {/* Over the grabber and the title row; after the title so it takes the touches. It stops short of the ✕,
+              which it would otherwise cover and take the taps of. */}
+          <GestureDetector gesture={dismissSwipe}>
+            <View
+              testID="sheet-dismiss-strip"
+              className="absolute left-0 top-0 h-16"
+              style={{ right: closeButton ? insets.right + 16 + CLOSE_SIZE : 0 }}
+            />
+          </GestureDetector>
+        </>
       ) : null}
       {children}
     </View>

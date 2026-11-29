@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react-native';
-import { Platform, Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -43,6 +43,24 @@ describe('FormSheet top padding', () => {
     const platform = jest.replaceProperty(Platform, 'OS', 'ios');
     landscape();
     expect(await sheet()).toContain('pt-10');
+    platform.restore();
+  });
+});
+
+describe('FormSheet close button on Android', () => {
+  afterEach(portrait);
+
+  // The swipe strip lies over the title row; it must stop short of the ✕ or it takes the ✕'s taps.
+  it.each([
+    ['portrait', portrait],
+    ['landscape', landscape],
+  ])('keeps the swipe strip off the ✕ in %s', async (_, orient) => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    orient();
+    await sheet();
+    const strip = screen.getByTestId('sheet-dismiss-strip');
+    // 16 pt side padding + the 44 pt ✕ (no safe-area inset in tests).
+    expect(StyleSheet.flatten(strip.props.style).right).toBe(60);
     platform.restore();
   });
 });
