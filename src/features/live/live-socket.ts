@@ -1,5 +1,5 @@
 import { refreshOnce } from '@/lib/api/client';
-import { getApiUrl } from '@/lib/api/config';
+import { getApiUrl, getLiveUrl } from '@/lib/api/config';
 import { loadTokens } from '@/lib/api/tokens';
 import { reportSuspect } from '@/lib/monitoring/sentry';
 
@@ -101,7 +101,7 @@ export function openLiveSocket({ missionId, onMessage, onFinalClose, createSocke
   };
 
   const connect = async () => {
-    const apiUrl = getApiUrl();
+    const apiUrl = getLiveUrl() ?? getApiUrl();
     if (!apiUrl) return finish('live_unavailable');
     const tokens = await loadTokens();
     if (stopped) return;

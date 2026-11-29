@@ -1,5 +1,5 @@
 import { refreshOnce } from '@/lib/api/client';
-import { getApiUrl } from '@/lib/api/config';
+import { getApiUrl, getLiveUrl } from '@/lib/api/config';
 import { loadTokens } from '@/lib/api/tokens';
 import { reportSuspect } from '@/lib/monitoring/sentry';
 
@@ -7,7 +7,7 @@ import { BACKOFF_MS, openLiveSocket, type SocketLike } from './live-socket';
 
 jest.mock('@/lib/api/client', () => ({ refreshOnce: jest.fn() }));
 jest.mock('@/lib/api/tokens', () => ({ loadTokens: jest.fn() }));
-jest.mock('@/lib/api/config', () => ({ getApiUrl: jest.fn() }));
+jest.mock('@/lib/api/config', () => ({ getApiUrl: jest.fn(), getLiveUrl: jest.fn(() => null) }));
 jest.mock('@/lib/monitoring/sentry', () => ({ reportSuspect: jest.fn() }));
 
 const mockLoadTokens = loadTokens as jest.MockedFunction<typeof loadTokens>;
@@ -94,6 +94,14 @@ afterEach(() => {
 });
 
 describe('openLiveSocket', () => {
+  // Locally the live server runs on its own port (the API's dev server can't hold websockets).
+  it('connects to the live server URL when one is set', async () => {
+    (getLiveUrl as jest.Mock).mockReturnValueOnce('http://192.168.1.5:8082');
+    open();
+    await flush();
+    expect(latest().url).toBe('ws://192.168.1.5:8082/ws/v1/live/?mission=m1');
+  });
+
   it('connects to the mission URL and sends auth first', async () => {
     open();
     await flush();

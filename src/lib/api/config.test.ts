@@ -1,4 +1,15 @@
-import { getApiUrl } from './config';
+import { getLiveUrl, getApiUrl } from './config';
+
+describe('getLiveUrl', () => {
+  it('reads the live server URL, trimmed and without a trailing slash', () => {
+    expect(getLiveUrl(' http://192.168.1.5:8082/ ')).toBe('http://192.168.1.5:8082');
+  });
+
+  it('returns null when blank or unset, so the API URL is used', () => {
+    expect(getLiveUrl('  ')).toBeNull();
+    expect(getLiveUrl(undefined)).toBeNull();
+  });
+});
 
 describe('getApiUrl', () => {
   const original = process.env.EXPO_PUBLIC_API_URL;
