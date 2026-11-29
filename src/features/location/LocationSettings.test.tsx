@@ -9,6 +9,8 @@ import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
 import { INITIAL_PRESENCE, usePresence } from '@/stores/presence';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { LIVE_SWITCH_HINT, LIVE_SWITCH_LABEL } from '@/features/live/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SettingsScreen } from '../settings/SettingsScreen';
@@ -34,6 +36,7 @@ beforeEach(() => {
   usePresence.setState(INITIAL_PRESENCE);
   useMyLocation.setState(DEFAULT_MY_LOCATION);
   useManualEntry.setState(INITIAL_MANUAL_ENTRY);
+  useAccount.setState(DEFAULT_ACCOUNT);
 });
 
 const renderSettings = async () => {
@@ -101,5 +104,41 @@ describe('Location in Settings', () => {
     await renderSettings();
     await fireEvent.press(screen.getByLabelText('Set'));
     expect(useManualEntry.getState()).toMatchObject({ phase: 'entry', origin: 'settings', start: null });
+  });
+});
+
+describe('Share my location in Settings', () => {
+  const user = (live_locations: boolean) => ({
+    id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+    email: 'viper1@ridgeline.team',
+    email_confirmed: true,
+    public_id: 'VPR123',
+    date_joined: '2026-11-19T00:00:00Z',
+    subscription: null,
+    subscription_ended_at: null,
+    live_locations,
+  });
+
+  it('is not shown when signed out', async () => {
+    await renderSettings();
+    expect(screen.queryByLabelText(LIVE_SWITCH_LABEL)).toBeNull();
+  });
+
+  it('is not shown when signed in but live locations are off for the account', async () => {
+    useAccount.setState({ user: user(false) });
+    await renderSettings();
+    expect(screen.queryByLabelText(LIVE_SWITCH_LABEL)).toBeNull();
+    expect(screen.queryByText(LIVE_SWITCH_HINT)).toBeNull();
+  });
+
+  it('shows the switch with its hint when signed in with live locations on, and toggling sets it', async () => {
+    useAccount.setState({ user: user(true) });
+    await renderSettings();
+    expect(LIVE_SWITCH_LABEL).toBe('Share my location');
+    expect(LIVE_SWITCH_HINT).toBe('Your team sees where you are while you have a shared mission open.');
+    expect(screen.getByText(LIVE_SWITCH_HINT)).toBeTruthy();
+    expect(screen.getByLabelText(LIVE_SWITCH_LABEL).props.value).toBe(true);
+    await fireEvent(screen.getByLabelText(LIVE_SWITCH_LABEL), 'valueChange', false);
+    expect(useSettings.getState().shareLocation).toBe(false);
   });
 });

@@ -123,7 +123,7 @@ function signedInWith(subscription: { source: 'admin' | 'dev' } | null) {
       preferred_callsign: 'VIPER 1',
       date_joined: '2026-11-01T00:00:00Z',
       subscription: subscription && { plan: 'team', source: subscription.source, expires_at: new Date(Date.now() + 3600_000).toISOString() },
-      subscription_ended_at: null,
+      subscription_ended_at: null, live_locations: false,
     },
   });
 }

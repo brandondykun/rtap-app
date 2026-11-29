@@ -42,6 +42,10 @@ type SettingsValues = {
   longPressAddUnit: boolean;
   /** The keyboard's suggestion strip (autocorrect, spell check, AutoFill) on text fields; off by default, it takes room. */
   keyboardSuggestions: boolean;
+  /** Your live position goes to the team while a shared mission is open (signed-in accounts with live locations). */
+  shareLocation: boolean;
+  /** A shared position still has to be removed from the server (it could not be reached when sharing was turned off). */
+  liveDeletePending: boolean;
   /** The crosshair (map center) readout card. */
   showCenterGrid: boolean;
   /** Landscape: the readout shows only the center grid and yours, no distance, bearing, altitude or accuracy. */
@@ -86,6 +90,8 @@ type SettingsActions = {
   setShowZoomButtons: (show: boolean) => void;
   setLongPressAddUnit: (on: boolean) => void;
   setKeyboardSuggestions: (on: boolean) => void;
+  setShareLocation: (on: boolean) => void;
+  setLiveDeletePending: (v: boolean) => void;
   setShowCenterGrid: (show: boolean) => void;
   setMinimalLandscapeGrids: (on: boolean) => void;
   setShowToolbarText: (show: boolean) => void;
@@ -124,6 +130,8 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   showZoomButtons: true,
   longPressAddUnit: false,
   keyboardSuggestions: false,
+  shareLocation: true,
+  liveDeletePending: false,
   showCenterGrid: true,
   minimalLandscapeGrids: false,
   showToolbarText: true,
@@ -177,6 +185,8 @@ function mergePersisted(persisted: unknown, current: SettingsState): SettingsSta
     showZoomButtons: typeof p.showZoomButtons === 'boolean' ? p.showZoomButtons : current.showZoomButtons,
     longPressAddUnit: typeof p.longPressAddUnit === 'boolean' ? p.longPressAddUnit : current.longPressAddUnit,
     keyboardSuggestions: typeof p.keyboardSuggestions === 'boolean' ? p.keyboardSuggestions : current.keyboardSuggestions,
+    shareLocation: typeof p.shareLocation === 'boolean' ? p.shareLocation : current.shareLocation,
+    liveDeletePending: typeof p.liveDeletePending === 'boolean' ? p.liveDeletePending : current.liveDeletePending,
     showCenterGrid: typeof p.showCenterGrid === 'boolean' ? p.showCenterGrid : current.showCenterGrid,
     minimalLandscapeGrids: typeof p.minimalLandscapeGrids === 'boolean' ? p.minimalLandscapeGrids : current.minimalLandscapeGrids,
     showToolbarText: typeof p.showToolbarText === 'boolean' ? p.showToolbarText : current.showToolbarText,
@@ -211,6 +221,8 @@ export const useSettings = create<SettingsState>()(
       setShowZoomButtons: (showZoomButtons) => set({ showZoomButtons }),
       setLongPressAddUnit: (longPressAddUnit) => set({ longPressAddUnit }),
       setKeyboardSuggestions: (keyboardSuggestions) => set({ keyboardSuggestions }),
+      setShareLocation: (shareLocation) => set({ shareLocation }),
+      setLiveDeletePending: (liveDeletePending) => set({ liveDeletePending }),
       setShowCenterGrid: (showCenterGrid) => set({ showCenterGrid }),
       setMinimalLandscapeGrids: (minimalLandscapeGrids) => set({ minimalLandscapeGrids }),
       setShowToolbarText: (showToolbarText) => set({ showToolbarText }),
@@ -245,7 +257,7 @@ export const useSettings = create<SettingsState>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, missionFilter, accountCollapsed, panelBackground }) => ({
+      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, shareLocation, liveDeletePending, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, missionFilter, accountCollapsed, panelBackground }) => ({
         coordinateFormat,
         angleUnit,
         northRef,
@@ -256,6 +268,8 @@ export const useSettings = create<SettingsState>()(
         showZoomButtons,
         longPressAddUnit,
         keyboardSuggestions,
+        shareLocation,
+        liveDeletePending,
         showCenterGrid,
         minimalLandscapeGrids,
         showToolbarText,

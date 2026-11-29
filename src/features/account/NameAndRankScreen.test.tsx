@@ -24,7 +24,7 @@ const USER: components['schemas']['User'] = {
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
-  subscription_ended_at: null,
+  subscription_ended_at: null, live_locations: false,
   first_name: 'John',
   last_name: 'Smith',
   rank: 'SGT',

@@ -86,6 +86,20 @@ describe('settings store', () => {
     expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ keyboardSuggestions: true });
   });
 
+  it('shares my location by default, and persists turning it off', () => {
+    expect(useSettings.getState().shareLocation).toBe(true);
+    useSettings.getState().setShareLocation(false);
+    expect(useSettings.getState().shareLocation).toBe(false);
+    expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ shareLocation: false });
+  });
+
+  it('has no live delete pending by default, and persists setting it', () => {
+    expect(useSettings.getState().liveDeletePending).toBe(false);
+    useSettings.getState().setLiveDeletePending(true);
+    expect(useSettings.getState().liveDeletePending).toBe(true);
+    expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ liveDeletePending: true });
+  });
+
   it('sets and persists long-press to add unit (off by default)', () => {
     expect(useSettings.getState().longPressAddUnit).toBe(false);
     useSettings.getState().setLongPressAddUnit(true);

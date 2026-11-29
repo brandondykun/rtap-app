@@ -72,7 +72,7 @@ const user = (id: string, sub: User['subscription']): User => ({
   email_confirmed: true,
   public_id: `PUB-${id}`,
   date_joined: '2026-01-01T00:00:00Z',
-  subscription: sub, subscription_ended_at: null,
+  subscription: sub, subscription_ended_at: null, live_locations: false,
 });
 const account = (id: string, file: string): PhoneAccount => ({ userId: id, publicId: `PUB-${id}`, callsign: '', email: `${id}@test`, file });
 

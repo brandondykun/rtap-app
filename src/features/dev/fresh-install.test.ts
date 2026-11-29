@@ -202,7 +202,7 @@ it('forgets the tokens and resets every persisted store to its defaults', async 
   secureStore.__store.set('auth.access', '{}');
   secureStore.__store.set('auth.refresh', '{}');
   useAccount.setState({
-    user: { id: 'u1', email: 'u1@x.test', email_confirmed: true, public_id: 'P1', preferred_callsign: 'C1', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null },
+    user: { id: 'u1', email: 'u1@x.test', email_confirmed: true, public_id: 'P1', preferred_callsign: 'C1', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null, live_locations: false },
     pendingCallsigns: { u1: 'X' },
     accountsNote: 'done',
     sessionEndedNotice: true,

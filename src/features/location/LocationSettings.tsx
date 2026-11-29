@@ -6,7 +6,9 @@ import { MenuSection } from '@/components/menu/MenuSection';
 import { MenuSegmented } from '@/components/menu/MenuSegmented';
 import { MenuToggle } from '@/components/menu/MenuToggle';
 import { Icon } from '@/components/ui/Icon';
+import { LIVE_SWITCH_HINT, LIVE_SWITCH_LABEL } from '@/features/live/messages';
 import { formatCoordinate } from '@/features/map/interaction/readout';
+import { useAccount } from '@/stores/account';
 import { useManualEntry } from '@/stores/manual-entry';
 import { useMyLocation, type PositionSource } from '@/stores/my-location';
 import { usePresence } from '@/stores/presence';
@@ -43,6 +45,9 @@ export function LocationSettingsGroup({ onLeave }: { onLeave?: () => void }) {
   const manual = useMyLocation((s) => s.manual);
   const coordinateFormat = useSettings((s) => s.coordinateFormat);
   const devFakeGps = useMyLocation((s) => s.devFakeGps);
+  const liveAvailable = useAccount((s) => s.user?.live_locations === true);
+  const shareLocation = useSettings((s) => s.shareLocation);
+  const setShareLocation = useSettings((s) => s.setShareLocation);
 
   const change = (next: PositionSource) => {
     if (next === source) return;
@@ -75,6 +80,12 @@ export function LocationSettingsGroup({ onLeave }: { onLeave?: () => void }) {
             </Text>
             <MenuButton compact label={manual ? 'Change' : 'Set'} icon={manual ? 'pencil-outline' : 'crosshairs-gps'} onPress={edit} />
           </View>
+        </MenuSection>
+      ) : null}
+      {liveAvailable ? (
+        <MenuSection label="Team">
+          <MenuToggle label={LIVE_SWITCH_LABEL} value={shareLocation} onValueChange={setShareLocation} />
+          <Text className="text-xs text-text-muted">{LIVE_SWITCH_HINT}</Text>
         </MenuSection>
       ) : null}
       {__DEV__ && source === 'manual' ? (

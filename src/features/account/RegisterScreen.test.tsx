@@ -37,7 +37,7 @@ const USER: components['schemas']['User'] = {
   email_confirmed: false,
   public_id: 'VPR123',
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null, subscription_ended_at: null,
+  subscription: null, subscription_ended_at: null, live_locations: false,
 };
 const AUTH: components['schemas']['AuthResponse'] = {
   user: USER,
