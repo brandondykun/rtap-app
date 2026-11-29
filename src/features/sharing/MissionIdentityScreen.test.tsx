@@ -85,7 +85,7 @@ describe('MissionIdentityScreen', () => {
     await open();
     await fireEvent.changeText(screen.getByLabelText('Callsign'), 'raven');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Another member of this mission already goes by RAVEN. Choose another.')).toBeTruthy();
+    expect(await screen.findByText('The callsign RAVEN is already taken in this mission. Callsigns within a mission must be unique. Choose another.')).toBeTruthy();
     expect(screen.getByLabelText('Callsign').props.value).toBe('raven');
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
@@ -96,7 +96,7 @@ describe('MissionIdentityScreen', () => {
     await open();
     await fireEvent.changeText(screen.getByLabelText('Callsign'), 'raven');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    await screen.findByText('Another member of this mission already goes by RAVEN. Choose another.');
+    await screen.findByText('The callsign RAVEN is already taken in this mission. Callsigns within a mission must be unique. Choose another.');
     expect(screen.getByLabelText('Callsign').props.className).toContain('border-danger');
     expect(screen.getByLabelText('Rank').props.className).not.toContain('border-danger');
   });
@@ -142,7 +142,7 @@ describe('MissionIdentityScreen', () => {
     await fireEvent.changeText(screen.getByLabelText('Callsign'), '');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { callsign: '' });
-    expect(await screen.findByText('Another member of this mission already goes by K9-BRAVO. Choose another.')).toBeTruthy();
+    expect(await screen.findByText('The callsign K9-BRAVO is already taken in this mission. Callsigns within a mission must be unique. Choose another.')).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 

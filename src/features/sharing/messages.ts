@@ -164,7 +164,8 @@ export function sharingMessage(err: SharingError, action: SharingAction = 'gener
 }
 
 /** Exact: the callsign a member asked for in this mission is another member's. */
-export const callsignTaken = (callsign: string): string => `Another member of this mission already goes by ${callsign}. Choose another.`;
+export const callsignTaken = (callsign: string): string =>
+  `The callsign ${callsign} is already taken in this mission. Callsigns within a mission must be unique. Choose another.`;
 /** Exact: under the account's callsign (Account, Name and rank). */
 export const CALLSIGN_DEFAULT_LINE = 'Your default. You can set a different callsign and rank in each mission on its Team screen.';
 
