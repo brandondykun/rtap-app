@@ -38,7 +38,7 @@ import {
 } from './messages';
 import { takeInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
-import { observeMissionAccess, type Member, type MissionAccess } from './roles';
+import { memberName, observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
 import { useLapsed } from './use-mission-access';
 import { MemberMenu } from './ui/MemberMenu';
@@ -485,9 +485,6 @@ function youNote(m: Member, accountCallsign: string): string {
   if (m.missionCallsign || m.missionRank) return 'Set for this mission. Tap Edit to change it.';
   return "Set a different callsign and rank for this mission.";
 }
-
-/** A member's name: their callsign, or their public ID when they have none. */
-const memberName = (member: Member) => member.callsign || member.publicId;
 
 /** "Members can add people" (members_can_invite): the owner's switch. Held as set until sync brings it back. */
 function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }) {

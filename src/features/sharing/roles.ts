@@ -131,3 +131,6 @@ export function missionActions(role: MissionRole): { rename: boolean; remove: 'd
   if (role === 'member') return { rename: false, remove: 'leave' };
   return { rename: false, remove: null };
 }
+
+/** A member's name as Team shows it: their callsign, or their public ID when they have none. */
+export const memberName = (member: Pick<Member, 'callsign' | 'publicId'>): string => member.callsign || member.publicId;

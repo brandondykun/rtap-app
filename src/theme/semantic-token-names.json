@@ -52,6 +52,7 @@
   "neutral",
   "unknown",
   "self",
+  "teammate",
   "map-label-bg",
   "map-label-text",
   "point-symbol-halo",

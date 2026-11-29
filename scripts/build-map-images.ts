@@ -52,6 +52,13 @@ const manualRing = `<circle cx="${C}" cy="${C}" r="11" fill="${colors['surface-i
 const manualDot = `<circle cx="${C}" cy="${C}" r="3" fill="${colors.self}"/>`;
 writeScaled('self-manual', svg(manualRing + manualDot));
 
+// A teammate (live locations): a smaller disc in the teammate color with a white ring and the same dark arrow, so it
+// never passes for your own blue one. No view cone: only the heading is shared.
+const mateDisc = `<circle cx="${C}" cy="${C}" r="9" fill="${colors.teammate}" stroke="${colors.text}" stroke-width="2.5"/>`;
+const mateArrow = `<path d="M${C} ${C - 6.5} L${C + 5} ${C + 5.5} L${C} ${C + 3} L${C - 5} ${C + 5.5} Z" fill="${colors['surface-input']}"/>`;
+writeScaled('teammate', svg(mateDisc + mateArrow));
+writeScaled('teammate-no-heading', svg(mateDisc + dot));
+
 // Chips are drawn at 3× and saved under their @3x name (see LABEL_CHIP_SPEC for why there is no scale option).
 const { sizePx, radiusPx, scale: chipScale } = LABEL_CHIP_SPEC;
 const chipFile = (name: string) => join(OUT_DIR, `${name}@${chipScale}x.png`);

@@ -75,6 +75,7 @@ import { PointsLayer } from './layers/PointsLayer';
 import { PolygonsLayer } from './layers/PolygonsLayer';
 import { RingsLayer } from './layers/RingsLayer';
 import { SelfLayer } from './layers/SelfLayer';
+import { TeammatesLayer } from './layers/TeammatesLayer';
 import { cameraPaddingFor, isLandscape, toastTop } from './layout';
 import { useElevationSource } from './terrain/elevation';
 import { THREE_D_PITCH, THREE_D_TILT_MS } from './terrain/three-d';
@@ -623,6 +624,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         {plotTemp ? <QuickPlotLayer /> : null}
         <ManualPreviewLayer />
         <AverageFixesLayer />
+        <TeammatesLayer missionId={missionId} />
         <SelfLayer onPress={opPicking ? stakeOnSelf : measuring ? (at) => useMeasure.getState().place(at) : undefined} />
       </MapCanvas>
       </OpGestures>
