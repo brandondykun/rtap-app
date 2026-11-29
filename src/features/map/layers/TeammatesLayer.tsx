@@ -9,6 +9,7 @@ import { useSettings } from '@/stores/settings';
 import { useTeammates } from '@/stores/teammates';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { POINT_LABEL_MIN_ZOOM } from './PointsLayer';
 import { makeTeammateIconStyle, makeTeammateLabelStyle } from './styles';
 import { teammateFeatures } from './teammate-features';
 import { useLabelTextSize } from './use-label-text-size';
@@ -52,7 +53,8 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   return (
     <ShapeSource id="teammates" shape={shape}>
       <SymbolLayer id="teammates-icons" style={iconStyle} />
-      <SymbolLayer id="teammates-labels" style={labelStyle} />
+      {/* Callsigns hide when zoomed out, like point labels; the dots always show. */}
+      <SymbolLayer id="teammates-labels" style={labelStyle} minZoomLevel={POINT_LABEL_MIN_ZOOM} />
     </ShapeSource>
   );
 }

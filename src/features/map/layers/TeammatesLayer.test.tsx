@@ -11,6 +11,7 @@ import { themeColors } from '@/theme/tokens';
 import { TeammatesLayer } from './TeammatesLayer';
 import { makeTeammateLabelStyle } from './styles';
 import * as members from '@/features/sharing/roles';
+import { POINT_LABEL_MIN_ZOOM } from './PointsLayer';
 
 jest.mock('@rnmapbox/maps');
 
@@ -66,6 +67,14 @@ describe('TeammatesLayer', () => {
     expect(jest.getTimerCount()).toBeGreaterThan(before);
     await act(async () => view.unmount());
     expect(jest.getTimerCount()).toBe(before);
+  });
+
+  // Like point labels: zoomed out, the callsigns would crowd each other; the dots always show.
+  it('shows labels only from the point label zoom in, and the dots at every zoom', async () => {
+    await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
+    const props = mapboxMock().__props;
+    expect(props.SymbolLayer['teammates-labels'].minZoomLevel).toBe(POINT_LABEL_MIN_ZOOM);
+    expect(props.SymbolLayer['teammates-icons'].minZoomLevel).toBeUndefined();
   });
 
   it('has no press handler, and its label style follows the label size and a crisp outline', async () => {
