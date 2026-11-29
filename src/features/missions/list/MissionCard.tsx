@@ -60,6 +60,8 @@ export function MissionCard({
   const connected = useSyncConnection((s) => s.connected);
   const opened = formatLastOpened(mission.lastOpenedAt, now);
   const square = mission.lastOpenedAt !== null && mission.camera ? mgrsSquare(mission.camera.center) : null;
+  // Locked: everything but the locked line fades, the thumbnail most, so the card reads as out of reach at a glance.
+  const dim = locked ? 'opacity-40' : '';
   return (
     <MissionSwipeRow
       name={mission.name}
@@ -70,11 +72,11 @@ export function MissionCard({
       onLeave={onLeave}
       onOpenActions={onOpenActions}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
-      <View className={locked ? 'opacity-50' : undefined}>
+      <View testID="mission-card-thumb" className={locked ? 'opacity-30' : undefined}>
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
       </View>
       <View className="flex-1 gap-1">
-        <View className="flex-row items-center gap-2">
+        <View className={`flex-row items-center gap-2 ${dim}`}>
           <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
             {mission.name}
           </Text>
@@ -87,16 +89,20 @@ export function MissionCard({
             </View>
           ) : null}
         </View>
-        {shared ? <SharedTag role={shared.role} members={shared.members} /> : null}
+        {shared ? (
+          <View className={dim}>
+            <SharedTag role={shared.role} members={shared.members} />
+          </View>
+        ) : null}
         {locked ? (
           <View testID="mission-card-locked" className="flex-row items-center gap-1.5">
-            <Icon name="lock" size={14} color={colors['text-muted']} />
-            <Text numberOfLines={1} className="shrink text-sm font-semibold text-text-muted">
+            <Icon name="lock" size={14} color={colors.text} />
+            <Text numberOfLines={1} className="shrink text-sm font-semibold text-text">
               {LOCKED_LINE}
             </Text>
           </View>
         ) : null}
-        <Text numberOfLines={1} className="text-sm text-text-muted">
+        <Text numberOfLines={1} className={`text-sm text-text-muted ${dim}`}>
           {opened}
           {square ? (
             <>
@@ -105,7 +111,7 @@ export function MissionCard({
             </>
           ) : null}
         </Text>
-        <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1">
+        <View className={`flex-row flex-wrap items-center gap-x-4 gap-y-1 ${dim}`}>
           {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
           {mark ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
         </View>

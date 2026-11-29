@@ -205,6 +205,10 @@ describe('MissionsScreen: a shared mission after the subscription ends', () => {
     subscribe(false);
     await setup();
     expect(await within(card('Op Shared')).findByText(LOCKED_LINE)).toBeTruthy();
+    // Faded so it reads as out of reach; an open mission's card isn't.
+    expect(within(card('Op Shared')).getByTestId('mission-card-thumb').props.className).toBe('opacity-30');
+    expect(within(card('Op Shared')).getByText('Op Shared').parent?.props.className).toContain('opacity-40');
+    expect(within(card('Op Mine')).getByTestId('mission-card-thumb').props.className).toBeUndefined();
     await fireEvent.press(card('Op Shared'));
     expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
     expect(screen.getByText(LOCKED_MESSAGE)).toBeTruthy();
