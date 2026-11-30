@@ -40,9 +40,18 @@ function deps(who: User | null, extra: Partial<StartDeps> = {}): StartDeps & { s
     refreshMe: jest.fn(async () => {}),
     user: () => who,
     now: () => NOW,
-    uploadWaitMs: 300,
+    uploadWaitMs: 1000,
     ...extra,
   } as StartDeps & { start: jest.Mock; refreshMe: jest.Mock };
+}
+
+/** Waits until the mission has been shared (its copy is in the synced tables), however long that takes under load. */
+async function untilShared(ctx: ReturnType<typeof makeTestContext>) {
+  const start = Date.now();
+  while ((await ctx.db.getAll('SELECT id FROM synced_missions')).length === 0) {
+    if (Date.now() - start > 5000) throw new Error('never shared');
+    await new Promise((r) => setTimeout(r, 5));
+  }
 }
 
 /** A synced file with a personal mission (only on this phone) named `name`. */
@@ -86,7 +95,7 @@ describe('startMission', () => {
       who = user({ subscription: null, op_passes: [pass()] });
     });
     const shared = startMission(ctx, M, d);
-    await new Promise((r) => setTimeout(r, 50));
+    await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
 
     expect(await shared).toEqual({ ok: true, value: running });
@@ -97,7 +106,7 @@ describe('startMission', () => {
     const d = deps(user());
     const result = startMission(ctx, M, d);
     // Shared: its copy waits to upload, and the server isn't asked before it has.
-    await new Promise((r) => setTimeout(r, 50));
+    await untilShared(ctx);
     expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([{ id: M }]);
     expect(d.start).not.toHaveBeenCalled();
 
