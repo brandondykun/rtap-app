@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { distinctUntilChanged, map, type Observable } from 'rxjs';
 
-import { useObservable } from '@/hooks/use-observable';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import type { AppDb } from '@/lib/db/app-db';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
@@ -84,13 +84,19 @@ export function useNowAcross(boundaries: readonly (number | null)[]): number {
   return now;
 }
 
-/** A mission's run state, live: follows sync, and turns to `stopped` by itself when `runsUntil` passes. */
-export function useMissionRunState(missionId: string): RunState {
+/**
+ * A mission's run state, live: follows sync, and turns to `stopped` by itself when `runsUntil` passes. Null until it has
+ * been read (never a guess that changes a moment later); opened again, it starts from the last state read.
+ */
+export function useMissionRunState(missionId: string): RunState | null {
   const ctx = useCommandContext();
-  const run = useObservable(() => observeMissionRun(ctx.db, missionId), NOT_STARTED, [ctx, missionId]);
-  const now = useNowAcross([run.runsUntil]);
-  return runState(run, now);
+  const run = useRememberedObservable<MissionRun | null>(ctx.db, `mission-run:${missionId}`, () => observeMissionRun(ctx.db, missionId), null, [ctx, missionId]);
+  const now = useNowAcross([run?.runsUntil ?? null]);
+  return run ? runState(run, now) : null;
 }
 
-/** Whether a mission runs now (see `useMissionRunState`). */
-export const useMissionRunning = (missionId: string): boolean => useMissionRunState(missionId) === 'running';
+/** Whether a mission runs now (see `useMissionRunState`); null until read. */
+export function useMissionRunning(missionId: string): boolean | null {
+  const state = useMissionRunState(missionId);
+  return state === null ? null : state === 'running';
+}

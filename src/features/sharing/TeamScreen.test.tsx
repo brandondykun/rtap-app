@@ -664,6 +664,26 @@ describe('TeamScreen sharing', () => {
     expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
   });
 
+  it('opening a running mission never shows Start first: a spinner until its state is read, then End', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('running') });
+    const ctx = await sharedMission('owner');
+    await setRun(ctx.db, M, 'running');
+    // Every render, from the first, is checked: Start must never appear.
+    let sawStart = false;
+    const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
+    const check = () => {
+      if (screen.queryByRole('button', { name: 'Start mission' })) sawStart = true;
+    };
+    check();
+    await waitFor(() => {
+      check();
+      expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
+    });
+    expect(sawStart).toBe(false);
+    view.unmount();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
   it('a running mission with seats left: its count in the line\'s own colour', async () => {
     jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') });
     const ctx = await sharedMission('owner');

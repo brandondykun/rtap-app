@@ -40,7 +40,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   // Start's or End's answer, shown until sync brings the change (a second or two), so the button doesn't flick back.
-  const [answered, setAnswered] = useState<{ running: boolean; over: RunState } | null>(null);
+  const [answered, setAnswered] = useState<{ running: boolean; over: RunState | null } | null>(null);
   const status = sharing.status;
 
   const run = async (action: 'start' | 'end', send: () => Promise<SharingResult<MissionSharing>>) => {
@@ -61,25 +61,27 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
     }
   };
 
-  const running = !personal && (answered && answered.over === synced ? answered.running : synced === 'running');
+  // Not read yet (a moment on first open): a spinner and no button, never Start turning into End.
+  const loading = !personal && synced === null;
+  const running = !personal && !loading && (answered && answered.over === synced ? answered.running : synced === 'running');
   const why = (): string => {
     // The server's reason when it agrees the mission is stopped; else what sync says.
     if (status && !status.running) return notRunningLine(status.state as Exclude<MissionSharing['state'], 'running'>, host);
-    return notRunningLine(synced === 'running' ? 'stopped' : synced, host);
+    return notRunningLine(synced === 'running' || synced === null ? 'stopped' : synced, host);
   };
   const playerCount = players ?? status?.players ?? 1;
   const seats = status?.seats ?? null;
   // Every seat taken (or more players than seats, after a downgrade): no one else can join, so the count shows red.
   const full = running && seats !== null && playerCount >= seats;
-  const line = personal ? PERSONAL_MISSION : running ? runningLine(playerCount, seats) : why();
-  const canAct = host;
+  const line = personal ? PERSONAL_MISSION : loading ? null : running ? runningLine(playerCount, seats) : why();
+  const canAct = host && !loading;
 
   return (
     <TeamSection testID="team-sharing" label="Sharing">
       <TeamCard>
         <View className="gap-3 px-3 py-3">
           <View className="min-h-10 flex-row items-center gap-3">
-            <Icon name={running ? 'broadcast' : 'broadcast-off'} size={22} color={running ? colors.accent : colors['text-muted']} />
+            {loading ? null : <Icon name={running ? 'broadcast' : 'broadcast-off'} size={22} color={running ? colors.accent : colors['text-muted']} />}
             {line ? (
               running ? (
                 <Text testID="team-sharing-line" className="flex-1 text-base text-text" accessibilityLabel={full ? `${line}, ${MISSION_AT_CAPACITY}` : line}>

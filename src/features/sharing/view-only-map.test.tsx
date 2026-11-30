@@ -91,10 +91,20 @@ describe('a shared mission that is not running', () => {
     expect(useLockedMission.getState().missionId).toBeNull();
   });
 
+  it('a member opening a mission that was already stopped: view only, and no "stopped" toast', async () => {
+    const { ctx, missionId } = await sharedMission('member', false);
+    await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
+    await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
+    await act(async () => new Promise((r) => setTimeout(r, 50)));
+    expect(useToast.getState().toast).toBeNull();
+  });
+
   it('a member: stopped while open, the map says so and turns view only', async () => {
     const { ctx, missionId } = await sharedMission('member', true);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeEnabled());
+    // Enabled is also how it looks before the run state is read: let that read land first.
+    await act(async () => new Promise((r) => setTimeout(r, 200)));
     await act(async () => setRun(ctx.db, missionId, 'ended'));
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
     expect(useToast.getState().toast?.message).toBe(STOPPED_WHILE_OPEN);

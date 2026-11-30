@@ -92,12 +92,14 @@ export function MapScreen({ missionId }: { missionId: string }) {
 
   // Whether a shared mission runs comes through sync: a member's map turns view only while it doesn't (still syncing, so
   // nothing looks live that isn't), and says so if it stops while open.
-  const { viewOnly } = useMissionAccess(missionId);
-  const wasViewOnly = useRef(viewOnly);
+  // Only a change after both have been read counts: a mission that was already stopped when the map opened says nothing.
+  const { viewOnly, known } = useMissionAccess(missionId);
+  const wasViewOnly = useRef<boolean | null>(known ? viewOnly : null);
   useEffect(() => {
-    if (viewOnly && !wasViewOnly.current && focused && gone === null) useToast.getState().show(STOPPED_WHILE_OPEN, 'info');
+    if (!known) return;
+    if (viewOnly && wasViewOnly.current === false && focused && gone === null) useToast.getState().show(STOPPED_WHILE_OPEN, 'info');
     wasViewOnly.current = viewOnly;
-  }, [viewOnly, focused, gone]);
+  }, [viewOnly, known, focused, gone]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;

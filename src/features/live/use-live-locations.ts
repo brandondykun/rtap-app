@@ -93,7 +93,7 @@ export function useLiveLocations(missionId: string): void {
   const liveOn = useAccount((s) => s.user?.live_locations === true);
   const covered = useCoveredByAnotherMap();
   const foreground = useAppInForeground();
-  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && running && !covered && foreground;
+  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && running === true && !covered && foreground;
 
   // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in, and then on the 1 s tick
   // once the backoff after its last failure has passed.

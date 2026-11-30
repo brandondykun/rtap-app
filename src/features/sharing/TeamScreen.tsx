@@ -11,7 +11,7 @@ import { nameAndRank } from '@/features/account/name-and-rank';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { observeMissionShared } from '@/features/sync/repository';
-import { useObservable } from '@/hooks/use-observable';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -69,8 +69,15 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
   const myPublicId = user?.public_id ?? null;
   const [openedAt] = useState(Date.now);
-  const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
-  const mission = useObservable<TeamMission | null>(() => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
+  // Each starts from what it read last time Team was open (null the first time, until read): no flash of a wrong state.
+  const access = useRememberedObservable<MissionAccess | null>(
+    ctx.db,
+    `team-access:${missionId}:${myPublicId ?? ''}`,
+    () => observeMissionAccess(ctx.db, missionId, myPublicId),
+    null,
+    [ctx, missionId, myPublicId],
+  );
+  const mission = useRememberedObservable<TeamMission | null>(ctx.db, `team-mission:${missionId}`, () => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
 
   const active = ctx.synced && (access?.role === 'owner' || access?.role === 'member');
   const lists = useTeamLists(missionId, active && !!access?.canInvite);
@@ -91,11 +98,16 @@ export function TeamScreen({ missionId }: { missionId: string }) {
 
   // In a synced file, a mission with no member rows is the account's own: personal (only on this phone) until Start shares
   // it, or shared and waiting for sync to bring its team. Either way its host starts it here.
-  const shared = useObservable(() => observeMissionShared(ctx.db, missionId, ctx.synced), false, [ctx, missionId]);
+  const shared = useRememberedObservable<boolean | null>(ctx.db, `team-shared:${missionId}`, () => observeMissionShared(ctx.db, missionId, ctx.synced), null, [
+    ctx,
+    missionId,
+  ]);
   let note: { text: string; icon: IconName } | null = null;
   if (!ctx.synced) note = { text: localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0), icon: 'cloud-off-outline' };
   else if (access?.role === 'departing') note = { text: DEPARTING, icon: 'account-remove-outline' };
-  const ownSharing = ctx.synced && access?.role === 'local' ? <SharingSection missionId={missionId} host personal={!shared} /> : null;
+  const ownSharing = ctx.synced && access?.role === 'local' && shared !== null ? <SharingSection missionId={missionId} host personal={!shared} /> : null;
+  // A synced file's mission not read yet: a loading card where Sharing will be, rather than a guess.
+  const loading = ctx.synced && note === null && (access === null || mission === null || (access.role === 'local' && shared === null));
   // Only an approver has anything here from the server (requests and invites) to pull again.
   const refresh = active && access?.canInvite ? { refreshing: lists.refreshing, onRefresh: () => void lists.refresh() } : null;
   const showCode = active ? () => router.push({ pathname: '/team/code/[missionId]', params: { missionId } }) : null;
@@ -116,11 +128,25 @@ export function TeamScreen({ missionId }: { missionId: string }) {
           frame={frame}
         />
       ) : (
-        frame(note ? <TeamNote text={note.text} icon={note.icon} /> : ownSharing, null)
+        frame(note ? <TeamNote text={note.text} icon={note.icon} /> : loading ? <TeamLoading /> : ownSharing, null)
       )}
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
       {focused ? <Toast top={(isCard() && !landscape ? 0 : insets.top) + 8} landscape={landscape} /> : null}
     </View>
+  );
+}
+
+/** Sharing's card with a spinner, while what the mission is (shared, and whose) is still being read: a moment on first open. */
+function TeamLoading() {
+  const { colors } = useTheme();
+  return (
+    <TeamSection testID="team-loading" label="Sharing">
+      <TeamCard>
+        <View className="min-h-10 flex-row items-center px-3 py-3">
+          <ActivityIndicator color={colors['text-muted']} />
+        </View>
+      </TeamCard>
+    </TeamSection>
   );
 }
 
