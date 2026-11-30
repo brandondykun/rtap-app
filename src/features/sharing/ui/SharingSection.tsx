@@ -9,7 +9,7 @@ import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { MissionSharing, SharingResult } from '../api';
-import { END_CONFIRM, ENDING, notRunningLine, PERSONAL_MISSION, runningLine, sharingMessage, STARTING } from '../messages';
+import { END_CONFIRM, ENDING, MISSION_AT_CAPACITY, notRunningLine, PERSONAL_MISSION, playersLine, RUNNING_PREFIX, runningLine, sharingMessage, STARTING } from '../messages';
 import { endMission, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
@@ -67,7 +67,11 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
     if (status && !status.running) return notRunningLine(status.state as Exclude<MissionSharing['state'], 'running'>, host);
     return notRunningLine(synced === 'running' ? 'stopped' : synced, host);
   };
-  const line = personal ? PERSONAL_MISSION : running ? runningLine(players ?? status?.players ?? 1, status?.seats ?? null) : why();
+  const playerCount = players ?? status?.players ?? 1;
+  const seats = status?.seats ?? null;
+  // Every seat taken (or more players than seats, after a downgrade): no one else can join, so the count shows red.
+  const full = running && seats !== null && playerCount >= seats;
+  const line = personal ? PERSONAL_MISSION : running ? runningLine(playerCount, seats) : why();
   const canAct = host;
 
   return (
@@ -77,9 +81,18 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           <View className="min-h-10 flex-row items-center gap-3">
             <Icon name={running ? 'broadcast' : 'broadcast-off'} size={22} color={running ? colors.accent : colors['text-muted']} />
             {line ? (
-              <Text testID="team-sharing-line" className="flex-1 text-base text-text">
-                {line}
-              </Text>
+              running ? (
+                <Text testID="team-sharing-line" className="flex-1 text-base text-text" accessibilityLabel={full ? `${line}, ${MISSION_AT_CAPACITY}` : line}>
+                  {RUNNING_PREFIX}
+                  <Text testID="team-sharing-players" className={full ? 'font-semibold text-danger' : undefined}>
+                    {playersLine(playerCount, seats)}
+                  </Text>
+                </Text>
+              ) : (
+                <Text testID="team-sharing-line" className="flex-1 text-base text-text">
+                  {line}
+                </Text>
+              )
             ) : (
               <ActivityIndicator testID="team-sharing-loading" color={colors['text-muted']} />
             )}

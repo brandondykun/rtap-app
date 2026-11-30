@@ -664,6 +664,29 @@ describe('TeamScreen sharing', () => {
     expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
   });
 
+  it('a running mission with seats left: its count in the line\'s own colour', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') });
+    const ctx = await sharedMission('owner');
+    await setRun(ctx.db, M, 'running');
+    await openTeam(ctx);
+
+    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(screen.getByTestId('team-sharing-players').props.className ?? '').not.toContain('text-danger');
+  });
+
+  it('every seat taken: the player count shows red, and is read out as full', async () => {
+    // Asked when Team opens, and again when the synced state arrives.
+    const full = { ok: true as const, value: { ...mockSharing('running'), seats: 2 } };
+    jest.mocked(api.missionSharing).mockResolvedValueOnce(full).mockResolvedValueOnce(full);
+    const ctx = await sharedMission('owner');
+    await setRun(ctx.db, M, 'running');
+    await openTeam(ctx);
+
+    expect(await screen.findByText('Running · 2 / 2 players')).toBeTruthy();
+    expect(screen.getByTestId('team-sharing-players').props.className).toContain('text-danger');
+    expect(screen.getByLabelText('Running · 2 / 2 players, mission full')).toBeTruthy();
+  });
+
   it('End asks first, then ends it; everything stays', async () => {
     jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') });
     const ctx = await sharedMission('owner');

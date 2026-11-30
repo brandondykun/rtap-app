@@ -254,8 +254,12 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
   }
 }
 
-/** A running mission's line: its players, and when it ends if no one uses it. */
-export const runningLine = (players: number, seats: number | null): string => `Running · ${playersLine(players, seats)}`;
+/** A running mission's line, before its players (`playersLine`). */
+export const RUNNING_PREFIX = 'Running · ';
+/** A running mission's line: its players. */
+export const runningLine = (players: number, seats: number | null): string => `${RUNNING_PREFIX}${playersLine(players, seats)}`;
+/** Read out after a full mission's players (their count is red on screen). */
+export const MISSION_AT_CAPACITY = 'mission full';
 
 // The scanner
 
