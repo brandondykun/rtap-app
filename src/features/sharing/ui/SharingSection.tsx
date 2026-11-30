@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useToast } from '@/stores/toast';
@@ -72,6 +73,8 @@ export function SharingSection({ missionId, host, personal }: Props) {
             ) : (
               <ActivityIndicator testID="team-sharing-loading" color={colors['text-muted']} />
             )}
+            {/* Development builds: make it idle, or fill its seats with placeholder players. */}
+            {__DEV__ && host && !personal ? <TeamDevMenu missionId={missionId} status={status} /> : null}
           </View>
           {canAct ? (
             running ? (

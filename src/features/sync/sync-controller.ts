@@ -56,10 +56,10 @@ let generation = 0;
 /** The file connected to sync, null when none. */
 let connectedFile: string | null = null;
 /**
- * Why the controller waits instead of running: the service has no sync (until the next foreground), or Fresh install
- * stopped it (until the app reloads).
+ * Why the controller waits instead of running: the service has no sync (until the next foreground), the app is in the
+ * background (until the next foreground), or Fresh install stopped it (until the app reloads).
  */
-let held: { reason: 'unavailable' } | { reason: 'stopped' } | null = null;
+let held: { reason: 'unavailable' } | { reason: 'background' } | { reason: 'stopped' } | null = null;
 /** The upload limits of the latest pass, for problem messages. */
 let limits: SyncLimits | null = null;
 /** When the connection's latest pass expires (ms), null when not connected or none yet. */
@@ -257,6 +257,16 @@ export async function syncOnForeground(): Promise<void> {
   // new connection starts with a fresh one.
   if (connectedFile !== null && passExpiresAt !== null && passExpiresAt - PASS_MARGIN_MS <= deps.state().now) await disconnect().catch(logError);
   return requestSync();
+}
+
+/**
+ * The app went to the background: disconnects, so no connection is held open (and no battery spent) while nobody looks.
+ * Rows and the upload queue stay; the next foreground connects again and uploads what waited.
+ */
+export async function syncOnBackground(): Promise<void> {
+  if (held?.reason === 'stopped') return;
+  held = { reason: 'background' };
+  await disconnect();
 }
 
 /**

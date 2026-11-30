@@ -309,8 +309,8 @@ it('signing out disconnects and keeps the rows and the queue; signing back in re
   expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(0);
   expect(await count(db(m), 'SELECT id FROM local_missions')).toBeGreaterThan(0);
   uploaded[1]();
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  // Every copy confirmed: the originals are gone.
+  // Every copy confirmed: the originals are gone (cleared in the background after the round).
+  for (let waited = 0; (await count(db(m), 'SELECT id FROM local_missions')) > 0 && waited < 3000; waited += 25) await new Promise((r) => setTimeout(r, 25));
   expect(await count(db(m), 'SELECT id FROM local_missions')).toBe(0);
 });
 
@@ -416,10 +416,32 @@ it('after a round of uploads, problems of rows gone since are dropped, so their 
   await emptyUploadQueue(mockFiles.get('a.db')!);
 
   uploaded[0]();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  for (let waited = 0; (await count(db(m), 'SELECT id FROM local_missions')) > 0 && waited < 3000; waited += 25) await new Promise((r) => setTimeout(r, 25));
 
   expect(await count(db(m), 'SELECT id FROM sync_problems')).toBe(0);
   expect(await count(db(m), 'SELECT id FROM local_missions')).toBe(0);
+});
+
+it('in the background: disconnects and keeps the queue; nothing connects until the foreground, which uploads what waited', async () => {
+  const m = load();
+  signIn(m, user('a', null), 'a.db');
+  const { settle, deps } = start(m);
+  await settle();
+  await insertRows(db(m), 'synced_missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
+  const queued = await count(db(m), 'SELECT id FROM ps_crud');
+  expect(queued).toBeGreaterThan(0);
+
+  await m.controller.syncOnBackground();
+  expect(mockLog.at(-1)).toBe('disconnect');
+  // A change meanwhile doesn't connect.
+  m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
+  await settle();
+  expect(deps.connect).toHaveBeenCalledTimes(1);
+  expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(queued);
+
+  await m.controller.syncOnForeground();
+  expect(mockLog.at(-1)).toBe('connect a.db');
+  expect(deps.connect).toHaveBeenCalledTimes(2);
 });
 
 it('stopped for Fresh install: disconnects, and nothing connects again until the app reloads', async () => {
