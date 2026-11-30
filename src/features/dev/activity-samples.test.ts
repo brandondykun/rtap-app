@@ -12,7 +12,7 @@ describe('activitySample', () => {
       uploading: 'Waiting to upload',
       offline: 'Waiting to upload',
       fixing: 'Needs fixing',
-      local: 'Not synced',
+      local: 'Not shared',
       stopped: 'Waiting to upload',
       loading: 'Everything is synced',
       empty: 'Everything is synced',
@@ -42,7 +42,7 @@ describe('activitySample', () => {
   it("a file that never synced shows only this phone's changes, and its problems can't be dismissed", () => {
     const local = activitySample('local', NOW);
     expect(local.history.rows.every((r) => r.self)).toBe(true);
-    expect(local.localNote).toBe('This mission stays on this device. Subscribe to sync it with your team.');
+    expect(local.localNote).toBe('This mission stays on this device. Sign in and start it to share it with your team.');
     expect(local.canDismiss).toBe(false);
   });
 
@@ -56,7 +56,7 @@ describe('activitySample', () => {
   it('says why changes wait', () => {
     // Uploading: no line (it would pop in and out); the marks pulse instead.
     expect(activitySample('uploading', NOW)).toMatchObject({ waitingLine: null, uploading: true });
-    expect(activitySample('stopped', NOW).waitingLine).toEqual({ lead: null, text: '4 changes will upload when your subscription is back on.' });
+    expect(activitySample('stopped', NOW).waitingLine).toEqual({ lead: null, text: '4 changes will upload when you sign back in.' });
     expect(activitySample('synced', NOW).waitingLine).toBeNull();
   });
 

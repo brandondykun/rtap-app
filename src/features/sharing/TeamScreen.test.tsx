@@ -584,7 +584,7 @@ describe('TeamScreen', () => {
     await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     await openTeam(ctx);
 
-    expect(screen.getByText('This mission stays on this device. Sign in and subscribe to sync it with your team.')).toBeTruthy();
+    expect(screen.getByText('This mission stays on this device. Sign in and start it to share it with your team.')).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
   });
@@ -597,7 +597,7 @@ describe('TeamScreen', () => {
     await openTeam(ctx);
 
     expect(
-      screen.getByText("This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to sync and share it."),
+      screen.getByText("This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it."),
     ).toBeTruthy();
   });
 

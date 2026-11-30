@@ -3,6 +3,7 @@ import type { CommandContext } from '@/lib/db/command-context';
 import { insertRows, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
+import { isMissionPersonal } from '@/lib/db/shared-views';
 
 /** How far back the history reaches. */
 export const HISTORY_DAYS = 30;
@@ -25,9 +26,12 @@ export type DeviceChange = {
   at: number;
 };
 
-/** Logs a change on this device, in the caller's transaction. A file that syncs gets its log from the server instead. */
+/**
+ * Logs a change on this device, in the caller's transaction. A shared mission gets its log from the server instead; a
+ * personal one (any mission of a file that doesn't sync) is logged here, while it exists.
+ */
 export async function recordChange(tx: AppDbTx, ctx: CommandContext, change: DeviceChange): Promise<void> {
-  if (ctx.synced) return;
+  if (ctx.synced && !(await isMissionPersonal(tx, change.missionId))) return;
   await insertRows(tx, Tables.activityLog, [
     {
       id: newId(),

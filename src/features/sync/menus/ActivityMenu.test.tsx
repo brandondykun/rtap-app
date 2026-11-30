@@ -8,8 +8,8 @@ import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import { makeTestContext } from '@/lib/db/test-database';
 import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
-import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
-import { emptyUploadQueue, switchToSynced } from '@/lib/sync/test-fixtures';
+import { restoreOriginals } from '@/lib/sync/first-copy';
+import { emptyUploadQueue, switchToSynced, shareAllMissions } from '@/lib/sync/test-fixtures';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MENU, useMenu } from '@/stores/menu';
@@ -72,23 +72,23 @@ describe('ActivityMenu', () => {
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
   });
 
-  it('on a file that does not sync, signed out: says the mission stays on this device, and how to sync it', async () => {
+  it('on a file that does not sync, signed out: says the mission stays on this device, and how to share it', async () => {
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Sign in and subscribe to sync it with your team.')).toBeTruthy();
-    expect(screen.getByLabelText('Not synced')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Sign in and start it to share it with your team.')).toBeTruthy();
+    expect(screen.getByLabelText('Not shared')).toBeTruthy();
   });
 
-  it('signed in without a subscription: says to subscribe', async () => {
-    useAccount.setState({ user: { ...subscribed('a'), subscription: null } });
+  it('signed in before confirming the email: says to confirm it', async () => {
+    useAccount.setState({ user: { ...subscribed('a'), email_confirmed: false } });
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Subscribe to sync it with your team.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Confirm your email, then start it to share it with your team.')).toBeTruthy();
   });
 
-  it('subscribed, not synced yet and nothing to fix (offline at first): says it starts syncing once connected', async () => {
+  it('signed in, a personal mission: says it stays on this device until it is started', async () => {
     syncingAccount();
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission starts syncing once this device connects.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Start it to share it with your team.')).toBeTruthy();
   });
 
   it('lists what needs fixing (what happened and the fix) and counts what waits', async () => {
@@ -208,7 +208,7 @@ describe('ActivityMenu', () => {
     await insertRows(ctx.db, 'missions', [{ id: M1, name: 'One', created_at: 1, updated_at: 1 }]);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
     await switchToSynced(ctx.db);
-    await copyMissions(ctx.db);
+    await shareAllMissions(ctx.db);
     await emptyUploadQueue(ctx.db);
     // Refused, restored, and refused again: the copy is taken off the phone.
     await ctx.db.execute('DELETE FROM map_items WHERE id = ?', ['u1']);
@@ -238,7 +238,7 @@ describe('ActivityMenu', () => {
     await insertRows(ctx.db, 'missions', [{ id: M1, name: 'One', created_at: 1, updated_at: 1 }]);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha')]);
     await switchToSynced(ctx.db);
-    await copyMissions(ctx.db);
+    await shareAllMissions(ctx.db);
     await emptyUploadQueue(ctx.db);
     await restoreOriginals(ctx.db, ['u1']);
     const copy = (await ctx.db.getOptional<{ id: string }>('SELECT id FROM sync_restored_rows'))!.id;
@@ -258,7 +258,7 @@ describe('ActivityMenu', () => {
     expect(fixing.queryByRole('button', { name: 'Dismiss Alpha' })).toBeNull();
   });
 
-  it('subscribed, with problems the first sync waits on: says to fix them, never to subscribe', async () => {
+  it('signed in, with problems to fix before sharing: says to fix them, never to subscribe', async () => {
     syncingAccount();
     const ctx = await file(false);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha'), item('u2', 'Bravo')]);
@@ -266,7 +266,7 @@ describe('ActivityMenu', () => {
     await openActivity(ctx);
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
-    expect(screen.getByText('Fix the problems above to start syncing. Until then, this mission stays on this device.')).toBeTruthy();
+    expect(screen.getByText('Fix the problems above, then start this mission to share it. Until then, it stays on this device.')).toBeTruthy();
     expect(screen.queryByText(/Subscribe/)).toBeNull();
   });
 });
@@ -323,7 +323,7 @@ function syncingAccount() {
   usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
 }
 
-const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up.";
+const NOT_SYNCING_FALLBACK = "Your team's changes stop when syncing stopped. Sign back in to catch up.";
 
 describe('Recent changes', () => {
   afterEach(() => jest.restoreAllMocks());
@@ -389,11 +389,11 @@ describe('Recent changes', () => {
     expect(screen.getByText('Observation').props.numberOfLines).toBeUndefined();
   });
 
-  it('says changes wait for the subscription when syncing stopped', async () => {
+  it('says changes wait for signing back in when syncing stopped', async () => {
     const ctx = await recentFile(true);
     await insertRows(ctx.db, 'map_items', [item('u1', 'Alpha', { created_at: Date.now() - MIN, updated_at: Date.now() - MIN })]);
     await openActivity(ctx);
-    expect(await screen.findByText('1 change will upload when your subscription is back on.')).toBeTruthy();
+    expect(await screen.findByText('1 change will upload when you sign back in.')).toBeTruthy();
     expect(screen.queryByTestId('sync-mark-pulse')).toBeNull();
   });
 
@@ -489,7 +489,7 @@ describe('Recent changes', () => {
     await ctx.db.execute('INSERT INTO ps_sync_state (priority, last_synced_at) VALUES (2147483647, ?)', [at * 1000]);
     await openActivity(ctx);
     expect(
-      await screen.findByText("Your team's changes stop at 7 Dec, 14:05, when syncing stopped. Turn your subscription back on to catch up."),
+      await screen.findByText("Your team's changes stop at 7 Dec, 14:05, when syncing stopped. Sign back in to catch up."),
     ).toBeTruthy();
   });
 
@@ -578,7 +578,7 @@ describe('waitingLine', () => {
   it('counts the changes and says why they wait', () => {
     expect(waitingLine(4, 'uploading')).toBeNull();
     expect(waitingLine(1, 'offline')).toEqual({ lead: 'Not connected.', text: "1 change will upload when you're back online." });
-    expect(waitingLine(2, 'stopped')).toEqual({ lead: null, text: '2 changes will upload when your subscription is back on.' });
+    expect(waitingLine(2, 'stopped')).toEqual({ lead: null, text: '2 changes will upload when you sign back in.' });
     expect(waitingLine(0, 'offline')).toBeNull();
   });
 });

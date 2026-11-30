@@ -6,11 +6,16 @@ import { PowerSyncDatabase } from '@powersync/node';
 
 import { type AppDb, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
+import { prepareSharedViews } from './shared-views';
 
-export type SqlTestDbOptions = { synced?: boolean };
+/**
+ * `synced`: the synced schema, as the app opens a file that syncs. `allShared` (with `synced`): every mission counts as
+ * shared, so every row syncs, as before personal missions stayed local; for tests of shared behaviour.
+ */
+export type SqlTestDbOptions = { synced?: boolean; allShared?: boolean };
 
 /** One test database's file and the PowerSync instance open on it (replaced when the test reopens it). */
-type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb };
+type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb; allShared: boolean };
 
 const open: TestFile[] = [];
 // How tests reach the PowerSync instance behind an `AppDb` (to switch its schema, or reopen it).
@@ -31,13 +36,13 @@ function openPowerSync(dir: string, synced: boolean): PowerSyncDatabase {
  * with the synced schema, as the app does a file that syncs. Test use only; every database is closed after each test
  * (registered below).
  */
-export function createSqlTestDb({ synced = false }: SqlTestDbOptions = {}): AppDb {
+export function createSqlTestDb({ synced = false, allShared = false }: SqlTestDbOptions = {}): AppDb {
   let file: TestFile | null = null;
   const get = (): TestFile => {
     if (!file) {
       const dir = mkdtempSync(join(tmpdir(), 'rtap-db-'));
       const powerSync = openPowerSync(dir, synced);
-      file = { dir, powerSync, db: fromPowerSync(powerSync) };
+      file = { dir, powerSync, db: fromPowerSync(powerSync, prepareSharedViews(powerSync, synced, { allShared })), allShared };
       open.push(file);
     }
     return file;
@@ -69,7 +74,7 @@ export async function reopenSqlTestDb(db: AppDb, { synced = false }: SqlTestDbOp
   const file = fileOf(db);
   await file.powerSync.close();
   file.powerSync = openPowerSync(file.dir, synced);
-  file.db = fromPowerSync(file.powerSync);
+  file.db = fromPowerSync(file.powerSync, prepareSharedViews(file.powerSync, synced, { allShared: file.allShared }));
 }
 
 /** Closes every database `createSqlTestDb` opened (their worker threads keep Jest alive) and deletes the files. */

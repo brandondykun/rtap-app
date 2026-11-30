@@ -337,24 +337,34 @@ export function sharedColumns(table: SharedTable): string[] {
   return ['id', ...Object.keys(SHARED[table].columns).filter((c) => !owned.includes(c))];
 }
 
+/** A shared table's columns, `id` first, server-owned ones included: every column its rows carry. */
+export function allColumns(table: SharedTable): string[] {
+  return ['id', ...Object.keys(SHARED[table].columns)];
+}
+
+/** Where a synced file keeps a shared table's local rows: personal missions, and a shared mission's originals. */
+export const localTable = (table: SharedTable) => `local_${table}`;
+
 /**
  * The database's tables, for a file that syncs or one that doesn't. Each shared table exists twice:
  *
- * - local-only, keyed by its plain name (`missions`): holds a file's rows until it syncs. Its key never changes, because
- *   PowerSync deletes the rows of a local-only table that is removed, renamed or made synced. When the file syncs it
- *   stays, renamed to `inactive_local_<name>`, until its rows are copied across.
- * - synced, keyed `synced_<name>` (the table name the server sends): read and written under the plain name once the
- *   file syncs (`inactive_synced_<name>` before).
+ * - local-only, keyed by its plain name (`missions`): every row of a file that doesn't sync. Its key never changes,
+ *   because PowerSync deletes the rows of a local-only table that is removed, renamed or made synced. Once the file
+ *   syncs it reads as `local_<name>` and keeps its personal missions (never uploaded) and a shared mission's originals.
+ * - synced, keyed `synced_<name>` (the table name the server sends): the missions the account shares or joined. Reads
+ *   as `synced_<name>` once the file syncs (`inactive_synced_<name>` before).
  *
- * The app always queries the plain names; which table they reach depends on the file. View state stays local-only.
+ * The app always queries the plain names. In a file that doesn't sync they are the local tables; in one that syncs they
+ * are views over both (`shared-views.ts`), so personal missions stay on the phone while shared ones sync. View state
+ * stays local-only.
  */
 export function makeSchema(synced: boolean): Schema {
   const shared = Object.fromEntries(
     Object.entries(SHARED).flatMap(([name, def]) => [
-      [name, localOnly(def, synced ? `inactive_local_${name}` : name)],
+      [name, localOnly(def, synced ? localTable(name as SharedTable) : name)],
       [`synced_${name}`, new Table(def.columns, {
           indexes: def.indexes,
-          viewName: synced ? name : `inactive_synced_${name}`,
+          viewName: synced ? `synced_${name}` : `inactive_synced_${name}`,
           // A queued DELETE has no mission_id of its own: keep the old one so sync state can place it in its mission.
           // The old name too, so a waiting rename can say what it was called before.
           trackPrevious: { columns: [...(name === Tables.missions ? [] : ['mission_id']), ...(name === Tables.mapItemOverlays ? [] : ['name'])] },

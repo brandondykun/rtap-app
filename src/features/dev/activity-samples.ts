@@ -177,8 +177,8 @@ export function activitySample(state: PreviewState, now: number): ActivitySample
   const entries = state === 'empty' || state === 'quiet' ? [] : synced ? all : all.filter((x) => x.self);
   return {
     status: sampleStatus(state, fix.length),
-    // Not synced: signed in without a subscription. Starting sync: subscribed, the first sync still to come.
-    localNote: state === 'local' ? localNote('no-subscription', 0) : state === 'starting' ? localNote('starting', fix.length) : null,
+    // Not synced: signed out. Starting: a personal mission, problems to fix before it can be shared.
+    localNote: state === 'local' ? localNote('signed-out', 0) : state === 'starting' ? localNote('personal', fix.length) : null,
     fixing: fix,
     canDismiss: synced,
     waitingLine: reason ? waitingLine(waiting, reason) : null,

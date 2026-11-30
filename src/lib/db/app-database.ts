@@ -3,6 +3,7 @@ import type { AbstractPowerSyncDatabase } from '@powersync/common';
 import type { AppDb } from './app-db';
 import { createPowerSyncAppDb, deletePowerSyncDbFile, type PowerSyncAppDb } from './powersync-db';
 import { makeSchema } from './schema';
+import { createSharedViews } from './shared-views';
 import { forgetFileSynced, isFileSynced, markFileSynced } from './synced-files';
 
 /** The file every install already has; the first account on the phone keeps it (see `stores/phone-accounts.ts`). */
@@ -60,7 +61,7 @@ export function getOpenPowerSync(): AbstractPowerSyncDatabase {
 
 /**
  * Switches `file`, which must be the open file, to the synced tables: its plain names reach the synced tables from now
- * on, its rows so far stay under `inactive_local_<name>`, and it opens synced from now on. `copy` (the first copy of
+ * on, its rows so far stay under `local_<name>`, and it opens synced from now on. `copy` (the first copy of
  * its rows) runs before anyone is told, so open screens re-read once the rows are back; a copy that fails is logged
  * (the next sync run resumes it). Until the copy has written a mission, an edit to it reaches the empty synced tables
  * and changes nothing: the window is the switch plus one mission's copy for the open mission (copied first), longer for
@@ -76,6 +77,7 @@ export function switchOpenFileToSynced(file: string, copy?: (db: AppDb) => Promi
     // updateSchema doesn't wait for the database to finish opening, as queries do.
     await current.powerSync.waitForReady();
     await current.powerSync.updateSchema(makeSchema(true));
+    await createSharedViews((sql) => current.powerSync.execute(sql));
     markFileSynced(file);
     current.synced = true;
     try {

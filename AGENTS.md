@@ -30,7 +30,8 @@ Jest runs with `maxWorkers: "40%"` (package.json). Each test database is a real 
 - `src/lib/sync` is the engine: connector, first copy, limits, problems and session. Besides `src/lib/db` it is the only place that imports `@powersync`.
 - `src/features/sync` is the rest: the controller (`use-sync`, `sync-controller`), the repository (marks and activity) and the UI (`SyncMarkLabel`, `ItemSyncStatus`, `ActivityMenu`). It never imports `@powersync`.
 - `src/features/history` is a mission's recent changes for Activity: the device log commands write while a file doesn't sync (`device-log`), rows from entries (`rows`) and the live merge of the server's event log, the upload queue and the device log (`repository`). Like `src/features/sync`, it never imports `@powersync`.
-- Sync is per account file: only the open account's file connects, and only while signed in and subscribed.
+- Sync is per account file: only the open account's file connects, and only while signed in with a confirmed email (no subscription needed: only a host pays, when starting a mission).
+- Within a synced file, sync is per mission. Personal missions stay on the phone (`local_<name>` tables) and shared ones (shared by Start, or joined) sync (`synced_<name>`); the plain names are views over both (`src/lib/db/shared-views.ts`), so features query `missions`, `map_items`, ... as before. `ctx.synced` still means the file syncs; use `isMissionPersonal` / `observeMissionShared` where a mission's own state matters.
 
 ## Navigation & Routing
 

@@ -8,6 +8,7 @@ import { quietOffline } from '@/lib/sync/powersync-logger';
 
 import { type AppDb, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
+import { prepareSharedViews } from './shared-views';
 
 export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; close: () => Promise<void> };
 
@@ -18,7 +19,7 @@ export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; 
  */
 export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean }): PowerSyncAppDb {
   const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file }, logger: quietOffline() });
-  return { db: fromPowerSync(powerSync), powerSync, close: () => powerSync.close() };
+  return { db: fromPowerSync(powerSync, prepareSharedViews(powerSync, synced)), powerSync, close: () => powerSync.close() };
 }
 
 /**

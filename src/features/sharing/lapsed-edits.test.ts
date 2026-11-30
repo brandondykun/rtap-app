@@ -51,7 +51,6 @@ describe('edited_while_lapsed in the connector', () => {
   const connector = () =>
     createConnector({
       ownsFile: () => true,
-      onSubscriptionLost: jest.fn(),
       onUnavailable: jest.fn(),
       onProblems,
       onLimits: jest.fn(),
@@ -79,10 +78,9 @@ describe('edited_while_lapsed in the connector', () => {
     expect(await db.getOptional('SELECT name, created_by FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)', created_by: ME });
     const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
-    // The original's change is done with; what's queued is the copy.
-    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { id: string; data?: { mission_id?: string } });
-    expect(queued.length).toBeGreaterThan(0);
-    expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
+    // The original's change is done with, and the copy is personal: on this phone only, nothing queued.
+    expect(await db.getAll('SELECT data FROM ps_crud')).toEqual([]);
+    expect(await db.getAll('SELECT id FROM local_missions WHERE id = ?', [copy])).toEqual([{ id: copy }]);
 
     const [problem] = onProblems.mock.calls[0][0] as SyncProblem[];
     expect(problem).toMatchObject({ rowId: ITEM, missionId: M, code: 'edited_while_lapsed' });

@@ -83,8 +83,8 @@ export const PROTECTS_SQL = `(p.code = '${RESTORE_REFUSED}' OR EXISTS (
   SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id
   AND EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = r.id AND json_extract(c.data, '$.op') = 'PUT')
   AND (
-    EXISTS (SELECT 1 FROM inactive_local_${Tables.missions} WHERE id = r.mission_id)
-    ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM inactive_local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
+    EXISTS (SELECT 1 FROM local_${Tables.missions} WHERE id = r.mission_id)
+    ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
 
 /**
  * Drops the problems of rows that no longer exist in the tables the app sees (deleted since, or refused and gone), so

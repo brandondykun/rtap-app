@@ -40,12 +40,21 @@ describe('recordChange', () => {
     });
   });
 
-  it('does nothing on a synced file', async () => {
+  it('does nothing for a shared mission: the server keeps its log', async () => {
     const ctx = makeTestContext({ synced: true });
     await ctx.db.writeTransaction((tx) =>
       recordChange(tx, ctx, { missionId: 'm1', subject: 'mission', subjectId: 'm1', action: 'created', at: 5 }),
     );
     expect(await ctx.db.getAll('SELECT * FROM activity_log')).toEqual([]);
+  });
+
+  it('logs a personal mission of a synced file, which never reaches the server', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name) VALUES (?, ?)', ['m1', 'Mine']);
+    await ctx.db.writeTransaction((tx) =>
+      recordChange(tx, ctx, { missionId: 'm1', subject: 'mission', subjectId: 'm1', action: 'created', at: 5 }),
+    );
+    expect(await ctx.db.getAll('SELECT mission_id FROM activity_log')).toEqual([{ mission_id: 'm1' }]);
   });
 });
 

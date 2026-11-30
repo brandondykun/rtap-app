@@ -32,8 +32,6 @@ export type ConnectorHooks = {
    * account's queue is never sent with another account's pass, whatever disconnects missed.
    */
   ownsFile(): boolean;
-  /** The account has no subscription (403 `subscription_required`): stop syncing. */
-  onSubscriptionLost(): void;
   /** The server has no sync service (503 `sync_unavailable`). */
   onUnavailable(): void;
   /** Changes the server refused or set aside, as recorded in `sync_problems`. */
@@ -90,7 +88,7 @@ const TOO_LARGE = 'This change is bigger than one upload can be.';
  *
  * An upload the server refused (422) or set aside is not retried: its rows are recorded as problems, rows it created
  * from a file's originals are restored under new ids, and the transaction is completed. Anything else that fails
- * (offline, 5xx, no subscription) throws, keeping the transaction queued for the SDK to retry. A mission the account is
+ * (offline, 5xx) throws, keeping the transaction queued for the SDK to retry. A mission the account is
  * departing (`422 mission_departing`) has its operations kept in its departure copy (`onMissionDeparting`) and dropped;
  * the rest of the batch is sent again.
  */
@@ -147,7 +145,6 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       outcome.refused.push({ start: offset, end: offset + entries.length, index: index === null ? null : offset + index, code, detail });
       return;
     }
-    if (response.status === 403 && code === 'subscription_required') hooks.onSubscriptionLost();
     throw new Error(`Upload failed: ${response.status} ${code}`);
   }
 
@@ -165,10 +162,6 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const failure = toFailure(error, response);
       const code = failure.kind === 'api' ? failure.code : failure.kind;
       if (response.status === 401) return null;
-      if (response.status === 403 && code === 'subscription_required') {
-        hooks.onSubscriptionLost();
-        return null;
-      }
       if (response.status === 503 && code === 'sync_unavailable') {
         hooks.onUnavailable();
         return null;
@@ -384,7 +377,7 @@ async function missionIdIn(tx: AppDbTx, entry: CrudEntry): Promise<string> {
   const previous: unknown = entry.previousValues?.mission_id;
   if (typeof previous === 'string') return previous;
   const table = tableOf(entry);
-  for (const from of [table, `inactive_local_${table}`]) {
+  for (const from of [table, `local_${table}`]) {
     const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${from} WHERE id = ?`, [entry.id]);
     if (row) return row.mission_id;
   }

@@ -1,21 +1,24 @@
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { insertRows, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
-import { sharedColumns, Tables } from '@/lib/db/schema';
-import { SYNCED_TABLES, type SyncedTable } from '@/lib/db/sync-config';
+import { localTable, sharedColumns, Tables } from '@/lib/db/schema';
+import { SYNCED_TABLE_NAMES, SYNCED_TABLES, type SyncedTable } from '@/lib/db/sync-config';
 
 import { RESTORE_REFUSED } from './problems';
 
 /**
- * A file's first copy into the synced tables. When a file starts syncing, its rows stay in the local-only tables
- * (`inactive_local_<name>`) and the app sees the synced ones, empty. Each mission is copied across whole, in one
- * transaction, and recorded in `sync_copied_missions`, so a copy cut short (the app killed) is redone on the next call
- * and a mission is never copied twice (a row deleted since stays deleted). The originals are deleted only once their
- * copies are confirmed uploaded; until then a refused row can be restored from them.
+ * Sharing a personal mission: in a synced file its rows are in the local tables (`local_<name>`), and sharing copies it
+ * whole into the synced tables (queued for upload), in one transaction, and records it in `sync_copied_missions`. From
+ * then on the app sees the copy (see `shared-views.ts`), and a mission is never copied twice (a row deleted since stays
+ * deleted). The originals are deleted only once their copies are confirmed uploaded; until then a refused row can be
+ * restored from them.
  */
 
-/** Where a file's rows were kept before it synced. */
-const original = (table: SyncedTable) => `inactive_local_${table}`;
+/** Where a synced file keeps a mission's rows before it is shared. */
+const original = (table: SyncedTable) => localTable(table);
+
+/** Where a shared mission's rows go: straight to the synced table, whichever mission they belong to. */
+const synced = (table: SyncedTable) => SYNCED_TABLE_NAMES[table];
 
 /** A mission's child tables, in the order they're written (an overlay or item before the links that name it). */
 const CHILDREN = [Tables.overlays, Tables.mapItems, Tables.mapItemOverlays] as const;
@@ -25,39 +28,19 @@ type Row = Record<string, SqlValue> & { id: string };
 const columns = (table: SyncedTable) => sharedColumns(table).join(', ');
 
 function copyRows(tx: AppDbTx, table: SyncedTable, where: string, missionId: string): Promise<void> {
-  return tx.execute(`INSERT INTO ${table} (${columns(table)}) SELECT ${columns(table)} FROM ${original(table)} WHERE ${where}`, [missionId]);
+  return tx.execute(`INSERT INTO ${synced(table)} (${columns(table)}) SELECT ${columns(table)} FROM ${original(table)} WHERE ${where}`, [missionId]);
 }
 
 /**
- * Copies every mission not copied yet from the local originals into the synced tables (queued for upload), each with
- * its overlays, items and links in one transaction. The most recently opened mission goes first: the open one, when a
- * mission is open, is back on screen soonest. A mission whose copy fails is logged and left for the next call; the
- * others are still copied. Local work only, so safe to call on every open of a synced file, signed in or not. Returns
- * how many missions it copied.
+ * Shares a personal mission of a synced file: copies it with its overlays, items and links into the synced tables
+ * (queued for upload) in one transaction. False when it was already shared (or has no local rows to copy). Local work
+ * only.
  */
-export async function copyMissions(db: AppDb): Promise<number> {
-  const pending = await db.getAll<{ id: string }>(
-    `SELECT m.id FROM ${original(Tables.missions)} m
-     LEFT JOIN (SELECT mission_id, MAX(last_opened_at) AS opened FROM ${Tables.missionViewState} GROUP BY mission_id) v ON v.mission_id = m.id
-     WHERE m.id NOT IN (SELECT mission_id FROM ${Tables.syncCopiedMissions}) ORDER BY v.opened IS NULL, v.opened DESC, m.id`,
-  );
-  let copied = 0;
-  for (const { id } of pending) {
-    try {
-      if (await copyMission(db, id)) copied++;
-    } catch (error) {
-      // Its transaction rolled back: nothing of it was copied, and the next call tries it again.
-      console.error('[sync] could not copy mission', id, error);
-    }
-  }
-  return copied;
-}
-
-/** Copies one mission and its rows in one transaction; false when another call already copied it. */
-function copyMission(db: AppDb, id: string): Promise<boolean> {
+export function shareMission(db: AppDb, id: string): Promise<boolean> {
   return db.writeTransaction(async (tx) => {
     // Another call may have copied it since the list was read.
     if (await tx.getOptional(`SELECT 1 FROM ${Tables.syncCopiedMissions} WHERE mission_id = ?`, [id])) return false;
+    if (!(await tx.getOptional(`SELECT 1 FROM ${original(Tables.missions)} WHERE id = ?`, [id]))) return false;
     await copyRows(tx, Tables.missions, 'id = ?', id);
     for (const table of CHILDREN) await copyRows(tx, table, 'mission_id = ?', id);
     await tx.execute(`INSERT INTO ${Tables.syncCopiedMissions} (id, mission_id, copied_at) VALUES (?, ?, ?)`, [id, id, Date.now()]);
@@ -132,7 +115,7 @@ export async function restoreOriginalsIn(tx: AppDbTx, rowIds: string[]): Promise
     const id = newId();
     newIds.set(row.id, id);
     if (table === Tables.mapItemOverlays) Object.assign(changes, { map_item_id: renamed(row.map_item_id), overlay_id: renamed(row.overlay_id) });
-    await insertRows(tx, table, [{ ...row, ...changes, id }]);
+    await insertRows(tx, synced(table), [{ ...row, ...changes, id }]);
     await tx.execute(`INSERT INTO ${Tables.syncRestoredRows} (id, table_name, restored_from, mission_id, restored_at) VALUES (?, ?, ?, ?, ?)`, [
       id,
       table,

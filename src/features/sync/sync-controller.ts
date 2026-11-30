@@ -1,5 +1,4 @@
 import { refreshMe } from '@/features/account/refresh-me';
-import { activeSubscription } from '@/features/account/subscription';
 import { checkDepartures, departingInUpload, watchDepartures } from '@/features/sharing/departures';
 import { keepLapsedEditsIn } from '@/features/sharing/lapsed-edits';
 import { getApiUrl } from '@/lib/api/config';
@@ -9,9 +8,9 @@ import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
 import { createConnector, type MissionDeparting } from '@/lib/sync/connector';
 import { appVersionKey } from '@/lib/sync/app-version';
-import { clearConfirmedOriginals, copyMissions, retryRefusedRestores } from '@/lib/sync/first-copy';
-import { checkRows, type RowProblem, type SyncLimits } from '@/lib/sync/limits';
-import { pruneProblems, replaceProblems, type SyncProblem } from '@/lib/sync/problems';
+import { clearConfirmedOriginals, retryRefusedRestores } from '@/lib/sync/first-copy';
+import type { SyncLimits } from '@/lib/sync/limits';
+import { pruneProblems, type SyncProblem } from '@/lib/sync/problems';
 import { connectOpenFile, disconnectSync } from '@/lib/sync/session';
 import { useAccount } from '@/stores/account';
 import { openAccount, type PhoneAccount, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -34,9 +33,12 @@ export type SyncDeps = {
   refreshMe(): Promise<void>;
 };
 
-/** The open file syncs only when it is the signed-in account's own and that account has an active subscription. */
+/**
+ * The open file syncs when it is the signed-in account's own and its email is confirmed: no subscription is needed, since
+ * only shared missions upload and only their host pays. Personal missions stay on the phone.
+ */
 export function shouldSync(s: SyncState): boolean {
-  return s.user !== null && activeSubscription(s.user, s.now) !== null && s.openAccount?.userId === s.user.id;
+  return s.user !== null && s.user.email_confirmed && s.openAccount?.userId === s.user.id;
 }
 
 const appDeps: SyncDeps = {
@@ -53,15 +55,12 @@ let generation = 0;
 /** The file connected to sync, null when none. */
 let connectedFile: string | null = null;
 /**
- * Why the controller waits instead of running: the service has no sync (until the next foreground), the server
- * refused a pass for lack of a subscription (until the next foreground, or the subscription the phone knows changes),
- * or Fresh install stopped it (until the app reloads).
+ * Why the controller waits instead of running: the service has no sync (until the next foreground), or Fresh install
+ * stopped it (until the app reloads).
  */
-let held: { reason: 'unavailable' } | { reason: 'lost'; expiresAt: string | null } | { reason: 'stopped' } | null = null;
+let held: { reason: 'unavailable' } | { reason: 'stopped' } | null = null;
 /** The upload limits of the latest pass, for problem messages. */
 let limits: SyncLimits | null = null;
-/** The pre-check problems last shown, so a run repeated for the same file doesn't show them again until foreground. */
-let shownPrecheck: string | null = null;
 /** When the connection's latest pass expires (ms), null when not connected or none yet. */
 let passExpiresAt: number | null = null;
 /** A pass this close to expiring counts as expired when the app comes back: it would expire as the stream starts. */
@@ -109,13 +108,6 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
       const { user, openAccount: account } = d.state();
       return user !== null && account?.userId === user.id && account.file === file && getOpenDatabaseFile() === file;
     },
-    onSubscriptionLost: () => {
-      const { user, now } = d.state();
-      held = { reason: 'lost', expiresAt: activeSubscription(user, now)?.expires_at ?? null };
-      void disconnect(d).catch(logError);
-      // The Account screen shows the change.
-      void d.refreshMe().catch(logError);
-    },
     onUnavailable: () => {
       held = { reason: 'unavailable' };
       void disconnect(d).catch(logError);
@@ -160,18 +152,6 @@ export function syncLimits(): SyncLimits | null {
 
 const logError = (error: unknown) => console.error('[sync]', error);
 
-const toProblem = (p: RowProblem, createdAt: number): SyncProblem => ({ ...p, detail: null, createdAt });
-
-/** Copies whatever missions aren't copied yet: local work, so it runs whether or not the file can sync now. */
-async function copyRest(db: AppDb): Promise<void> {
-  try {
-    await copyMissions(db);
-  } catch (error) {
-    // The file closed meanwhile (a switch): the next run copies.
-    logError(error);
-  }
-}
-
 /** After a round of uploads: drops the problems of rows gone since, then clears originals confirmed uploaded. */
 async function tidy(db: AppDb): Promise<void> {
   await pruneProblems(db);
@@ -179,13 +159,10 @@ async function tidy(db: AppDb): Promise<void> {
 }
 
 /**
- * Connects the open file to sync when `shouldSync`, else disconnects. A synced file first gets whatever missions aren't
- * copied yet, synced or not: until they are, they're hidden. A file that doesn't sync yet first gets a pass (for the
- * upload limits) and has its rows checked: any row the server would refuse is recorded and shown, and the file stays
- * local until it's fixed. Otherwise it switches to the synced tables and copies every mission (the most recently opened
- * first) before open screens are told. Problems of rows gone since are dropped and originals confirmed uploaded are
- * cleared on connect and after each round of uploads. Stops wherever it is once the account, the open file or the
- * connection changes.
+ * Connects the open file to sync when `shouldSync`, else disconnects. A file that doesn't sync yet first switches to the
+ * synced tables: its missions stay personal (local), and only one the person shares is copied across and uploads.
+ * Problems of rows gone since are dropped and originals confirmed uploaded are cleared on connect and after each round
+ * of uploads. Stops wherever it is once the account, the open file or the connection changes.
  */
 export async function runSync(d: SyncDeps = deps): Promise<void> {
   if (held?.reason === 'stopped') {
@@ -193,8 +170,6 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
     return;
   }
   const s = d.state();
-  if (held?.reason === 'lost' && held.expiresAt !== (activeSubscription(s.user, s.now)?.expires_at ?? null)) held = null;
-  if (isOpenFileSynced()) await copyRest(getAppDatabase());
   const file = s.openAccount?.file ?? null;
   // Its account's file not open yet: the switch runs this again.
   if (held || getApiUrl() === null || !shouldSync(s) || file === null || getOpenDatabaseFile() !== file) {
@@ -214,28 +189,7 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
 
   if (!isOpenFileSynced()) {
     try {
-      // The pass's limits, for the check; the connect gets its own pass.
-      if (!(await connector.fetchCredentials()) || !limits) return;
-    } catch (error) {
-      // Offline: tried again on the next change or foreground.
-      console.warn('[sync] no sync pass', error);
-      return;
-    }
-    if (stale()) return;
-    const now = Date.now();
-    const problems = (await checkRows(db, limits)).map((p) => toProblem(p, now));
-    await replaceProblems(db, problems);
-    if (problems.length > 0) {
-      const key = `${file}:${problems.map((p) => `${p.rowId}/${p.field}/${p.code}`).join(',')}`;
-      if (key !== shownPrecheck) await toastProblems(db, problems, limits);
-      shownPrecheck = key;
-      return;
-    }
-    shownPrecheck = null;
-    if (stale()) return;
-    try {
-      // The copy runs inside the switch, so it's done even if this run goes stale meanwhile.
-      await switchOpenFileToSynced(file, copyRest);
+      await switchOpenFileToSynced(file);
     } catch (error) {
       // Another file opened meanwhile (it runs this again), or the schema couldn't change.
       if (!stale()) logError(error);
@@ -244,8 +198,7 @@ export async function runSync(d: SyncDeps = deps): Promise<void> {
   }
 
   if (stale()) return;
-  // A copy cut short resumes before anything uploads; a row refused even restored gets another go after an update.
-  await copyRest(db);
+  // A row refused even restored gets another go after an update.
   await retryRefusedRestores(db, appVersionKey());
   if (stale()) return;
   // Set before connecting, with no step between: a disconnect from here on undoes it.
@@ -286,12 +239,11 @@ export function requestSync(): Promise<void> {
 }
 
 /**
- * The app came to the foreground: a held controller tries again, pre-check problems are shown again, departures are
+ * The app came to the foreground: a held controller tries again, departures are
  * checked again, and a connection whose pass expired meanwhile reconnects.
  */
 export async function syncOnForeground(): Promise<void> {
   if (held?.reason !== 'stopped') held = null;
-  shownPrecheck = null;
   departuresChecked = null;
   // In the background the app can't renew its pass, and PowerSync reconnects with the one it kept: once that has expired
   // the server refuses it, and PowerSync waits 5 s before it fetches a new one. Reconnecting drops the kept pass, so the
@@ -309,30 +261,9 @@ export async function stopSyncUntilReload(): Promise<void> {
   await disconnect();
 }
 
-let expiryTimer: ReturnType<typeof setTimeout> | null = null;
-// setTimeout's longest delay; a later expiry re-arms when it fires.
-const MAX_DELAY = 2 ** 31 - 1;
-
-/** Runs again when the subscription the phone knows ends, so an expired one disconnects on time. */
-function armExpiry(): void {
-  if (expiryTimer) clearTimeout(expiryTimer);
-  expiryTimer = null;
-  const { user, now } = deps.state();
-  const sub = activeSubscription(user, now);
-  // No end (a lifetime grant): nothing to wait for.
-  if (!sub || sub.expires_at === null) return;
-  expiryTimer = setTimeout(
-    () => {
-      armExpiry();
-      void requestSync();
-    },
-    Math.min(Date.parse(sub.expires_at) - now + 1, MAX_DELAY),
-  );
-}
-
 /**
  * Starts the controller once, at the root: it runs now and on every change of the signed-in user, the open account or
- * file, and when the subscription ends; disconnects before the app switches files; and stamps a synced file's records
+ * file; disconnects before the app switches files; and stamps a synced file's records
  * with its account's public id. Foreground is `syncOnForeground`. Returns the stop, which disconnects.
  */
 export function startSync(d: SyncDeps = appDeps): () => void {
@@ -341,14 +272,10 @@ export function startSync(d: SyncDeps = appDeps): () => void {
   connectedFile = null;
   held = null;
   limits = null;
-  shownPrecheck = null;
   departuresChecked = null;
   onSyncedFileActor((file) => usePhoneAccounts.getState().accounts.find((a) => a.file === file)?.publicId ?? null);
   onBeforeFileSwitch(() => disconnect());
-  const onChange = () => {
-    armExpiry();
-    void requestSync();
-  };
+  const onChange = () => void requestSync();
   const stops = [
     useAccount.subscribe((state, prev) => {
       if (state.user !== prev.user) onChange();
@@ -362,8 +289,6 @@ export function startSync(d: SyncDeps = appDeps): () => void {
   onChange();
   return () => {
     stops.forEach((stop) => stop());
-    if (expiryTimer) clearTimeout(expiryTimer);
-    expiryTimer = null;
     onBeforeFileSwitch(null);
     onSyncedFileActor(null);
     void disconnect().catch(logError);
