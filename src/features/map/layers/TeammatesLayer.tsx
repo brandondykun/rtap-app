@@ -53,10 +53,10 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   );
   return (
     <ShapeSource id="teammates" shape={shape}>
-      {/* The cone, under the symbol, is all that turns: the symbol stays upright like unit symbols. */}
+      {/* The cone turns with the heading, under the disc. */}
       <SymbolLayer id="teammates-headings" style={headingStyle} filter={['get', 'hasHeading']} />
       <SymbolLayer id="teammates-icons" style={iconStyle} />
-      {/* Callsigns hide when zoomed out, like point labels; the symbols always show. */}
+      {/* Callsigns hide when zoomed out, like point labels; the discs always show. */}
       <SymbolLayer id="teammates-labels" style={labelStyle} minZoomLevel={POINT_LABEL_MIN_ZOOM} />
     </ShapeSource>
   );

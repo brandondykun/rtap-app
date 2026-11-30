@@ -3,20 +3,18 @@
 /** Self icon canvas at @1x, in px (generated at @1x/@2x/@3x). The icon points north; the layer rotates it. */
 export const SELF_ICON_SIZE = 64;
 
+/** Your own position disc (the self icons): its radius and white ring width, in px at @1x. */
+export const SELF_DISC = { radius: 11, ring: 3 } as const;
+/** Your own view cone's length, in px at @1x. */
+export const SELF_CONE_RADIUS = 30;
+
 /**
- * A teammate (live locations): the friendly dismounted infantry symbol (MIL-STD-2525D, symbol set 27, infantry), drawn
- * smaller than unit symbols. Its direction cone is a separate image on a canvas of the same size, so both center on
- * the position and only the cone turns.
+ * A teammate (live locations) is your own icon at this size, without the arrow in the disc: the plain disc, and the
+ * view cone as a separate image on a canvas of the same size, so both center on the position and only the cone turns.
  */
-export const TEAMMATE_SIDC = '10032700001101010000';
-/** Teammate canvas at @1x, in px (generated at @1x/@2x/@3x): room for the cone turning around the symbol. */
-export const TEAMMATE_ICON_SIZE = 48;
-/** milsymbol size for the teammate symbol (unit symbols are 30, shown at 0.8): about 19 pt tall, frame included. */
-export const TEAMMATE_SYMBOL_SIZE = 16;
-/** Frame and infantry-cross width in milsymbol units (100 = symbol size), so the lines come out about 1.4 pt like units'. */
-export const TEAMMATE_STROKE_WIDTH = 9;
-/** The direction cone's length, in px at @1x: your own icon's cone (30), shortened to suit the smaller symbol. */
-export const TEAMMATE_CONE_RADIUS = 22;
+export const TEAMMATE_ICON_SCALE = 0.8;
+/** Teammate canvas at @1x, in px (generated at @1x/@2x/@3x): room for the cone turning around the disc. */
+export const TEAMMATE_ICON_SIZE = 52;
 
 /** Draft selection ring canvas at @1x, in px (generated at @1x/@2x/@3x). */
 export const DRAFT_RING_SIZE = 72;

@@ -89,14 +89,14 @@ describe('TeammatesLayer', () => {
     expect(props.SymbolLayer['teammates-labels'].style).toMatchObject(makeTeammateLabelStyle(themeColors('dark'), 15, 1));
   });
 
-  it('draws the infantry symbol upright, dimmed when stale', async () => {
+  it('draws the disc, dimmed when stale', async () => {
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
     const style = mapboxMock().__props.SymbolLayer['teammates-icons'].style;
     expect(style).toMatchObject({ iconImage: MAP_IMAGE_IDS.teammate, iconAllowOverlap: true, iconOpacity: ['case', ['get', 'stale'], 0.5, 1] });
     expect(style).not.toHaveProperty('iconRotate');
   });
 
-  it('draws the direction cone under the symbol, and the callsign on top', async () => {
+  it('draws the direction cone under the disc, and the callsign on top', async () => {
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
     expect(Object.keys(mapboxMock().__props.SymbolLayer).filter((id) => id.startsWith('teammates-'))).toEqual(['teammates-headings', 'teammates-icons', 'teammates-labels']);
   });

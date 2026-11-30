@@ -409,12 +409,12 @@ const teammateIconBase = (image: string, scale: number): SymbolLayerStyle => ({
   iconIgnorePlacement: true,
 });
 
-/** A teammate's infantry symbol (live locations): upright like unit symbols, dimmed while the position is old. */
+/** A teammate's disc (live locations): your own icon's, smaller and without the arrow; dimmed while the position is old. */
 export function makeTeammateIconStyle(scale: number): SymbolLayerStyle {
   return teammateIconBase(MAP_IMAGE_IDS.teammate, scale);
 }
 
-/** A teammate's direction cone, like your own, under the symbol: turns to their heading, with the map. */
+/** A teammate's direction cone, like your own, under the disc: turns to their heading, with the map. */
 export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   return {
     ...teammateIconBase(MAP_IMAGE_IDS.teammateHeading, scale),
@@ -424,11 +424,11 @@ export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   };
 }
 
-/** Teammate gap (pt) from the position to the top of its label: just below the symbol. */
+/** Teammate gap (pt) from the position to the top of its label: just below the disc. */
 const TEAMMATE_LABEL_GAP_PT = 13;
 
 /**
- * A teammate's callsign (and, when stale, its age on a second line), below the symbol. No chip behind it: a thin dark
+ * A teammate's callsign (and, when stale, its age on a second line), below the disc. No chip behind it: a thin dark
  * outline, one pixel wide and unblurred, keeps the white text readable on any basemap.
  */
 export function makeTeammateLabelStyle(colors: Record<SemanticToken, string>, textSize = LABEL_TEXT_SIZES.medium, symbolScale = 1): SymbolLayerStyle {
