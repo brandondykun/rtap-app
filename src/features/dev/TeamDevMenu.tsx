@@ -2,7 +2,6 @@ import { request } from '@/features/account/request';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
-import { setMissionSharing } from '@/stores/mission-sharing';
 import { useToast } from '@/stores/toast';
 
 import { DevMenu, type DevAction } from './DevMenu';
@@ -19,10 +18,8 @@ const path = (missionId: string) => ({ params: { path: { mission_id: missionId }
  */
 export function TeamDevMenu({ missionId, status }: { missionId: string; status: MissionSharing | null }) {
   const toast = (message: string, kind: 'info' | 'error' = 'info') => useToast.getState().show(message, kind);
-  const show = (next: MissionSharing, message: string) => {
-    setMissionSharing(missionId, next);
-    toast(message);
-  };
+  // The change reaches every phone through sync; the toast says what the server made of it.
+  const show = (_next: MissionSharing, message: string) => toast(message);
 
   const makeIdle = async () => {
     const result = await request(() => api.POST('/api/v1/missions/{mission_id}/dev/idle/', path(missionId)));

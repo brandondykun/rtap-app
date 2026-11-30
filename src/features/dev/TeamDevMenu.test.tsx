@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import { useMissionSharingStore } from '@/stores/mission-sharing';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -12,7 +11,7 @@ const sharing = (extra: Record<string, unknown> = {}) => ({
   running: true,
   started_at: null,
   ended_at: null,
-  idle_ends_at: null,
+  runs_until: null,
   players: 2,
   seats: 9,
   op_pass_expires_at: null,
@@ -24,7 +23,6 @@ const sent = (fetchMock: jest.Mock) => (fetchMock.mock.calls[0] as unknown as [R
 
 beforeEach(() => {
   useToast.setState({ toast: null });
-  useMissionSharingStore.setState({ statuses: {} });
 });
 
 async function choose(label: string) {
@@ -47,7 +45,6 @@ it('Make idle asks the server and shows its answer', async () => {
   await choose('Make idle (24 h unused)');
   await waitFor(() => expect(useToast.getState().toast?.message).toBe('Made idle: idle.'));
   expect(sent(fetchMock).url).toBe(`http://api.test/api/v1/missions/${M}/dev/idle/`);
-  expect(useMissionSharingStore.getState().statuses[M].running).toBe(false);
 });
 
 it('Fill seats one over sends the plan plus one', async () => {

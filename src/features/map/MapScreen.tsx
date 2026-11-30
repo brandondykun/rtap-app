@@ -8,7 +8,6 @@ import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/f
 import { MissionGoneDialog } from '@/features/sharing/ui/MissionGoneDialog';
 import { STOPPED_WHILE_OPEN } from '@/features/sharing/messages';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
-import { useMissionSharing } from '@/features/sharing/use-mission-sharing';
 import type { CommandContext } from '@/lib/db/command-context';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useToast } from '@/stores/toast';
@@ -19,8 +18,6 @@ import { MissionMap } from './MissionMap';
 /** How long the map waits (ms) for a copy made on the account's other phone to sync here before going back to Missions. */
 export const leftElsewhere = { copyWaitMs: 15_000 };
 
-/** How often an open shared mission's map asks whether it's running (as often as Team and Missions). */
-export const MAP_SHARING_REFRESH_MS = 15_000;
 
 /** Loads the mission before the map mounts; unknown or deleted missions return to the list. */
 export function MapScreen({ missionId }: { missionId: string }) {
@@ -93,10 +90,9 @@ export function MapScreen({ missionId }: { missionId: string }) {
     return () => clearTimeout(timer);
   }, [elsewhere, focused, copyTo, waiting, router, leave]);
 
-  // Whether a shared mission runs, asked on open, every 15 s and on foreground: a member's map turns view only while it
-  // doesn't (still syncing, so nothing looks live that isn't), and says so if it stops while open.
-  const { role, viewOnly } = useMissionAccess(missionId);
-  useMissionSharing(missionId, role === 'owner' || role === 'member', MAP_SHARING_REFRESH_MS);
+  // Whether a shared mission runs comes through sync: a member's map turns view only while it doesn't (still syncing, so
+  // nothing looks live that isn't), and says so if it stops while open.
+  const { viewOnly } = useMissionAccess(missionId);
   const wasViewOnly = useRef(viewOnly);
   useEffect(() => {
     if (viewOnly && !wasViewOnly.current && focused && gone === null) useToast.getState().show(STOPPED_WHILE_OPEN, 'info');

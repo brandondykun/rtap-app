@@ -52,6 +52,9 @@ describe('database', () => {
       members_can_invite: null,
       owner_public_id: null,
       join_code: null,
+      started_at: null,
+      ended_at: null,
+      runs_until: null,
     });
   });
 

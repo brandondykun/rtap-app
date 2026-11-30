@@ -11,6 +11,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { MissionSharing, SharingResult } from '../api';
 import { END_CONFIRM, ENDING, notRunningLine, PERSONAL_MISSION, runningLine, sharingMessage, STARTING } from '../messages';
 import { endMission, startMission } from '../start-mission';
+import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
 import { TeamCard, TeamSection } from './team-parts';
 
@@ -20,6 +21,8 @@ type Props = {
   host: boolean;
   /** Only on this phone: never shared, so the server has nothing to say about it yet. */
   personal: boolean;
+  /** Its active members, the host included, as synced (unknown before its team has synced). */
+  players?: number;
 };
 
 /**
@@ -27,21 +30,29 @@ type Props = {
  * mission says it's only on this phone; Start shares it. End asks first (it stops the whole team's map). Failures show as
  * toasts that say what happened and what to do next.
  */
-export function SharingSection({ missionId, host, personal }: Props) {
+export function SharingSection({ missionId, host, personal, players }: Props) {
   const ctx = useCommandContext();
   const { colors } = useTheme();
-  const sharing = useMissionSharing(missionId, !personal);
+  // Whether it runs comes through sync; the host's card also asks the server once for why not and the plan's seats, and
+  // again whenever that changes.
+  const synced = useMissionRunState(missionId);
+  const sharing = useMissionSharing(missionId, !personal && host, synced);
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
+  // Start's or End's answer, shown until sync brings the change (a second or two), so the button doesn't flick back.
+  const [answered, setAnswered] = useState<{ running: boolean; over: RunState } | null>(null);
   const status = sharing.status;
 
   const run = async (action: 'start' | 'end', send: () => Promise<SharingResult<MissionSharing>>) => {
     if (busy) return;
     setBusy(action);
     try {
+      const before = synced;
       const r = await send();
-      if (r.ok) sharing.set(r.value);
-      else useToast.getState().show(sharingMessage(r.error, action));
+      if (r.ok) {
+        sharing.set(r.value);
+        setAnswered({ running: r.value.running, over: before });
+      } else useToast.getState().show(sharingMessage(r.error, action));
     } catch (error) {
       console.error(`[sharing] ${action}`, error);
       useToast.getState().show(sharingMessage({ code: 'unknown', message: '' }, action));
@@ -50,15 +61,14 @@ export function SharingSection({ missionId, host, personal }: Props) {
     }
   };
 
-  const running = !personal && status?.running === true;
-  const line = personal
-    ? PERSONAL_MISSION
-    : !status
-      ? null
-      : status.running
-        ? runningLine(status.players, status.seats)
-        : notRunningLine(status.state as Exclude<MissionSharing['state'], 'running'>, host);
-  const canAct = host && (personal || status !== null);
+  const running = !personal && (answered && answered.over === synced ? answered.running : synced === 'running');
+  const why = (): string => {
+    // The server's reason when it agrees the mission is stopped; else what sync says.
+    if (status && !status.running) return notRunningLine(status.state as Exclude<MissionSharing['state'], 'running'>, host);
+    return notRunningLine(synced === 'running' ? 'stopped' : synced, host);
+  };
+  const line = personal ? PERSONAL_MISSION : running ? runningLine(players ?? status?.players ?? 1, status?.seats ?? null) : why();
+  const canAct = host;
 
   return (
     <TeamSection testID="team-sharing" label="Sharing">

@@ -49,3 +49,16 @@ export async function sharedMission(me: 'owner' | 'member', membersCanInvite = 0
   return ctx;
 }
 
+
+/**
+ * Sets whether a synced mission runs, as the server's row would say: started an hour ago, then running for a day more,
+ * ended, stopped (past `runs_until`) or never started.
+ */
+export async function setRun(db: AppDb, missionId: string, run: 'running' | 'ended' | 'stopped' | 'not_started') {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const now = Date.now();
+  const started = run === 'not_started' ? null : iso(now - 3_600_000);
+  const ended = run === 'ended' ? iso(now - 60_000) : null;
+  const until = run === 'running' ? iso(now + DAY) : run === 'not_started' ? null : iso(now - 60_000);
+  await db.execute('UPDATE missions SET started_at = ?, ended_at = ?, runs_until = ? WHERE id = ?', [started, ended, until, missionId]);
+}

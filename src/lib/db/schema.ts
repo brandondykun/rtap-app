@@ -38,6 +38,13 @@ const missions: TableDef = {
     members_can_invite: column.integer,
     owner_public_id: column.text,
     join_code: column.text,
+    /**
+     * Server-owned too: whether a shared mission runs. It does once started (ISO text), until ended, and before
+     * `runs_until` (when it stops on its own: idle, or its host's plan ending). See `features/sharing/mission-run.ts`.
+     */
+    started_at: column.text,
+    ended_at: column.text,
+    runs_until: column.text,
   },
 };
 
@@ -325,7 +332,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until'],
 };
 
 /**

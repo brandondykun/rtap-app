@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { distinctUntilChanged, map, type Observable } from 'rxjs';
+
+import { useObservable } from '@/hooks/use-observable';
+import type { AppDb } from '@/lib/db/app-db';
+import { useCommandContext } from '@/lib/db/command-context-provider';
+import { Tables } from '@/lib/db/schema';
+
+/**
+ * Whether a shared mission runs, from the fields the server syncs with it: started (`startedAt`), not ended
+ * (`endedAt`), and before `runsUntil` (when it stops on its own: unused for a day, or its host's plan ending). The
+ * server decides with the same fields, so the phone needs no asking: a Start, End or plan change arrives through sync,
+ * and the moment `runsUntil` passes is a timer here.
+ */
+export type MissionRun = { startedAt: number | null; endedAt: number | null; runsUntil: number | null };
+
+/** Whether it runs at `now`, or why not: `stopped` is past `runsUntil` (idle, or the host's plan ended). */
+export type RunState = 'not_started' | 'ended' | 'stopped' | 'running';
+
+export const NOT_STARTED: MissionRun = { startedAt: null, endedAt: null, runsUntil: null };
+
+/**
+ * A synced timestamp (ISO text, as PowerSync sends Postgres times) as ms, or null. Normalised first: a space for the
+ * `T`, and at most 3 fractional digits, which every JS engine parses.
+ */
+export function parseServerTime(text: string | null | undefined): number | null {
+  if (!text) return null;
+  const iso = text
+    .trim()
+    .replace(' ', 'T')
+    .replace(/(\.\d{3})\d+/, '$1');
+  const ms = Date.parse(/(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+export function runState(run: MissionRun, now: number): RunState {
+  if (run.startedAt === null) return 'not_started';
+  if (run.endedAt !== null) return 'ended';
+  if (run.runsUntil === null || now >= run.runsUntil) return 'stopped';
+  return 'running';
+}
+
+type Row = { id: string; started_at: string | null; ended_at: string | null; runs_until: string | null };
+
+const runOf = (r: Row): MissionRun => ({ startedAt: parseServerTime(r.started_at), endedAt: parseServerTime(r.ended_at), runsUntil: parseServerTime(r.runs_until) });
+
+const sameRun = (a: MissionRun, b: MissionRun) => a.startedAt === b.startedAt && a.endedAt === b.endedAt && a.runsUntil === b.runsUntil;
+
+/** One mission's run fields, live (as sync changes them). A personal mission, or one not on the phone, never started. */
+export function observeMissionRun(db: AppDb, missionId: string): Observable<MissionRun> {
+  return db
+    .watch<Row>(`SELECT id, started_at, ended_at, runs_until FROM ${Tables.missions} WHERE id = ?`, [missionId], [Tables.missions])
+    .pipe(
+      map((rows) => (rows[0] ? runOf(rows[0]) : NOT_STARTED)),
+      distinctUntilChanged(sameRun),
+    );
+}
+
+/** Every mission's run fields, by id, from one query (for the Missions list), live. */
+export function observeMissionRuns(db: AppDb): Observable<ReadonlyMap<string, MissionRun>> {
+  return db
+    .watch<Row>(`SELECT id, started_at, ended_at, runs_until FROM ${Tables.missions} WHERE started_at IS NOT NULL ORDER BY id`, [], [Tables.missions])
+    .pipe(
+      map((rows): ReadonlyMap<string, MissionRun> => new Map(rows.map((r) => [r.id, runOf(r)]))),
+      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, run]) => !!b.get(id) && sameRun(run, b.get(id)!))),
+    );
+}
+
+/** setTimeout's longest delay (about 24 days); a later end re-arms when it fires. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * The time now, moving on by itself to the next of `boundaries` still ahead (each a `runsUntil`), so a mission that
+ * stops on its own reads as stopped at that moment. No timer while none is ahead.
+ */
+export function useNowAcross(boundaries: readonly (number | null)[]): number {
+  const [now, setNow] = useState(Date.now);
+  const next = boundaries.filter((b): b is number => b !== null && b > now).reduce((a, b) => Math.min(a, b), Infinity);
+  useEffect(() => {
+    if (next === Infinity) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(MAX_TIMER_MS, Math.max(0, next - Date.now()) + 1));
+    return () => clearTimeout(timer);
+  }, [next]);
+  return now;
+}
+
+/** A mission's run state, live: follows sync, and turns to `stopped` by itself when `runsUntil` passes. */
+export function useMissionRunState(missionId: string): RunState {
+  const ctx = useCommandContext();
+  const run = useObservable(() => observeMissionRun(ctx.db, missionId), NOT_STARTED, [ctx, missionId]);
+  const now = useNowAcross([run.runsUntil]);
+  return runState(run, now);
+}
+
+/** Whether a mission runs now (see `useMissionRunState`). */
+export const useMissionRunning = (missionId: string): boolean => useMissionRunState(missionId) === 'running';

@@ -3,20 +3,20 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { LOCKED_LINE, LOCKED_MESSAGE, lockedTitle, NO_PERSONAL_MISSIONS } from '@/features/sharing/messages';
+import { setRun } from '@/features/sharing/team-fixtures';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
 import { useLockedMission } from '@/stores/locked-mission';
-import { useMissionSharingStore } from '@/stores/mission-sharing';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createMission } from './commands';
-import { MISSIONS_INVITES_REFRESH_MS, MissionsScreen } from './MissionsScreen';
+import { MissionsScreen } from './MissionsScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({
@@ -31,12 +31,8 @@ jest.mock('@/features/sharing/api', () => ({
   myRequests: jest.fn(async () => ({ ok: true, value: [] })),
   leaveMission: jest.fn(async () => ({ ok: true, value: undefined })),
   reachServer: jest.fn(async () => ({ ok: true, value: undefined })),
-  missionSharing: jest.fn(async () => ({
-    ok: true,
-    value: { state: mockRunning.value ? 'running' : 'ended', running: mockRunning.value, started_at: null, ended_at: null, idle_ends_at: null, players: 2, seats: 9, op_pass_expires_at: null },
-  })),
 }));
-/** Whether the server says the shared missions run. */
+/** Whether the shared missions run, as synced. */
 const mockRunning = { value: true };
 
 const consoleError = console.error;
@@ -58,7 +54,6 @@ beforeEach(() => {
   useToast.setState({ toast: null });
   useInvitesStore.setState({ invites: [], requests: [] });
   useLockedMission.setState({ missionId: null });
-  useMissionSharingStore.setState({ statuses: {} });
   useAccount.setState({
     ...DEFAULT_ACCOUNT,
     user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null } as User,
@@ -87,6 +82,7 @@ async function setup() {
   await member(ctx.db, ids['Op Solo'], ME, true);
   await member(ctx.db, ids['Op Gone'], OWNER, true);
   await member(ctx.db, ids['Op Gone'], ME, false, 'departing');
+  for (const id of Object.values(ids)) await setRun(ctx.db, id, mockRunning.value ? 'running' : 'ended');
   await renderWithProviders(<MissionsScreen />, ctx);
   await screen.findByLabelText('Open Op Shared');
   // The roles arrive with the members query.
@@ -201,7 +197,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
 });
 
 /** This account's subscription: running (ends tomorrow) or ended yesterday. */
-/** Whether the server says the shared missions run (a member's is view only while it doesn't). */
+/** Whether the shared missions run, as synced (a member's is view only while it doesn't). */
 function missionsRun(running: boolean) {
   mockRunning.value = running;
 }
@@ -266,18 +262,12 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(useLockedMission.getState().missionId).toBeNull();
   });
 
-  it('started by its host while Missions stays on screen: the card unlocks at the next check', async () => {
+  it('started by its host while Missions stays on screen: the card unlocks as soon as sync brings it', async () => {
     missionsRun(false);
-    jest.useFakeTimers({ advanceTimers: true });
-    try {
-      await setup();
-      await within(card('Op Shared')).findByText(LOCKED_LINE);
-      missionsRun(true);
-      await act(async () => jest.advanceTimersByTime(MISSIONS_INVITES_REFRESH_MS));
-      await waitFor(() => expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull());
-    } finally {
-      jest.useRealTimers();
-    }
+    const { ctx, ids } = await setup();
+    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await act(async () => setRun(ctx.db, ids['Op Shared'], 'running'));
+    await waitFor(() => expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull());
   });
 
   it('Open opens it to look at, view only', async () => {

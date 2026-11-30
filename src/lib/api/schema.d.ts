@@ -1602,9 +1602,9 @@ export interface components {
             ended_at: string | null;
             /**
              * Format: date-time
-             * @description While running: when it ends unless it is used before then.
+             * @description While running: when it stops on its own (idle, or the host's plan ending). The same value syncs with the mission.
              */
-            idle_ends_at: string | null;
+            runs_until: string | null;
             /** @description Active members, the host included. */
             players: number;
             /** @description Players the host's subscription or Op Pass allows; empty when neither covers the mission. */

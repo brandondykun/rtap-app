@@ -9,7 +9,6 @@ import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { useLockedMission } from '@/stores/locked-mission';
-import { setMissionSharing, useMissionSharingStore } from '@/stores/mission-sharing';
 import { INITIAL_MENU, topMenu, useMenu } from '@/stores/menu';
 import { INITIAL_PLACING, usePlacing } from '@/stores/placing';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
@@ -17,6 +16,7 @@ import { useToast } from '@/stores/toast';
 import { mapboxMock } from '@/test-utils/mapbox-mock';
 
 import { STOPPED_WHILE_OPEN } from './messages';
+import { setRun } from './team-fixtures';
 import { renderWithProviders } from '@/test-utils/render';
 
 jest.mock('@rnmapbox/maps');
@@ -29,16 +29,6 @@ jest.mock('expo-router', () => ({
   useRoute: () => ({ key: 'map' }),
   useFocusEffect: (effect: () => void | (() => void)) => jest.requireActual('react').useEffect(effect, [effect]),
 }));
-
-const mockRunning = { value: true };
-jest.mock('./api', () => ({
-  ...jest.requireActual('./api'),
-  missionSharing: jest.fn(async () => ({ ok: true, value: mockSharingOf(mockRunning.value) })),
-}));
-
-function mockSharingOf(running: boolean) {
-  return { state: running ? 'running' : 'ended', running, started_at: null, ended_at: null, idle_ends_at: null, players: 2, seats: 9, op_pass_expires_at: null } as const;
-}
 
 const ME = 'MEME-2345';
 const OWNER = 'RAVN-2345';
@@ -66,7 +56,6 @@ async function serverMember(db: AppDb, missionId: string, publicId: string, isOw
 
 /** Op Northfield with one point, shared by RAVEN with this phone's account; `me` says which of them this phone is, and the server says whether it runs. */
 async function sharedMission(me: 'owner' | 'member', running: boolean) {
-  mockRunning.value = running;
   const ctx = makeTestContext({ synced: true });
   const r = await createMission(ctx, { name: 'Op Northfield' });
   if (!r.ok) throw new Error('setup');
@@ -74,6 +63,7 @@ async function sharedMission(me: 'owner' | 'member', running: boolean) {
   if (!p.ok) throw new Error('setup');
   await serverMember(ctx.db, r.value.id, OWNER, true);
   await serverMember(ctx.db, r.value.id, ME, false);
+  await setRun(ctx.db, r.value.id, running ? 'running' : 'ended');
   signIn(me === 'owner' ? OWNER : ME);
   return { ctx, missionId: r.value.id, itemId: p.value.id };
 }
@@ -89,7 +79,6 @@ beforeEach(() => {
   useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
   useLockedMission.setState({ missionId: null });
-  useMissionSharingStore.setState({ statuses: {} });
 });
 
 describe('a shared mission that is not running', () => {
@@ -106,7 +95,7 @@ describe('a shared mission that is not running', () => {
     const { ctx, missionId } = await sharedMission('member', true);
     await renderWithProviders(<MapScreen missionId={missionId} />, ctx);
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeEnabled());
-    await act(async () => setMissionSharing(missionId, mockSharingOf(false)));
+    await act(async () => setRun(ctx.db, missionId, 'ended'));
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
     expect(useToast.getState().toast?.message).toBe(STOPPED_WHILE_OPEN);
   });

@@ -5,9 +5,9 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
-import { setMissionSharing, useMissionSharingStore } from '@/stores/mission-sharing';
 import { renderWithProviders } from '@/test-utils/render';
 
+import { setRun } from './team-fixtures';
 import { useMissionAccess } from './use-mission-access';
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -41,31 +41,19 @@ function Probe() {
   return <Text testID="access">{`${role} ${viewOnly ? 'view-only' : 'editable'} ${canInvite ? 'invites' : 'no-invites'}`}</Text>;
 }
 
-type Running = boolean | null;
-
-/** Opens the probe as `publicId` (signed out when null), with the server's last answer about the mission (null: none yet). */
-async function accessOf(publicId: string | null, running: Running, expiresInMs: number | null = DAY) {
+/** Opens the probe as `publicId` (signed out when null), with the mission running or not, as synced. */
+async function accessOf(publicId: string | null, running: boolean, expiresInMs: number | null = DAY) {
   const ctx = makeTestContext({ synced: true });
+  await ctx.db.execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify({ name: 'Op', created_at: 1, updated_at: 1 })]);
   await shared(ctx.db);
+  await setRun(ctx.db, M, running ? 'running' : 'ended');
   if (publicId) signIn(publicId, expiresInMs);
-  if (running !== null) setMissionSharing(M, sharing(running));
   await renderWithProviders(<Probe />, ctx);
+  return ctx;
 }
-
-const sharing = (running: boolean) => ({
-  state: running ? ('running' as const) : ('ended' as const),
-  running,
-  started_at: null,
-  ended_at: null,
-  idle_ends_at: null,
-  players: 2,
-  seats: 9,
-  op_pass_expires_at: null,
-});
 
 beforeEach(() => {
   useAccount.setState(DEFAULT_ACCOUNT);
-  useMissionSharingStore.setState({ statuses: {} });
 });
 
 describe('useMissionAccess', () => {
@@ -84,20 +72,23 @@ describe('useMissionAccess', () => {
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('owner editable invites'));
   });
 
-  it('a member, before the server has said: editable', async () => {
-    await accessOf(ME, null);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-  });
-
   it('signed out: nothing shared, editable', async () => {
-    await accessOf(null, null);
+    await accessOf(null, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^local editable/));
   });
 
-  it('turns view-only when the server says the mission stopped while open', async () => {
-    await accessOf(ME, true);
+  it('turns view-only when sync says the mission ended while open', async () => {
+    const ctx = await accessOf(ME, true);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-    await act(async () => setMissionSharing(M, sharing(false)));
+    await act(async () => setRun(ctx.db, M, 'ended'));
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
+  });
+
+  it('turns view-only by itself when the run passes runs_until, with nothing synced', async () => {
+    const ctx = await accessOf(ME, true);
+    const soon = new Date(Date.now() + 300).toISOString();
+    await ctx.db.execute('UPDATE missions SET runs_until = ? WHERE id = ?', [soon, M]);
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 3000 });
   });
 });

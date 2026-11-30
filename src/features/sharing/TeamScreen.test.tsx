@@ -14,7 +14,7 @@ import { copyId } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
-import { BRAVO, M, ME, OWNER, serverMember, serverMission, sharedMission, signIn, user } from './team-fixtures';
+import { BRAVO, M, ME, OWNER, serverMember, serverMission, setRun, sharedMission, signIn, user } from './team-fixtures';
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
@@ -51,7 +51,7 @@ function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'laps
     running: state === 'running',
     started_at: state === 'not_started' ? null : '2026-11-30T10:00:00Z',
     ended_at: state === 'ended' ? '2026-11-30T12:00:00Z' : null,
-    idle_ends_at: state === 'running' ? '2026-12-01T10:00:00Z' : null,
+    runs_until: state === 'running' ? '2026-12-01T10:00:00Z' : null,
     players: 2,
     seats: 9,
     op_pass_expires_at: null,
@@ -667,6 +667,7 @@ describe('TeamScreen sharing', () => {
   it('End asks first, then ends it; everything stays', async () => {
     jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') });
     const ctx = await sharedMission('owner');
+    await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'End mission' }));
     expect(await screen.findByText('End this mission?')).toBeTruthy();
@@ -694,14 +695,18 @@ describe('TeamScreen sharing', () => {
     );
   });
 
-  it('a member sees whether it runs, but has no Start or End', async () => {
-    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('ended') });
+  it('a member sees whether it runs (as synced, never asking), but has no Start or End', async () => {
     const ctx = await sharedMission('member');
+    await setRun(ctx.db, M, 'ended');
     await openTeam(ctx);
 
     expect(await screen.findByText('Ended by its host. You can look but not change it until they start it again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'End mission' })).toBeNull();
+    expect(api.missionSharing).not.toHaveBeenCalled();
+    // Its host starts it: the line follows as soon as sync brings it.
+    await act(async () => setRun(ctx.db, M, 'running'));
+    expect(await screen.findByText('Running · 2 players')).toBeTruthy();
   });
 
 });

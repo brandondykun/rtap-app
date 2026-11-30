@@ -198,8 +198,6 @@ describe('isViewOnly', () => {
   it('only a member of a mission that is not running is view-only', () => {
     expect(isViewOnly('member', false)).toBe(true);
     expect(isViewOnly('member', true)).toBe(false);
-    // Not known yet: not locked (the server refuses anything it wouldn't take).
-    expect(isViewOnly('member', null)).toBe(false);
     expect(isViewOnly('owner', false)).toBe(false);
     expect(isViewOnly('departing', false)).toBe(false);
     expect(isViewOnly('local', true)).toBe(false);

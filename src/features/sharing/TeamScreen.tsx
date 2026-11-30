@@ -467,7 +467,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
     <View className="gap-6">
-      <SharingSection missionId={missionId} host={owner} personal={false} />
+      <SharingSection missionId={missionId} host={owner} personal={false} players={access.members.length} />
       {error}
       {invite}
       {membersCanInviteCard}

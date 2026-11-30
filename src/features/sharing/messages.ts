@@ -234,8 +234,13 @@ export const playersLine = (players: number, seats: number | null): string =>
   seats === null ? `${players} ${players === 1 ? 'player' : 'players'}` : `${players} / ${seats} players`;
 
 /** Why a shared mission isn't running, for its sharing card; `host`: the one who can start it is reading it. */
-export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed', host: boolean): string {
+export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed' | 'stopped', host: boolean): string {
   switch (state) {
+    case 'stopped':
+      // Stopped on its own, the reason not known here: unused for a day, or the host's plan ended.
+      return host
+        ? 'Stopped: unused for 24 hours, or your plan ran out. Start it again to pick up where you left off.'
+        : 'Stopped. You can look but not change it until its host starts it again.';
     case 'not_started':
       return host ? "Not started. Start it to share it with your team." : "Not started yet. Its host needs to start it.";
     case 'ended':

@@ -1,7 +1,6 @@
 import { refreshMe } from '@/features/account/refresh-me';
 import { checkDepartures, departingInUpload, watchDepartures } from '@/features/sharing/departures';
 import { keepLapsedEditsIn, keepNotRunningEditsIn } from '@/features/sharing/lapsed-edits';
-import { refreshMissionSharing } from '@/features/sharing/use-mission-sharing';
 import { getApiUrl } from '@/lib/api/config';
 import type { components } from '@/lib/api/schema';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
@@ -142,8 +141,6 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
       if (!user?.public_id) throw new Error('Upload kept: signed out');
       if (reason === 'mission_not_running') {
         await keepNotRunningEditsIn(tx, missionId, user.public_id, Date.now());
-        // The map and Missions catch up: a member's mission that stopped turns view only.
-        void refreshMissionSharing(missionId).catch(logError);
         return;
       }
       // The lapse as /me last said (just asked for): a later lapse gets a fresh copy.
