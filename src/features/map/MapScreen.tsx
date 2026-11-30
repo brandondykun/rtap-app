@@ -19,8 +19,8 @@ import { MissionMap } from './MissionMap';
 /** How long the map waits (ms) for a copy made on the account's other phone to sync here before going back to Missions. */
 export const leftElsewhere = { copyWaitMs: 15_000 };
 
-/** How often an open shared mission's map asks whether it's still running. */
-export const MAP_SHARING_REFRESH_MS = 60_000;
+/** How often an open shared mission's map asks whether it's running (as often as Team and Missions). */
+export const MAP_SHARING_REFRESH_MS = 15_000;
 
 /** Loads the mission before the map mounts; unknown or deleted missions return to the list. */
 export function MapScreen({ missionId }: { missionId: string }) {
@@ -93,7 +93,7 @@ export function MapScreen({ missionId }: { missionId: string }) {
     return () => clearTimeout(timer);
   }, [elsewhere, focused, copyTo, waiting, router, leave]);
 
-  // Whether a shared mission runs, asked on open, every minute and on foreground: a member's map turns view only while it
+  // Whether a shared mission runs, asked on open, every 15 s and on foreground: a member's map turns view only while it
   // doesn't (still syncing, so nothing looks live that isn't), and says so if it stops while open.
   const { role, viewOnly } = useMissionAccess(missionId);
   useMissionSharing(missionId, role === 'owner' || role === 'member', MAP_SHARING_REFRESH_MS);

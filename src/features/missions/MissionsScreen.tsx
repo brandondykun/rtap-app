@@ -128,14 +128,20 @@ export function MissionsScreen() {
   // or deletes; a member leaves.
   const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
   // A member's shared mission that isn't running (its host stopped it) is view only: a tap asks first, Open (to look) or
-  // Make a copy (to keep working on your own). Whether each runs is asked whenever Missions comes on screen.
+  // Make a copy (to keep working on your own). Whether each runs is asked when Missions comes on screen, every
+  // MISSIONS_INVITES_REFRESH_MS while it stays, and on pull-down, so a host's Start or End shows within seconds.
   const statuses = useMissionSharingStore((s) => s.statuses);
   const isLocked = (missionId: string) => isViewOnly(shares.get(missionId)?.role ?? 'local', statuses[missionId]?.running ?? null);
   const memberIds = [...shares].filter(([, share]) => share.role === 'member').map(([id]) => id).sort().join(',');
+  const refreshSharing = useCallback(async () => {
+    if (memberIds) await Promise.all(memberIds.split(',').map((id) => refreshMissionSharing(id)));
+  }, [memberIds]);
   useFocusEffect(
     useCallback(() => {
-      if (memberIds) for (const id of memberIds.split(',')) void refreshMissionSharing(id);
-    }, [memberIds]),
+      void refreshSharing();
+      const timer = setInterval(() => void refreshSharing(), MISSIONS_INVITES_REFRESH_MS);
+      return () => clearInterval(timer);
+    }, [refreshSharing]),
   );
   const lockedId = useLockedMission((s) => s.missionId);
   const { refresh: refreshInvites, requests } = useInvites();
@@ -155,7 +161,7 @@ export function MissionsScreen() {
   );
   const pullToRefresh = () => {
     setRefreshing(true);
-    void refreshInvites().finally(() => setRefreshing(false));
+    void Promise.all([refreshInvites(), refreshSharing()]).finally(() => setRefreshing(false));
   };
   // Tells the member once when a mission numbered or kept their callsign (the note is on their own synced row).
   useEffect(() => {

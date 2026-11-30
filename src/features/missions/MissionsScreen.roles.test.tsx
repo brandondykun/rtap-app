@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
@@ -16,7 +16,7 @@ import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createMission } from './commands';
-import { MissionsScreen } from './MissionsScreen';
+import { MISSIONS_INVITES_REFRESH_MS, MissionsScreen } from './MissionsScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
 jest.mock('expo-router', () => ({
@@ -264,6 +264,20 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull());
     expect(useLockedMission.getState().missionId).toBeNull();
+  });
+
+  it('started by its host while Missions stays on screen: the card unlocks at the next check', async () => {
+    missionsRun(false);
+    jest.useFakeTimers({ advanceTimers: true });
+    try {
+      await setup();
+      await within(card('Op Shared')).findByText(LOCKED_LINE);
+      missionsRun(true);
+      await act(async () => jest.advanceTimersByTime(MISSIONS_INVITES_REFRESH_MS));
+      await waitFor(() => expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull());
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('Open opens it to look at, view only', async () => {
