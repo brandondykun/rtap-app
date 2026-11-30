@@ -1,12 +1,13 @@
 import { refreshMe } from '@/features/account/refresh-me';
 import { checkDepartures, departingInUpload, watchDepartures } from '@/features/sharing/departures';
-import { keepLapsedEditsIn } from '@/features/sharing/lapsed-edits';
+import { keepLapsedEditsIn, keepNotRunningEditsIn } from '@/features/sharing/lapsed-edits';
+import { refreshMissionSharing } from '@/features/sharing/use-mission-sharing';
 import { getApiUrl } from '@/lib/api/config';
 import type { components } from '@/lib/api/schema';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
-import { createConnector, type MissionDeparting } from '@/lib/sync/connector';
+import { createConnector, type KeptInCopy, type MissionDeparting } from '@/lib/sync/connector';
 import { appVersionKey } from '@/lib/sync/app-version';
 import { clearConfirmedOriginals, retryRefusedRestores } from '@/lib/sync/first-copy';
 import type { SyncLimits } from '@/lib/sync/limits';
@@ -84,7 +85,7 @@ async function disconnect(d: SyncDeps = deps): Promise<void> {
 
 /**
  * Asks the server for the account's departures once per file, account and sync state until the next foreground,
- * syncing or not: a lapsed member's phone learns of them only this way. `syncing`: the file is connected, so its member
+ * syncing or not: a phone that doesn't sync learns of them only this way. `syncing`: the file is connected, so its member
  * rows are current (a rejoined mission may be shown again). Only for the signed-in account's own file.
  */
 function checkOpenFileDepartures(s: SyncState, syncing: boolean): void {
@@ -136,9 +137,15 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     // (a copy the user deleted would then swallow this lapse's edits). Offline: the lapse the phone knows.
     beforeEditedWhileLapsed: () => d.refreshMe(),
     // Edits to a shared mission made while the subscription had ended: kept in "<name> (copy)".
-    onEditedWhileLapsed: async (tx: AppDbTx, missionId: string) => {
+    onEditedWhileLapsed: async (tx: AppDbTx, missionId: string, reason: KeptInCopy) => {
       const user = d.state().user;
       if (!user?.public_id) throw new Error('Upload kept: signed out');
+      if (reason === 'mission_not_running') {
+        await keepNotRunningEditsIn(tx, missionId, user.public_id, Date.now());
+        // The map and Missions catch up: a member's mission that stopped turns view only.
+        void refreshMissionSharing(missionId).catch(logError);
+        return;
+      }
       // The lapse as /me last said (just asked for): a later lapse gets a fresh copy.
       await keepLapsedEditsIn(tx, missionId, user.public_id, user.subscription_ended_at, Date.now());
     },

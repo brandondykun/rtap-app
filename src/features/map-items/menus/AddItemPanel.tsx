@@ -54,7 +54,7 @@ export function AddItemPanel({
   // before that item's menu fills it. (A plain effect's clean-up would run after, wiping the item and leaving it loading.)
   useLayoutEffect(() => () => useDraft.getState().clear(), []);
 
-  // A view-only shared mission (lapsed member) takes nothing new, even with this menu already open.
+  // A view-only shared mission (a member's, while it isn't running) takes nothing new, even with this menu already open.
   const { viewOnly } = useMissionAccess(missionId);
   const canAdd = useDraft((s) => adapter.canSave(s)) && !viewOnly;
 

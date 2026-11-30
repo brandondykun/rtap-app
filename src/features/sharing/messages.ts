@@ -77,10 +77,6 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
         : `Something went wrong on the server, so it didn't go through. Wait a moment, then ${again}.`;
     case 'rate_limited':
       return `Too many tries in a short time. Wait ${waitFor(err.waitSeconds)}, then ${again}.`;
-    case 'subscription_required':
-      // The scanner's message sits under the camera window: kept short.
-      if (action === 'join') return "Sharing needs an active subscription, and this account doesn't have one. Once you've subscribed, scan the code again to join this mission.";
-      return `Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, ${again}.`;
     case 'sharing_disabled':
       return `Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; ${again} later.`;
     case 'account_disabled':
@@ -227,7 +223,7 @@ export const PERSONAL_MISSION = 'Only on this phone. Start it to share it with y
 /** Exact. */
 export const END_CONFIRM = {
   title: 'End this mission?',
-  message: "Your team's map stops updating and live locations turn off. Everything is kept; start it again to pick up where you left off.",
+  message: "Your team can look at it but not change it, and live locations turn off. Everything is kept; start it again to pick up where you left off.",
   confirm: 'End mission',
 };
 export const STARTING = 'Starting…';
@@ -243,13 +239,13 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
     case 'not_started':
       return host ? "Not started. Start it to share it with your team." : "Not started yet. Its host needs to start it.";
     case 'ended':
-      return host ? 'Ended. Start it again to pick up where you left off.' : 'Ended by its host. The map stops here until they start it again.';
+      return host ? 'Ended. Start it again to pick up where you left off.' : 'Ended by its host. You can look but not change it until they start it again.';
     case 'idle':
       return host ? 'Ended after 24 hours unused. Start it again to pick up where you left off.' : 'Ended after 24 hours unused. Its host can start it again.';
     case 'lapsed':
       return host
         ? "Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start it again."
-        : "Stopped: its host's plan no longer covers it. The map stops here until they start it again.";
+        : "Stopped: its host's plan no longer covers it. You can look but not change it until they start it again.";
   }
 }
 
@@ -411,13 +407,17 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const OPEN_MY_COPY = 'Open my copy';
 export const GO_TO_MISSIONS = 'Go to Missions';
 
-// A shared mission locked by an ended subscription (a member's, not the owner's)
+// A shared mission that isn't running, for a member (not its host): view only
 
 /** Under the name on its Missions card. */
-export const LOCKED_LINE = 'Locked: your subscription has ended';
-/** The popup when it's tapped, or when the map sends the user back to Missions because the subscription just ended. */
-export const lockedTitle = (name: string) => `${name} is locked`;
-export const LOCKED_MESSAGE = 'Your subscription has ended, so this shared mission no longer updates. Make a copy to keep using what this phone has, from its last sync.';
+export const LOCKED_LINE = 'Not running: view only';
+/** The popup when it's tapped: open it to look, or make a copy to keep working on your own. */
+export const lockedTitle = (name: string) => `${name} isn't running`;
+export const LOCKED_MESSAGE =
+  "Its host has stopped it, so you can look at it but not change it until they start it again. Make a copy to keep working on your own.";
+export const OPEN_VIEW_ONLY = 'Open';
+/** A toast on the map when the mission stops while it's open. */
+export const STOPPED_WHILE_OPEN = "This mission isn't running any more, so you can look at it but not change it. Its host can start it again.";
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
 

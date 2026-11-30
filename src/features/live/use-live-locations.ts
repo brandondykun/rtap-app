@@ -2,7 +2,9 @@ import { useNavigation, useRoute } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { useLapsed, useMissionAccess } from '@/features/sharing/use-mission-access';
+import { useMissionAccess } from '@/features/sharing/use-mission-access';
+import { refreshMissionSharing } from '@/features/sharing/use-mission-sharing';
+import { useMissionRunning } from '@/stores/mission-sharing';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { normalizeDeg } from '@/lib/geo/units/angle';
 import { useAccount } from '@/stores/account';
@@ -79,7 +81,7 @@ function currentFix(): CurrentFix {
 
 /**
  * Live locations for the open mission's map: while it's a shared mission (owner or member), the file syncs, the
- * subscription is active, the server has live locations on, the map screen is open (sheets and pages over it don't
+ * mission isn't known to be stopped (the server's last answer, see `useMissionRunning`), the server has live locations on, the map screen is open (sheets and pages over it don't
  * matter; another mission's map over it does) and the app in the foreground, keeps one live socket open for it.
  * Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS position goes out
  * with Share my location on, as `shouldSend` allows, never while a DELETE is still owed.
@@ -87,12 +89,12 @@ function currentFix(): CurrentFix {
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
   const { role } = useMissionAccess(missionId);
-  const lapsed = useLapsed();
+  const running = useMissionRunning(missionId);
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
   const covered = useCoveredByAnotherMap();
   const foreground = useAppInForeground();
-  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && !lapsed && !covered && foreground;
+  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && running !== false && !covered && foreground;
 
   // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in, and then on the 1 s tick
   // once the backoff after its last failure has passed.
@@ -171,10 +173,12 @@ export function useLiveLocations(missionId: string): void {
             return;
         }
       },
-      // Refused for good (removed, subscription ended, live off): stays closed until something here changes.
-      onFinalClose: () => {
+      // Refused for good (removed, the mission stopped, live off): stays closed until something here changes. A stopped
+      // mission is asked about again, so the map turns view-only for a member and connects again once it runs.
+      onFinalClose: (reason) => {
         socket = null;
         stop();
+        if (reason === 'mission_not_running') void refreshMissionSharing(missionId);
       },
     });
 

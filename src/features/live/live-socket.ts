@@ -25,7 +25,7 @@ export type SocketLike = {
 /** The reasons the client stops for good: `token_invalid` once a refresh didn't help, or the server refused access. */
 export type FinalCloseReason = Extract<
   CloseReason,
-  'token_invalid' | 'session_revoked' | 'not_a_member' | 'subscription_required' | 'live_unavailable' | 'bad_message'
+  'token_invalid' | 'session_revoked' | 'not_a_member' | 'subscription_required' | 'mission_not_running' | 'live_unavailable' | 'bad_message'
 >;
 
 export type LiveSocketOptions = {
@@ -43,7 +43,7 @@ export type LiveSocket = {
   close(): void;
 };
 
-const STOP_REASONS: ReadonlySet<CloseReason> = new Set(['session_revoked', 'not_a_member', 'subscription_required', 'live_unavailable']);
+const STOP_REASONS: ReadonlySet<CloseReason> = new Set(['session_revoked', 'not_a_member', 'subscription_required', 'mission_not_running', 'live_unavailable']);
 
 const defaultCreateSocket = (url: string): SocketLike => new WebSocket(url) as unknown as SocketLike;
 

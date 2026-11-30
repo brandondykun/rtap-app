@@ -91,8 +91,11 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
   );
 }
 
-/** A shared mission the user can only look at: they're a member (not its owner) and their subscription has ended. */
-export const isViewOnly = (role: MissionRole, lapsed: boolean): boolean => lapsed && role === 'member';
+/**
+ * A shared mission the user can only look at: they're a member (not its host) and it isn't running, as the server last
+ * said (`running` null: not known yet, so not locked; the server refuses anything it wouldn't take).
+ */
+export const isViewOnly = (role: MissionRole, running: boolean | null): boolean => role === 'member' && running === false;
 
 /** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
 export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number };

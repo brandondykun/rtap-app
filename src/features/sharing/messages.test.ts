@@ -7,10 +7,6 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['offline', "You're offline, so nothing was sent. Connect to the internet, then try again."],
     ['unavailable', "Sharing isn't available in this version of RTAP. Update the app to share missions."],
     ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
-    [
-      'subscription_required',
-      "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, try again.",
-    ],
     ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; try again later."],
     ['mission_full', 'This mission is full. Someone has to leave or be removed first, then try again.'],
     ['mission_not_running', "This mission isn't running. Its host needs to start it; then try again."],
@@ -95,8 +91,6 @@ describe('sharingMessage: the next step names the button for each action', () =>
     ['not_found', 'declineRequest', 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.'],
     ['not_found', 'cancelInvite', 'That invite is already gone: it was answered or cancelled. The list is up to date now.'],
     ['not_found', 'remove', "They're no longer in this mission. There's nothing else to do."],
-    ['subscription_required', 'join', "Sharing needs an active subscription, and this account doesn't have one. Once you've subscribed, scan the code again to join this mission."],
-    ['subscription_required', 'acceptInvite', "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again."],
   ])('%s, %s', (code, action, expected) => {
     expect(sharingMessage(err(code), action)).toBe(expected);
   });

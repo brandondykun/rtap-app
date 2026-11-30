@@ -1,10 +1,11 @@
-import { screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { setMissionSharing, useMissionSharingStore } from '@/stores/mission-sharing';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { useMissionAccess } from './use-mission-access';
@@ -40,33 +41,51 @@ function Probe() {
   return <Text testID="access">{`${role} ${viewOnly ? 'view-only' : 'editable'} ${canInvite ? 'invites' : 'no-invites'}`}</Text>;
 }
 
-async function accessOf(publicId: string | null, expiresInMs: number | null) {
+type Running = boolean | null;
+
+/** Opens the probe as `publicId` (signed out when null), with the server's last answer about the mission (null: none yet). */
+async function accessOf(publicId: string | null, running: Running, expiresInMs: number | null = DAY) {
   const ctx = makeTestContext({ synced: true });
   await shared(ctx.db);
   if (publicId) signIn(publicId, expiresInMs);
+  if (running !== null) setMissionSharing(M, sharing(running));
   await renderWithProviders(<Probe />, ctx);
 }
 
-beforeEach(() => useAccount.setState(DEFAULT_ACCOUNT));
+const sharing = (running: boolean) => ({
+  state: running ? ('running' as const) : ('ended' as const),
+  running,
+  started_at: null,
+  ended_at: null,
+  idle_ends_at: null,
+  players: 2,
+  seats: 9,
+  op_pass_expires_at: null,
+});
+
+beforeEach(() => {
+  useAccount.setState(DEFAULT_ACCOUNT);
+  useMissionSharingStore.setState({ statuses: {} });
+});
 
 describe('useMissionAccess', () => {
-  it('a member with no subscription: view-only', async () => {
-    await accessOf(ME, null);
+  it('a member of a mission that is not running: view-only', async () => {
+    await accessOf(ME, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('member view-only no-invites'));
   });
 
-  it('a member whose subscription has ended: view-only', async () => {
-    await accessOf(ME, -DAY);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
+  it('a member without a subscription of a running mission: editable (only the host pays)', async () => {
+    await accessOf(ME, true, null);
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
   });
 
-  it('the owner, lapsed: editable', async () => {
-    await accessOf(OWNER, -DAY);
+  it('the host of a mission that is not running: editable', async () => {
+    await accessOf(OWNER, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('owner editable invites'));
   });
 
-  it('a subscribed member: editable', async () => {
-    await accessOf(ME, DAY);
+  it('a member, before the server has said: editable', async () => {
+    await accessOf(ME, null);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
   });
 
@@ -75,9 +94,10 @@ describe('useMissionAccess', () => {
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^local editable/));
   });
 
-  it('turns view-only when the subscription runs out while open', async () => {
-    await accessOf(ME, 2000);
+  it('turns view-only when the server says the mission stopped while open', async () => {
+    await accessOf(ME, true);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 5000 });
+    await act(async () => setMissionSharing(M, sharing(false)));
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
   });
 });

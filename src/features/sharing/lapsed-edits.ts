@@ -13,6 +13,22 @@ import { copyMissionIn, lapseGeneration } from './copy-mission';
  * problem still says where changes would be).
  */
 export async function keepLapsedEditsIn(tx: AppDbTx, missionId: string, myPublicId: string, endedAt: string | null | undefined, now: number): Promise<string | null> {
+  return keepEditsIn(tx, missionId, myPublicId, lapseGeneration(endedAt), now);
+}
+
+/** The copy that keeps a member's edits to a mission that wasn't running: one per mission, so every such edit lands in it. */
+export const NOT_RUNNING_GENERATION = 'not-running';
+
+/**
+ * Keeps edits the server set aside as `mission_not_running` (a member's edits to a mission its host had stopped, e.g.
+ * made offline): in "<name> (copy)", the user's own, on this phone only. One copy per mission (`NOT_RUNNING_GENERATION`),
+ * so later such edits join it. Returns the copy's id, or null when the mission is no longer on the phone.
+ */
+export function keepNotRunningEditsIn(tx: AppDbTx, missionId: string, myPublicId: string, now: number): Promise<string | null> {
+  return keepEditsIn(tx, missionId, myPublicId, NOT_RUNNING_GENERATION, now);
+}
+
+async function keepEditsIn(tx: AppDbTx, missionId: string, myPublicId: string, generation: string, now: number): Promise<string | null> {
   if (!(await tx.getOptional(`SELECT 1 FROM ${Tables.missions} WHERE id = ?`, [missionId]))) return null;
-  return copyMissionIn(tx, missionId, { purpose: 'lapsed', userPublicId: myPublicId, now, token: lapseGeneration(endedAt) });
+  return copyMissionIn(tx, missionId, { purpose: 'lapsed', userPublicId: myPublicId, now, token: generation });
 }

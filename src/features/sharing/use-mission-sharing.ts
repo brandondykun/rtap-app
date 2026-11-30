@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import { setMissionSharing, useMissionSharingStore } from '@/stores/mission-sharing';
 
 import { missionSharing, type MissionSharing } from './api';
 import { TEAM_REFRESH_MS } from './team-data';
@@ -6,45 +9,44 @@ import { TEAM_REFRESH_MS } from './team-data';
 export type MissionSharingState = {
   /** The server's last answer: running or why not, players and seats. Null until one arrives (or while offline). */
   status: MissionSharing | null;
-  /** Ask again now (after Start or End answered, it's set from their answer instead). */
+  /** Ask again now. */
   refresh: () => Promise<void>;
   /** Show an answer Start or End returned. */
   set: (status: MissionSharing) => void;
 };
 
+/** Asks the server whether a mission is running and keeps the answer (a failed ask keeps the last one). */
+export async function refreshMissionSharing(missionId: string): Promise<MissionSharing | null> {
+  const r = await missionSharing(missionId);
+  if (!r.ok) return null;
+  setMissionSharing(missionId, r.value);
+  return r.value;
+}
+
 /**
- * Whether a shared mission is running, from the server: asked on open and every 15 s while `enabled` (Team is open on
- * a shared mission), like Team's requests and invites. A failed ask keeps the last answer.
+ * Whether a shared mission is running, from the server: asked on open, every `intervalMs` (Team's 15 s by default) and
+ * when the app comes back to the foreground, while `enabled`. The answer is kept for everything else that reads it
+ * (`useMissionRunning`).
  */
-export function useMissionSharing(missionId: string, enabled: boolean): MissionSharingState {
-  const [status, setStatus] = useState<MissionSharing | null>(null);
-  // Bumped when the mission changes or the hook stops: an older answer has nothing to say then.
-  const generation = useRef(0);
-  const last = useRef('null');
-
-  const take = useCallback((next: MissionSharing) => {
-    const seen = JSON.stringify(next);
-    if (seen === last.current) return;
-    last.current = seen;
-    setStatus(next);
-  }, []);
-
+export function useMissionSharing(missionId: string, enabled: boolean, intervalMs = TEAM_REFRESH_MS): MissionSharingState {
+  const status = useMissionSharingStore((s) => s.statuses[missionId] ?? null);
   const refresh = useCallback(async () => {
-    const gen = generation.current;
-    const r = await missionSharing(missionId);
-    if (gen === generation.current && r.ok) take(r.value);
-  }, [missionId, take]);
+    await refreshMissionSharing(missionId);
+  }, [missionId]);
+  const set = useCallback((next: MissionSharing) => setMissionSharing(missionId, next), [missionId]);
 
   useEffect(() => {
-    generation.current += 1;
     if (!enabled) return;
     void refresh();
-    const timer = setInterval(() => void refresh(), TEAM_REFRESH_MS);
+    const timer = setInterval(() => void refresh(), intervalMs);
+    const foreground = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refresh();
+    });
     return () => {
-      generation.current += 1;
       clearInterval(timer);
+      foreground.remove();
     };
-  }, [enabled, refresh]);
+  }, [enabled, intervalMs, refresh]);
 
-  return { status, refresh, set: take };
+  return { status, refresh, set };
 }

@@ -3,7 +3,9 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import type { MissionRole } from '@/features/sharing/roles';
 import { api } from '@/lib/api/client';
+import { refreshMissionSharing } from '@/features/sharing/use-mission-sharing';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { setMissionSharing, useMissionSharingStore } from '@/stores/mission-sharing';
 import { INITIAL_PRESENCE, usePresence, type SelfPosition } from '@/stores/presence';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { INITIAL_TEAMMATES, useTeammates } from '@/stores/teammates';
@@ -13,12 +15,13 @@ import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
 import { resetLiveDeleteBackoff, setSharing } from './sharing-switch';
 import { useLiveLocations } from './use-live-locations';
 
-const mockState = { role: 'member' as MissionRole, lapsed: false, synced: true };
+const mockState = { role: 'member' as MissionRole, synced: true };
+const SHARING = { state: 'running', running: true, started_at: null, ended_at: null, idle_ends_at: null, players: 2, seats: 9, op_pass_expires_at: null } as const;
 
 jest.mock('@/features/sharing/use-mission-access', () => ({
   useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false }),
-  useLapsed: () => mockState.lapsed,
 }));
+jest.mock('@/features/sharing/use-mission-sharing', () => ({ refreshMissionSharing: jest.fn(async () => null) }));
 jest.mock('@/lib/db/command-context-provider', () => ({ useCommandContext: () => ({ synced: mockState.synced }) }));
 /** The root stack the map screen sits in: route names bottom to top, and the screen's navigation events. */
 type Route = { key: string; name: string };
@@ -118,7 +121,8 @@ beforeEach(() => {
   jest.useFakeTimers({ now: 1_700_000_000_000 });
   resetLiveDeleteBackoff();
   mockSockets.length = 0;
-  Object.assign(mockState, { role: 'member', lapsed: false, synced: true });
+  Object.assign(mockState, { role: 'member', synced: true });
+  useMissionSharingStore.setState({ statuses: {} });
   mockNav.routes = [
     { key: 'index-0', name: 'index' },
     { key: MAP_KEY, name: 'missions/[missionId]' },
@@ -156,7 +160,7 @@ describe('useLiveLocations: when it connects', () => {
   it.each<[string, () => void]>([
     ['a local mission', () => (mockState.role = 'local')],
     ['a mission the user is leaving', () => (mockState.role = 'departing')],
-    ['a lapsed subscription', () => (mockState.lapsed = true)],
+    ['a mission that is not running', () => setMissionSharing(MISSION, { ...SHARING, state: 'ended', running: false })],
     ['a file that does not sync', () => (mockState.synced = false)],
     ['signed out', () => useAccount.setState({ user: null })],
     ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
@@ -239,6 +243,16 @@ describe('useLiveLocations: when it connects', () => {
     await act(async () => jest.advanceTimersByTime(120_000));
     await act(async () => usePresence.getState().setSelfPosition(fix()));
     expect(mockSockets).toHaveLength(1);
+  });
+
+  it('on a final close (mission_not_running) asks whether it runs, and connects again once it does', async () => {
+    await render();
+    await act(async () => latest().options.onFinalClose('mission_not_running'));
+    expect(refreshMissionSharing).toHaveBeenCalledWith(MISSION);
+    await act(async () => setMissionSharing(MISSION, { ...SHARING, state: 'ended', running: false }));
+    expect(mockSockets).toHaveLength(1);
+    await act(async () => setMissionSharing(MISSION, SHARING));
+    expect(mockSockets).toHaveLength(2);
   });
 
   it('clears teammates and opens the new mission when the mission changes', async () => {

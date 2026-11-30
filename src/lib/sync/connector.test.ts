@@ -741,7 +741,7 @@ describe('uploadData', () => {
 
     await upload(db, createConnector(h));
 
-    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION);
+    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION, 'edited_while_lapsed');
     expect((await problems(db)).map((r) => r.code)).toEqual(['edited_while_lapsed']);
     expect(await queue(db)).toEqual([]);
     warn.mockRestore();
@@ -770,6 +770,21 @@ describe('uploadData', () => {
     await upload(db);
 
     expect((await problems(db)).map((r) => r.code)).toEqual(['edited_while_lapsed']);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('mission_not_running: the hook keeps the edits in a copy, with the reason, then the problem is recorded and it completes', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'mission_not_running' }] });
+    const h = { ...hooks(), beforeEditedWhileLapsed: jest.fn(async () => {}), onEditedWhileLapsed: jest.fn(async () => {}) };
+
+    await upload(db, createConnector(h));
+
+    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION, 'mission_not_running');
+    expect((await problems(db)).map((r) => r.code)).toEqual(['mission_not_running']);
     expect(await queue(db)).toEqual([]);
   });
 

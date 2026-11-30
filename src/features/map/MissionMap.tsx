@@ -110,8 +110,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const ctx = useCommandContext();
   // Menus opened over the map (an item's Overlays, Layers) have the mission's overlays from their first frame.
   useKeepOverlaysAtHand(missionId);
-  // A shared mission the user can only look at (a member whose subscription has ended): nothing on the map adds or
-  // changes items, and a banner offers Make a copy.
+  // A shared mission the user can only look at (a member's, while it isn't running): nothing on the map adds or
+  // changes items (a toast says so if it stops while open; Missions offers Make a copy).
   const { viewOnly } = useMissionAccess(missionId);
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);

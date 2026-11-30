@@ -699,7 +699,7 @@ describe('TeamScreen sharing', () => {
     const ctx = await sharedMission('member');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Ended by its host. The map stops here until they start it again.')).toBeTruthy();
+    expect(await screen.findByText('Ended by its host. You can look but not change it until they start it again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'End mission' })).toBeNull();
   });

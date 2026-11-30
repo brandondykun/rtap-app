@@ -160,14 +160,14 @@ describe('InvitesSection', () => {
     await waitFor(() => expect(mocked.declineInvite).toHaveBeenCalledWith('i1'));
   });
 
-  it('accepting without a subscription says what happened and what to do, and keeps the invite', async () => {
+  it('accepting while the mission is not running says what happened and what to do, and keeps the invite', async () => {
     server([INVITE], []);
     await loaded();
     await renderWithProviders(<InvitesSection />);
-    mocked.acceptInvite.mockResolvedValue({ ok: false, error: { code: 'subscription_required', message: 'A subscription is needed to join shared missions.' } });
+    mocked.acceptInvite.mockResolvedValue({ ok: false, error: { code: 'mission_not_running', message: 'No.' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(useToast.getState().toast).toMatchObject({
-        message: "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again.",
+        message: "That mission isn't running right now, so you couldn't join. Ask its host to start it, then tap Accept again.",
         kind: 'error',
       }),
     );

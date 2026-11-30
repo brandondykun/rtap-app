@@ -50,21 +50,24 @@ export type ConnectorHooks = {
   /** After a transaction completed with `onMissionDeparting` run for it. */
   onDeparted?(): void;
   /**
-   * The server set operations on `missionId` aside as `edited_while_lapsed` (a mission the account doesn't own, edited
-   * while its subscription had ended). Runs once per mission inside the upload's write, before anything is recorded or
-   * the transaction completes: keep the edits (the lapsed copy). Without it, only the problems are recorded.
+   * The server set operations on `missionId` aside because the edits can't count: `mission_not_running` (a member's
+   * edit to a mission that wasn't running) or the older `edited_while_lapsed`. Runs once per mission and reason inside
+   * the upload's write, before anything is recorded or the transaction completes: keep the edits (in a copy). Without
+   * it, only the problems are recorded.
    */
-  onEditedWhileLapsed?(tx: AppDbTx, missionId: string): Promise<void>;
+  onEditedWhileLapsed?(tx: AppDbTx, missionId: string, reason: KeptInCopy): Promise<void>;
   /**
-   * Before the upload's write, when the server set operations aside as `edited_while_lapsed` and `onEditedWhileLapsed`
+   * Before the upload's write, when the server set operations aside for one of those reasons and `onEditedWhileLapsed`
    * keeps them: brings up to date what the copy depends on (the account's `/me`), outside the write so no network call
    * holds it. A failure (offline) is logged and the copy is made with what the phone already knows.
    */
   beforeEditedWhileLapsed?(): Promise<void>;
 };
 
-/** The set-aside reason of an edit made while the subscription had ended: kept in a copy (`onEditedWhileLapsed`). */
-const EDITED_WHILE_LAPSED = 'edited_while_lapsed';
+/** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
+const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
+export type KeptInCopy = (typeof KEPT_IN_COPY)[number];
+const keptInCopy = (reason: string): reason is KeptInCopy => (KEPT_IN_COPY as readonly string[]).includes(reason);
 
 /** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
 type Outcome = {
@@ -183,7 +186,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const db = fromPowerSync(database);
       const outcome: Outcome = { setAside: [], refused: [], departing: new Map() };
       await send(db, crud, 0, outcome);
-      if (hooks.onEditedWhileLapsed && hooks.beforeEditedWhileLapsed && outcome.setAside.some((s) => s.reason === EDITED_WHILE_LAPSED)) {
+      if (hooks.onEditedWhileLapsed && hooks.beforeEditedWhileLapsed && outcome.setAside.some((s) => keptInCopy(s.reason))) {
         await hooks.beforeEditedWhileLapsed().catch((error) => console.warn('[sync] before keeping lapsed edits', error));
       }
 
@@ -192,13 +195,16 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const problems = await db.writeTransaction(async (tx) => {
         // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
         for (const [mission, departing] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, departing);
-        // Edits the server set aside as made while lapsed are kept in a copy of their mission, made once per mission
+        // Edits the server set aside as not counting are kept in a copy of their mission, made once per mission
         // before the transaction completes (the copy holds what the phone shows, those edits included).
         if (hooks.onEditedWhileLapsed) {
-          const lapsed = new Set<string>();
-          for (const { index, reason } of outcome.setAside) if (reason === EDITED_WHILE_LAPSED) lapsed.add(await missionIdIn(tx, crud[index]));
-          lapsed.delete('');
-          for (const mission of lapsed) await hooks.onEditedWhileLapsed(tx, mission);
+          const kept = new Map<string, KeptInCopy>();
+          for (const { index, reason } of outcome.setAside) {
+            if (!keptInCopy(reason)) continue;
+            const mission = await missionIdIn(tx, crud[index]);
+            if (mission && !kept.has(mission)) kept.set(mission, reason);
+          }
+          for (const [mission, reason] of kept) await hooks.onEditedWhileLapsed(tx, mission, reason);
         }
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
