@@ -55,20 +55,18 @@ function useCoveredByAnotherMap(): boolean {
   return covered;
 }
 
-/**
- * A GPS fix this old isn't sent, even by the keepalive: a phone that lost GPS stops updating, so teammates see
- * its position dim with its age instead of looking fresh.
- */
-export const MAX_FIX_AGE_MS = 15_000;
-
 type CurrentFix = { kind: 'none' } | { kind: 'manual' } | { kind: 'gps'; fix: LiveFix & { accuracy: number } };
 
-/** The position to share now: none yet (or too old), a manual one (never shared: it isn't where the person is), or a GPS fix. */
-function currentFix(nowMs: number): CurrentFix {
+/**
+ * The position to share now: none yet, a manual one (never shared: it isn't where the person is), or the last GPS fix,
+ * however old. A still phone's GPS reports nothing new, and one indoors may have lost it; either way the map is open,
+ * so the keepalive sends the last fix again and teammates never see it dim. Dimming means the map is closed, the app
+ * is in the background or the connection is gone.
+ */
+function currentFix(): CurrentFix {
   const { selfPosition, selfHeading } = usePresence.getState();
   if (!selfPosition) return { kind: 'none' };
   if (selfPosition.manual) return { kind: 'manual' };
-  if (nowMs - selfPosition.timestamp >= MAX_FIX_AGE_MS) return { kind: 'none' };
   const fix = {
     lat: selfPosition.position.lat,
     lon: selfPosition.position.lon,
@@ -117,9 +115,9 @@ export function useLiveLocations(missionId: string): void {
       const settings = useSettings.getState();
       if (!socket || !settings.shareLocation || settings.liveDeletePending) return;
       const now = Date.now();
-      const current = currentFix(now);
+      const current = currentFix();
       if (current.kind === 'manual') {
-        // Switched to a manual position: take the last GPS fix down once, rather than leave it for 15 min. The next GPS
+        // Switched to a manual position: take the last GPS fix down once, rather than leave it shown. The next GPS
         // fix goes out at once.
         if (last && socket.send({ type: 'stop' })) last = null;
         return;

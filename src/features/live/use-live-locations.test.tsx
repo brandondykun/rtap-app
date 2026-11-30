@@ -300,20 +300,27 @@ describe('useLiveLocations: what it sends', () => {
     clearInterval(stillFixes);
   });
 
-  it('stops sending when GPS stops, so teammates see the position age, and resumes with a fresh fix', async () => {
+  it('keeps a still phone fresh every 15 s while the map is open, even with no new GPS fix', async () => {
+    // A still phone's GPS reports nothing new (it only reports after a metre's move), and one indoors may lose GPS:
+    // either way the map is open, so teammates must never see it dim. The last fix goes out again as it was.
     usePresence.setState({ selfPosition: fix(), selfHeading: null });
     await render();
     const live = latest();
     await act(async () => live.receive({ type: 'snapshot', members: [] }));
     expect(positionsSent(live)).toHaveLength(1);
-    // No new fix for 20 s, then 30 s: nothing at the 15 s or 30 s marks.
-    await act(async () => jest.advanceTimersByTime(20_000));
+    await act(async () => jest.advanceTimersByTime(14_000));
     expect(positionsSent(live)).toHaveLength(1);
-    await act(async () => jest.advanceTimersByTime(10_000));
-    expect(positionsSent(live)).toHaveLength(1);
-    await act(async () => usePresence.getState().setSelfPosition(fix()));
+    await act(async () => jest.advanceTimersByTime(1000));
     expect(positionsSent(live)).toHaveLength(2);
-    expect(positionsSent(live)[1]).toMatchObject({ at: Date.now() });
+    // An hour still: one every 15 s, each the same fix.
+    await act(async () => jest.advanceTimersByTime(60 * 60_000));
+    const sent = positionsSent(live);
+    expect(sent).toHaveLength(2 + 240);
+    expect(new Set(sent.map((m) => JSON.stringify(m))).size).toBe(1);
+    // A new fix after moving goes out at once (2 s after the last keepalive).
+    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => usePresence.getState().setSelfPosition(fix({ position: { lat: 45.001, lon: -75 } })));
+    expect(positionsSent(live).at(-1)).toMatchObject({ lat: 45.001, at: Date.now() });
   });
 
   it('switching to a manual position sends stop once, and back to GPS resumes with the next fix', async () => {
