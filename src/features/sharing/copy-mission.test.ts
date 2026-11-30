@@ -40,7 +40,7 @@ function richestMission() {
   return { id: mission, rows };
 }
 
-async function seeded(options: { synced?: boolean } = {}): Promise<AppDb> {
+async function seeded(options: { synced?: boolean; allShared?: boolean } = {}): Promise<AppDb> {
   const db = createTestDatabase(options);
   await seedFixtures(db);
   return db;
@@ -237,7 +237,7 @@ describe('copyMission', () => {
   });
 
   it('includes an edit still waiting to upload', async () => {
-    const db = await seeded({ synced: true });
+    const db = await seeded({ synced: true, allShared: true });
     await emptyUploadQueue(db);
     const { id, rows } = richestMission();
     const item = rows.map_items.find((r) => r.mission_id === id)!;

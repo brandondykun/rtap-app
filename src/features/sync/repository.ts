@@ -6,7 +6,8 @@ import { type ItemCategory, itemCategory } from '@/features/symbology/categories
 import { affiliationOf, type Affiliation } from '@/features/symbology/presets';
 import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
-import { deviceTable } from '@/lib/db/sync-config';
+import { SHARED_IDS } from '@/lib/db/shared-views';
+import { deviceTable, SYNCED_TABLE_NAMES } from '@/lib/db/sync-config';
 import { PROTECTS_SQL, RESTORE_REFUSED, type SyncProblem } from '@/lib/sync/problems';
 
 /**
@@ -220,6 +221,20 @@ export function observeItemMark(db: AppDb, itemId: string, synced: boolean): Obs
 }
 
 /** A mission's changes still to upload and rows to fix, for its activity sheet. */
+/**
+ * Whether a mission is shared, live: in a synced file, once it has been shared (or joined); a mission of a file that
+ * doesn't sync never is. A personal mission stays on this device and syncs with no one.
+ */
+export function observeMissionShared(db: AppDb, missionId: string, synced: boolean): Observable<boolean> {
+  if (!synced) return of(false);
+  return db
+    .watch<{ shared: number }>(`SELECT 1 AS shared WHERE ? IN ${SHARED_IDS}`, [missionId], [Tables.syncCopiedMissions, SYNCED_TABLE_NAMES.missions])
+    .pipe(
+      map((rows) => rows.length > 0),
+      distinctUntilChanged(),
+    );
+}
+
 export function observeMissionActivity(
   db: AppDb,
   missionId: string,
@@ -281,7 +296,7 @@ const POINT_SIDC_LIST = POINT_SIDCS.map(() => '?').join(', ');
 
 /**
  * Every whole mission refused even restored (`restore_refused` on table `missions`), read from its hidden originals
- * (`inactive_local_*`) through `sync_restored_rows`: its name, counts (as `observeMissionCategoryCounts` counts them) and
+ * (`local_*`) through `sync_restored_rows`: its name, counts (as `observeMissionCategoryCounts` counts them) and
  * the original's times. Acknowledged or not, it stays listed until Try again succeeds; one being tried again (its copy
  * waiting to upload) is on the list as itself instead.
  */
@@ -290,13 +305,13 @@ export function observeRefusedMissions(db: AppDb): Observable<RefusedMission[]> 
     .watch<RefusedRaw>(
       `SELECT p.id AS row_id, o.id AS mission_id, o.name, o.created_at,
          (SELECT MAX(v.last_opened_at) FROM ${Tables.missionViewState} v WHERE v.mission_id = o.id) AS last_opened_at,
-         (SELECT SUM(CASE WHEN i.kind = 'point' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS symbols,
-         (SELECT SUM(CASE WHEN i.kind = 'point' AND i.sidc IN (${POINT_SIDC_LIST}) THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS points,
-         (SELECT SUM(CASE WHEN i.kind = 'line' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS lines,
-         (SELECT SUM(CASE WHEN i.kind = 'polygon' THEN 1 ELSE 0 END) FROM inactive_local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS polygons
+         (SELECT SUM(CASE WHEN i.kind = 'point' THEN 1 ELSE 0 END) FROM local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS symbols,
+         (SELECT SUM(CASE WHEN i.kind = 'point' AND i.sidc IN (${POINT_SIDC_LIST}) THEN 1 ELSE 0 END) FROM local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS points,
+         (SELECT SUM(CASE WHEN i.kind = 'line' THEN 1 ELSE 0 END) FROM local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS lines,
+         (SELECT SUM(CASE WHEN i.kind = 'polygon' THEN 1 ELSE 0 END) FROM local_${Tables.mapItems} i WHERE i.mission_id = o.id) AS polygons
        FROM ${Tables.syncProblems} p
        JOIN ${Tables.syncRestoredRows} r ON r.id = p.id
-       JOIN inactive_local_${Tables.missions} o ON o.id = r.restored_from
+       JOIN local_${Tables.missions} o ON o.id = r.restored_from
        WHERE p.code = '${RESTORE_REFUSED}' AND p.table_name = '${Tables.missions}' AND NOT ${RETRYING_SQL}
        ORDER BY p.id`,
       [...POINT_SIDCS],

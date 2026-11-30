@@ -13,12 +13,12 @@ import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
 import { resetLiveDeleteBackoff, setSharing } from './sharing-switch';
 import { useLiveLocations } from './use-live-locations';
 
-const mockState = { role: 'member' as MissionRole, lapsed: false, synced: true };
+const mockState = { role: 'member' as MissionRole, synced: true, running: true };
 
 jest.mock('@/features/sharing/use-mission-access', () => ({
   useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false }),
-  useLapsed: () => mockState.lapsed,
 }));
+jest.mock('@/features/sharing/mission-run', () => ({ useMissionRunning: () => mockState.running }));
 jest.mock('@/lib/db/command-context-provider', () => ({ useCommandContext: () => ({ synced: mockState.synced }) }));
 /** The root stack the map screen sits in: route names bottom to top, and the screen's navigation events. */
 type Route = { key: string; name: string };
@@ -118,7 +118,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: 1_700_000_000_000 });
   resetLiveDeleteBackoff();
   mockSockets.length = 0;
-  Object.assign(mockState, { role: 'member', lapsed: false, synced: true });
+  Object.assign(mockState, { role: 'member', synced: true, running: true });
   mockNav.routes = [
     { key: 'index-0', name: 'index' },
     { key: MAP_KEY, name: 'missions/[missionId]' },
@@ -156,7 +156,7 @@ describe('useLiveLocations: when it connects', () => {
   it.each<[string, () => void]>([
     ['a local mission', () => (mockState.role = 'local')],
     ['a mission the user is leaving', () => (mockState.role = 'departing')],
-    ['a lapsed subscription', () => (mockState.lapsed = true)],
+    ['a mission that is not running', () => (mockState.running = false)],
     ['a file that does not sync', () => (mockState.synced = false)],
     ['signed out', () => useAccount.setState({ user: null })],
     ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
@@ -239,6 +239,17 @@ describe('useLiveLocations: when it connects', () => {
     await act(async () => jest.advanceTimersByTime(120_000));
     await act(async () => usePresence.getState().setSelfPosition(fix()));
     expect(mockSockets).toHaveLength(1);
+  });
+
+  it('on a final close (mission_not_running) stays closed, and connects again once sync says it runs', async () => {
+    const hook = await render();
+    await act(async () => latest().options.onFinalClose('mission_not_running'));
+    mockState.running = false;
+    await hook.rerender({ missionId: MISSION });
+    expect(mockSockets).toHaveLength(1);
+    mockState.running = true;
+    await hook.rerender({ missionId: MISSION });
+    expect(mockSockets).toHaveLength(2);
   });
 
   it('clears teammates and opens the new mission when the mission changes', async () => {

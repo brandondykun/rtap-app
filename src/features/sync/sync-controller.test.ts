@@ -6,7 +6,7 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
 import * as mockSql from '@/lib/db/sql-test-db';
-import { emptyUploadQueue, seedFixtures } from '@/lib/sync/test-fixtures';
+import { emptyUploadQueue, seedFixtures, shareAllMissions } from '@/lib/sync/test-fixtures';
 import type { PhoneAccount } from '@/stores/phone-accounts';
 
 type User = components['schemas']['User'];
@@ -42,9 +42,12 @@ jest.mock('@/lib/db/powersync-db', () => ({
         await mockSql.sqlTestPowerSync(ready).waitForReady();
       },
       updateSchema: (schema: unknown) => mockSql.sqlTestPowerSync(ready).updateSchema(schema as never),
+      execute: (sql: string) => mockSql.sqlTestPowerSync(ready).execute(sql),
     };
     // Closing is left to the test cleanup: the file is opened again later.
-    return { db: wrapped, powerSync, close: async () => {} };
+    // The test file's own gate (made again on each reopen), as the app's file holds its own during a switch.
+    const gate = { hold: (work: () => Promise<unknown>) => mockSql.sqlTestGate(ready).hold(work) };
+    return { db: wrapped, powerSync, gate, close: async () => {} };
   },
 }));
 
@@ -179,17 +182,17 @@ describe('shouldSync', () => {
     ['signed out', { user: null, openAccount: account('a', 'a.db') }, false],
     ["another account's file open", { user: a, openAccount: account('b', 'b.db') }, false],
     ['no account open', { user: a, openAccount: null }, false],
-    ['no subscription', { user: user('a', null), openAccount: account('a', 'a.db') }, false],
-    ['subscription expired', { user: user('a', subscription(NOW - 1)), openAccount: account('a', 'a.db') }, false],
-    ['own file, subscription active', { user: a, openAccount: account('a', 'a.db') }, true],
+    ['email not confirmed', { user: { ...user('a', null), email_confirmed: false }, openAccount: account('a', 'a.db') }, false],
+    ['own file, no subscription needed', { user: user('a', null), openAccount: account('a', 'a.db') }, true],
+    ['own file, subscribed', { user: a, openAccount: account('a', 'a.db') }, true],
   ])('%s', (_, s, expected) => {
     expect(controller.shouldSync({ ...s, now: NOW })).toBe(expected);
   });
 });
 
-it('a subscribed account connects its own file: checked, switched, copied, then connected', async () => {
+it('a signed-in account connects its own file, no subscription needed: switched, its missions kept personal, then connected', async () => {
   const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  signIn(m, user('a', null), 'a.db');
   const rows = await seedFixtures(db(m));
   const listener = jest.fn();
   m.appDatabase.onAppDatabaseChange(listener);
@@ -197,12 +200,14 @@ it('a subscribed account connects its own file: checked, switched, copied, then 
   const { settle } = start(m);
   await settle();
 
-  expect(mockLog).toEqual(['open a.db', 'pass', 'connect a.db']);
+  // No pass before the switch: nothing uploads until a mission is shared, and the connect fetches its own.
+  expect(mockLog).toEqual(['open a.db', 'connect a.db']);
   expect(m.syncedFiles.isFileSynced('a.db')).toBe(true);
-  // Open screens were told, so they read the synced tables.
+  // Open screens were told, so they read the shared views.
   expect(listener).toHaveBeenCalled();
   expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
-  expect(await count(db(m), 'SELECT id FROM ps_crud')).toBeGreaterThan(0);
+  expect(await count(db(m), 'SELECT id FROM local_missions')).toBe(rows.missions.length);
+  expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(0);
   // Records are stamped with the account's public id from now on.
   expect(m.commandContext.getAppCommandContext().actorId()).toBe('PUB-a');
 });
@@ -238,28 +243,12 @@ describe('back in the foreground', () => {
   });
 });
 
-it('a file switched to synced whose copy was cut short is copied before it connects', async () => {
-  const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  const rows = await seedFixtures(db(m));
-  // The app died right after the switch.
-  await m.appDatabase.switchOpenFileToSynced('a.db');
-  expect(await count(db(m), 'SELECT id FROM missions')).toBe(0);
-
-  const { settle } = start(m);
-  await settle();
-
-  expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
-  // A synced file needs no pre-check pass: the connect fetches its own.
-  expect(mockLog).toEqual(['open a.db', 'connect a.db']);
-});
-
-it('switching phone account disconnects before the new file opens, and connects it only with a new pass', async () => {
+it('switching phone account disconnects before the new file opens, and connects it with a connector of its own', async () => {
   const m = load();
   signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
   const { settle, connectors } = start(m);
   await settle();
-  expect(mockLog).toEqual(['open a.db', 'pass', 'connect a.db']);
+  expect(mockLog).toEqual(['open a.db', 'connect a.db']);
   mockLog.length = 0;
 
   // B signs in on this phone (as keepSignIn does: the file first, then the account).
@@ -270,8 +259,8 @@ it('switching phone account disconnects before the new file opens, and connects 
   await settle();
 
   expect(mockLog.indexOf('disconnect')).toBeLessThan(mockLog.indexOf('open b.db'));
-  // Nothing connects between the new file opening and its own pass.
-  expect(withoutDisconnects(mockLog.slice(mockLog.indexOf('open b.db')))).toEqual(['open b.db', 'pass', 'connect b.db']);
+  // The new file connects with a connector of its own.
+  expect(withoutDisconnects(mockLog.slice(mockLog.indexOf('open b.db')))).toEqual(['open b.db', 'connect b.db']);
   expect(connectors).toHaveLength(2);
   expect(connectors[1]).not.toBe(connectors[0]);
 });
@@ -294,25 +283,25 @@ it("another account's file open, or signed out: disconnected, never connected", 
   expect(deps.connect).toHaveBeenCalledTimes(1);
 });
 
-it('a lapse disconnects and keeps the rows and the queue; a renewal reconnects and the queue uploads', async () => {
+it('signing out disconnects and keeps the rows and the queue; signing back in reconnects and the queue uploads', async () => {
   const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  signIn(m, user('a', null), 'a.db');
   await seedFixtures(db(m));
   const { settle, connectors, uploaded } = start(m);
   await settle();
-  await insertRows(db(m), 'missions', [{ id: MISSION, name: 'After', created_at: 1, updated_at: 1 }]);
+  await shareAllMissions(db(m));
   const missions = await count(db(m), 'SELECT id FROM missions');
   const queued = await count(db(m), 'SELECT id FROM ps_crud');
   expect(queued).toBeGreaterThan(0);
 
-  clockAhead = 700_000;
+  m.account.useAccount.setState({ user: null });
   await settle();
 
   expect(mockLog.at(-1)).toBe('disconnect');
   expect(await count(db(m), 'SELECT id FROM missions')).toBe(missions);
   expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(queued);
 
-  m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
+  m.account.useAccount.setState({ user: user('a', null) });
   await settle();
   expect(mockLog.at(-1)).toBe('connect a.db');
 
@@ -320,120 +309,32 @@ it('a lapse disconnects and keeps the rows and the queue; a renewal reconnects a
   const ps = mockSql.sqlTestPowerSync(mockFiles.get('a.db')!);
   for (let i = 0; i <= queued && (await count(db(m), 'SELECT id FROM ps_crud')) > 0; i++) await connectors[1].uploadData(ps);
   expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(0);
-  expect(await count(db(m), 'SELECT id FROM inactive_local_missions')).toBeGreaterThan(0);
+  expect(await count(db(m), 'SELECT id FROM local_missions')).toBeGreaterThan(0);
   uploaded[1]();
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  // Every copy confirmed: the originals are gone.
-  expect(await count(db(m), 'SELECT id FROM inactive_local_missions')).toBe(0);
-});
-
-it('runs again when the subscription ends, and disconnects', async () => {
-  const m = load();
-  signIn(m, user('a', subscription(Date.now() + 400)), 'a.db');
-  const { settle } = start(m);
-  await settle();
-  expect(mockLog.at(-1)).toBe('connect a.db');
-
-  // Nothing else happens: the timer at the end of the subscription runs it.
-  for (let waited = 0; mockLog.at(-1) !== 'disconnect' && waited < 3000; waited += 50) await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(mockLog.at(-1)).toBe('disconnect');
-});
-
-it('a pass refused for lack of a subscription disconnects and refreshes the account', async () => {
-  const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  const { settle, connectors, deps } = start(m);
-  await settle();
-
-  answers['/api/v1/sync/token/'] = () => refusal(403, 'subscription_required');
-  expect(await connectors[0].fetchCredentials()).toBeNull();
-  await settle();
-
-  expect(mockLog.at(-1)).toBe('disconnect');
-  expect(deps.refreshMe).toHaveBeenCalledTimes(1);
-  // The phone still believes the subscription: it doesn't try again until that changes.
-  m.account.useAccount.setState({ user: user('a', subscription(NOW + 600_000)) });
-  await settle();
-  expect(deps.connect).toHaveBeenCalledTimes(1);
-  // A renewed one connects.
-  m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
-  await settle();
-  expect(deps.connect).toHaveBeenCalledTimes(2);
-});
-
-it('a row the server would refuse keeps the file local and says how to fix it; once fixed, the next run switches', async () => {
-  const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
-  await insertRows(db(m), 'map_items', [
-    { id: ITEM, mission_id: MISSION, kind: 'line', geometry: '{"type":"LineString","coordinates":[]}', name: 'x'.repeat(300), created_at: 1, updated_at: 1 },
-  ]);
-  const { settle, deps } = start(m);
-  await settle();
-
-  expect(deps.connect).not.toHaveBeenCalled();
-  expect(m.syncedFiles.isFileSynced('a.db')).toBe(false);
-  expect(await db(m).getAll('SELECT id, code, field FROM sync_problems')).toEqual([{ id: ITEM, code: 'too_long', field: 'name' }]);
-  expect(toast(m)).toMatchObject({ kind: 'error', message: `The line "${'x'.repeat(300)}" in "Alpha" has a name over 256 characters.`, detail: 'Shorten its name to sync it.' });
-
-  // Run again for the same reason: not shown twice.
-  m.toast.useToast.setState({ toast: null });
-  m.account.useAccount.setState({ user: user('a', subscription(NOW + 600_000)) });
-  await settle();
-  expect(toast(m)).toBeNull();
-
-  await db(m).execute('UPDATE map_items SET name = ? WHERE id = ?', ['North ridge', ITEM]);
-  await m.controller.syncOnForeground();
-
-  expect(m.syncedFiles.isFileSynced('a.db')).toBe(true);
-  expect(deps.connect).toHaveBeenCalledTimes(1);
-  expect(await count(db(m), 'SELECT id FROM sync_problems')).toBe(0);
-  expect(await count(db(m), 'SELECT id FROM map_items')).toBe(1);
-});
-
-it('several problems: the first one, and how many more are in Activity', async () => {
-  const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  await insertRows(db(m), 'missions', [{ id: MISSION, name: 'y'.repeat(300), created_at: 1, updated_at: 1 }]);
-  await insertRows(db(m), 'map_items', [{ id: ITEM, mission_id: MISSION, kind: 'point', geometry: 'not json', name: 'P', created_at: 1, updated_at: 1 }]);
-  const { settle } = start(m);
-  await settle();
-
-  expect(toast(m)?.detail).toBe('Shorten its name to sync it. And 1 more in Activity.');
+  // Every copy confirmed: the originals are gone (cleared in the background after the round).
+  for (let waited = 0; (await count(db(m), 'SELECT id FROM local_missions')) > 0 && waited < 3000; waited += 25) await new Promise((r) => setTimeout(r, 25));
+  expect(await count(db(m), 'SELECT id FROM local_missions')).toBe(0);
 });
 
 it('sync unavailable on the server: no toast, and no further runs until the app is back in the foreground', async () => {
   const m = load();
   answers['/api/v1/sync/token/'] = () => refusal(503, 'sync_unavailable');
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  const { settle, deps } = start(m);
+  signIn(m, user('a', null), 'a.db');
+  const { settle, deps, connectors } = start(m);
   await settle();
-  expect(withoutDisconnects(mockLog)).toEqual(['open a.db', 'pass']);
+  // The connection's first pass says so.
+  expect(await connectors[0].fetchCredentials()).toBeNull();
+  await settle();
+  expect(mockLog.at(-1)).toBe('disconnect');
 
   m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
   await settle();
-  expect(mockLog.filter((e) => e === 'pass')).toHaveLength(1);
   expect(toast(m)).toBeNull();
-  expect(deps.connect).not.toHaveBeenCalled();
+  expect(deps.connect).toHaveBeenCalledTimes(1);
 
   answers['/api/v1/sync/token/'] = () => json(200, pass());
   await m.controller.syncOnForeground();
   expect(mockLog.at(-1)).toBe('connect a.db');
-});
-
-it('offline for the pass: nothing switches or connects, and the next run tries again', async () => {
-  const m = load();
-  answers['/api/v1/sync/token/'] = () => Promise.reject(new TypeError('Network request failed'));
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  const { settle, deps } = start(m);
-  await settle();
-  expect(deps.connect).not.toHaveBeenCalled();
-  expect(m.syncedFiles.isFileSynced('a.db')).toBe(false);
-
-  answers['/api/v1/sync/token/'] = () => json(200, pass());
-  await m.controller.syncOnForeground();
-  expect(deps.connect).toHaveBeenCalledTimes(1);
 });
 
 it('a build without an API URL never asks for a pass, connects or shows anything', async () => {
@@ -452,9 +353,9 @@ it('a build without an API URL never asks for a pass, connects or shows anything
 it('changes the server refused after upload: one toast naming the item and the fix', async () => {
   const m = load();
   signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-  await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
   const { settle, connectors } = start(m);
   await settle();
+  await insertRows(db(m), 'synced_missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
   const ps = mockSql.sqlTestPowerSync(mockFiles.get('a.db')!);
   await connectors[0].uploadData(ps);
   await insertRows(db(m), 'map_items', [{ id: ITEM, mission_id: MISSION, kind: 'line', geometry: '{}', name: 'Ridge', created_at: 1, updated_at: 1 }]);
@@ -467,33 +368,9 @@ it('changes the server refused after upload: one toast naming the item and the f
   expect(toast(m)).toMatchObject({ kind: 'error', message: 'Your change to "Ridge" wasn\'t saved: someone deleted it.', detail: 'Add it again if you still need it.' });
 });
 
-describe('missions not copied yet are copied whether or not the file can sync now', () => {
-  it.each([
-    ['signed out', () => null],
-    ['subscription expired', () => user('a', subscription(NOW - 1))],
-  ])('%s: every mission of a file whose copy was cut short is visible', async (_, signedIn) => {
-    const m = load();
-    signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
-    const rows = await seedFixtures(db(m));
-    // The app died right after the switch, then the account was signed out or its subscription ended.
-    await m.appDatabase.switchOpenFileToSynced('a.db');
-    expect(await count(db(m), 'SELECT id FROM missions')).toBe(0);
-    m.account.useAccount.setState({ user: signedIn() });
-
-    const { settle, deps } = start(m);
-    await settle();
-
-    expect(deps.connect).not.toHaveBeenCalled();
-    // No pass asked for (a lapsed account's departures still are).
-    expect(fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname).filter((p) => p !== '/api/v1/departures/')).toEqual([]);
-    expect(await count(db(m), 'SELECT id FROM missions')).toBe(rows.missions.length);
-    expect(await count(db(m), 'SELECT id FROM map_items')).toBe(rows.map_items.length);
-  });
-});
-
-it('the switch copies every mission before open screens are told to re-read', async () => {
+it('open screens told of the switch still see every mission, kept personal', async () => {
   const m = load();
-  signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
+  signIn(m, user('a', null), 'a.db');
   const rows = await seedFixtures(db(m));
   const seen: Promise<number>[] = [];
   m.appDatabase.onAppDatabaseChange(() => seen.push(count(db(m), 'SELECT id FROM missions')));
@@ -526,6 +403,7 @@ it('after a round of uploads, problems of rows gone since are dropped, so their 
   await seedFixtures(db(m));
   const { settle, uploaded } = start(m);
   await settle();
+  await shareAllMissions(db(m));
   await emptyUploadQueue(mockFiles.get('a.db')!);
   const [gone] = await db(m).getAll<{ id: string; mission_id: string }>('SELECT id, mission_id FROM map_items ORDER BY id LIMIT 1');
   await db(m).execute('INSERT INTO sync_problems (id, table_name, mission_id, code, field, created_at) VALUES (?, ?, ?, ?, ?, ?)', [
@@ -540,10 +418,32 @@ it('after a round of uploads, problems of rows gone since are dropped, so their 
   await emptyUploadQueue(mockFiles.get('a.db')!);
 
   uploaded[0]();
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  for (let waited = 0; (await count(db(m), 'SELECT id FROM local_missions')) > 0 && waited < 3000; waited += 25) await new Promise((r) => setTimeout(r, 25));
 
   expect(await count(db(m), 'SELECT id FROM sync_problems')).toBe(0);
-  expect(await count(db(m), 'SELECT id FROM inactive_local_missions')).toBe(0);
+  expect(await count(db(m), 'SELECT id FROM local_missions')).toBe(0);
+});
+
+it('in the background: disconnects and keeps the queue; nothing connects until the foreground, which uploads what waited', async () => {
+  const m = load();
+  signIn(m, user('a', null), 'a.db');
+  const { settle, deps } = start(m);
+  await settle();
+  await insertRows(db(m), 'synced_missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
+  const queued = await count(db(m), 'SELECT id FROM ps_crud');
+  expect(queued).toBeGreaterThan(0);
+
+  await m.controller.syncOnBackground();
+  expect(mockLog.at(-1)).toBe('disconnect');
+  // A change meanwhile doesn't connect.
+  m.account.useAccount.setState({ user: user('a', subscription(NOW + 900_000)) });
+  await settle();
+  expect(deps.connect).toHaveBeenCalledTimes(1);
+  expect(await count(db(m), 'SELECT id FROM ps_crud')).toBe(queued);
+
+  await m.controller.syncOnForeground();
+  expect(mockLog.at(-1)).toBe('connect a.db');
+  expect(deps.connect).toHaveBeenCalledTimes(2);
 });
 
 it('stopped for Fresh install: disconnects, and nothing connects again until the app reloads', async () => {
@@ -572,10 +472,10 @@ describe('edits set aside as made while lapsed', () => {
   async function lapsedUpload(refreshMe: (m: Modules) => Promise<void>) {
     const m = load();
     signIn(m, { ...user('a', subscription(NOW + 600_000)), subscription_ended_at: CACHED }, 'a.db');
-    await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
     const { settle, connectors, deps } = start(m);
     deps.refreshMe.mockImplementation(() => refreshMe(m));
     await settle();
+    await insertRows(db(m), 'synced_missions', [{ id: MISSION, name: 'Alpha', created_at: 1, updated_at: 1 }]);
     const ps = mockSql.sqlTestPowerSync(mockFiles.get('a.db')!);
     await connectors[0].uploadData(ps);
     await db(m).execute("UPDATE missions SET name = 'Alpha 2' WHERE id = ?", [MISSION]);
@@ -629,18 +529,18 @@ describe('departures', () => {
     expect(calls('/api/v1/departures/')).toBe(2);
   });
 
-  it("are checked for a lapsed account's file too, which doesn't sync", async () => {
+  it("are checked for an unconfirmed account's file too, which doesn't sync", async () => {
     const m = load();
-    signIn(m, user('a', null), 'a.db');
+    signIn(m, { ...user('a', null), email_confirmed: false }, 'a.db');
     const { settle, deps } = start(m);
     await settle();
     expect(deps.connect).not.toHaveBeenCalled();
     expect(calls('/api/v1/departures/')).toBe(1);
   });
 
-  it("a lapsed account's file keeps a departed mission hidden, whatever its frozen member row says", async () => {
+  it("an unconfirmed account's file keeps a departed mission hidden, whatever its frozen member row says", async () => {
     const m = load();
-    signIn(m, user('a', null), 'a.db');
+    signIn(m, { ...user('a', null), email_confirmed: false }, 'a.db');
     await insertRows(db(m), 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
     await db(m).execute('INSERT INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [
       'r-me',

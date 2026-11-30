@@ -4,13 +4,18 @@ import { join } from 'node:path';
 
 import { PowerSyncDatabase } from '@powersync/node';
 
-import { type AppDb, fromPowerSync } from './app-db';
+import { type AppDb, DbGate, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
+import { prepareSharedViews } from './shared-views';
 
-export type SqlTestDbOptions = { synced?: boolean };
+/**
+ * `synced`: the synced schema, as the app opens a file that syncs. `allShared` (with `synced`): every mission counts as
+ * shared, so every row syncs, as before personal missions stayed local; for tests of shared behaviour.
+ */
+export type SqlTestDbOptions = { synced?: boolean; allShared?: boolean };
 
 /** One test database's file and the PowerSync instance open on it (replaced when the test reopens it). */
-type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb };
+type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb; gate: DbGate; allShared: boolean };
 
 const open: TestFile[] = [];
 // How tests reach the PowerSync instance behind an `AppDb` (to switch its schema, or reopen it).
@@ -31,13 +36,14 @@ function openPowerSync(dir: string, synced: boolean): PowerSyncDatabase {
  * with the synced schema, as the app does a file that syncs. Test use only; every database is closed after each test
  * (registered below).
  */
-export function createSqlTestDb({ synced = false }: SqlTestDbOptions = {}): AppDb {
+export function createSqlTestDb({ synced = false, allShared = false }: SqlTestDbOptions = {}): AppDb {
   let file: TestFile | null = null;
   const get = (): TestFile => {
     if (!file) {
       const dir = mkdtempSync(join(tmpdir(), 'rtap-db-'));
       const powerSync = openPowerSync(dir, synced);
-      file = { dir, powerSync, db: fromPowerSync(powerSync) };
+      const gate = new DbGate(prepareSharedViews(powerSync, synced, { allShared }));
+      file = { dir, powerSync, db: fromPowerSync(powerSync, gate), gate, allShared };
       open.push(file);
     }
     return file;
@@ -64,12 +70,18 @@ export function sqlTestPowerSync(db: AppDb): PowerSyncDatabase {
   return fileOf(db).powerSync;
 }
 
+/** What the uses of a `createSqlTestDb` database wait for (a schema switch holds it, as the app's does). Test use only. */
+export function sqlTestGate(db: AppDb): DbGate {
+  return fileOf(db).gate;
+}
+
 /** Closes a `createSqlTestDb` database and opens the same file again, as the app does on relaunch. Test use only. */
 export async function reopenSqlTestDb(db: AppDb, { synced = false }: SqlTestDbOptions = {}): Promise<void> {
   const file = fileOf(db);
   await file.powerSync.close();
   file.powerSync = openPowerSync(file.dir, synced);
-  file.db = fromPowerSync(file.powerSync);
+  file.gate = new DbGate(prepareSharedViews(file.powerSync, synced, { allShared: file.allShared }));
+  file.db = fromPowerSync(file.powerSync, file.gate);
 }
 
 /** Closes every database `createSqlTestDb` opened (their worker threads keep Jest alive) and deletes the files. */

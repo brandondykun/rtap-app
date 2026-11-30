@@ -135,7 +135,7 @@ function signedInWith(subscription: TestSub | null, devPasses = 0) {
         seats: 300,
       },
       subscription_ended_at: null,
-      op_passes: Array.from({ length: devPasses }, (_, i) => ({ id: `p${i}`, plan: 'squad' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 9 })),
+      op_passes: Array.from({ length: devPasses }, (_, i) => ({ id: `p${i}`, plan: 'squad' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 9, mission: null, expires_at: null })),
       live_locations: false,
     },
   });

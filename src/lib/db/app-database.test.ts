@@ -12,7 +12,7 @@ const mockSynced = new Set<string>();
 // Files still there after a delete.
 const mockUndeletable = new Set<string>();
 
-type MockPowerSync = { waitForReady: jest.Mock; updateSchema: jest.Mock };
+type MockPowerSync = { waitForReady: jest.Mock; updateSchema: jest.Mock; execute: jest.Mock };
 
 jest.mock('./synced-files', () => ({
   isFileSynced: (file: string) => mockSynced.has(file),
@@ -50,9 +50,15 @@ jest.mock('./powersync-db', () => ({
       updateSchema: jest.fn(async (schema: Schema) => {
         mockLog.push(`schema ${file} ${schema.tables.find((t) => t.name === 'synced_missions')?.viewName}`);
       }),
+      // The shared views, made after the schema changes: logged once per switch.
+      execute: jest.fn(async (sql: string) => {
+        if (sql === 'DROP VIEW IF EXISTS missions') mockLog.push(`views ${file}`);
+      }),
     };
     mockOpened.push({ file, synced, db, powerSync, close });
-    return { db, powerSync, close };
+    // The switch's hold just runs its work: these files have no queries to hold.
+    const gate = { hold: (work: () => Promise<unknown>) => work() };
+    return { db, powerSync, gate, close };
   },
   deletePowerSyncDbFile: (file: string) => {
     mockLog.push(`delete ${file}`);
@@ -283,7 +289,7 @@ it('switching the open file to synced changes its schema once it is ready, then 
 
   await appDatabase.switchOpenFileToSynced('rtap.db');
 
-  expect(mockLog).toEqual(['wait rtap.db', 'schema rtap.db missions', 'mark rtap.db']);
+  expect(mockLog).toEqual(['wait rtap.db', 'schema rtap.db synced_missions', 'views rtap.db', 'mark rtap.db']);
   // Already synced: nothing to do.
   await appDatabase.switchOpenFileToSynced('rtap.db');
   expect(opened('rtap.db')[0].powerSync.updateSchema).toHaveBeenCalledTimes(1);
@@ -406,7 +412,7 @@ it('switching to synced runs the copy before the listeners hear of it, so screen
 
   await appDatabase.switchOpenFileToSynced('rtap.db', copy);
 
-  expect(withoutReady(mockLog)).toEqual(['wait rtap.db', 'schema rtap.db missions', 'mark rtap.db', 'copy', 'notify']);
+  expect(withoutReady(mockLog)).toEqual(['wait rtap.db', 'schema rtap.db synced_missions', 'views rtap.db', 'mark rtap.db', 'copy', 'notify']);
 });
 
 it('a copy that fails after the switch is logged, and the listeners still hear of the switch', async () => {

@@ -76,15 +76,16 @@ function largestField(row: Row): string {
  * Rows the server would refuse, found before anything is uploaded: a text column longer than `limits.fields` allows, a
  * geometry or style that isn't JSON (no style is fine), a required column that is empty (`missing`), a time that isn't
  * whole ms of 0 or more (`invalid_time`), an overlay order outside 32 bits (`out_of_range`), or a row bigger than one
- * upload can carry (reported on its largest field). Reads the tables the app sees, so before a file syncs, its local
- * rows.
+ * upload can carry (reported on its largest field). Reads the tables the app sees; `missionId` checks only that
+ * mission's rows (a personal mission about to be shared).
  */
-export async function checkRows(db: AppDb, limits: SyncLimits): Promise<RowProblem[]> {
+export async function checkRows(db: AppDb, limits: SyncLimits, missionId?: string): Promise<RowProblem[]> {
   const problems: RowProblem[] = [];
   for (const table of CHECKED_TABLES) {
     const maxLengths = limits.fields[table] ?? {};
     const jsonColumns = JSON_COLUMNS[table] ?? {};
-    const rows = await db.getAll<Row>(`SELECT ${sharedColumns(table).join(', ')} FROM ${table} ORDER BY id`);
+    const where = missionId === undefined ? '' : ` WHERE ${table === Tables.missions ? 'id' : 'mission_id'} = ?`;
+    const rows = await db.getAll<Row>(`SELECT ${sharedColumns(table).join(', ')} FROM ${table}${where} ORDER BY id`, missionId === undefined ? [] : [missionId]);
     for (const row of rows) {
       const missionId = table === Tables.missions ? row.id : String(row.mission_id);
       const found = (field: string, code: RowProblem['code']) => {

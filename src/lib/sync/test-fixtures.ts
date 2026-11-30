@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows, type SqlValue } from '@/lib/db/insert-rows';
 import { makeSchema, Tables } from '@/lib/db/schema';
+import { createSharedViews } from '@/lib/db/shared-views';
 import { sqlTestPowerSync } from '@/lib/db/sql-test-db';
+
+import { shareMission } from './first-copy';
 
 type Row = Record<string, SqlValue>;
 
@@ -42,10 +45,26 @@ export async function switchToSynced(db: AppDb): Promise<void> {
   // updateSchema doesn't wait for the database to finish opening, as queries do.
   await powerSync.waitForReady();
   await powerSync.updateSchema(makeSchema(true));
+  await createSharedViews((sql) => powerSync.execute(sql));
 }
 
 /** Completes every queued upload, as a successful upload does. Test use only. */
 export async function emptyUploadQueue(db: AppDb): Promise<void> {
   const powerSync = sqlTestPowerSync(db);
   for (let tx = await powerSync.getNextCrudTransaction(); tx; tx = await powerSync.getNextCrudTransaction()) await tx.complete();
+}
+
+/**
+ * Shares every personal mission of a synced test database, most recently opened first, as pressing Start on each would.
+ * Returns how many it shared. Test use only.
+ */
+export async function shareAllMissions(db: AppDb): Promise<number> {
+  const ids = await db.getAll<{ id: string }>(
+    `SELECT m.id FROM local_${Tables.missions} m
+     LEFT JOIN (SELECT mission_id, MAX(last_opened_at) AS opened FROM ${Tables.missionViewState} GROUP BY mission_id) v ON v.mission_id = m.id
+     WHERE m.id NOT IN (SELECT mission_id FROM ${Tables.syncCopiedMissions}) ORDER BY v.opened IS NULL, v.opened DESC, m.id`,
+  );
+  let shared = 0;
+  for (const { id } of ids) if (await shareMission(db, id)) shared++;
+  return shared;
 }

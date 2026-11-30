@@ -404,7 +404,7 @@ export interface paths {
         put?: never;
         /**
          * Invite a user
-         * @description Invite a user to this mission by their public ID. The owner can invite, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The caller needs a callsign (`callsign_required`). Refused when the user doesn't exist (`user_not_found`), is the caller, is already a member or already invited, or when the mission has no free seats (`mission_full`; members plus pending invites count against the site's seat cap). Needs sharing to be on (`sharing_disabled`); rate limited.
+         * @description Invite a user to this mission by their public ID. The owner can invite, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The caller needs a callsign (`callsign_required`). Refused when the user doesn't exist (`user_not_found`), is the caller, is already a member or already invited. Pending invites don't hold seats: seats are checked when the invite is accepted. Needs sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_missions_invites_create"];
         delete?: never;
@@ -464,7 +464,7 @@ export interface paths {
         put?: never;
         /**
          * Accept an invite
-         * @description Join the mission. Returns its id; the mission then reaches the device through sync. A cancelled invite, or a mission deleted in the meantime, is 404. Needs sharing to be on (`sharing_disabled`). The user needs a callsign (`callsign_required`).
+         * @description Join the mission. Returns its id; the mission then reaches the device through sync. A cancelled invite, or a mission deleted in the meantime, is 404. The mission must be running (409 `mission_not_running`) and have a free seat (409 `mission_full`, with `players` and `seats`); the invite stays so it can be accepted later. Needs sharing to be on (`sharing_disabled`). The user needs a callsign (`callsign_required`).
          */
         post: operations["v1_invites_accept_create"];
         delete?: never;
@@ -633,6 +633,116 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/missions/{mission_id}/sharing/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a mission is running
+         * @description Any active member: the mission's sharing state, players and seats.
+         */
+        get: operations["v1_missions_sharing_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/start/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start sharing a mission
+         * @description Owner only (`not_mission_owner`). Starts the mission, or starts it again where it left off; already running changes nothing. A host runs one mission at a time.
+         *
+         *     Every active member must fit the host's seats. When the subscription doesn't cover them, the host's smallest unused Op Pass that does is used: it is bound to this mission for good and its clock starts.
+         *
+         *     - **409 `other_mission_running`:** `data` has the running mission's `mission_id` and `name`.
+         *     - **403 `no_entitlement`:** no subscription or Op Pass covers the mission.
+         *     - **403 `over_seat_cap`:** `data` has `players` and `seats`.
+         */
+        post: operations["v1_missions_start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/end/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End sharing a mission
+         * @description Owner only (`not_mission_owner`). Stops sharing; the map, members and history stay and starting it again picks up where it left off. Not running changes nothing.
+         */
+        post: operations["v1_missions_end_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/dev/idle/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a running mission idle (development only)
+         * @description Owner only. Moves the mission's last activity back past the idle limit, so it stops running as if a day had passed. 404 when test grants are switched off.
+         */
+        post: operations["v1_missions_dev_idle_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/dev/seats/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fill a mission's seats with placeholder players (development only)
+         * @description Owner only. Adds placeholder players, or removes them, until the mission has `players` active members. Real members are never removed. 404 when test grants are switched off.
+         */
+        post: operations["v1_missions_dev_seats_create"];
+        /**
+         * Remove a mission's placeholder players (development only)
+         * @description Owner only. 204 whether or not there were any.
+         */
+        delete: operations["v1_missions_dev_seats_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/join-requests/": {
         parameters: {
             query?: never;
@@ -648,7 +758,7 @@ export interface paths {
         put?: never;
         /**
          * Request to join a mission
-         * @description Send the join code from a mission's QR. An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`, a mission with no free seat `mission_full` (members, pending invites and pending requests count). A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
+         * @description Send the join code from a mission's QR. An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_join_requests_create"];
         delete?: never;
@@ -708,7 +818,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a join request
-         * @description Let the person in: they become an active member (the mission reaches their device through sync) and any invite to them is dropped. The owner can approve, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The approver needs a callsign (`callsign_required`). A request that was withdrawn or already answered is 404.
+         * @description Let the person in: they become an active member (the mission reaches their device through sync) and any invite to them is dropped. The owner can approve, and so can any active member when the mission lets members invite (`not_allowed_to_invite` otherwise). The approver needs a callsign (`callsign_required`). A request that was withdrawn or already answered is 404. The mission must be running (409 `mission_not_running`) and have a free seat (409 `mission_full`, with `players` and `seats`); the request stays pending.
          */
         post: operations["v1_missions_join_requests_approve_create"];
         delete?: never;
@@ -808,9 +918,8 @@ export interface paths {
         put?: never;
         /**
          * Get a sync pass
-         * @description A short-lived pass (a few minutes, never past the end of the subscription) for connecting to PowerSync at `endpoint`, with the upload `limits` to check edits against before queueing them. Ask again when it expires.
+         * @description A short-lived pass (a few minutes) for connecting to PowerSync at `endpoint`, with the upload `limits` to check edits against before queueing them. Ask again when it expires. Any signed-in user with a confirmed email gets one: the stream only holds missions they belong to.
          *
-         *     - **403 `subscription_required`:** no active subscription; sync is off.
          *     - **503 `sync_unavailable`:** this server doesn't offer sync.
          */
         post: operations["v1_sync_token_create"];
@@ -906,7 +1015,7 @@ export interface paths {
         put?: never;
         /**
          * Send this phone's live position to a mission
-         * @description Same checks and rules as the live socket's `position` message. 204 when accepted. A fix more than 30 seconds ahead of the server's clock is stored at the server's time. 404 when not an active member, 403 `subscription_required`, 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off or unavailable.
+         * @description Same checks and rules as the live socket's `position` message. 204 when accepted. A fix more than 30 seconds ahead of the server's clock is stored at the server's time. 404 when not an active member, 409 `mission_not_running`, 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off or unavailable.
          */
         post: operations["v1_missions_position_create"];
         delete?: never;
@@ -990,6 +1099,10 @@ export interface components {
          * @enum {string}
          */
         DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
+        DevFillSeatsRequest: {
+            /** @description Active members to end up with, the host included. */
+            players: number;
+        };
         Error: {
             code: components["schemas"]["ErrorCodeEnum"];
             detail: string;
@@ -1143,7 +1256,7 @@ export interface components {
             readonly mission_name: string;
             /** @description Active members. */
             readonly member_count: number;
-            readonly state: components["schemas"]["StateEnum"];
+            readonly state: components["schemas"]["JoinStateEnum"];
             /** Format: date-time */
             readonly created_at: string;
         };
@@ -1151,6 +1264,12 @@ export interface components {
             /** @description The code in a mission's QR. */
             code: string;
         };
+        /**
+         * @description * `pending` - Pending
+         *     * `declined` - Declined
+         * @enum {string}
+         */
+        JoinStateEnum: "pending" | "declined";
         Jwks: {
             keys: {
                 [key: string]: unknown;
@@ -1462,6 +1581,49 @@ export interface components {
             /** @description Whether any member (not just the owner) can invite people and answer requests. */
             members_can_invite: boolean;
         };
+        MissionSharing: {
+            /**
+             * @description `running`, or why not: `not_started` (never started), `ended` (the host ended it), `idle` (24 hours with no uploads or live connections), `lapsed` (the host's subscription or Op Pass no longer covers it).
+             *
+             *     * `not_started` - not_started
+             *     * `ended` - ended
+             *     * `idle` - idle
+             *     * `lapsed` - lapsed
+             *     * `running` - running
+             */
+            state: components["schemas"]["MissionSharingStateEnum"];
+            running: boolean;
+            /**
+             * Format: date-time
+             * @description The latest start.
+             */
+            started_at: string | null;
+            /** Format: date-time */
+            ended_at: string | null;
+            /**
+             * Format: date-time
+             * @description While running: when it stops on its own (idle, or the host's plan ending). The same value syncs with the mission.
+             */
+            runs_until: string | null;
+            /** @description Active members, the host included. */
+            players: number;
+            /** @description Players the host's subscription or Op Pass allows; empty when neither covers the mission. */
+            seats: number | null;
+            /**
+             * Format: date-time
+             * @description When the Op Pass used on this mission runs out.
+             */
+            op_pass_expires_at: string | null;
+        };
+        /**
+         * @description * `not_started` - not_started
+         *     * `ended` - ended
+         *     * `idle` - idle
+         *     * `lapsed` - lapsed
+         *     * `running` - running
+         * @enum {string}
+         */
+        MissionSharingStateEnum: "not_started" | "ended" | "idle" | "lapsed" | "running";
         OpPass: {
             /** Format: uuid */
             readonly id: string;
@@ -1471,6 +1633,16 @@ export interface components {
             readonly created_at: string;
             /** @description Players a mission on this tier may have, the host included. */
             readonly seats: number;
+            /**
+             * Format: uuid
+             * @description The mission it was used on; empty while unused.
+             */
+            readonly mission: string | null;
+            /**
+             * Format: date-time
+             * @description When it runs out; empty while unused.
+             */
+            readonly expires_at: string | null;
         };
         OperationRequest: components["schemas"]["MissionPutOperationRequest"] | components["schemas"]["MissionPatchOperationRequest"] | components["schemas"]["MissionDeleteOperationRequest"] | components["schemas"]["MapItemPutOperationRequest"] | components["schemas"]["MapItemPatchOperationRequest"] | components["schemas"]["MapItemDeleteOperationRequest"] | components["schemas"]["OverlayPutOperationRequest"] | components["schemas"]["OverlayPatchOperationRequest"] | components["schemas"]["OverlayDeleteOperationRequest"] | components["schemas"]["MapItemOverlayPutOperationRequest"] | components["schemas"]["MapItemOverlayPatchOperationRequest"] | components["schemas"]["MapItemOverlayDeleteOperationRequest"];
         OverlayDeleteOperationRequest: {
@@ -1675,6 +1847,7 @@ export interface components {
              *     * `mission_deleted` - mission_deleted
              *     * `linked_row_deleted` - linked_row_deleted
              *     * `edited_while_lapsed` - edited_while_lapsed
+             *     * `mission_not_running` - mission_not_running
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1683,21 +1856,16 @@ export interface components {
          *     * `mission_deleted` - mission_deleted
          *     * `linked_row_deleted` - linked_row_deleted
          *     * `edited_while_lapsed` - edited_while_lapsed
+         *     * `mission_not_running` - mission_not_running
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running";
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
          * @enum {string}
          */
         SourceEnum: "admin" | "dev";
-        /**
-         * @description * `pending` - Pending
-         *     * `declined` - Declined
-         * @enum {string}
-         */
-        StateEnum: "pending" | "declined";
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -2904,6 +3072,14 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     v1_invites_decline_create: {
@@ -3328,6 +3504,297 @@ export interface operations {
             };
         };
     };
+    v1_missions_sharing_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_start_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_end_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_dev_idle_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_dev_seats_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevFillSeatsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["DevFillSeatsRequest"];
+                "multipart/form-data": components["schemas"]["DevFillSeatsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_dev_seats_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     v1_join_requests_list: {
         parameters: {
             query?: never;
@@ -3554,6 +4021,14 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4097,7 +4572,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            403: {
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4105,7 +4580,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            404: {
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

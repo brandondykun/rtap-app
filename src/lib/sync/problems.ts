@@ -51,6 +51,14 @@ export async function replaceProblems(db: AppDb, problems: SyncProblem[]): Promi
   });
 }
 
+/** Replaces one mission's problems with `problems` (a personal mission's check before it is shared). */
+export async function replaceMissionProblems(db: AppDb, missionId: string, problems: SyncProblem[]): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE mission_id = ?`, [missionId]);
+    await recordProblemsIn(tx, problems);
+  });
+}
+
 /** `recordProblems` inside a write transaction the caller holds. A `restore_refused` problem is never replaced. */
 export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Promise<void> {
   for (const p of problems) {
@@ -83,8 +91,8 @@ export const PROTECTS_SQL = `(p.code = '${RESTORE_REFUSED}' OR EXISTS (
   SELECT 1 FROM ${Tables.syncRestoredRows} r WHERE r.id = p.id
   AND EXISTS (SELECT 1 FROM ps_crud c WHERE json_extract(c.data, '$.id') = r.id AND json_extract(c.data, '$.op') = 'PUT')
   AND (
-    EXISTS (SELECT 1 FROM inactive_local_${Tables.missions} WHERE id = r.mission_id)
-    ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM inactive_local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
+    EXISTS (SELECT 1 FROM local_${Tables.missions} WHERE id = r.mission_id)
+    ${CHILD_TABLES.map((t) => `OR EXISTS (SELECT 1 FROM local_${t} WHERE mission_id = r.mission_id)`).join('\n    ')})))`;
 
 /**
  * Drops the problems of rows that no longer exist in the tables the app sees (deleted since, or refused and gone), so

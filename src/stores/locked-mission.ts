@@ -8,8 +8,8 @@ type LockedMissionState = {
 };
 
 /**
- * Which locked mission (a member's shared mission after their subscription ended) Missions asks about: set by a tap on
- * its card, or by the map when the subscription ends while it's open and it goes back to Missions.
+ * Which locked mission (a member's shared mission that isn't running) Missions asks about, Open or Make a copy: set
+ * by a tap on its card.
  */
 export const useLockedMission = create<LockedMissionState>()((set) => ({
   missionId: null,

@@ -30,7 +30,7 @@ export type CardProps = {
   mark?: SyncMark | null;
   /** The user's place in it when it's shared; null (or left out) for a mission only on this phone. */
   shared?: CardShare | null;
-  /** A member's shared mission after their subscription ended: dimmed, with a lock and why; a tap asks (Missions' popup). */
+  /** A member's shared mission that isn't running: dimmed, with a lock and why; a tap asks (Missions' popup). */
   locked?: boolean;
 };
 

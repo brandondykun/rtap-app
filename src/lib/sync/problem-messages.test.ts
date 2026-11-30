@@ -84,6 +84,13 @@ describe('problemMessage', () => {
     );
   });
 
+  it("mission_not_running says the changes are in a copy on this phone, and why", () => {
+    const m = problemMessage(p({ code: 'mission_not_running', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      "Changed while the mission wasn't running. Your changes are in Op Northfield (copy), on this phone only. A mission can't be changed while its host has it stopped.",
+    );
+  });
+
   it('shows the server detail for any other code', () => {
     expect(problemMessage(p({ code: 'weird', field: null, detail: 'Nope.' }), names)).toEqual({
       what: 'Nope.',

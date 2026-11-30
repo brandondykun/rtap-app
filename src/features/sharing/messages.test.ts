@@ -7,12 +7,14 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['offline', "You're offline, so nothing was sent. Connect to the internet, then try again."],
     ['unavailable', "Sharing isn't available in this version of RTAP. Update the app to share missions."],
     ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
-    [
-      'subscription_required',
-      "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, try again.",
-    ],
     ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; try again later."],
-    ['mission_full', 'This mission has no free seats. Someone has to leave or be removed first, then try again.'],
+    ['mission_full', 'This mission is full. Someone has to leave or be removed first, then try again.'],
+    ['mission_not_running', "This mission isn't running. Its host needs to start it; then try again."],
+    ['no_entitlement', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, try again.'],
+    ['other_mission_running', 'Another of your missions is already running, and you can run one mission at a time. End it, then try again.'],
+    ['over_seat_cap', "This mission has more players than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
+    ['needs_fixing', "Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then try again."],
+    ['not_uploaded', "This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then try again."],
     ['join_code_invalid', "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that."],
     ['already_member', "They're already in this mission, so there's nothing else to do."],
     ['already_requested', "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions."],
@@ -72,10 +74,12 @@ describe('sharingMessage: the next step names the button for each action', () =>
   });
 
   it.each<[string, SharingAction, string]>([
-    ['mission_full', 'invite', 'This mission has no free seats, so the invite wasn\'t sent. Someone has to leave or be removed first, then send the invite again.'],
-    ['mission_full', 'approve', "This mission has no free seats, so they weren't added. Someone has to leave or be removed first, then tap Approve again."],
-    ['mission_full', 'join', "That mission has no free seats, so your request wasn't sent. Ask its owner to make room, then scan the code again."],
-    ['mission_full', 'acceptInvite', "That mission has no free seats, so you couldn't join. Ask its owner to make room, then tap Accept again."],
+    ['mission_full', 'approve', "This mission is full, so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again."],
+    ['mission_full', 'join', "That mission is full, so you couldn't join. Ask its host to make room, then scan the code again."],
+    ['mission_full', 'acceptInvite', "That mission is full, so you couldn't join. Ask its host to make room, then tap Accept again."],
+    ['mission_not_running', 'approve', "This mission isn't running, so they weren't added. Its host needs to start it; then tap Approve again."],
+    ['mission_not_running', 'acceptInvite', "That mission isn't running right now, so you couldn't join. Ask its host to start it, then tap Accept again."],
+    ['no_entitlement', 'start', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, tap Start again.'],
     ['already_member', 'invite', "They're already in this mission, so there's nothing to send."],
     ['already_member', 'approve', "They're already in this mission, so there's nothing to approve."],
     ['already_member', 'join', "You're already in that mission. It shows on your Missions list once it syncs."],
@@ -87,9 +91,21 @@ describe('sharingMessage: the next step names the button for each action', () =>
     ['not_found', 'declineRequest', 'That request is no longer waiting: it was withdrawn or already answered. The list is up to date now.'],
     ['not_found', 'cancelInvite', 'That invite is already gone: it was answered or cancelled. The list is up to date now.'],
     ['not_found', 'remove', "They're no longer in this mission. There's nothing else to do."],
-    ['subscription_required', 'join', "Sharing needs an active subscription, and this account doesn't have one. Once you've subscribed, scan the code again to join this mission."],
-    ['subscription_required', 'acceptInvite', "Sharing needs an active subscription, and this account doesn't have one. Your missions still work on this phone; once you've subscribed, tap Accept again."],
   ])('%s, %s', (code, action, expected) => {
     expect(sharingMessage(err(code), action)).toBe(expected);
+  });
+});
+
+describe('sharingMessage: what the server said, in the line', () => {
+  it('names the running mission, and gives the players and seats', () => {
+    expect(sharingMessage({ code: 'other_mission_running', message: '', data: { name: 'Op Alpha' } }, 'start')).toBe(
+      '"Op Alpha" is already running, and you can run one mission at a time. End it, then tap Start again.',
+    );
+    expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
+      "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start again.",
+    );
+    expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
+      "That mission is full (9 of 9 players), so you couldn't join. Ask its host to make room, then tap Accept again.",
+    );
   });
 });

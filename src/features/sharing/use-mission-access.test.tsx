@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
@@ -7,6 +7,7 @@ import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
 
+import { setRun } from './team-fixtures';
 import { useMissionAccess } from './use-mission-access';
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -40,44 +41,54 @@ function Probe() {
   return <Text testID="access">{`${role} ${viewOnly ? 'view-only' : 'editable'} ${canInvite ? 'invites' : 'no-invites'}`}</Text>;
 }
 
-async function accessOf(publicId: string | null, expiresInMs: number | null) {
+/** Opens the probe as `publicId` (signed out when null), with the mission running or not, as synced. */
+async function accessOf(publicId: string | null, running: boolean, expiresInMs: number | null = DAY) {
   const ctx = makeTestContext({ synced: true });
+  await ctx.db.execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify({ name: 'Op', created_at: 1, updated_at: 1 })]);
   await shared(ctx.db);
+  await setRun(ctx.db, M, running ? 'running' : 'ended');
   if (publicId) signIn(publicId, expiresInMs);
   await renderWithProviders(<Probe />, ctx);
+  return ctx;
 }
 
-beforeEach(() => useAccount.setState(DEFAULT_ACCOUNT));
+beforeEach(() => {
+  useAccount.setState(DEFAULT_ACCOUNT);
+});
 
 describe('useMissionAccess', () => {
-  it('a member with no subscription: view-only', async () => {
-    await accessOf(ME, null);
+  it('a member of a mission that is not running: view-only', async () => {
+    await accessOf(ME, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('member view-only no-invites'));
   });
 
-  it('a member whose subscription has ended: view-only', async () => {
-    await accessOf(ME, -DAY);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
+  it('a member without a subscription of a running mission: editable (only the host pays)', async () => {
+    await accessOf(ME, true, null);
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
   });
 
-  it('the owner, lapsed: editable', async () => {
-    await accessOf(OWNER, -DAY);
+  it('the host of a mission that is not running: editable', async () => {
+    await accessOf(OWNER, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('owner editable invites'));
   });
 
-  it('a subscribed member: editable', async () => {
-    await accessOf(ME, DAY);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-  });
-
   it('signed out: nothing shared, editable', async () => {
-    await accessOf(null, null);
+    await accessOf(null, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^local editable/));
   });
 
-  it('turns view-only when the subscription runs out while open', async () => {
-    await accessOf(ME, 2000);
+  it('turns view-only when sync says the mission ended while open', async () => {
+    const ctx = await accessOf(ME, true);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 5000 });
+    await act(async () => setRun(ctx.db, M, 'ended'));
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
+  });
+
+  it('turns view-only by itself when the run passes runs_until, with nothing synced', async () => {
+    const ctx = await accessOf(ME, true);
+    const soon = new Date(Date.now() + 300).toISOString();
+    await ctx.db.execute('UPDATE missions SET runs_until = ? WHERE id = ?', [soon, M]);
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
+    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 3000 });
   });
 });

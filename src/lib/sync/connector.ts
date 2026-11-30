@@ -32,8 +32,6 @@ export type ConnectorHooks = {
    * account's queue is never sent with another account's pass, whatever disconnects missed.
    */
   ownsFile(): boolean;
-  /** The account has no subscription (403 `subscription_required`): stop syncing. */
-  onSubscriptionLost(): void;
   /** The server has no sync service (503 `sync_unavailable`). */
   onUnavailable(): void;
   /** Changes the server refused or set aside, as recorded in `sync_problems`. */
@@ -52,21 +50,24 @@ export type ConnectorHooks = {
   /** After a transaction completed with `onMissionDeparting` run for it. */
   onDeparted?(): void;
   /**
-   * The server set operations on `missionId` aside as `edited_while_lapsed` (a mission the account doesn't own, edited
-   * while its subscription had ended). Runs once per mission inside the upload's write, before anything is recorded or
-   * the transaction completes: keep the edits (the lapsed copy). Without it, only the problems are recorded.
+   * The server set operations on `missionId` aside because the edits can't count: `mission_not_running` (a member's
+   * edit to a mission that wasn't running) or the older `edited_while_lapsed`. Runs once per mission and reason inside
+   * the upload's write, before anything is recorded or the transaction completes: keep the edits (in a copy). Without
+   * it, only the problems are recorded.
    */
-  onEditedWhileLapsed?(tx: AppDbTx, missionId: string): Promise<void>;
+  onEditedWhileLapsed?(tx: AppDbTx, missionId: string, reason: KeptInCopy): Promise<void>;
   /**
-   * Before the upload's write, when the server set operations aside as `edited_while_lapsed` and `onEditedWhileLapsed`
+   * Before the upload's write, when the server set operations aside for one of those reasons and `onEditedWhileLapsed`
    * keeps them: brings up to date what the copy depends on (the account's `/me`), outside the write so no network call
    * holds it. A failure (offline) is logged and the copy is made with what the phone already knows.
    */
   beforeEditedWhileLapsed?(): Promise<void>;
 };
 
-/** The set-aside reason of an edit made while the subscription had ended: kept in a copy (`onEditedWhileLapsed`). */
-const EDITED_WHILE_LAPSED = 'edited_while_lapsed';
+/** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
+const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
+export type KeptInCopy = (typeof KEPT_IN_COPY)[number];
+const keptInCopy = (reason: string): reason is KeptInCopy => (KEPT_IN_COPY as readonly string[]).includes(reason);
 
 /** Operations that weren't applied: set aside by the server, or in a batch it refused. Indexes are the transaction's. */
 type Outcome = {
@@ -90,7 +91,7 @@ const TOO_LARGE = 'This change is bigger than one upload can be.';
  *
  * An upload the server refused (422) or set aside is not retried: its rows are recorded as problems, rows it created
  * from a file's originals are restored under new ids, and the transaction is completed. Anything else that fails
- * (offline, 5xx, no subscription) throws, keeping the transaction queued for the SDK to retry. A mission the account is
+ * (offline, 5xx) throws, keeping the transaction queued for the SDK to retry. A mission the account is
  * departing (`422 mission_departing`) has its operations kept in its departure copy (`onMissionDeparting`) and dropped;
  * the rest of the batch is sent again.
  */
@@ -147,7 +148,6 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       outcome.refused.push({ start: offset, end: offset + entries.length, index: index === null ? null : offset + index, code, detail });
       return;
     }
-    if (response.status === 403 && code === 'subscription_required') hooks.onSubscriptionLost();
     throw new Error(`Upload failed: ${response.status} ${code}`);
   }
 
@@ -165,10 +165,6 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const failure = toFailure(error, response);
       const code = failure.kind === 'api' ? failure.code : failure.kind;
       if (response.status === 401) return null;
-      if (response.status === 403 && code === 'subscription_required') {
-        hooks.onSubscriptionLost();
-        return null;
-      }
       if (response.status === 503 && code === 'sync_unavailable') {
         hooks.onUnavailable();
         return null;
@@ -190,7 +186,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const db = fromPowerSync(database);
       const outcome: Outcome = { setAside: [], refused: [], departing: new Map() };
       await send(db, crud, 0, outcome);
-      if (hooks.onEditedWhileLapsed && hooks.beforeEditedWhileLapsed && outcome.setAside.some((s) => s.reason === EDITED_WHILE_LAPSED)) {
+      if (hooks.onEditedWhileLapsed && hooks.beforeEditedWhileLapsed && outcome.setAside.some((s) => keptInCopy(s.reason))) {
         await hooks.beforeEditedWhileLapsed().catch((error) => console.warn('[sync] before keeping lapsed edits', error));
       }
 
@@ -199,13 +195,16 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
       const problems = await db.writeTransaction(async (tx) => {
         // A departing mission's operations aren't refused: they're dropped, kept in its departure copy.
         for (const [mission, departing] of outcome.departing) await hooks.onMissionDeparting!(tx, mission, departing);
-        // Edits the server set aside as made while lapsed are kept in a copy of their mission, made once per mission
+        // Edits the server set aside as not counting are kept in a copy of their mission, made once per mission
         // before the transaction completes (the copy holds what the phone shows, those edits included).
         if (hooks.onEditedWhileLapsed) {
-          const lapsed = new Set<string>();
-          for (const { index, reason } of outcome.setAside) if (reason === EDITED_WHILE_LAPSED) lapsed.add(await missionIdIn(tx, crud[index]));
-          lapsed.delete('');
-          for (const mission of lapsed) await hooks.onEditedWhileLapsed(tx, mission);
+          const kept = new Map<string, KeptInCopy>();
+          for (const { index, reason } of outcome.setAside) {
+            if (!keptInCopy(reason)) continue;
+            const mission = await missionIdIn(tx, crud[index]);
+            if (mission && !kept.has(mission)) kept.set(mission, reason);
+          }
+          for (const [mission, reason] of kept) await hooks.onEditedWhileLapsed(tx, mission, reason);
         }
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
@@ -384,7 +383,7 @@ async function missionIdIn(tx: AppDbTx, entry: CrudEntry): Promise<string> {
   const previous: unknown = entry.previousValues?.mission_id;
   if (typeof previous === 'string') return previous;
   const table = tableOf(entry);
-  for (const from of [table, `inactive_local_${table}`]) {
+  for (const from of [table, `local_${table}`]) {
     const row = await tx.getOptional<{ mission_id: string }>(`SELECT mission_id FROM ${from} WHERE id = ?`, [entry.id]);
     if (row) return row.mission_id;
   }

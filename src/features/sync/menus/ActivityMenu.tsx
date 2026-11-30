@@ -8,7 +8,6 @@ import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/comp
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { activeSubscription } from '@/features/account/subscription';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
 import { readActivitySeen } from '@/features/history/seen';
@@ -33,7 +32,7 @@ import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { problemNames } from '../problem-toast';
-import { observeMissionActivity, type ActivityRow, type DeletedKind } from '../repository';
+import { observeMissionActivity, observeMissionShared, type ActivityRow, type DeletedKind } from '../repository';
 import { shouldSync, syncLimits, type SyncState } from '../sync-controller';
 import { SyncMarkLabel } from '../ui/SyncMarkLabel';
 
@@ -81,39 +80,39 @@ export type WaitingLine = { lead: string | null; text: string };
  * uploading (a second or two): a line popping in and out would shift the list, so their marks pulse instead.
  */
 /**
- * Why a file doesn't sync, which says what its note tells: signed out, signed in without a subscription, subscribed
- * with the first sync still to come (problems to fix first, or not connected yet), or subscribed while another
- * account's missions are open.
+ * Why a mission doesn't sync, which says what its note tells: signed out, signed in before confirming the email, a
+ * personal mission (on this device until it's shared), or another account's missions open.
  */
-export type LocalReason = 'signed-out' | 'no-subscription' | 'starting' | 'other-account';
+export type LocalReason = 'signed-out' | 'unconfirmed' | 'personal' | 'other-account';
 
-/** Why the open file doesn't sync, from the account's state (see `LocalReason`). */
+/** Why the open mission doesn't sync, from the account's state (see `LocalReason`). */
 export function localReason(s: SyncState): LocalReason {
   if (!s.user) return 'signed-out';
-  if (shouldSync(s)) return 'starting';
-  return activeSubscription(s.user, s.now) ? 'other-account' : 'no-subscription';
+  if (shouldSync(s)) return 'personal';
+  if (!s.user.email_confirmed) return 'unconfirmed';
+  return 'other-account';
 }
 
-/** The note on a file that doesn't sync: that its mission stays on this device, and what would sync it. */
+/** The note on a mission that doesn't sync: that it stays on this device, and what would share it. */
 export function localNote(reason: LocalReason, fixing: number): string {
   switch (reason) {
     case 'signed-out':
-      return 'This mission stays on this device. Sign in and subscribe to sync it with your team.';
-    case 'no-subscription':
-      return 'This mission stays on this device. Subscribe to sync it with your team.';
-    case 'starting':
+      return 'This mission stays on this device. Sign in and start it to share it with your team.';
+    case 'unconfirmed':
+      return 'This mission stays on this device. Confirm your email, then start it to share it with your team.';
+    case 'personal':
       return fixing > 0
-        ? 'Fix the problems above to start syncing. Until then, this mission stays on this device.'
-        : 'This mission starts syncing once this device connects.';
+        ? 'Fix the problems above, then start this mission to share it. Until then, it stays on this device.'
+        : 'This mission stays on this device. Start it to share it with your team.';
     case 'other-account':
-      return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to sync and share it.";
+      return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it.";
   }
 }
 
 export function waitingLine(count: number, reason: WaitingReason): WaitingLine | null {
   if (count <= 0 || reason === 'uploading') return null;
   const changes = `${count} change${count === 1 ? '' : 's'}`;
-  if (reason === 'stopped') return { lead: null, text: `${changes} will upload when your subscription is back on.` };
+  if (reason === 'stopped') return { lead: null, text: `${changes} will upload when you sign back in.` };
   return { lead: 'Not connected.', text: `${changes} will upload when you're back online.` };
 }
 
@@ -139,9 +138,11 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const close = useMenu((s) => s.closeMenu);
   const drilled = useMenu((s) => s.stack.length > 1);
   const panelListProps = usePanelListProps<HistoryListItem>();
+  // A personal mission of a synced file syncs with no one: it reads as one of a file that doesn't sync.
+  const shared = useObservable(() => observeMissionShared(ctx.db, missionId, ctx.synced), ctx.synced, [ctx, missionId]);
   const activity = useObservable<Activity>(
     () =>
-      observeMissionActivity(ctx.db, missionId, ctx.synced).pipe(
+      observeMissionActivity(ctx.db, missionId, shared).pipe(
         // The newest activity only: a slower name lookup for an older one is dropped.
         switchMap((a) =>
           from(Promise.all(a.fixing.map(async (row) => ({ ...row, message: problemMessage(row.problem!, await problemNames(ctx.db, row.problem!, syncLimits())) })))).pipe(
@@ -150,7 +151,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         ),
       ),
     NOT_LOADED,
-    [ctx, missionId],
+    [ctx, missionId, shared],
   );
 
   // The open account's own changes read "You", signed in or not.
@@ -202,7 +203,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   // (the map records everything as seen when it closes).
   const [seen, setSeen] = useState<number | null>(null);
   useEffect(() => {
-    if (!ctx.synced) return;
+    if (!shared) return;
     let live = true;
     readActivitySeen(ctx.db, missionId)
       .then((n) => live && setSeen(n))
@@ -210,10 +211,10 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
     return () => {
       live = false;
     };
-  }, [ctx, missionId]);
+  }, [ctx, missionId, shared]);
 
   // A file that syncs, while its account doesn't: its team's changes stop where its last sync left them.
-  const notSyncing = ctx.synced && !shouldSync({ user, openAccount: phoneAccount, now: clock });
+  const notSyncing = shared && !shouldSync({ user, openAccount: phoneAccount, now: clock });
   const [stoppedAt, setStoppedAt] = useState<{ at: number | null } | null>(null);
   useEffect(() => {
     if (!notSyncing) return;
@@ -240,10 +241,10 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
-      status={activityStatus({ loaded: activity.loaded, fixing: activity.fixing.length, waiting: activity.waiting.length, synced: ctx.synced, notSyncing })}
-      localNote={ctx.synced ? null : localNote(why, activity.fixing.length)}
+      status={activityStatus({ loaded: activity.loaded, fixing: activity.fixing.length, waiting: activity.waiting.length, synced: shared, notSyncing })}
+      localNote={shared ? null : localNote(why, activity.fixing.length)}
       fixing={activity.fixing}
-      onDismiss={ctx.synced ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
+      onDismiss={shared ? (row) => void dismissProblem(ctx.db, row.itemId).catch(logError) : null}
       onTryAgain={(row) => void retryRestore(ctx.db, row.itemId).catch(logError)}
       waitingLine={waitingLine(activity.waiting.length, reason)}
       uploading={reason === 'uploading'}
@@ -261,8 +262,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 /** Where a file that stopped syncing has its team's changes up to, and how to catch up. */
 export function stoppedNote(at: number | null): string {
   return at !== null
-    ? `Your team's changes stop at ${shortDateTime(at)}, when syncing stopped. Turn your subscription back on to catch up.`
-    : "Your team's changes stop when syncing stopped. Turn your subscription back on to catch up.";
+    ? `Your team's changes stop at ${shortDateTime(at)}, when syncing stopped. Sign back in to catch up.`
+    : "Your team's changes stop when syncing stopped. Sign back in to catch up.";
 }
 
 /** The sync state, top right: what needs fixing beats what waits; a file that syncs is green once both are clear. */
@@ -270,7 +271,7 @@ export function activityStatus(a: { loaded: boolean; fixing: number; waiting: nu
   if (!a.loaded) return undefined;
   if (a.fixing > 0) return { icon: 'alert-circle-outline', label: 'Needs fixing', tone: 'danger' };
   if (a.waiting > 0) return { icon: 'cloud-upload-outline', label: 'Waiting to upload', tone: 'accent' };
-  if (!a.synced) return { icon: 'cloud-off-outline', label: 'Not synced', tone: 'muted' };
+  if (!a.synced) return { icon: 'cloud-off-outline', label: 'Not shared', tone: 'muted' };
   if (a.notSyncing) return { icon: 'cloud-off-outline', label: 'Syncing stopped', tone: 'muted' };
   return { icon: 'cloud-check-outline', label: 'Everything is synced', tone: 'success' };
 }

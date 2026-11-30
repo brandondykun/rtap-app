@@ -22,6 +22,7 @@ import {
   LEAVE_WITHOUT_COPY,
   leaveTitle,
   LOCKED_MESSAGE,
+  OPEN_VIEW_ONLY,
   lockedTitle,
   MAKE_A_COPY,
   NO_PERSONAL_MISSIONS,
@@ -33,7 +34,7 @@ import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { isViewOnly, missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
-import { useLapsed } from '@/features/sharing/use-mission-access';
+import { observeMissionRuns, runState, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -125,10 +126,15 @@ export function MissionsScreen() {
   // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
   // or deletes; a member leaves.
   const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
-  // A member's shared mission after their subscription ended is locked: it no longer syncs, so it isn't opened (a stale
-  // shared map would look live). A tap, or the map going back here when it ends, asks instead: Make a copy or Cancel.
-  const lapsed = useLapsed();
-  const isLocked = (missionId: string) => isViewOnly(shares.get(missionId)?.role ?? 'local', lapsed);
+  // A member's shared mission that isn't running (its host stopped it) is view only: a tap asks first, Open (to look) or
+  // Make a copy (to keep working on your own). Whether each runs comes through sync, so a host's Start or End shows at
+  // once; one that stops on its own (unused for a day, or the host's plan ending) turns at that moment.
+  const runs = useObservable(() => observeMissionRuns(ctx.db), NO_RUNS, [ctx]);
+  const runsNow = useNowAcross([...runs.values()].map((r) => r.runsUntil));
+  const isLocked = (missionId: string) => {
+    const role = shares.get(missionId)?.role ?? 'local';
+    return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
+  };
   const lockedId = useLockedMission((s) => s.missionId);
   const { refresh: refreshInvites, requests } = useInvites();
   // Approved while Missions is open: the mission arrives through sync, and its waiting request goes with it.
@@ -447,9 +453,15 @@ export function MissionsScreen() {
         visible={lockedMission !== null}
         title={lockedMission ? lockedTitle(lockedMission.name) : ''}
         message={LOCKED_MESSAGE}
-        confirmLabel={MAKE_A_COPY}
+        confirmLabel={OPEN_VIEW_ONLY}
         tone="accent"
-        onConfirm={() => void copyLocked()}
+        onConfirm={() => {
+          const id = useLockedMission.getState().missionId;
+          useLockedMission.getState().clear();
+          if (id) openMission(id);
+        }}
+        secondaryLabel={MAKE_A_COPY}
+        onSecondary={() => void copyLocked()}
         onCancel={() => useLockedMission.getState().clear()}
         error={copyError}
       />
@@ -458,6 +470,10 @@ export function MissionsScreen() {
 }
 
 const logRetryError = (error: unknown) => console.error('[sync] try again failed', error);
+
+/** None started. The same map every time, so an empty answer never re-renders the list. */
+const NO_RUNS: ReadonlyMap<string, MissionRun> = new Map();
+const NOT_STARTED_RUN: MissionRun = { startedAt: null, endedAt: null, runsUntil: null };
 const logNoticeError = (error: unknown) => console.error('[sharing] dismiss failed', error);
 
 /**

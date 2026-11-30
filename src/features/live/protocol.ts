@@ -35,6 +35,8 @@ export const CLOSE_CODES = {
   live_unavailable: 4005,
   auth_timeout: 4006,
   bad_message: 4007,
+  /** The mission isn't running (its host ended it, it went idle, or the host's plan lapsed). */
+  mission_not_running: 4008,
   internal_error: 1011,
 } as const;
 

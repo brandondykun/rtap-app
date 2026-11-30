@@ -26,12 +26,12 @@ async function lookup<T>(db: AppDb, sql: string, id: string): Promise<T | null> 
  * it was restored from.
  */
 async function rowIn<T>(db: AppDb, table: string, columns: string, id: string): Promise<T | null> {
-  for (const from of [table, `inactive_local_${table}`]) {
+  for (const from of [table, `local_${table}`]) {
     const row = await lookup<T>(db, `SELECT ${columns} FROM ${from} WHERE id = ?`, id);
     if (row) return row;
   }
   const restored = await lookup<{ restored_from: string }>(db, `SELECT restored_from FROM ${Tables.syncRestoredRows} WHERE id = ?`, id);
-  return restored ? lookup<T>(db, `SELECT ${columns} FROM inactive_local_${table} WHERE id = ?`, restored.restored_from) : null;
+  return restored ? lookup<T>(db, `SELECT ${columns} FROM local_${table} WHERE id = ?`, restored.restored_from) : null;
 }
 
 /** A mission's or overlay's name. */

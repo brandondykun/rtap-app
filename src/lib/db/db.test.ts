@@ -52,6 +52,9 @@ describe('database', () => {
       members_can_invite: null,
       owner_public_id: null,
       join_code: null,
+      started_at: null,
+      ended_at: null,
+      runs_until: null,
     });
   });
 
@@ -93,10 +96,10 @@ describe('database', () => {
     }
   });
 
-  it('the plain names reach the local tables until a file syncs, then the synced ones', () => {
+  it('the plain names reach the local tables until a file syncs, then views over both', () => {
     const views = (synced: boolean) => Object.fromEntries(makeSchema(synced).tables.map((t) => [t.name, t.viewName]));
     expect(views(false)).toMatchObject({ missions: 'missions', synced_missions: 'inactive_synced_missions' });
-    expect(views(true)).toMatchObject({ missions: 'inactive_local_missions', synced_missions: 'missions' });
+    expect(views(true)).toMatchObject({ missions: 'local_missions', synced_missions: 'synced_missions' });
     for (const name of LOCAL_ONLY_TABLES) {
       expect(views(false)[name]).toBe(name);
       expect(views(true)[name]).toBe(name);

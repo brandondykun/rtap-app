@@ -312,7 +312,6 @@ describe('mission_departing in the connector', () => {
   const connectorFor = (onDeparted = jest.fn()) =>
     createConnector({
       ownsFile: () => true,
-      onSubscriptionLost: jest.fn(),
       onUnavailable: jest.fn(),
       onProblems: jest.fn(),
       onLimits: jest.fn(),
@@ -376,10 +375,9 @@ describe('mission_departing in the connector', () => {
     const copy = await copyOf();
     const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ? ORDER BY name', [copy]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved', 'HOS-2']);
-    // What's left to upload is the copy, nothing of the mission left.
-    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { id: string; data?: { mission_id?: string } });
-    expect(queued.length).toBeGreaterThan(0);
-    expect(queued.every((e) => e.id === copy || e.data?.mission_id === copy)).toBe(true);
+    // Nothing of the mission is left to upload, and the copy is personal: on this phone only.
+    expect(await db.getAll('SELECT data FROM ps_crud')).toEqual([]);
+    expect(await db.getAll('SELECT id FROM local_missions WHERE id = ?', [copy])).toEqual([{ id: copy }]);
     expect(await db.getAll('SELECT * FROM sync_problems')).toEqual([]);
     expect(await notices(db)).toEqual([]);
     expect(await noted(db)).toEqual(['left (dismissed)']);
@@ -720,8 +718,8 @@ describe('leave', () => {
     const copy = await copyOf(sentToken());
     expect((await listed(db)).sort()).toEqual([M, copy].sort());
     expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(true);
-    const queued = (await db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { op: string });
-    expect(queued.map((e) => e.op)).toEqual(['PUT', 'PUT']);
+    // The copy is personal: kept on this phone, never queued.
+    expect(await db.getAll('SELECT data FROM ps_crud')).toEqual([]);
   });
 
   it('refused without a copy: says so, still in the mission', async () => {
@@ -997,7 +995,6 @@ describe('leave', () => {
       await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
       const connector = createConnector({
         ownsFile: () => true,
-        onSubscriptionLost: jest.fn(),
         onUnavailable: jest.fn(),
         onProblems: jest.fn(),
         onLimits: jest.fn(),

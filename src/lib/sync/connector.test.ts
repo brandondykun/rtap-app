@@ -7,9 +7,9 @@ import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector, type MissionDeparting } from './connector';
-import { clearConfirmedOriginals, copyMissions, restoreOriginals, retryRestore } from './first-copy';
+import { clearConfirmedOriginals, restoreOriginals, retryRestore } from './first-copy';
 import { dismissProblem, pruneProblems, recordProblems } from './problems';
-import { emptyUploadQueue, seedFixtures, switchToSynced } from './test-fixtures';
+import { emptyUploadQueue, seedFixtures, switchToSynced, shareAllMissions } from './test-fixtures';
 
 const mockReportSuspect = jest.fn();
 jest.mock('@/lib/monitoring/sentry', () => ({ reportSuspect: (...args: unknown[]) => mockReportSuspect(...args) }));
@@ -39,7 +39,7 @@ const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
   return answer(path, operations);
 });
 
-const hooks = () => ({ ownsFile: jest.fn(() => true), onSubscriptionLost: jest.fn(), onUnavailable: jest.fn(), onProblems: jest.fn(), onLimits: jest.fn() });
+const hooks = () => ({ ownsFile: jest.fn(() => true), onUnavailable: jest.fn(), onProblems: jest.fn(), onLimits: jest.fn() });
 
 const MISSION = '01111111-1111-4111-8111-111111111111';
 const ITEM = '11111111-1111-4111-8111-111111111111';
@@ -53,10 +53,10 @@ const item = (id: string, name: string) => ({
   updated_at: 1,
 });
 
-/** A synced file with one mission, everything uploaded. */
+/** A synced file with one shared mission, everything uploaded. */
 async function syncedFile(): Promise<AppDb> {
   const db = createSqlTestDb({ synced: true });
-  await insertRows(db, 'missions', [{ id: MISSION, name: 'Mission 1', created_at: 1, updated_at: 1 }]);
+  await insertRows(db, 'synced_missions', [{ id: MISSION, name: 'Mission 1', created_at: 1, updated_at: 1 }]);
   await emptyUploadQueue(db);
   return db;
 }
@@ -66,7 +66,7 @@ async function copiedFile(): Promise<AppDb> {
   const db = createSqlTestDb();
   await seedFixtures(db);
   await switchToSynced(db);
-  await copyMissions(db);
+  await shareAllMissions(db);
   return db;
 }
 
@@ -96,21 +96,12 @@ describe('fetchCredentials', () => {
     expect(h.onLimits).toHaveBeenCalledWith(LIMITS);
   });
 
-  it('returns null and says the subscription is gone on 403 subscription_required', async () => {
-    answer = () => refusal(403, 'subscription_required');
-    const h = hooks();
-    expect(await createConnector(h).fetchCredentials()).toBeNull();
-    expect(h.onSubscriptionLost).toHaveBeenCalledTimes(1);
-    expect(h.onLimits).not.toHaveBeenCalled();
-  });
-
   it('returns null and says sync is unavailable once on 503 sync_unavailable, with no problems', async () => {
     answer = () => refusal(503, 'sync_unavailable');
     const h = hooks();
     expect(await createConnector(h).fetchCredentials()).toBeNull();
     expect(h.onUnavailable).toHaveBeenCalledTimes(1);
     expect(h.onProblems).not.toHaveBeenCalled();
-    expect(h.onSubscriptionLost).not.toHaveBeenCalled();
   });
 
   it('returns null when signed out (401)', async () => {
@@ -163,7 +154,7 @@ describe('uploadData', () => {
          VALUES ('m1', ?, 'ABCD-EFGH', 'RAVEN', 1, 'active', '', '2026-11-25T00:00:00Z')`,
         [MISSION],
       );
-      await insertRows(tx, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2, members_can_invite: 1, owner_public_id: 'ABCD-EFGH' }]);
+      await insertRows(tx, 'synced_missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2, members_can_invite: 1, owner_public_id: 'ABCD-EFGH' }]);
       await tx.execute('UPDATE missions SET name = ?, members_can_invite = 1, owner_public_id = ? WHERE id = ?', ['Renamed', 'WXYZ-2345', MISSION]);
       await tx.execute('UPDATE missions SET members_can_invite = 0 WHERE id = ?', [OTHER]);
     });
@@ -336,7 +327,7 @@ describe('uploadData', () => {
     const copies = await db.getAll<{ id: string; name: string }>("SELECT id, name FROM missions WHERE id IN (SELECT id FROM sync_restored_rows WHERE table_name = 'missions')");
     expect(copies).toHaveLength(1);
     // It keeps its name: the restore is invisible to the person.
-    expect(copies[0].name).toBe((await db.getOptional<{ name: string }>('SELECT name FROM inactive_local_missions WHERE id = ?', [missionId]))!.name);
+    expect(copies[0].name).toBe((await db.getOptional<{ name: string }>('SELECT name FROM local_missions WHERE id = ?', [missionId]))!.name);
     expect((await restored(db)).map((r) => r.restored_from)).toContain(missionId);
     // The refused transaction is gone; what's queued now is other missions' copies and the restored rows.
     const queuedIds = (await queue(db)).map((r) => JSON.parse(r.data).id as string);
@@ -377,8 +368,8 @@ describe('uploadData', () => {
     expect((await problems(db)).filter((p) => p.code === 'restore_refused').map((p) => p.id)).toEqual([copy]);
     expect(await queue(db)).toEqual([]);
     await clearConfirmedOriginals(db);
-    expect(await db.getOptional('SELECT id FROM inactive_local_missions WHERE id = ?', [missionId])).not.toBeNull();
-    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).not.toBeNull();
+    expect(await db.getOptional('SELECT id FROM local_missions WHERE id = ?', [missionId])).not.toBeNull();
+    expect(await db.getOptional('SELECT id FROM local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).not.toBeNull();
   });
 
   it('a restored copy refused, then its later edit set aside: the problem stays restore_refused and the originals stay', async () => {
@@ -407,7 +398,7 @@ describe('uploadData', () => {
     expect(await dismissProblem(db, copy)).toBe(false);
     expect((await problems(db)).map((p) => p.id)).toEqual([copy]);
     await clearConfirmedOriginals(db);
-    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE id = ?', [original.id])).not.toBeNull();
+    expect(await db.getOptional('SELECT id FROM local_map_items WHERE id = ?', [original.id])).not.toBeNull();
   });
 
   /** Two items of one mission refused once and restored alone (as X' and Y'), their restored copies queued as one transaction. */
@@ -542,8 +533,8 @@ describe('uploadData', () => {
     expect(await dismissProblem(db, restoredItem.id)).toBe(true);
 
     await clearConfirmedOriginals(db);
-    expect(await db.getOptional('SELECT id FROM inactive_local_missions WHERE id = ?', [missionId])).toBeNull();
-    expect(await db.getOptional('SELECT id FROM inactive_local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).toBeNull();
+    expect(await db.getOptional('SELECT id FROM local_missions WHERE id = ?', [missionId])).toBeNull();
+    expect(await db.getOptional('SELECT id FROM local_map_items WHERE mission_id = ? LIMIT 1', [missionId])).toBeNull();
   });
 
   it('restores a refused row only once, even when its transaction is refused again', async () => {
@@ -636,7 +627,7 @@ describe('uploadData', () => {
     const db = await syncedFile();
     const OTHER = '02222222-2222-4222-8222-222222222222';
     const GONE = '33333333-3333-4333-8333-333333333333';
-    await insertRows(db, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
+    await insertRows(db, 'synced_missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
     await insertRows(db, 'map_items', [item(GONE, 'Gone')]);
     await emptyUploadQueue(db);
     await db.writeTransaction(async (tx) => {
@@ -674,7 +665,7 @@ describe('uploadData', () => {
     const db = await syncedFile();
     const OTHER = '02222222-2222-4222-8222-222222222222';
     const SECOND = '22222222-2222-4222-8222-222222222222';
-    await insertRows(db, 'missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
+    await insertRows(db, 'synced_missions', [{ id: OTHER, name: 'Other', created_at: 2, updated_at: 2 }]);
     await insertRows(db, 'map_items', [item(ITEM, 'A'), item(SECOND, 'B')]);
     await emptyUploadQueue(db);
     await db.writeTransaction(async (tx) => {
@@ -750,7 +741,7 @@ describe('uploadData', () => {
 
     await upload(db, createConnector(h));
 
-    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION);
+    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION, 'edited_while_lapsed');
     expect((await problems(db)).map((r) => r.code)).toEqual(['edited_while_lapsed']);
     expect(await queue(db)).toEqual([]);
     warn.mockRestore();
@@ -782,16 +773,29 @@ describe('uploadData', () => {
     expect(await queue(db)).toEqual([]);
   });
 
-  it('keeps the transaction queued and says the subscription is gone on 403', async () => {
+  it('mission_not_running: the hook keeps the edits in a copy, with the reason, then the problem is recorded and it completes', async () => {
+    const db = await syncedFile();
+    await insertRows(db, 'map_items', [item(ITEM, 'A')]);
+    await emptyUploadQueue(db);
+    await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['A2', ITEM]);
+    answer = () => json(200, { set_aside: [{ index: 0, reason: 'mission_not_running' }] });
+    const h = { ...hooks(), beforeEditedWhileLapsed: jest.fn(async () => {}), onEditedWhileLapsed: jest.fn(async () => {}) };
+
+    await upload(db, createConnector(h));
+
+    expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION, 'mission_not_running');
+    expect((await problems(db)).map((r) => r.code)).toEqual(['mission_not_running']);
+    expect(await queue(db)).toEqual([]);
+  });
+
+  it('keeps the transaction queued on a 403', async () => {
     const db = await syncedFile();
     await db.execute('UPDATE missions SET name = ? WHERE id = ?', ['Renamed', MISSION]);
     const before = await queue(db);
-    answer = () => refusal(403, 'subscription_required');
-    const h = hooks();
+    answer = () => refusal(403, 'not_allowed');
 
-    await expect(upload(db, createConnector(h))).rejects.toThrow();
+    await expect(upload(db, createConnector(hooks()))).rejects.toThrow();
 
-    expect(h.onSubscriptionLost).toHaveBeenCalledTimes(1);
     expect(await queue(db)).toEqual(before);
   });
 

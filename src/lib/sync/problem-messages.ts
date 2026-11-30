@@ -69,6 +69,13 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
         what: 'Changed while your subscription had ended.',
         fix: `Your changes are in ${names.mission} (copy); shared missions can't be changed without a subscription.`,
       };
+    case 'mission_not_running':
+      // Set aside by the server (a member's edit to a mission its host had stopped): the connector copied the mission
+      // first, so the changes are in a copy, named "<name> (copy)", on this phone only.
+      return {
+        what: "Changed while the mission wasn't running.",
+        fix: `Your changes are in ${names.mission} (copy), on this phone only. A mission can't be changed while its host has it stopped.`,
+      };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
   }

@@ -1,5 +1,7 @@
 import { LogLevels, type LogRecord } from '@powersync/common';
 
+import { OfflineError } from '@/lib/api/errors';
+
 import { quietOffline } from './powersync-logger';
 
 function logged(record: LogRecord): LogRecord[] {
@@ -23,6 +25,15 @@ describe('quietOffline', () => {
     expect(logged({ level: LogLevels.error, message: 'Sync error', error: new Error(message) })).toEqual([
       { level: LogLevels.info, message: 'Sync error', error: new Error(message) },
     ]);
+  });
+
+  it("logs the API client's OfflineError (a sign-in refresh that couldn't reach the server) as info", () => {
+    expect(logged({ level: LogLevels.error, message: 'Sync error', error: new OfflineError() })[0].level).toBe(LogLevels.info);
+  });
+
+  it('keeps an error that only says offline, but is something else, an error', () => {
+    const record = { level: LogLevels.error, message: 'Sync error', error: new Error('offline') };
+    expect(logged(record)).toEqual([record]);
   });
 
   it('reads the message of an error that is only text', () => {

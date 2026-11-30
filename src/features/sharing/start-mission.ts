@@ -1,0 +1,104 @@
+import { filter, firstValueFrom, map, timeout } from 'rxjs';
+
+import { refreshMe } from '@/features/account/refresh-me';
+import { activeSubscription } from '@/features/account/subscription';
+import { toastProblems } from '@/features/sync/problem-toast';
+import { syncLimits } from '@/features/sync/sync-controller';
+import type { components } from '@/lib/api/schema';
+import type { CommandContext } from '@/lib/db/command-context';
+import { isMissionPersonal } from '@/lib/db/shared-views';
+import { shareMission } from '@/lib/sync/first-copy';
+import { checkRows } from '@/lib/sync/limits';
+import { replaceMissionProblems } from '@/lib/sync/problems';
+import { useAccount } from '@/stores/account';
+
+import { endMissionOnServer, startMissionOnServer, type MissionSharing, type SharingResult } from './api';
+
+type User = components['schemas']['User'];
+
+/** How long Start waits for a newly shared mission to reach the server before saying it's still uploading. */
+export const UPLOAD_WAIT_MS = 30_000;
+
+/** What Start does besides the server: replaced in tests. */
+export type StartDeps = {
+  start(missionId: string): Promise<SharingResult<MissionSharing>>;
+  refreshMe(): Promise<void>;
+  user(): User | null;
+  now(): number;
+  uploadWaitMs: number;
+};
+
+const appDeps: StartDeps = {
+  start: startMissionOnServer,
+  refreshMe,
+  user: () => useAccount.getState().user,
+  now: Date.now,
+  uploadWaitMs: UPLOAD_WAIT_MS,
+};
+
+/**
+ * Whether the account (as `/me` last said) has something to start this mission with: a subscription, an Op Pass not
+ * used yet, or the one already used on this mission while it lasts. The server decides; this only spares sharing a
+ * mission that can't start.
+ */
+export function canStart(user: User | null, missionId: string, now: number): boolean {
+  if (!user) return false;
+  if (activeSubscription(user, now)) return true;
+  return user.op_passes.some(
+    (p) => (p.mission === null && p.expires_at === null) || (p.mission === missionId && p.expires_at !== null && Date.parse(p.expires_at) > now),
+  );
+}
+
+const refused = (code: string, message = ''): SharingResult<MissionSharing> => ({ ok: false, error: { code, message } });
+
+/** Resolves true once nothing of the mission's own row waits to upload, false if it still does after `ms`. */
+function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<boolean> {
+  return firstValueFrom(
+    ctx.db
+      .watch<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM ps_crud WHERE json_extract(data, '$.id') = ? OR json_extract(data, '$.data.mission_id') = ?",
+        [missionId, missionId],
+        ['ps_crud'],
+      )
+      .pipe(
+        map((rows) => (rows[0]?.n ?? 0) === 0),
+        filter(Boolean),
+        timeout({ first: ms, with: () => [false] }),
+      ),
+  );
+}
+
+/**
+ * Start: shares the mission with its team and asks the server to start it. A personal mission is checked first (a row
+ * the server would refuse is recorded and shown, and nothing is shared until it's fixed), then shared: copied to the
+ * synced tables, and uploaded before the server can start it. Already shared (or restarting), it's just started.
+ *
+ * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
+ * before anything is shared when `/me` (asked again) shows nothing to start with, `needs_fixing` when the check found
+ * problems, or `not_uploaded` when the mission is still waiting to upload (offline).
+ */
+export async function startMission(ctx: CommandContext, missionId: string, deps: StartDeps = appDeps): Promise<SharingResult<MissionSharing>> {
+  if (!canStart(deps.user(), missionId, deps.now())) {
+    // A purchase or grant this phone hasn't heard of yet.
+    await deps.refreshMe().catch(() => {});
+    if (!canStart(deps.user(), missionId, deps.now())) return refused('no_entitlement');
+  }
+  if (ctx.synced && (await isMissionPersonal(ctx.db, missionId))) {
+    const limits = syncLimits();
+    if (limits) {
+      const now = deps.now();
+      const problems = (await checkRows(ctx.db, limits, missionId)).map((p) => ({ ...p, detail: null, createdAt: now }));
+      await replaceMissionProblems(ctx.db, missionId, problems);
+      if (problems.length > 0) {
+        await toastProblems(ctx.db, problems, limits);
+        return refused('needs_fixing');
+      }
+    }
+    await shareMission(ctx.db, missionId);
+  }
+  if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
+  return deps.start(missionId);
+}
+
+/** End: stops sharing the mission. Everything stays, and Start picks up where it left off. */
+export const endMission = (missionId: string): Promise<SharingResult<MissionSharing>> => endMissionOnServer(missionId);

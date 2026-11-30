@@ -10,9 +10,12 @@ export function createTestDatabase(options?: SqlTestDbOptions): AppDb {
   return createSqlTestDb(options);
 }
 
-/** A command context on `db`, or on a fresh test database opened with these options. */
+/**
+ * A command context on `db`, or on a fresh test database opened with these options. A synced one treats every mission
+ * as shared unless `allShared: false`: most feature tests of a synced file are about shared missions.
+ */
 export function makeTestContext(dbOrOptions: AppDb | SqlTestDbOptions = {}): CommandContext {
-  const db = 'execute' in dbOrOptions ? dbOrOptions : createTestDatabase(dbOrOptions);
+  const db = 'execute' in dbOrOptions ? dbOrOptions : createTestDatabase({ allShared: dbOrOptions.synced, ...dbOrOptions });
   let t = 1_700_000_000_000;
   const synced = 'execute' in dbOrOptions ? false : (dbOrOptions.synced ?? false);
   return { db, actorId: () => 'device-test', now: () => (t += 1000), synced };

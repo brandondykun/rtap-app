@@ -11,9 +11,9 @@ import { useInvitesStore } from '@/stores/invites';
 import { addNotice } from '@/features/sharing/notices';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { makeTestContext } from '@/lib/db/test-database';
-import { copyMissions, restoreOriginals } from '@/lib/sync/first-copy';
+import { restoreOriginals } from '@/lib/sync/first-copy';
 import { recordProblems, RESTORE_REFUSED } from '@/lib/sync/problems';
-import { emptyUploadQueue, switchToSynced } from '@/lib/sync/test-fixtures';
+import { emptyUploadQueue, switchToSynced, shareAllMissions } from '@/lib/sync/test-fixtures';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
@@ -229,7 +229,7 @@ describe('MissionsScreen', () => {
     // Alpha was opened last: its refused card still sorts first, by its original's times.
     await markMissionOpened(ctx, alpha.value.id);
     await switchToSynced(ctx.db);
-    await copyMissions(ctx.db);
+    await shareAllMissions(ctx.db);
     await emptyUploadQueue(ctx.db);
     // Alpha's first copy was refused and restored; the restored copy was refused too, and the download took both off.
     const copy = (await restoreOriginals(ctx.db, [alpha.value.id])).get(alpha.value.id)!;

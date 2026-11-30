@@ -1,21 +1,23 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
 import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
 import { MissionGoneDialog } from '@/features/sharing/ui/MissionGoneDialog';
+import { STOPPED_WHILE_OPEN } from '@/features/sharing/messages';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import type { CommandContext } from '@/lib/db/command-context';
 import { useCommandContext } from '@/lib/db/command-context-provider';
-import { useLockedMission } from '@/stores/locked-mission';
+import { useToast } from '@/stores/toast';
 
 import { MissingTokenScreen } from './MissingTokenScreen';
 import { MissionMap } from './MissionMap';
 
 /** How long the map waits (ms) for a copy made on the account's other phone to sync here before going back to Missions. */
 export const leftElsewhere = { copyWaitMs: 15_000 };
+
 
 /** Loads the mission before the map mounts; unknown or deleted missions return to the list. */
 export function MapScreen({ missionId }: { missionId: string }) {
@@ -88,14 +90,16 @@ export function MapScreen({ missionId }: { missionId: string }) {
     return () => clearTimeout(timer);
   }, [elsewhere, focused, copyTo, waiting, router, leave]);
 
-  // Locked (a member's shared mission, and the subscription has ended, now or before it opened): it no longer syncs, so
-  // the map doesn't stay up looking live. Back to Missions, whose popup offers Make a copy. A mission gone has its own.
-  const { viewOnly } = useMissionAccess(missionId);
+  // Whether a shared mission runs comes through sync: a member's map turns view only while it doesn't (still syncing, so
+  // nothing looks live that isn't), and says so if it stops while open.
+  // Only a change after both have been read counts: a mission that was already stopped when the map opened says nothing.
+  const { viewOnly, known } = useMissionAccess(missionId);
+  const wasViewOnly = useRef<boolean | null>(known ? viewOnly : null);
   useEffect(() => {
-    if (!focused || !viewOnly || gone !== null) return;
-    useLockedMission.getState().show(missionId);
-    leave();
-  }, [focused, viewOnly, gone, missionId, leave]);
+    if (!known) return;
+    if (viewOnly && wasViewOnly.current === false && focused && gone === null) useToast.getState().show(STOPPED_WHILE_OPEN, 'info');
+    wasViewOnly.current = viewOnly;
+  }, [viewOnly, known, focused, gone]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
   if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
