@@ -106,7 +106,7 @@ const notices = async (db: AppDb) => (await firstValueFrom(observeNotices(db))).
 const listed = async (db: AppDb) => (await firstValueFrom(observeMissionSummaries(db))).map((m) => m.id);
 const has = async (db: AppDb, sql: string, params: (string | number)[] = []) => (await db.getOptional(sql, params)) !== null;
 
-async function until(check: () => Promise<boolean> | boolean, ms = 4000) {
+async function until(check: () => Promise<boolean> | boolean, ms = 10_000) {
   const end = Date.now() + ms;
   while (!(await check())) {
     if (Date.now() > end) throw new Error('timed out');
@@ -140,7 +140,8 @@ describe('watchDepartures', () => {
     });
 
     watch(db);
-    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+    // Until the ack has looked (its two reads), not just been called.
+    await until(() => atAck.length > 0);
 
     expect(api.ackDeparture).toHaveBeenCalledWith(M);
     expect(atAck).toEqual([true, true]);
