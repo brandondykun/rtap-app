@@ -47,51 +47,87 @@ function wrapContext(ctx: LockContext): AppDbTx {
 }
 
 /**
- * Adapts a PowerSync database (React Native in the app, Node in tests) to `AppDb`. `ready` is any setup every use waits
- * for first (a synced file's shared views); a setup that fails fails each use. Without one, uses start at once.
+ * What every use of a file waits for: its setup (a synced file's shared views), then any change of its schema in
+ * progress (`hold`). A setup that fails fails each use; a change that fails doesn't (it rejects to its caller).
  */
-export function fromPowerSync(db: AbstractPowerSyncDatabase, ready?: Promise<void>): AppDb {
-  const direct = wrapContext(db);
-  if (!ready) {
-    return {
-      ...direct,
-      writeTransaction: (fn) => db.writeTransaction((tx) => fn(wrapContext(tx))),
-      watch: <T>(sql: string, params: SqlParams, tables: readonly string[]) =>
-        new Observable<T[]>((subscriber) => {
-          const abort = new AbortController();
-          watchOn<T>(db, sql, params, tables, subscriber, abort.signal);
-          return () => abort.abort();
-        }),
-    };
+export class DbGate {
+  private pending: Promise<void> | undefined;
+  private holds = 0;
+
+  constructor(ready?: Promise<void>) {
+    this.pending = ready;
   }
+
+  /** What a use must wait for now, if anything. */
+  current(): Promise<void> | undefined {
+    return this.pending;
+  }
+
+  /** Whether a change is in progress: a query that fails meanwhile may have met the file half changed. */
+  get holding(): boolean {
+    return this.holds > 0;
+  }
+
+  /**
+   * Runs `work` (a schema change and what completes it) with every new use waiting until it is done. A watch whose
+   * query fails meanwhile (PowerSync re-runs every watch the moment the schema changes, before `work` has finished)
+   * starts again once it is done, instead of failing.
+   */
+  async hold<R>(work: () => Promise<R>): Promise<R> {
+    this.holds++;
+    const done = work();
+    const settled = done.then(
+      () => {},
+      () => {},
+    );
+    const before = this.pending;
+    this.pending = before ? Promise.all([before, settled]).then(() => {}) : settled;
+    try {
+      return await done;
+    } finally {
+      this.holds--;
+    }
+  }
+}
+
+/**
+ * Adapts a PowerSync database (React Native in the app, Node in tests) to `AppDb`. Every use waits for `gate` first;
+ * without anything to wait for, uses start at once.
+ */
+export function fromPowerSync(db: AbstractPowerSyncDatabase, gate: DbGate = new DbGate()): AppDb {
+  const direct = wrapContext(db);
+  const after = <R>(query: () => Promise<R>): Promise<R> => {
+    const wait = gate.current();
+    return wait ? wait.then(query) : query();
+  };
   return {
-    getAll: async (sql, params) => {
-      await ready;
-      return direct.getAll(sql, params);
-    },
-    getOptional: async (sql, params) => {
-      await ready;
-      return direct.getOptional(sql, params);
-    },
-    execute: async (sql, params) => {
-      await ready;
-      return direct.execute(sql, params);
-    },
-    writeTransaction: async (fn) => {
-      await ready;
-      return db.writeTransaction((tx) => fn(wrapContext(tx)));
-    },
+    getAll: (sql, params) => after(() => direct.getAll(sql, params)),
+    getOptional: (sql, params) => after(() => direct.getOptional(sql, params)),
+    execute: (sql, params) => after(() => direct.execute(sql, params)),
+    writeTransaction: (fn) => after(() => db.writeTransaction((tx) => fn(wrapContext(tx)))),
     watch: <T>(sql: string, params: SqlParams, tables: readonly string[]) =>
       new Observable<T[]>((subscriber) => {
-        const abort = new AbortController();
-        ready.then(
-          () => {
-            if (abort.signal.aborted) return;
-            watchOn<T>(db, sql, params, tables, subscriber, abort.signal);
-          },
-          (error: unknown) => subscriber.error(error),
-        );
-        return () => abort.abort();
+        const outer = new AbortController();
+        const start = () => {
+          if (outer.signal.aborted) return;
+          // One run of the watch; a failure while the gate holds ends it, and it starts again once the gate opens.
+          const run = new AbortController();
+          const stop = () => run.abort();
+          outer.signal.addEventListener('abort', stop);
+          watchOn<T>(db, sql, params, tables, {
+            next: (rows) => subscriber.next(rows),
+            error: (error) => {
+              if (!gate.holding) return subscriber.error(error);
+              run.abort();
+              outer.signal.removeEventListener('abort', stop);
+              void gate.current()?.then(start, (e: unknown) => subscriber.error(e));
+            },
+          }, run.signal);
+        };
+        const wait = gate.current();
+        if (wait) wait.then(start, (error: unknown) => subscriber.error(error));
+        else start();
+        return () => outer.abort();
       }),
   };
 }

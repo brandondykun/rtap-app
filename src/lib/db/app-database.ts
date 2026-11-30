@@ -76,8 +76,12 @@ export function switchOpenFileToSynced(file: string, copy?: (db: AppDb) => Promi
     if (isFileSynced(file)) return;
     // updateSchema doesn't wait for the database to finish opening, as queries do.
     await current.powerSync.waitForReady();
-    await current.powerSync.updateSchema(makeSchema(true));
-    await createSharedViews((sql) => current.powerSync.execute(sql));
+    // Uses wait while the plain names are missing (between the schema change and the views), and watches that met the
+    // gap start again after it.
+    await current.gate.hold(async () => {
+      await current.powerSync.updateSchema(makeSchema(true));
+      await createSharedViews((sql) => current.powerSync.execute(sql));
+    });
     markFileSynced(file);
     current.synced = true;
     try {

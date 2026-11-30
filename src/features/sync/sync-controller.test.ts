@@ -45,7 +45,9 @@ jest.mock('@/lib/db/powersync-db', () => ({
       execute: (sql: string) => mockSql.sqlTestPowerSync(ready).execute(sql),
     };
     // Closing is left to the test cleanup: the file is opened again later.
-    return { db: wrapped, powerSync, close: async () => {} };
+    // The test file's own gate (made again on each reopen), as the app's file holds its own during a switch.
+    const gate = { hold: (work: () => Promise<unknown>) => mockSql.sqlTestGate(ready).hold(work) };
+    return { db: wrapped, powerSync, gate, close: async () => {} };
   },
 }));
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { PowerSyncDatabase } from '@powersync/node';
 
-import { type AppDb, fromPowerSync } from './app-db';
+import { type AppDb, DbGate, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
 import { prepareSharedViews } from './shared-views';
 
@@ -15,7 +15,7 @@ import { prepareSharedViews } from './shared-views';
 export type SqlTestDbOptions = { synced?: boolean; allShared?: boolean };
 
 /** One test database's file and the PowerSync instance open on it (replaced when the test reopens it). */
-type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb; allShared: boolean };
+type TestFile = { dir: string; powerSync: PowerSyncDatabase; db: AppDb; gate: DbGate; allShared: boolean };
 
 const open: TestFile[] = [];
 // How tests reach the PowerSync instance behind an `AppDb` (to switch its schema, or reopen it).
@@ -42,7 +42,8 @@ export function createSqlTestDb({ synced = false, allShared = false }: SqlTestDb
     if (!file) {
       const dir = mkdtempSync(join(tmpdir(), 'rtap-db-'));
       const powerSync = openPowerSync(dir, synced);
-      file = { dir, powerSync, db: fromPowerSync(powerSync, prepareSharedViews(powerSync, synced, { allShared })), allShared };
+      const gate = new DbGate(prepareSharedViews(powerSync, synced, { allShared }));
+      file = { dir, powerSync, db: fromPowerSync(powerSync, gate), gate, allShared };
       open.push(file);
     }
     return file;
@@ -69,12 +70,18 @@ export function sqlTestPowerSync(db: AppDb): PowerSyncDatabase {
   return fileOf(db).powerSync;
 }
 
+/** What the uses of a `createSqlTestDb` database wait for (a schema switch holds it, as the app's does). Test use only. */
+export function sqlTestGate(db: AppDb): DbGate {
+  return fileOf(db).gate;
+}
+
 /** Closes a `createSqlTestDb` database and opens the same file again, as the app does on relaunch. Test use only. */
 export async function reopenSqlTestDb(db: AppDb, { synced = false }: SqlTestDbOptions = {}): Promise<void> {
   const file = fileOf(db);
   await file.powerSync.close();
   file.powerSync = openPowerSync(file.dir, synced);
-  file.db = fromPowerSync(file.powerSync, prepareSharedViews(file.powerSync, synced, { allShared: file.allShared }));
+  file.gate = new DbGate(prepareSharedViews(file.powerSync, synced, { allShared: file.allShared }));
+  file.db = fromPowerSync(file.powerSync, file.gate);
 }
 
 /** Closes every database `createSqlTestDb` opened (their worker threads keep Jest alive) and deletes the files. */

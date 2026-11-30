@@ -6,11 +6,12 @@ import { NativeModules } from 'react-native';
 
 import { quietOffline } from '@/lib/sync/powersync-logger';
 
-import { type AppDb, fromPowerSync } from './app-db';
+import { type AppDb, DbGate, fromPowerSync } from './app-db';
 import { makeSchema } from './schema';
 import { prepareSharedViews } from './shared-views';
 
-export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; close: () => Promise<void> };
+/** `gate`: what its uses wait for; a schema change holds it (see `DbGate.hold`). */
+export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; gate: DbGate; close: () => Promise<void> };
 
 /**
  * Opens one on-device database file (PowerSync over op-sqlite), with the synced schema when the file syncs. PowerSync
@@ -19,7 +20,8 @@ export type PowerSyncAppDb = { db: AppDb; powerSync: AbstractPowerSyncDatabase; 
  */
 export function createPowerSyncAppDb(file: string, { synced }: { synced: boolean }): PowerSyncAppDb {
   const powerSync = new PowerSyncDatabase({ schema: makeSchema(synced), database: { dbFilename: file }, logger: quietOffline() });
-  return { db: fromPowerSync(powerSync, prepareSharedViews(powerSync, synced)), powerSync, close: () => powerSync.close() };
+  const gate = new DbGate(prepareSharedViews(powerSync, synced));
+  return { db: fromPowerSync(powerSync, gate), powerSync, gate, close: () => powerSync.close() };
 }
 
 /**

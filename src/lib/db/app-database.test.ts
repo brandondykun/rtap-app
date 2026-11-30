@@ -56,7 +56,9 @@ jest.mock('./powersync-db', () => ({
       }),
     };
     mockOpened.push({ file, synced, db, powerSync, close });
-    return { db, powerSync, close };
+    // The switch's hold just runs its work: these files have no queries to hold.
+    const gate = { hold: (work: () => Promise<unknown>) => work() };
+    return { db, powerSync, gate, close };
   },
   deletePowerSyncDbFile: (file: string) => {
     mockLog.push(`delete ${file}`);

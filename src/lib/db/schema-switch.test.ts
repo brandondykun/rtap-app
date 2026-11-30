@@ -6,7 +6,7 @@ import type { Subscription } from 'rxjs';
 import type { AppDb } from './app-db';
 import { makeSchema } from './schema';
 import { createSharedViews } from './shared-views';
-import { createSqlTestDb, reopenSqlTestDb, sqlTestPowerSync } from './sql-test-db';
+import { createSqlTestDb, reopenSqlTestDb, sqlTestGate, sqlTestPowerSync } from './sql-test-db';
 
 // One row per table that becomes synced, with a column that tells the copies apart.
 const ROWS: { table: string; sql: string; params: (id: string) => (string | number)[] }[] = [
@@ -43,10 +43,60 @@ async function switchToSynced(db: AppDb): Promise<void> {
   await createSharedViews((sql) => powerSync.execute(sql));
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** The switch as the app makes it: uses wait, and watches that meet the gap start again (see `switchOpenFileToSynced`). */
+async function switchHeld(db: AppDb): Promise<void> {
+  await sqlTestGate(db).hold(() => switchToSynced(db));
+}
+
 /** Marks missions shared, as sharing one does (its copy is recorded). */
 async function share(db: AppDb, ...missionIds: string[]): Promise<void> {
   for (const id of missionIds) await db.execute('INSERT INTO sync_copied_missions (id, mission_id, copied_at) VALUES (?, ?, ?)', [id, id, 1]);
 }
+
+describe('watches open across the switch', () => {
+  // PowerSync re-runs every watch the moment the schema changes, before the shared views exist: `missions` is briefly
+  // missing.
+  async function watchAcross(switchIt: (db: AppDb) => Promise<void>) {
+    const db = createSqlTestDb();
+    await db.execute('INSERT INTO missions (id, name, created_at) VALUES (?, ?, ?)', ['m1', 'Alpha', 1]);
+    const seen: string[][] = [];
+    const errors: unknown[] = [];
+    const sub = db.watch<{ id: string }>('SELECT id FROM missions ORDER BY id', [], ['missions']).subscribe({
+      next: (rows) => seen.push(rows.map((r) => r.id)),
+      error: (e: unknown) => errors.push(e),
+    });
+    while (seen.length === 0) await sleep(5);
+    await switchIt(db);
+    await sleep(200);
+    return { db, seen, errors, sub };
+  }
+
+  it('unheld, a watch meets the missing view (the bug the hold prevents)', async () => {
+    const { errors, sub } = await watchAcross(switchToSynced);
+    sub.unsubscribe();
+    expect(String(errors[0])).toMatch(/no such table: missions/);
+  });
+
+  it('held, the watch keeps going without an error and still hears later writes', async () => {
+    const { db, seen, errors, sub } = await watchAcross(switchHeld);
+    expect(errors).toEqual([]);
+    await db.execute('INSERT INTO missions (id, name, created_at) VALUES (?, ?, ?)', ['m2', 'Bravo', 1]);
+    while (seen.at(-1)?.length !== 2) await sleep(5);
+    sub.unsubscribe();
+    expect(seen.at(-1)).toEqual(['m1', 'm2']);
+  });
+
+  it('held, a query made during the switch waits for the views', async () => {
+    const db = createSqlTestDb();
+    await db.execute('INSERT INTO missions (id, name, created_at) VALUES (?, ?, ?)', ['m1', 'Alpha', 1]);
+    const switching = switchHeld(db);
+    const read = ids(db, 'missions');
+    await switching;
+    expect(await read).toEqual(['m1']);
+  });
+});
 
 describe('a synced file: personal missions stay local, shared ones sync', () => {
   let subs: Subscription[];
