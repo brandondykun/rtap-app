@@ -858,7 +858,7 @@ export interface paths {
         put?: never;
         /**
          * Turn the test subscription on (development only)
-         * @description Development only: grants the signed-in user a test subscription (source `dev`) that stays on until it is turned off, so sync can be tried without payment. Returns 201 with the new subscription, or 200 with the current one when one is already active. 404 when test grants are switched off.
+         * @description Development only: grants the signed-in user a test subscription (source `dev`) on `plan`, so sharing can be tried without payment. Without `minutes` it stays on until it is turned off; with `minutes` it ends after that long. A test subscription already on for the same plan, without `minutes`, is kept and returned with 200. Otherwise any test subscription on is ended and a new one returned with 201. Other subscriptions stay. 404 when test grants are switched off.
          */
         post: operations["v1_subscriptions_test_create"];
         /**
@@ -866,6 +866,30 @@ export interface paths {
          * @description Development only: ends the signed-in user's test subscriptions now. Other subscriptions stay. 204 whether or not one was on. 404 when test grants are switched off.
          */
         delete: operations["v1_subscriptions_test_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/test/pass/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a test Op Pass (development only)
+         * @description Development only: gives the signed-in user an unused Op Pass (source `dev`) on `plan`. 404 when test grants are switched off.
+         */
+        post: operations["v1_subscriptions_test_pass_create"];
+        /**
+         * Remove the test Op Passes (development only)
+         * @description Development only: deletes the signed-in user's test Op Passes. Other passes stay. 204 whether or not there were any. 404 when test grants are switched off.
+         */
+        delete: operations["v1_subscriptions_test_pass_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1438,6 +1462,16 @@ export interface components {
             /** @description Whether any member (not just the owner) can invite people and answer requests. */
             members_can_invite: boolean;
         };
+        OpPass: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly plan: components["schemas"]["PlanEnum"];
+            readonly source: components["schemas"]["SourceEnum"];
+            /** Format: date-time */
+            readonly created_at: string;
+            /** @description Players a mission on this tier may have, the host included. */
+            readonly seats: number;
+        };
         OperationRequest: components["schemas"]["MissionPutOperationRequest"] | components["schemas"]["MissionPatchOperationRequest"] | components["schemas"]["MissionDeleteOperationRequest"] | components["schemas"]["MapItemPutOperationRequest"] | components["schemas"]["MapItemPatchOperationRequest"] | components["schemas"]["MapItemDeleteOperationRequest"] | components["schemas"]["OverlayPutOperationRequest"] | components["schemas"]["OverlayPatchOperationRequest"] | components["schemas"]["OverlayDeleteOperationRequest"] | components["schemas"]["MapItemOverlayPutOperationRequest"] | components["schemas"]["MapItemOverlayPatchOperationRequest"] | components["schemas"]["MapItemOverlayDeleteOperationRequest"];
         OverlayDeleteOperationRequest: {
             data?: components["schemas"]["DeleteDataRequest"];
@@ -1542,10 +1576,13 @@ export interface components {
             rank?: string;
         };
         /**
-         * @description * `team` - Team
+         * @description * `squad` - Squad
+         *     * `platoon` - Platoon
+         *     * `company` - Company
+         *     * `battalion` - Battalion
          * @enum {string}
          */
-        PlanEnum: "team";
+        PlanEnum: "squad" | "platoon" | "company" | "battalion";
         /**
          * @description A phone's position, the socket's `position` message without `type`.
          *
@@ -1650,7 +1687,7 @@ export interface components {
          */
         SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed";
         /**
-         * @description * `admin` - Admin
+         * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
          * @enum {string}
          */
@@ -1664,8 +1701,13 @@ export interface components {
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
-            /** Format: date-time */
-            readonly expires_at: string;
+            /**
+             * Format: date-time
+             * @description Empty: it never ends.
+             */
+            readonly expires_at: string | null;
+            /** @description Players a mission on this tier may have, the host included. */
+            readonly seats: number;
         };
         SyncLimits: {
             /** @description Most bytes one upload may carry. */
@@ -1694,6 +1736,32 @@ export interface components {
             endpoint: string;
             /** @description What one upload may hold; check before queueing. */
             limits: components["schemas"]["SyncLimits"];
+        };
+        TestGrantRequestRequest: {
+            /**
+             * @description The tier. Battalion when left out.
+             *
+             *     * `squad` - Squad
+             *     * `platoon` - Platoon
+             *     * `company` - Company
+             *     * `battalion` - Battalion
+             * @default battalion
+             */
+            plan: components["schemas"]["PlanEnum"];
+            /** @description End the grant after this many minutes, to try a lapse. Left out: it stays on. */
+            minutes?: number;
+        };
+        TestPassRequestRequest: {
+            /**
+             * @description The pass's tier. Squad when left out.
+             *
+             *     * `squad` - Squad
+             *     * `platoon` - Platoon
+             *     * `company` - Company
+             *     * `battalion` - Battalion
+             * @default squad
+             */
+            plan: components["schemas"]["PlanEnum"];
         };
         TokenPair: {
             access: string;
@@ -1765,6 +1833,8 @@ export interface components {
              * @description When the user's most recent subscription that has ended ended; null if none has.
              */
             readonly subscription_ended_at: string | null;
+            /** @description The user's Op Passes, newest first: each covers one mission. */
+            readonly op_passes: components["schemas"]["OpPass"][];
             /** @description Whether live locations are switched on for this server. */
             readonly live_locations: boolean;
         };
@@ -3788,7 +3858,13 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TestGrantRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TestGrantRequestRequest"];
+                "multipart/form-data": components["schemas"]["TestGrantRequestRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3804,6 +3880,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Subscription"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             401: {
@@ -3833,6 +3917,105 @@ export interface operations {
         };
     };
     v1_subscriptions_test_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_test_pass_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TestPassRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TestPassRequestRequest"];
+                "multipart/form-data": components["schemas"]["TestPassRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpPass"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_test_pass_destroy: {
         parameters: {
             query?: never;
             header?: never;

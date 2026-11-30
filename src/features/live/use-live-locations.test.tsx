@@ -98,7 +98,7 @@ const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
   public_id: 'VPR123',
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
-  subscription_ended_at: null,
+  subscription_ended_at: null, op_passes: [],
   live_locations: true,
   ...over,
 });

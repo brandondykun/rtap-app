@@ -13,7 +13,7 @@ import { emptyMissions, resetToFixtures } from './commands';
 import { parseFixture } from './fixtures';
 import fixtureFile from './fixtures/missions.json';
 import { freshInstall } from './fresh-install';
-import { MissionsDevMenu } from './MissionsDevMenu';
+import { MissionsDevMenu, nextTestPlan } from './MissionsDevMenu';
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn(async () => true) }));
@@ -34,8 +34,12 @@ beforeEach(() => {
   useAccount.setState(DEFAULT_ACCOUNT);
 });
 
-async function choose(label: string) {
+async function openMenu() {
   await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
+}
+
+async function choose(label: string) {
+  await openMenu();
   await fireEvent.press(screen.getByRole('button', { name: label }));
 }
 
@@ -113,7 +117,9 @@ it.each([
 const answer = (status: number, body?: unknown) =>
   jest.fn(async () => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 
-function signedInWith(subscription: { source: 'admin' | 'dev' } | null) {
+type TestSub = { source: 'admin' | 'dev'; plan?: 'squad' | 'platoon' | 'company' | 'battalion' };
+
+function signedInWith(subscription: TestSub | null, devPasses = 0) {
   useAccount.setState({
     user: {
       id: 'u1',
@@ -122,46 +128,105 @@ function signedInWith(subscription: { source: 'admin' | 'dev' } | null) {
       public_id: 'VPR123',
       preferred_callsign: 'VIPER 1',
       date_joined: '2026-11-01T00:00:00Z',
-      subscription: subscription && { plan: 'team', source: subscription.source, expires_at: new Date(Date.now() + 3600_000).toISOString() },
-      subscription_ended_at: null, live_locations: false,
+      subscription: subscription && {
+        plan: subscription.plan ?? 'battalion',
+        source: subscription.source,
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        seats: 300,
+      },
+      subscription_ended_at: null,
+      op_passes: Array.from({ length: devPasses }, (_, i) => ({ id: `p${i}`, plan: 'squad' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 9 })),
+      live_locations: false,
     },
   });
 }
 
-it('Test subscription: Off turns it on, refreshes the account and says so', async () => {
-  const fetchMock = answer(201, { plan: 'team', source: 'dev', expires_at: '2036-11-24T00:00:00Z' });
+const sent = (fetchMock: jest.Mock, call = 0) => (fetchMock.mock.calls[call] as unknown as [Request])[0];
+
+it('nextTestPlan steps Off, Squad, Platoon, Company, Battalion, then Off', () => {
+  expect([null, 'squad', 'platoon', 'company', 'battalion'].map((p) => nextTestPlan(p as never))).toEqual(['squad', 'platoon', 'company', 'battalion', null]);
+});
+
+it('Test subscription: Off turns Squad on, refreshes the account and says so', async () => {
+  const fetchMock = answer(201, { plan: 'squad', source: 'dev', expires_at: '2036-11-24T00:00:00Z', seats: 9 });
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   signedInWith(null);
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await choose('Test subscription: Off');
-  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription on.' }));
-  const req = fetchMock.mock.calls[0] as unknown as [Request];
-  expect(req[0].method).toBe('POST');
-  expect(req[0].url).toBe('http://api.test/api/v1/subscriptions/test/');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription on: Squad, 9 players.' }));
+  const req = sent(fetchMock);
+  expect(req.method).toBe('POST');
+  expect(req.url).toBe('http://api.test/api/v1/subscriptions/test/');
+  expect(await req.json()).toEqual({ plan: 'squad' });
   expect(refreshMe).toHaveBeenCalledTimes(1);
 });
 
-it('Test subscription: On turns it off, refreshes the account and says syncing stops', async () => {
+it('Test subscription on a tier steps to the next one', async () => {
+  const fetchMock = answer(201, { plan: 'company', source: 'dev', expires_at: '2036-11-24T00:00:00Z', seats: 120 });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith({ source: 'dev', plan: 'platoon' });
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Test subscription: Platoon');
+  expect(await sent(fetchMock).json()).toEqual({ plan: 'company' });
+});
+
+it('Test subscription: Battalion turns it off, refreshes the account and says syncing stops', async () => {
   const fetchMock = answer(204);
   globalThis.fetch = fetchMock as unknown as typeof fetch;
-  signedInWith({ source: 'dev' });
+  signedInWith({ source: 'dev', plan: 'battalion' });
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
-  await choose('Test subscription: On');
+  await choose('Test subscription: Battalion');
   await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription off. Syncing stops.' }));
-  const req = fetchMock.mock.calls[0] as unknown as [Request];
-  expect(req[0].method).toBe('DELETE');
-  expect(req[0].url).toBe('http://api.test/api/v1/subscriptions/test/');
+  const req = sent(fetchMock);
+  expect(req.method).toBe('DELETE');
+  expect(req.url).toBe('http://api.test/api/v1/subscriptions/test/');
   expect(refreshMe).toHaveBeenCalledTimes(1);
 });
 
-it('an admin subscription shows Off (it is not the test one), and turning it on says one is already active', async () => {
-  globalThis.fetch = answer(200, { plan: 'team', source: 'admin', expires_at: '2036-11-24T00:00:00Z' }) as unknown as typeof fetch;
+it('an admin subscription shows Off: it is not the test one', async () => {
   signedInWith({ source: 'admin' });
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
-  await choose('Test subscription: Off');
-  await waitFor(() =>
-    expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'This account already has a subscription from the admin. No test one needed.' }),
-  );
+  await openMenu();
+  expect(screen.getByText('Test subscription: Off')).toBeTruthy();
+});
+
+it('end in 1 min asks for a one-minute grant on the same tier', async () => {
+  const fetchMock = answer(201, { plan: 'platoon', source: 'dev', expires_at: '2026-11-24T00:01:00Z', seats: 30 });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith({ source: 'dev', plan: 'platoon' });
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Test subscription: end in 1 min');
+  expect(await sent(fetchMock).json()).toEqual({ plan: 'platoon', minutes: 1 });
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'Test subscription on: Platoon, ending in 1 minute.' }));
+});
+
+it('Add test Op Pass adds a Squad pass', async () => {
+  const fetchMock = answer(201, { id: 'p1', plan: 'squad', source: 'dev', created_at: '2026-11-24T00:00:00Z', seats: 9 });
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith(null);
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Add test Op Pass');
+  const req = sent(fetchMock);
+  expect(req.url).toBe('http://api.test/api/v1/subscriptions/test/pass/');
+  expect(await req.json()).toEqual({ plan: 'squad' });
+  expect(refreshMe).toHaveBeenCalledTimes(1);
+});
+
+it('Remove test Op Passes is hidden without test passes', async () => {
+  signedInWith(null);
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await openMenu();
+  expect(screen.queryByText(/Remove test Op Passes/)).toBeNull();
+});
+
+it('Remove test Op Passes removes them', async () => {
+  const fetchMock = answer(204);
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith(null, 2);
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Remove test Op Passes (2)');
+  expect(sent(fetchMock).method).toBe('DELETE');
+  expect(sent(fetchMock).url).toBe('http://api.test/api/v1/subscriptions/test/pass/');
 });
 
 it('Test subscription says why when the server refuses', async () => {

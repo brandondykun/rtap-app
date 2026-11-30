@@ -313,8 +313,8 @@ const subscribed = (id: string): User => ({
   email_confirmed: true,
   public_id: `PUB-${id}`,
   date_joined: '2026-01-01T00:00:00Z',
-  subscription: { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString() } as User['subscription'],
-  subscription_ended_at: null, live_locations: false,
+  subscription: { plan: 'battalion', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString(), seats: 300 } as User['subscription'],
+  subscription_ended_at: null, op_passes: [], live_locations: false,
 });
 
 /** The open account is signed in and subscribed, so its file syncs. */

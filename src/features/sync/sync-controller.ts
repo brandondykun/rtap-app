@@ -319,7 +319,8 @@ function armExpiry(): void {
   expiryTimer = null;
   const { user, now } = deps.state();
   const sub = activeSubscription(user, now);
-  if (!sub) return;
+  // No end (a lifetime grant): nothing to wait for.
+  if (!sub || sub.expires_at === null) return;
   expiryTimer = setTimeout(
     () => {
       armExpiry();

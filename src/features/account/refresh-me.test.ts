@@ -11,7 +11,7 @@ const USER: User = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null, subscription_ended_at: null, live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 
 it("stores the server's user", async () => {
-  const subscription = { plan: 'team', source: 'dev', expires_at: '2026-12-07T14:05:00Z' } as const;
+  const subscription = { plan: 'battalion', source: 'dev', expires_at: '2026-12-07T14:05:00Z', seats: 300 } as const;
   globalThis.fetch = jest.fn(async () => json(200, { ...USER, subscription })) as unknown as typeof fetch;
   await refreshMe();
   expect(useAccount.getState().user?.subscription).toEqual(subscription);

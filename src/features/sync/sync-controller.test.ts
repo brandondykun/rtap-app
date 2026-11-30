@@ -65,14 +65,14 @@ const fetchMock = jest.fn(async (input: RequestInfo | URL) => {
   return answer();
 });
 
-const subscription = (expiresAt: number) => ({ plan: 'team', source: 'dev', expires_at: new Date(expiresAt).toISOString() }) as User['subscription'];
+const subscription = (expiresAt: number) => ({ plan: 'battalion', source: 'dev', expires_at: new Date(expiresAt).toISOString(), seats: 300 }) as User['subscription'];
 const user = (id: string, sub: User['subscription']): User => ({
   id,
   email: `${id}@test`,
   email_confirmed: true,
   public_id: `PUB-${id}`,
   date_joined: '2026-01-01T00:00:00Z',
-  subscription: sub, subscription_ended_at: null, live_locations: false,
+  subscription: sub, subscription_ended_at: null, op_passes: [], live_locations: false,
 });
 const account = (id: string, file: string): PhoneAccount => ({ userId: id, publicId: `PUB-${id}`, callsign: '', email: `${id}@test`, file });
 

@@ -44,7 +44,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null, subscription_ended_at: null, live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
 };
 const tokens = (n: number) => ({
   access: `access-${n}`,
@@ -113,12 +113,12 @@ describe('AccountScreen', () => {
 
   it('shows Team and when the subscription ends', async () => {
     const expires = new Date(2099, 11, 7, 14, 5);
-    const withSub = { ...USER, subscription: { plan: 'team' as const, source: 'admin' as const, expires_at: expires.toISOString() } };
+    const withSub = { ...USER, subscription: { plan: 'battalion' as const, source: 'admin' as const, expires_at: expires.toISOString(), seats: 300 } };
     useAccount.setState({ user: withSub });
     fetchMock.mockImplementation(async () => json(200, withSub));
     await renderWithProviders(<AccountScreen />);
     const details = screen.getByTestId('account-details');
-    expect(within(details).getByText('Team')).toBeTruthy();
+    expect(within(details).getByText('Battalion · 300 players')).toBeTruthy();
     expect(within(details).getByText('Active until 7 Dec 2099, 14:05')).toBeTruthy();
     await waitFor(() => expect(calls()).toHaveLength(1));
   });

@@ -195,7 +195,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
 const DAY = 86_400_000;
 /** This account's subscription: running (ends tomorrow) or ended yesterday. */
 function subscribe(running: boolean) {
-  const subscription = { plan: 'team', source: 'dev', expires_at: new Date(Date.now() + (running ? DAY : -DAY)).toISOString() } as User['subscription'];
+  const subscription = { plan: 'battalion', source: 'dev', expires_at: new Date(Date.now() + (running ? DAY : -DAY)).toISOString(), seats: 300 } as User['subscription'];
   useAccount.setState((s) => ({ user: s.user ? { ...s.user, subscription } : null }));
 }
 const card = (name: string) => screen.getByLabelText(`Open ${name}`);

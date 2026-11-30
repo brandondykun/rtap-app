@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { DevSettings } from 'react-native';
 
 import { refreshMe } from '@/features/account/refresh-me';
+import { type Plan, PLAN_NAMES } from '@/features/account/subscription';
 import { request } from '@/features/account/request';
 import { notifyInfo } from '@/features/feedback/feedback';
 import { AVERAGE_START_MESSAGE, AVERAGE_START_TITLE } from '@/features/location/average-actions';
@@ -23,6 +24,15 @@ import { readFixtureTables } from './repository';
 
 const NOT_WHILE_SYNCED = 'Not available while this account syncs.';
 
+/** The test subscription's tiers in the order the dev menu steps through them; Off comes after the last. */
+const TEST_PLANS: readonly Plan[] = ['squad', 'platoon', 'company', 'battalion'];
+
+/** The tier after `current` (Squad after Off), or null (Off) after Battalion. */
+export function nextTestPlan(current: Plan | null): Plan | null {
+  if (current === null) return TEST_PLANS[0];
+  return TEST_PLANS[TEST_PLANS.indexOf(current) + 1] ?? null;
+}
+
 /** How long the example toasts show: long enough to look them over. */
 const EXAMPLE_TOAST_MS = 10_000;
 
@@ -36,7 +46,8 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
   const busy = useRef(false);
   const user = useAccount((s) => s.user);
   // /me only gives an active subscription; turning the test one off ends it on the server, then refreshes /me.
-  const testOn = user?.subscription?.source === 'dev';
+  const testPlan = user?.subscription?.source === 'dev' ? user.subscription.plan : null;
+  const testPasses = (user?.op_passes ?? []).filter((p) => p.source === 'dev').length;
   const toast = (message: string, kind: 'info' | 'error' = 'info') => useToast.getState().show(message, kind);
 
   /** Runs one action at a time; a second tap while one runs does nothing. */
@@ -85,18 +96,42 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     toast(result.ok ? "Emptied this account's missions" : `Empty failed: ${result.message}`, result.ok ? 'info' : 'error');
   };
 
-  /** Turns the test subscription on or off (only where the server allows them), then refreshes the account. */
-  const toggleTestSubscription = async () => {
-    if (testOn) {
+  /** Steps the test subscription to the next tier, Off after Battalion (only where the server allows them), then refreshes the account. */
+  const nextTestSubscription = async () => {
+    const next = nextTestPlan(testPlan);
+    if (next === null) {
       const result = await request(() => api.DELETE('/api/v1/subscriptions/test/'));
       if ('failure' in result) return toast(failureMessage(result.failure), 'error');
       await refreshMe();
       return notifyInfo('Test subscription off. Syncing stops.');
     }
-    const result = await request(() => api.POST('/api/v1/subscriptions/test/'));
+    const result = await request(() => api.POST('/api/v1/subscriptions/test/', { body: { plan: next } }));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
     await refreshMe();
-    notifyInfo(result.data.source === 'dev' ? 'Test subscription on.' : 'This account already has a subscription from the admin. No test one needed.');
+    notifyInfo(`Test subscription on: ${PLAN_NAMES[result.data.plan]}, ${result.data.seats} players.`);
+  };
+
+  /** A test subscription on the same tier (Squad when none) that ends in a minute: to watch a lapse happen. */
+  const lapseSoon = async () => {
+    const plan = testPlan ?? 'squad';
+    const result = await request(() => api.POST('/api/v1/subscriptions/test/', { body: { plan, minutes: 1 } }));
+    if ('failure' in result) return toast(failureMessage(result.failure), 'error');
+    await refreshMe();
+    notifyInfo(`Test subscription on: ${PLAN_NAMES[plan]}, ending in 1 minute.`);
+  };
+
+  const addTestPass = async () => {
+    const result = await request(() => api.POST('/api/v1/subscriptions/test/pass/', { body: { plan: 'squad' } }));
+    if ('failure' in result) return toast(failureMessage(result.failure), 'error');
+    await refreshMe();
+    notifyInfo('Added an unused Squad test Op Pass.');
+  };
+
+  const removeTestPasses = async () => {
+    const result = await request(() => api.DELETE('/api/v1/subscriptions/test/pass/'));
+    if ('failure' in result) return toast(failureMessage(result.failure), 'error');
+    await refreshMe();
+    notifyInfo('Removed the test Op Passes.');
   };
 
   const fresh = async () => {
@@ -120,7 +155,16 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Shows the first-launch landing screen again (the missions route sends it there).
           { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
-          { label: `Test subscription: ${testOn ? 'On' : 'Off'}`, icon: testOn ? 'star' : 'star-outline', onPress: () => void once(toggleTestSubscription) },
+          {
+            label: `Test subscription: ${testPlan ? PLAN_NAMES[testPlan] : 'Off'}`,
+            icon: testPlan ? 'star' : 'star-outline',
+            onPress: () => void once(nextTestSubscription),
+          },
+          { label: 'Test subscription: end in 1 min', icon: 'timer-sand', onPress: () => void once(lapseSoon) },
+          { label: 'Add test Op Pass', icon: 'ticket-outline', onPress: () => void once(addTestPass) },
+          ...(testPasses > 0
+            ? [{ label: `Remove test Op Passes (${testPasses})`, icon: 'ticket-confirmation-outline' as const, onPress: () => void once(removeTestPasses) }]
+            : []),
           { label: 'Copy fixtures', icon: 'content-copy', onPress: () => void copyFixtures() },
           {
             label: 'Reset to fixtures',
