@@ -15,6 +15,8 @@ export type Departure = components['schemas']['Departure'];
 export type InviteAccepted = components['schemas']['InviteAccepted'];
 export type MissionIdentity = components['schemas']['MissionIdentity'];
 export type MissionSettings = components['schemas']['MissionSettings'];
+/** Whether a mission is running, or why not, with its players and seats. */
+export type MissionSharing = components['schemas']['MissionSharing'];
 
 export type { SharingError } from './messages';
 export { CALLSIGN_REQUIRED, sharingMessage } from './messages';
@@ -30,6 +32,7 @@ async function call<T>(send: () => Promise<Answer<T>>): Promise<SharingResult<T>
   const { failure } = result;
   const error: SharingError = { code: failure.kind === 'api' ? failure.code : failure.kind, message: failureMessage(failure) };
   if (failure.kind === 'rate_limited') error.waitSeconds = failure.waitSeconds;
+  if (failure.kind === 'api' && failure.data && typeof failure.data === 'object') error.data = failure.data as Record<string, unknown>;
   return { ok: false, error };
 }
 
@@ -129,3 +132,11 @@ export const myDepartures = () => call(() => api.GET('/api/v1/departures/'));
 /** Tells the server the mission is copied on this phone; sync then removes it. Safe to repeat. */
 export const ackDeparture = (missionId: string): Promise<SharingResult<void>> =>
   call(() => api.POST('/api/v1/departures/{mission_id}/ack/', { params: { path: { mission_id: missionId } } }));
+
+// Starting and ending a mission (its host only)
+
+export const missionSharing = (missionId: string) => call(() => api.GET('/api/v1/missions/{mission_id}/sharing/', missionPath(missionId)));
+
+export const startMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/start/', missionPath(missionId)));
+
+export const endMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/end/', missionPath(missionId)));

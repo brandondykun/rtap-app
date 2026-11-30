@@ -6,7 +6,7 @@
  */
 
 /** What went wrong: the server's code (or `offline`, `unavailable`, `rate_limited`, `unknown`) and the server's line. */
-export type SharingError = { code: string; message: string; waitSeconds?: number };
+export type SharingError = { code: string; message: string; waitSeconds?: number; data?: Record<string, unknown> };
 
 /** What the user was doing, so the next step names the right button. */
 export type SharingAction =
@@ -24,7 +24,9 @@ export type SharingAction =
   | 'setSwitch'
   | 'missionIdentity'
   | 'loadTeam'
-  | 'leave';
+  | 'leave'
+  | 'start'
+  | 'end';
 
 /** How to try the action again, after "then …". */
 const AGAIN: Record<SharingAction, string> = {
@@ -43,6 +45,8 @@ const AGAIN: Record<SharingAction, string> = {
   missionIdentity: 'tap Save again',
   loadTeam: 'tap Try again',
   leave: 'tap Leave again',
+  start: 'tap Start again',
+  end: 'tap End again',
 };
 
 /** Exact: `callsign_required`, and the callsign field's hint while signed in. */
@@ -117,19 +121,44 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
         default:
           return "They're already in this mission, so there's nothing else to do.";
       }
-    case 'mission_full':
+    case 'mission_full': {
+      const count = seatCount(err);
       switch (action) {
-        case 'invite':
-          return `This mission has no free seats, so the invite wasn't sent. Someone has to leave or be removed first, then ${again}.`;
         case 'approve':
-          return `This mission has no free seats, so they weren't added. Someone has to leave or be removed first, then ${again}.`;
+          return `This mission is full${count}, so they weren't added. Remove someone, or upgrade the host's plan, then ${again}.`;
         case 'join':
-          return `That mission has no free seats, so your request wasn't sent. Ask its owner to make room, then ${again}.`;
         case 'acceptInvite':
-          return `That mission has no free seats, so you couldn't join. Ask its owner to make room, then ${again}.`;
+          return `That mission is full${count}, so you couldn't join. Ask its host to make room, then ${again}.`;
         default:
-          return `This mission has no free seats. Someone has to leave or be removed first, then ${again}.`;
+          return `This mission is full${count}. Someone has to leave or be removed first, then ${again}.`;
       }
+    }
+    case 'mission_not_running':
+      switch (action) {
+        case 'approve':
+          return `This mission isn't running, so they weren't added. Its host needs to start it; then ${again}.`;
+        case 'join':
+        case 'acceptInvite':
+          return `That mission isn't running right now, so you couldn't join. Ask its host to start it, then ${again}.`;
+        default:
+          return `This mission isn't running. Its host needs to start it; then ${again}.`;
+      }
+    case 'no_entitlement':
+      return `Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, ${again}.`;
+    case 'other_mission_running': {
+      const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
+      return `${name} is already running, and you can run one mission at a time. End it, then ${again}.`;
+    }
+    case 'over_seat_cap': {
+      const players = err.data?.players;
+      const seats = err.data?.seats;
+      const counts = typeof players === 'number' && typeof seats === 'number' ? ` It has ${players} players and your plan allows ${seats}.` : '';
+      return `This mission has more players than your plan allows, so it didn't start.${counts} Remove someone or upgrade, then ${again}.`;
+    }
+    case 'needs_fixing':
+      return `Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then ${again}.`;
+    case 'not_uploaded':
+      return `This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then ${again}.`;
     case 'not_found':
       switch (action) {
         case 'acceptInvite':
@@ -149,6 +178,13 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       }
   }
   return null;
+}
+
+/** " (9 of 9 players)" when the server said, else nothing. */
+function seatCount(err: SharingError): string {
+  const players = err.data?.players;
+  const seats = err.data?.seats;
+  return typeof players === 'number' && typeof seats === 'number' ? ` (${players} of ${seats} players)` : '';
 }
 
 /** Whether the app has its own copy for a code (else the general line is shown). */
@@ -176,9 +212,6 @@ export function teamLoadFailed(err: SharingError): string {
   return `Couldn't load join requests and invites. ${sharingMessage(err, 'loadTeam')}`;
 }
 export const TRY_AGAIN = 'Try again';
-export const NOT_UPLOADED = "This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.";
-/** Team, for a mission not shared yet on an account whose subscription has ended: nothing uploads, so staying connected won't share it. */
-export const NOT_SHARED_NO_SUBSCRIPTION = "This mission isn't shared. Subscribe to share it with your team.";
 export const DEPARTING = "You're no longer in this mission, so there's no team to show. Go back to Missions; a notice there says what happened.";
 export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it again; it looks like ABCD-2345.";
 /** Exact. */
@@ -186,6 +219,42 @@ export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 /** Exact. */
 export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
 export const inviteSent = (who: string) => `Invite sent to ${who}`;
+
+// Starting and ending a mission
+
+/** Team's sharing card, for a personal mission: it's on this phone only until its host starts it. */
+export const PERSONAL_MISSION = 'Only on this phone. Start it to share it with your team.';
+/** Exact. */
+export const END_CONFIRM = {
+  title: 'End this mission?',
+  message: "Your team's map stops updating and live locations turn off. Everything is kept; start it again to pick up where you left off.",
+  confirm: 'End mission',
+};
+export const STARTING = 'Starting…';
+export const ENDING = 'Ending…';
+
+/** "7 / 9 players", or "7 players" when no plan covers the mission. */
+export const playersLine = (players: number, seats: number | null): string =>
+  seats === null ? `${players} ${players === 1 ? 'player' : 'players'}` : `${players} / ${seats} players`;
+
+/** Why a shared mission isn't running, for its sharing card; `host`: the one who can start it is reading it. */
+export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed', host: boolean): string {
+  switch (state) {
+    case 'not_started':
+      return host ? "Not started. Start it to share it with your team." : "Not started yet. Its host needs to start it.";
+    case 'ended':
+      return host ? 'Ended. Start it again to pick up where you left off.' : 'Ended by its host. The map stops here until they start it again.';
+    case 'idle':
+      return host ? 'Ended after 24 hours unused. Start it again to pick up where you left off.' : 'Ended after 24 hours unused. Its host can start it again.';
+    case 'lapsed':
+      return host
+        ? "Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start it again."
+        : "Stopped: its host's plan no longer covers it. The map stops here until they start it again.";
+  }
+}
+
+/** A running mission's line: its players, and when it ends if no one uses it. */
+export const runningLine = (players: number, seats: number | null): string => `Running · ${playersLine(players, seats)}`;
 
 // The scanner
 

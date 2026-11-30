@@ -38,8 +38,25 @@ jest.mock('./api', () => {
     leaveMission: ok(undefined),
     reachServer: ok(undefined),
     setMembersCanInvite: ok({ members_can_invite: true }),
+    missionSharing: ok(mockSharing('not_started')),
+    startMissionOnServer: ok(mockSharing('running')),
+    endMissionOnServer: ok(mockSharing('ended')),
   };
 });
+
+/** A mission's sharing state as the server sends it: 2 of Squad's 9 players. */
+function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'lapsed') {
+  return {
+    state,
+    running: state === 'running',
+    started_at: state === 'not_started' ? null : '2026-11-30T10:00:00Z',
+    ended_at: state === 'ended' ? '2026-11-30T12:00:00Z' : null,
+    idle_ends_at: state === 'running' ? '2026-12-01T10:00:00Z' : null,
+    players: 2,
+    seats: 9,
+    op_pass_expires_at: null,
+  };
+}
 
 /** Renders Team again (its providers too), as when its focus changes. */
 async function rerenderTeam(view: Awaited<ReturnType<typeof renderWithProviders>>) {
@@ -601,38 +618,90 @@ describe('TeamScreen', () => {
     ).toBeTruthy();
   });
 
-  it('a mission not uploaded yet in a syncing file: the owner view says it syncs first', async () => {
-    const ctx = makeTestContext({ synced: true });
-    await serverMission(ctx.db, 0, ME);
+  it('a personal mission in a syncing file: only on this phone, and its host can start it', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     signIn(ME);
     await openTeam(ctx);
 
-    expect(screen.getByText("This mission hasn't uploaded yet, so it can't be shared. Stay connected; sharing starts once it has uploaded.")).toBeTruthy();
+    expect(screen.getByText('Only on this phone. Start it to share it with your team.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
+    // Nothing to ask the server about a mission it doesn't have.
+    expect(api.missionSharing).not.toHaveBeenCalled();
   });
 
-  // The file still syncs after the subscription ends, but nothing uploads or downloads: staying connected won't share it.
-  it('a mission not shared on an account whose subscription has ended: says to subscribe, not to stay connected', async () => {
+  it('a shared mission whose team has not synced yet: its state from the server, and Start', async () => {
     const ctx = makeTestContext({ synced: true });
     await serverMission(ctx.db, 0, ME);
     signIn(ME);
-    useAccount.setState({ user: { ...useAccount.getState().user!, subscription: null } });
     await openTeam(ctx);
 
-    expect(screen.getByText("This mission isn't shared. Subscribe to share it with your team.")).toBeTruthy();
-    expect(screen.queryByText(/hasn't uploaded yet/)).toBeNull();
-    expect(screen.queryByTestId('team-qr')).toBeNull();
+    expect(await screen.findByText('Not started. Start it to share it with your team.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
   });
 
   it('shows the note in a card with an icon', async () => {
-    const ctx = makeTestContext({ synced: true });
-    await serverMission(ctx.db, 0, ME);
-    signIn(ME);
+    const ctx = makeTestContext();
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     await openTeam(ctx);
 
     const card = screen.getByTestId('team-note');
     expect(card.props.className).toContain('rounded-2xl');
     expect(within(card).getByTestId('team-note-icon')).toBeTruthy();
-    expect(within(card).getByText(/hasn't uploaded yet/)).toBeTruthy();
+    expect(within(card).getByText(/stays on this device/)).toBeTruthy();
   });
+});
+
+describe('TeamScreen sharing', () => {
+  it('the owner starts the mission: the server is asked, and it shows running with its players and seats', async () => {
+    const ctx = await sharedMission('owner');
+    await openTeam(ctx);
+    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+
+    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(api.startMissionOnServer).toHaveBeenCalledWith(M);
+    expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
+  });
+
+  it('End asks first, then ends it; everything stays', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') });
+    const ctx = await sharedMission('owner');
+    await openTeam(ctx);
+    fireEvent.press(await screen.findByRole('button', { name: 'End mission' }));
+    expect(await screen.findByText('End this mission?')).toBeTruthy();
+    expect(api.endMissionOnServer).not.toHaveBeenCalled();
+
+    // The dialog's own End button (the last one) confirms.
+    const ends = screen.getAllByRole('button', { name: 'End mission' });
+    fireEvent.press(ends[ends.length - 1]);
+
+    expect(await screen.findByText('Ended. Start it again to pick up where you left off.')).toBeTruthy();
+    expect(api.endMissionOnServer).toHaveBeenCalledWith(M);
+  });
+
+  it('a refused Start says what happened and what to do next', async () => {
+    jest.mocked(api.startMissionOnServer).mockResolvedValueOnce({
+      ok: false,
+      error: { code: 'other_mission_running', message: 'No.', data: { mission_id: 'x', name: 'Op Alpha' } },
+    });
+    const ctx = await sharedMission('owner');
+    await openTeam(ctx);
+    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+
+    await waitFor(() =>
+      expect(useToast.getState().toast?.message).toBe('"Op Alpha" is already running, and you can run one mission at a time. End it, then tap Start again.'),
+    );
+  });
+
+  it('a member sees whether it runs, but has no Start or End', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('ended') });
+    const ctx = await sharedMission('member');
+    await openTeam(ctx);
+
+    expect(await screen.findByText('Ended by its host. The map stops here until they start it again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End mission' })).toBeNull();
+  });
+
 });

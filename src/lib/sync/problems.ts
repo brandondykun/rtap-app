@@ -51,6 +51,14 @@ export async function replaceProblems(db: AppDb, problems: SyncProblem[]): Promi
   });
 }
 
+/** Replaces one mission's problems with `problems` (a personal mission's check before it is shared). */
+export async function replaceMissionProblems(db: AppDb, missionId: string, problems: SyncProblem[]): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute(`DELETE FROM ${Tables.syncProblems} WHERE mission_id = ?`, [missionId]);
+    await recordProblemsIn(tx, problems);
+  });
+}
+
 /** `recordProblems` inside a write transaction the caller holds. A `restore_refused` problem is never replaced. */
 export async function recordProblemsIn(tx: AppDbTx, problems: SyncProblem[]): Promise<void> {
   for (const p of problems) {
