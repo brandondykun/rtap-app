@@ -942,7 +942,7 @@ export interface paths {
          * Upload offline changes
          * @description Apply one batch of the app's local changes (PUT, PATCH and DELETE operations on missions, map items, overlays and their links), all or nothing. Ids are the device's own UUIDs. When two people edit the same field, the later edit wins, field by field.
          *
-         *     Needs an active subscription (403 `subscription_required`, nothing stored).
+         *     No subscription is needed to edit missions the user belongs to; a member's edit to a mission that isn't running is set aside (`mission_not_running`). Putting a new mission on the server needs something to start it with, an active subscription or an unused Op Pass: otherwise its operations (and those of its rows) are set aside as `no_entitlement`, and the app keeps the mission on the phone.
          *
          *     - **200:** applied. Operations that couldn't apply because of someone else's change (for example the row was deleted) are listed in `set_aside`; they are stored on the server, and the app should tell the user.
          *     - **413 `batch_too_large`:** nothing applied; resend the same operations in smaller batches.
@@ -1848,6 +1848,7 @@ export interface components {
              *     * `linked_row_deleted` - linked_row_deleted
              *     * `edited_while_lapsed` - edited_while_lapsed
              *     * `mission_not_running` - mission_not_running
+             *     * `no_entitlement` - no_entitlement
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1857,9 +1858,10 @@ export interface components {
          *     * `linked_row_deleted` - linked_row_deleted
          *     * `edited_while_lapsed` - edited_while_lapsed
          *     * `mission_not_running` - mission_not_running
+         *     * `no_entitlement` - no_entitlement
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement";
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant

@@ -49,6 +49,24 @@ export function shareMission(db: AppDb, id: string): Promise<boolean> {
 }
 
 /**
+ * Makes a shared mission personal again, as it is now: when the server never took it (`no_entitlement`). Its rows as the
+ * phone shows them (every change since it was shared included) replace its originals in the local tables, and it stops
+ * being recorded as copied, so it can be shared again later. The shared rows go when sync next downloads (the server
+ * has none); until then they're what the app shows. Inside the caller's transaction; false when it isn't shared here.
+ */
+export async function unshareMission(tx: AppDbTx, id: string): Promise<boolean> {
+  if (!(await tx.getOptional(`SELECT 1 FROM ${synced(Tables.missions)} WHERE id = ?`, [id]))) return false;
+  for (const table of [Tables.missions, ...CHILDREN]) {
+    const where = table === Tables.missions ? 'id = ?' : 'mission_id = ?';
+    await tx.execute(`DELETE FROM ${original(table)} WHERE ${where}`, [id]);
+    await tx.execute(`INSERT INTO ${original(table)} (${columns(table)}) SELECT ${columns(table)} FROM ${synced(table)} WHERE ${where}`, [id]);
+  }
+  await tx.execute(`DELETE FROM ${Tables.syncCopiedMissions} WHERE mission_id = ?`, [id]);
+  await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE mission_id = ?`, [id]);
+  return true;
+}
+
+/**
  * The ids of every row that came from a mission's originals, as SQL with its params: the originals themselves (the
  * mission, its overlays, items and links) and any row restored from them under a new id.
  */

@@ -8,7 +8,7 @@ import { onSyncedFileActor } from '@/lib/db/app-command-context';
 import { getAppDatabase, getOpenDatabaseFile, isOpenFileSynced, onAppDatabaseChange, onBeforeFileSwitch, switchOpenFileToSynced } from '@/lib/db/app-database';
 import { createConnector, type KeptInCopy, type MissionDeparting } from '@/lib/sync/connector';
 import { appVersionKey } from '@/lib/sync/app-version';
-import { clearConfirmedOriginals, retryRefusedRestores } from '@/lib/sync/first-copy';
+import { clearConfirmedOriginals, retryRefusedRestores, unshareMission } from '@/lib/sync/first-copy';
 import type { SyncLimits } from '@/lib/sync/limits';
 import { pruneProblems, type SyncProblem } from '@/lib/sync/problems';
 import { connectOpenFile, disconnectSync } from '@/lib/sync/session';
@@ -135,6 +135,10 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     // The copy's ids follow the lapse /me says: asked for first, so a stale /me never reuses an earlier lapse's ids
     // (a copy the user deleted would then swallow this lapse's edits). Offline: the lapse the phone knows.
     beforeEditedWhileLapsed: () => d.refreshMe(),
+    // A mission the server never took (shared with no subscription or Op Pass): personal again, as it is now.
+    onNotShared: async (tx: AppDbTx, missionId: string) => {
+      await unshareMission(tx, missionId);
+    },
     // Edits to a shared mission made while the subscription had ended: kept in "<name> (copy)".
     onEditedWhileLapsed: async (tx: AppDbTx, missionId: string, reason: KeptInCopy) => {
       const user = d.state().user;
