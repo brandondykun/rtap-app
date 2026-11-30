@@ -1004,6 +1004,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh my store purchases
+         * @description Call after a purchase or restore in the app: the server fetches the signed-in user's purchases from RevenueCat (their app user id is the public ID), mirrors them, and answers with the profile, `subscription` and `op_passes` updated. Access only ever comes from the server. 503 `purchases_unavailable` when the server isn't set up for purchases, 503 `store_unavailable` when RevenueCat can't be reached (try again). Rate limited.
+         */
+        post: operations["v1_subscriptions_refresh_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/missions/{mission_id}/position/": {
         parameters: {
             query?: never;
@@ -1867,9 +1887,10 @@ export interface components {
          *     * `dev` - Dev test grant
          *     * `app_store` - App Store
          *     * `play_store` - Google Play
+         *     * `test_store` - RevenueCat Test Store
          * @enum {string}
          */
-        SourceEnum: "admin" | "dev" | "app_store" | "play_store";
+        SourceEnum: "admin" | "dev" | "app_store" | "play_store" | "test_store";
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -4527,6 +4548,57 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_refresh_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -5,12 +6,13 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { MissionSharing, SharingResult } from '../api';
 import { END_CONFIRM, ENDING, MISSION_AT_CAPACITY, notRunningLine, PERSONAL_MISSION, playersLine, RUNNING_PREFIX, runningLine, sharingMessage, STARTING } from '../messages';
-import { endMission, startMission } from '../start-mission';
+import { canStart, endMission, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
 import { TeamCard, TeamSection } from './team-parts';
@@ -32,6 +34,10 @@ type Props = {
  */
 export function SharingSection({ missionId, host, personal, players }: Props) {
   const ctx = useCommandContext();
+  const router = useRouter();
+  const user = useAccount((s) => s.user);
+  // When the card opened: whether the account's subscription or pass still covers it is read against it.
+  const [now] = useState(Date.now);
   const { colors } = useTheme();
   // Whether it runs comes through sync; the host's card also asks the server once for why not and the plan's seats, and
   // again whenever that changes.
@@ -75,6 +81,8 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const full = running && seats !== null && playerCount >= seats;
   const line = personal ? PERSONAL_MISSION : loading ? null : running ? runningLine(playerCount, seats) : why();
   const canAct = host && !loading;
+  // A host with no subscription or Op Pass for it: Plans, under Start, rather than a Start that can only be refused.
+  const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
 
   return (
     <TeamSection testID="team-sharing" label="Sharing">
@@ -114,6 +122,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
               />
             )
           ) : null}
+          {needsPlan ? <SharingButton label="See plans" text="See plans" busy={busy !== null} onPress={() => router.push('/plans')} /> : null}
         </View>
       </TeamCard>
       <ConfirmDialog

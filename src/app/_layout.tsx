@@ -14,6 +14,7 @@ import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
+import { usePurchasesSync } from '@/features/purchases/use-purchases-sync';
 import { isLandscape } from '@/features/map/layout';
 import { useSync } from '@/features/sync/use-sync';
 import { useAppCommandContext } from '@/lib/db/app-command-context';
@@ -73,6 +74,8 @@ function ThemedStack() {
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={pageModal} />
         <Stack.Screen name="team/[missionId]" options={pageModal} />
+        {/* Over Account, or over Team when a host has nothing to start with. */}
+        <Stack.Screen name="plans" options={pageModal} />
         {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
         <Stack.Screen name="account/sign-in" />
         <Stack.Screen name="account/restore" options={{ gestureEnabled: false }} />
@@ -102,6 +105,7 @@ function RootLayout() {
   useCallsignFlush();
   useLiveDeleteRetry();
   useMeRefresh();
+  usePurchasesSync();
   useInvitesRefresh();
   useSync();
   const commandContext = useAppCommandContext();

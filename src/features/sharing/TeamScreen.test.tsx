@@ -631,6 +631,28 @@ describe('TeamScreen', () => {
     expect(api.missionSharing).not.toHaveBeenCalled();
   });
 
+  it('a host with nothing to start it with also sees See plans, which opens Plans', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    signIn(ME);
+    useAccount.setState({ user: { ...user(ME), subscription: null, op_passes: [] } });
+    await openTeam(ctx);
+
+    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/plans');
+  });
+
+  it('a host with a subscription sees no See plans', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    signIn(ME);
+    await openTeam(ctx);
+
+    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'See plans' })).toBeNull();
+  });
+
   it('a shared mission whose team has not synced yet: its state from the server, and Start', async () => {
     const ctx = makeTestContext({ synced: true });
     await serverMission(ctx.db, 0, ME);

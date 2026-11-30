@@ -140,7 +140,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
           return `This mission isn't running. Its host needs to start it; then ${again}.`;
       }
     case 'no_entitlement':
-      return `Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, ${again}.`;
+      return `Starting a mission needs a subscription or an Op Pass, and this account has neither. Get one with See plans, then ${again}. Your missions still work on this phone.`;
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
       return `${name} is already running, and you can run one mission at a time. End it, then ${again}.`;

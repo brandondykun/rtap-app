@@ -1,9 +1,9 @@
 import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { Icon, type IconName } from '@/components/ui/Icon';
+import { Icon } from '@/components/ui/Icon';
 import { PageTopButton } from '@/components/ui/PageChrome';
 import { useCallsignDraft } from '@/features/profile/use-callsign-draft';
 import { api } from '@/lib/api/client';
@@ -22,6 +22,7 @@ import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
+import { ActionRow, CardButton, Detail, Label } from './ui/AccountParts';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 
@@ -203,7 +204,10 @@ function SignedIn({ user }: { user: User }) {
           action={<CardButton title="Edit" accessibilityLabel="Edit name and rank" icon="pencil-outline" onPress={() => router.push('/account/name')} />}>
           {nameLine ? <Text className="font-mono text-base text-text">{nameLine}</Text> : <Text className="font-mono text-base text-text-muted">Add your name and rank</Text>}
         </Detail>,
-        <Detail key="sub" label={<Label>Subscription</Label>}>
+        <Detail
+          key="sub"
+          label={<Label>Subscription</Label>}
+          action={<CardButton title="Plans" accessibilityLabel="Plans and Op Passes" icon="star-outline" onPress={() => router.push('/plans')} />}>
           <Text className="font-mono text-base text-text">{subscription.title}</Text>
           {subscription.detail ? <Text className="font-mono text-sm text-text-muted">{subscription.detail}</Text> : null}
         </Detail>,
@@ -270,82 +274,5 @@ function SignedIn({ user }: { user: User }) {
         {actions}
       </View>
     </AuthScreen>
-  );
-}
-
-/** A card's label: small tracked capitals, muted; a hint after it, on its line, in plain muted text (wrapping). */
-function Label({ children, hint }: { children: string; hint?: string }) {
-  return (
-    <Text className="font-mono-bold text-xs tracking-[2px] text-text-muted">
-      {children.toUpperCase()}
-      {hint ? <Text className="font-mono tracking-normal">{` · ${hint}`}</Text> : null}
-    </Text>
-  );
-}
-
-/**
- * The cards' small outlined button (Edit, Copy, Save, Cancel): an amber icon and its title in white. `accent` (Confirm)
- * has an amber outline and title, the one action the account still asks for.
- */
-function CardButton({
-  title,
-  accessibilityLabel,
-  icon,
-  onPress,
-  tone = 'default',
-  busy = false,
-}: {
-  title: string;
-  accessibilityLabel?: string;
-  icon: IconName;
-  onPress: () => void;
-  tone?: 'default' | 'accent';
-  busy?: boolean;
-}) {
-  const { colors } = useTheme();
-  const accent = tone === 'accent';
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel ?? title}
-      accessibilityState={{ busy, disabled: busy }}
-      onPress={onPress}
-      disabled={busy}
-      hitSlop={8}
-      className={`active:opacity-60 min-h-11 flex-row items-center gap-1.5 rounded-xl border px-3 ${accent ? 'border-accent' : 'border-border'}`}>
-      {busy ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name={icon} size={18} color={colors.accent} />}
-      <Text className={`font-mono-bold text-sm ${accent ? 'text-accent' : 'text-text'}`}>{title}</Text>
-    </Pressable>
-  );
-}
-
-/** One line of the details card: its label, the value (wrapping at large text), and an action or badge at the right. */
-function Detail({ label, children, action }: { label: ReactNode; children: ReactNode; action?: ReactNode }) {
-  return (
-    <View className="flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
-      <View className="min-w-32 shrink grow gap-1">
-        {label}
-        {children}
-      </View>
-      {action}
-    </View>
-  );
-}
-
-/** A row of the actions card: an amber icon, the title in tracked capitals, and a chevron when it opens a screen. */
-function ActionRow({ title, icon, onPress, chevron = false, busy = false }: { title: string; icon: IconName; onPress: () => void; chevron?: boolean; busy?: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ busy, disabled: busy }}
-      onPress={onPress}
-      disabled={busy}
-      className="active:opacity-60 min-h-14 flex-row items-center gap-3 px-4 py-3">
-      {busy ? <ActivityIndicator testID="auth-button-busy" color={colors.accent} /> : <Icon name={icon} size={22} color={colors.accent} />}
-      <Text className="flex-1 font-mono-bold text-sm tracking-[2px] text-text">{title.toUpperCase()}</Text>
-      {chevron ? <Icon name="chevron-right" size={22} color={colors['text-muted']} /> : null}
-    </Pressable>
   );
 }
