@@ -101,11 +101,12 @@ describe('TeammatesLayer', () => {
     expect(Object.keys(mapboxMock().__props.SymbolLayer).filter((id) => id.startsWith('teammates-'))).toEqual(['teammates-headings', 'teammates-icons', 'teammates-labels']);
   });
 
-  it('turns only the direction cone, with the map, and only for a teammate with a heading', async () => {
+  it('turns only the direction cone, with the map, and only for a fresh teammate with a heading', async () => {
+    // A dimmed teammate's heading is old news, and the cone would show through their see-through disc.
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
     const props = mapboxMock().__props;
     const headings = props.SymbolLayer['teammates-headings'];
-    expect(headings.filter).toEqual(['get', 'hasHeading']);
+    expect(headings.filter).toEqual(['all', ['get', 'hasHeading'], ['!', ['get', 'stale']]]);
     expect(headings.style).toMatchObject({
       iconImage: MAP_IMAGE_IDS.teammateHeading,
       iconRotate: ['get', 'heading'],

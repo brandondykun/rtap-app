@@ -53,8 +53,9 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   );
   return (
     <ShapeSource id="teammates" shape={shape}>
-      {/* The cone turns with the heading, under the disc. */}
-      <SymbolLayer id="teammates-headings" style={headingStyle} filter={['get', 'hasHeading']} />
+      {/* The cone turns with the heading, under the disc. A dimmed teammate has none: their heading is old news, and it
+          would show through the see-through disc. */}
+      <SymbolLayer id="teammates-headings" style={headingStyle} filter={['all', ['get', 'hasHeading'], ['!', ['get', 'stale']]]} />
       <SymbolLayer id="teammates-icons" style={iconStyle} />
       {/* Callsigns hide when zoomed out, like point labels; the discs always show. */}
       <SymbolLayer id="teammates-labels" style={labelStyle} minZoomLevel={POINT_LABEL_MIN_ZOOM} />
