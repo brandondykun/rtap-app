@@ -4,7 +4,7 @@
 export const SELF_ICON_SIZE = 64;
 
 /** Your own position disc (the self icons): its radius and white ring width, in px at @1x. */
-export const SELF_DISC = { radius: 11, ring: 3 } as const;
+export const SELF_DISC = { radius: 11, ring: 2 } as const;
 /** Your own view cone's length, in px at @1x. */
 export const SELF_CONE_RADIUS = 30;
 
