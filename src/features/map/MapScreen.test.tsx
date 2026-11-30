@@ -891,12 +891,16 @@ describe('MapScreen', () => {
         (mapboxMock().__props.MapView.main.onPress as (f: unknown) => void)({ type: 'Feature', geometry: { type: 'Point', coordinates: [-77.2, 38.7] }, properties: {} }),
       );
 
+    // The clock pinned: how long the steps take (a loaded machine) must not decide what counts as the same touch.
+    const t0 = Date.now();
+    const now = jest.spyOn(Date, 'now').mockReturnValue(t0);
     await tapItem();
     await screen.findByLabelText('Edit');
     // Mapbox delivers a symbol tap only to its source; a blank tap right after it is the same touch on some builds.
+    now.mockReturnValue(t0 + 100);
     await tapBlank();
     expect(screen.getByLabelText('Edit')).toBeTruthy();
-    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+    now.mockReturnValue(t0 + 1000);
     await tapBlank();
     expect(useMenu.getState().stack).toEqual([]);
     expect(useDraft.getState().mode).toBeNull();

@@ -76,6 +76,13 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
         what: "Changed while the mission wasn't running.",
         fix: `Your changes are in ${names.mission} (copy), on this phone only. A mission can't be changed while its host has it stopped.`,
       };
+    case 'no_entitlement':
+      // Set aside by the server (shared with no subscription or Op Pass, so it never took the mission): the connector
+      // made it personal again, every change kept.
+      return {
+        what: `"${names.mission}" wasn't shared: sharing needs a subscription or an Op Pass.`,
+        fix: 'It stays on this phone, with all your changes. Get a subscription or an Op Pass, then start it to share it.',
+      };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
   }

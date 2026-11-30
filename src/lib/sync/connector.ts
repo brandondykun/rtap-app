@@ -62,7 +62,17 @@ export type ConnectorHooks = {
    * holds it. A failure (offline) is logged and the copy is made with what the phone already knows.
    */
   beforeEditedWhileLapsed?(): Promise<void>;
+  /**
+   * The server set a mission aside as `no_entitlement`: it was shared with nothing to start it with (no subscription or
+   * Op Pass, e.g. one that ended before the upload went), so the server never took it. Runs once per mission inside the
+   * upload's write: make it personal again (see `unshareMission`). Its rows aren't restored, and it has one problem, on
+   * the mission.
+   */
+  onNotShared?(tx: AppDbTx, missionId: string): Promise<void>;
 };
+
+/** The server never took the mission: it goes back to being personal (`onNotShared`). */
+const NOT_SHARED = 'no_entitlement';
 
 /** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
 const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
@@ -206,11 +216,25 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
           }
           for (const [mission, reason] of kept) await hooks.onEditedWhileLapsed(tx, mission, reason);
         }
+        // A mission the server never took goes back to being personal: one problem, on its first operation.
+        const notShared = new Map<string, number>();
+        if (hooks.onNotShared) {
+          for (const { index, reason } of outcome.setAside) {
+            if (reason !== NOT_SHARED) continue;
+            const mission = await missionIdIn(tx, crud[index]);
+            if (mission && !notShared.has(mission)) notShared.set(mission, index);
+          }
+          for (const mission of notShared.keys()) await hooks.onNotShared(tx, mission);
+        }
+        const unshared = new Set(outcome.setAside.filter((s) => s.reason === NOT_SHARED && hooks.onNotShared).map((s) => s.index));
         const notApplied = new Set<number>();
-        const marked: { index: number; code: string; detail: string | null; missionId?: string }[] = [];
+        const marked: { index: number; code: string; detail: string | null; missionId?: string; onMission?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {
           notApplied.add(index);
-          marked.push({ index, code: reason, detail: null });
+          if (unshared.has(index) && ![...notShared.values()].includes(index)) continue;
+          // Placed on the mission itself, so later uploads of the same mission replace it rather than add more.
+          const onMission = unshared.has(index) ? [...notShared].find(([, i]) => i === index)?.[0] : undefined;
+          marked.push({ index, code: reason, detail: null, ...(onMission ? { onMission } : {}) });
         }
         for (const { start, end, index, code, detail } of outcome.refused) {
           for (let i = start; i < end; i++) notApplied.add(i);
@@ -248,7 +272,7 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         // Rows of a refused restored mission come back with it, when it's tried again: none is restored on its own.
         const refusedMissions = new Set([...restoredRefused.keys()].filter((i) => tableOf(crud[i]) === Tables.missions).map((i) => crud[i].id));
         const keptHidden = (i: number) => restoredRefused.has(i) || (tableOf(crud[i]) !== Tables.missions && refusedMissions.has(missionOf(crud[i]) ?? ''));
-        const toMark: { index: number; code: string; detail: string | null; missionId?: string; acknowledgedAt?: number | null }[] = marked.filter(
+        const toMark: { index: number; code: string; detail: string | null; missionId?: string; onMission?: string; acknowledgedAt?: number | null }[] = marked.filter(
           ({ index }) => !restoredOf.has(index),
         );
         for (const [index, reason] of restoredRefused) {
@@ -263,12 +287,12 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         const createdAt = Date.now();
         const recorded: SyncProblem[] = [];
         const appVersion = appVersionKey();
-        for (const { index, code, detail, missionId, acknowledgedAt } of toMark) {
+        for (const { index, code, detail, missionId, onMission, acknowledgedAt } of toMark) {
           const entry = crud[index];
           recorded.push({
-            rowId: entry.id,
-            table: tableOf(entry),
-            missionId: missionId ?? (await missionIdIn(tx, entry)),
+            rowId: onMission ?? entry.id,
+            table: onMission ? Tables.missions : tableOf(entry),
+            missionId: onMission ?? missionId ?? (await missionIdIn(tx, entry)),
             code,
             field: null,
             detail,
@@ -285,7 +309,8 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         const toRestore: string[] = [];
         for (const i of [...notApplied].sort((a, b) => a - b)) {
           const entry = crud[i];
-          if (entry.op !== UpdateType.PUT || keptHidden(i)) continue;
+          // A mission made personal again already has its rows, as they were last.
+          if (entry.op !== UpdateType.PUT || keptHidden(i) || unshared.has(i)) continue;
           const restoredRow = restoredOf.get(i);
           if (restoredRow) {
             await tx.execute(`DELETE FROM ${Tables.syncRestoredRows} WHERE id = ?`, [entry.id]);

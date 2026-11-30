@@ -7,7 +7,7 @@ import { deleteRows, insertRows } from '@/lib/db/insert-rows';
 import { createSqlTestDb, sqlTestPowerSync } from '@/lib/db/sql-test-db';
 
 import { createConnector, type MissionDeparting } from './connector';
-import { clearConfirmedOriginals, restoreOriginals, retryRestore } from './first-copy';
+import { clearConfirmedOriginals, restoreOriginals, retryRestore, shareMission, unshareMission } from './first-copy';
 import { dismissProblem, pruneProblems, recordProblems } from './problems';
 import { emptyUploadQueue, seedFixtures, switchToSynced, shareAllMissions } from './test-fixtures';
 
@@ -786,6 +786,51 @@ describe('uploadData', () => {
     expect(h.onEditedWhileLapsed).toHaveBeenCalledWith(expect.anything(), MISSION, 'mission_not_running');
     expect((await problems(db)).map((r) => r.code)).toEqual(['mission_not_running']);
     expect(await queue(db)).toEqual([]);
+  });
+
+  describe('no_entitlement: shared with nothing to start it with, so the server never took the mission', () => {
+    /** A personal mission with a point, shared (its upload queued). */
+    async function sharedPersonal(): Promise<AppDb> {
+      const db = createSqlTestDb({ synced: true, allShared: false });
+      await db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [MISSION, 'Op Northfield']);
+      await insertRows(db, 'map_items', [item(ITEM, 'HOS-1')]);
+      expect(await shareMission(db, MISSION)).toBe(true);
+      return db;
+    }
+    const notShared = () => json(200, { set_aside: [0, 1].map((index) => ({ index, reason: 'no_entitlement' })) });
+    const withHook = () => ({ ...hooks(), onNotShared: jest.fn((tx: AppDbTx, id: string) => unshareMission(tx, id).then(() => {})) });
+
+    it('makes it personal again as it is now (a change since sharing kept), with one problem on the mission, nothing restored', async () => {
+      const db = await sharedPersonal();
+      // Changed after sharing, before the upload went: the change is in the shared copy only.
+      await db.execute('UPDATE map_items SET name = ? WHERE id = ?', ['HOS-1 moved', ITEM]);
+      answer = (_path, operations) => json(200, { set_aside: operations.map((_, index) => ({ index, reason: 'no_entitlement' })) });
+      const h = withHook();
+
+      while ((await queue(db)).length > 0) await upload(db, createConnector(h));
+
+      expect(h.onNotShared).toHaveBeenCalledWith(expect.anything(), MISSION);
+      expect(await restored(db)).toEqual([]);
+      expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[MISSION, 'no_entitlement']]);
+      // The next download takes the shared copy off the phone (the server has none), as the sync service would.
+      for (const table of ['missions', 'map_items']) await db.execute(`DELETE FROM ps_data__synced_${table}`);
+      // The same mission, same id and name, personal, with the change.
+      expect(await db.getAll('SELECT id, name FROM missions')).toEqual([{ id: MISSION, name: 'Op Northfield' }]);
+      expect(await db.getAll('SELECT id FROM local_missions')).toEqual([{ id: MISSION }]);
+      expect(await db.getAll('SELECT name FROM map_items')).toEqual([{ name: 'HOS-1 moved' }]);
+      expect(await db.getAll('SELECT mission_id FROM sync_copied_missions')).toEqual([]);
+      // Shareable again later.
+      expect(await shareMission(db, MISSION)).toBe(true);
+    });
+
+    it('without the hook, only the problems are recorded', async () => {
+      const db = await sharedPersonal();
+      answer = notShared;
+
+      await upload(db);
+
+      expect((await problems(db)).map((p) => p.code)).toEqual(['no_entitlement', 'no_entitlement']);
+    });
   });
 
   it('keeps the transaction queued on a 403', async () => {

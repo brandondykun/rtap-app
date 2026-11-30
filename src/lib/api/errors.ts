@@ -11,6 +11,17 @@ export class OfflineError extends Error {
   }
 }
 
+/**
+ * Thrown by the client when a needed refresh reached the server but it didn't answer properly (5xx, a proxy page): the
+ * server is at fault, not the connection, and the session is kept.
+ */
+export class ServerError extends Error {
+  constructor(readonly status: number) {
+    super(`server error ${status}`);
+    this.name = 'ServerError';
+  }
+}
+
 /** Thrown by the client when this build has no `EXPO_PUBLIC_API_URL`. */
 export class UnavailableError extends Error {
   constructor() {
@@ -26,6 +37,8 @@ export type ApiFailure =
   | { kind: 'api'; status: number; code: string; detail: string; fields: Record<string, string[]>; data?: unknown };
 
 const GENERIC_DETAIL = 'Something went wrong. Try again.';
+/** The server answered but not properly (5xx, a proxy page): not the phone's connection. */
+export const SERVER_DETAIL = "The server isn't answering properly right now. Try again in a few minutes.";
 const DEFAULT_WAIT_SECONDS = 60;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -68,6 +81,8 @@ export function toFailure(error: unknown, response?: Response): ApiFailure {
   // A request that couldn't go out: expo/fetch (the app's global fetch) throws a FetchError; React Native's own fetch a
   // TypeError.
   if (error instanceof OfflineError || error instanceof TypeError || isFetchError(error)) return { kind: 'offline' };
+  // Reached, but it failed: the server's fault (worded as such), never "No connection".
+  if (error instanceof ServerError) return { kind: 'api', status: error.status, code: 'unknown', detail: SERVER_DETAIL, fields: {} };
   if (response?.status === 429) return { kind: 'rate_limited', waitSeconds: waitSeconds(error, response) };
   const status = response?.status ?? 0;
   if (isRecord(error) && typeof error.code === 'string' && typeof error.detail === 'string') {
@@ -75,7 +90,7 @@ export function toFailure(error: unknown, response?: Response): ApiFailure {
     if (error.data !== undefined) failure.data = error.data;
     return failure;
   }
-  return { kind: 'api', status, code: 'unknown', detail: GENERIC_DETAIL, fields: {} };
+  return { kind: 'api', status, code: 'unknown', detail: status >= 500 ? SERVER_DETAIL : GENERIC_DETAIL, fields: {} };
 }
 
 /** The one line to show for a failure. Field errors are shown by the form beside each field. */

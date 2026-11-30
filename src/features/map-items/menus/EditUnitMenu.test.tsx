@@ -380,7 +380,8 @@ describe('EditUnitMenu', () => {
     await fireEvent.press(screen.getByText('Infantry'));
     await fireEvent.press(screen.getByLabelText('Save'));
     await waitFor(() => expect(screen.getByLabelText('Edit')).toBeTruthy());
-    expect(screen.queryByTestId('ring-row')).toBeNull();
+    // The view shows the stored item once it's read back, a moment after Edit is there.
+    await waitFor(() => expect(screen.queryByTestId('ring-row')).toBeNull());
     await fireEvent.press(screen.getByLabelText('Edit'));
     await fireEvent.press(screen.getByLabelText('Unit type: Infantry'));
     await fireEvent.press(screen.getByText('Artillery'));
