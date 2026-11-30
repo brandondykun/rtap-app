@@ -1865,9 +1865,11 @@ export interface components {
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
+         *     * `app_store` - App Store
+         *     * `play_store` - Google Play
          * @enum {string}
          */
-        SourceEnum: "admin" | "dev";
+        SourceEnum: "admin" | "dev" | "app_store" | "play_store";
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
