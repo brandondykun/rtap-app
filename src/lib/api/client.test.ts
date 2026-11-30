@@ -1,5 +1,5 @@
 import { api, forgetTokens, onRequestSucceeded, onSessionEnded, refreshOnce } from './client';
-import { toFailure } from './errors';
+import { failureMessage, NO_CONNECTION, SERVER_DETAIL, toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
 
@@ -226,12 +226,24 @@ describe('api client', () => {
     expect(resourceCalls()).toHaveLength(0);
   });
 
-  it('keeps the session when the refresh gets a server error', async () => {
+  it('keeps the session when the refresh gets a server error, and says the server is at fault (not "No connection")', async () => {
     await saveTokens(pair(1, { expired: true }));
-    server = { refresh: () => jsonResponse(503, { code: 'unavailable', detail: 'x' }), resource: () => jsonResponse(200, USER) };
-    await expect(refreshOnce()).resolves.toBe('offline');
+    server = { refresh: () => jsonResponse(500, { code: 'server_error', detail: 'x' }), resource: () => jsonResponse(200, USER) };
+    await expect(refreshOnce()).resolves.toBe('server_error');
+    const error = await api.GET('/api/v1/me/').catch((e: unknown) => e);
+    const failure = toFailure(error);
+    expect(failure).toEqual({ kind: 'api', status: 500, code: 'unknown', detail: SERVER_DETAIL, fields: {} });
+    expect(failureMessage(failure)).not.toBe(NO_CONNECTION);
     expect(sessionEndedHandler).not.toHaveBeenCalled();
     expect((await loadTokens())?.refresh).toBe('refresh-1');
+    expect(resourceCalls()).toHaveLength(0);
+  });
+
+  it('a 5xx with no error body is worded as the server failing', async () => {
+    await saveTokens(pair(1));
+    server = { refresh: () => jsonResponse(200, pair(2)), resource: () => new Response('<html>Bad gateway</html>', { status: 502 }) };
+    const { error, response } = await api.GET('/api/v1/me/');
+    expect(toFailure(error, response)).toEqual({ kind: 'api', status: 502, code: 'unknown', detail: SERVER_DETAIL, fields: {} });
   });
 
   it('recovers when a lost refresh response is retried with the old token within the grace window', async () => {

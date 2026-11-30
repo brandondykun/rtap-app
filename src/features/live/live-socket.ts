@@ -86,7 +86,7 @@ export function openLiveSocket({ missionId, onMessage, onFinalClose, createSocke
       const result = await refreshOnce();
       if (stopped) return;
       if (result === 'ended') return finish('token_invalid');
-      if (result === 'offline') return scheduleReconnect();
+      if (result === 'offline' || result === 'server_error') return scheduleReconnect();
       refreshed = true;
       return void connect();
     }

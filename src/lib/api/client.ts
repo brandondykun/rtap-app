@@ -1,12 +1,13 @@
 import createClient from 'openapi-fetch';
 
 import { getApiUrl } from './config';
-import { OfflineError, UnavailableError } from './errors';
+import { OfflineError, ServerError, UnavailableError } from './errors';
 import type { paths } from './schema';
 import { clearTokens, loadTokens, saveTokens, type TokenPair } from './tokens';
 
 /** How the shared refresh ended: a new pair saved, the session over (401), or the server not reached. */
-export type RefreshResult = 'ok' | 'ended' | 'offline';
+/** `server_error`: the server was reached but didn't answer properly (a 5xx, 429 or a proxy page); the session is kept. */
+export type RefreshResult = 'ok' | 'ended' | 'offline' | 'server_error';
 
 /** Refresh this long before the access token expires, so it doesn't expire on the way to the server. */
 const EXPIRY_MARGIN_MS = 30_000;
@@ -48,6 +49,8 @@ const isExpiring = (tokens: TokenPair) => Date.parse(tokens.access_expires_at) -
 const plain = createClient<paths>({ baseUrl: BASE_URL, fetch: (request) => globalThis.fetch(request) });
 
 let inflight: Promise<RefreshResult> | null = null;
+/** The status of the last refresh the server answered improperly, for the error it causes. */
+let lastServerStatus = 0;
 /** Bumped whenever the tokens are forgotten, so a refresh that was already out never saves its pair afterwards. */
 let epoch = 0;
 
@@ -90,7 +93,10 @@ async function runRefresh(): Promise<RefreshResult> {
     return 'ended';
   }
   // Any other failure (5xx, 429, a proxy page) is the server not answering properly: keep the session.
-  if (!result.data) return 'offline';
+  if (!result.data) {
+    lastServerStatus = result.response.status;
+    return 'server_error';
+  }
   try {
     await saveTokens(result.data);
   } catch {
@@ -139,6 +145,7 @@ async function authFetch(request: Request): Promise<Response> {
   if (tokens && isExpiring(tokens)) {
     const refreshed = await refreshIfStale(tokens);
     if (refreshed === 'offline') throw new OfflineError();
+    if (refreshed === 'server_error') throw new ServerError(lastServerStatus);
     tokens = await loadTokens();
   }
   const response = await send(request, tokens);
@@ -147,6 +154,7 @@ async function authFetch(request: Request): Promise<Response> {
 
   const refreshed = await refreshIfStale(tokens);
   if (refreshed === 'offline') throw new OfflineError();
+  if (refreshed === 'server_error') throw new ServerError(lastServerStatus);
   if (refreshed === 'ended') return response;
   const second = await send(retry, await loadTokens());
   if (second.ok) requestSucceeded();
