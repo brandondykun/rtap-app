@@ -63,7 +63,6 @@ function ThemedStack() {
         {/* First launch: it fades in and out, with nothing to swipe back to. */}
         <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="missions/new" options={missionSheet} />
-        <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
         <Stack.Screen name="missions/actions/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />

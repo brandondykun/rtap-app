@@ -1,7 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import * as sharingApi from '@/features/sharing/api';
-import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
@@ -91,34 +89,17 @@ async function setup() {
   await renderWithProviders(<MissionsScreen />, ctx);
   await screen.findByLabelText('Open Op Shared');
   // The roles arrive with the members query.
-  await waitFor(() => expect(screen.getByLabelText('Leave Op Shared')).toBeTruthy());
+  await waitFor(() => expect(within(screen.getByLabelText('Open Op Shared')).queryByTestId('mission-card-members')).not.toBeNull());
   return { ctx, ids };
 }
 
-const actionsOf = (name: string) => (screen.getByLabelText(`Open ${name}`).props.accessibilityActions ?? []).map((a: { name: string }) => a.name);
-
 describe('MissionsScreen: what each role may do to a mission', () => {
-  it("a member's mission offers Leave, not Delete, and no Rename", async () => {
+  it("no card swipes: what each may do is in its ⋯ sheet (More, or a long press)", async () => {
     await setup();
-    expect(screen.queryByLabelText('Delete Op Shared')).toBeNull();
-    expect(screen.queryByLabelText('Edit Op Shared')).toBeNull();
-    expect(actionsOf('Op Shared')).toEqual(['leave', 'more']);
-  });
-
-  it('the owner and a local mission keep Edit and Delete', async () => {
-    await setup();
-    for (const name of ['Op Mine', 'Op Local']) {
-      expect(screen.getByLabelText(`Edit ${name}`)).toBeTruthy();
-      expect(screen.getByLabelText(`Delete ${name}`)).toBeTruthy();
-      expect(screen.queryByLabelText(`Leave ${name}`)).toBeNull();
-      expect(actionsOf(name)).toEqual(['rename', 'delete', 'more']);
+    for (const name of ['Op Shared', 'Op Mine', 'Op Local', 'Op Gone']) {
+      for (const label of ['Edit', 'Delete', 'Leave']) expect(screen.queryByLabelText(`${label} ${name}`)).toBeNull();
+      expect(screen.getByLabelText(`Open ${name}`).props.accessibilityActions).toEqual([{ name: 'more', label: 'More' }]);
     }
-  });
-
-  it('a departing mission offers neither', async () => {
-    await setup();
-    for (const label of ['Edit', 'Delete', 'Leave']) expect(screen.queryByLabelText(`${label} Op Gone`)).toBeNull();
-    expect(actionsOf('Op Gone')).toEqual(['more']);
   });
 
   it('shared cards say who hosts and the members: You host, or Host and their callsign; a mission only here has neither', async () => {
@@ -131,74 +112,6 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     expect(within(members('Op Mine')!).getByTestId('mission-card-seats').props.children).toBe('2');
     expect(members('Op Solo')).not.toBeNull();
     expect(members('Op Local')).toBeNull();
-  });
-
-  it('Leave asks with the Team copy; Keep a copy leaves through the leave flow with a copy', async () => {
-    const { ctx, ids } = await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    expect(screen.getByText('Leave Op Shared?')).toBeTruthy();
-    expect(screen.getByText("You won't see your team's changes any more.")).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(ids['Op Shared'], expect.any(String), true));
-    // The copy (keeping the name) is the user's own; the original stays until sync takes it, hidden.
-    await waitFor(async () => expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
-  });
-
-  it('Leave without a copy leaves with none, and the mission goes from the list', async () => {
-    const { ctx, ids } = await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Leave without a copy' }));
-    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(ids['Op Shared'], expect.any(String), false));
-    await waitFor(() => expect(screen.queryByLabelText('Open Op Shared')).toBeNull());
-    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(0);
-  });
-
-  it('Leave offline keeps the dialog with what to do, and makes no copy', async () => {
-    jest.mocked(sharingApi.reachServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
-    const { ctx } = await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    expect(await screen.findByText("Couldn't reach the server, so leaving Op Shared was unsuccessful. Make sure you're online, then try again.")).toBeTruthy();
-    expect(sharingApi.leaveMission).not.toHaveBeenCalled();
-    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(1);
-  });
-
-  it('a Leave that throws says so, and Leave can be tapped again', async () => {
-    jest.mocked(sharingApi.reachServer).mockRejectedValueOnce(new Error('boom'));
-    await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    expect(
-      await screen.findByText("Something went wrong while leaving Op Shared, so it may not have finished. If Op Shared is still on your Missions list, tap Leave again."),
-    ).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledTimes(1));
-  });
-
-  it('Leave answered not_found: the dialog closes and a toast says so; no second copy', async () => {
-    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
-    const { ctx } = await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
-    expect(useToast.getState().toast).toMatchObject({
-      message: "You're no longer in Op Shared, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Your copy is kept on this device. Op Shared is off your Missions list now; there's nothing else to do.",
-    });
-    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1);
-  });
-
-  it('a refused Leave keeps the dialog with the reason; the copy is kept', async () => {
-    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
-    const { ctx } = await setup();
-    await fireEvent.press(screen.getByLabelText('Leave Op Shared'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
-    expect(
-      await screen.findByText(
-        `Leaving Op Shared didn't work, so you're still in the shared mission. Your copy is kept on this device. ${CALLSIGN_REQUIRED}, then tap Leave again.`,
-      ),
-    ).toBeTruthy();
-    expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(2);
   });
 });
 
@@ -220,8 +133,6 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(screen.getByText(LOCKED_MESSAGE)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
     expect(mockRouter.push).not.toHaveBeenCalled();
-    // It can still be left.
-    expect(screen.getByLabelText('Leave Op Shared')).toBeTruthy();
   });
 
   it('its own and phone-only missions stay open', async () => {

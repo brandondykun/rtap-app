@@ -1,7 +1,6 @@
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SectionList, Text, useWindowDimensions, View } from 'react-native';
-import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { map, of } from 'rxjs';
@@ -12,14 +11,8 @@ import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
 import { copyMission } from '@/features/sharing/copy-mission';
-import { leave } from '@/features/sharing/departures';
 import {
   COPY_FAILED,
-  KEEP_A_COPY,
-  LEAVE_MESSAGE,
-  leaveMessages,
-  LEAVE_WITHOUT_COPY,
-  leaveTitle,
   LOCKED_MESSAGE,
   OPEN_VIEW_ONLY,
   lockedTitle,
@@ -36,10 +29,9 @@ import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
-import { isViewOnly, missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
+import { isViewOnly, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
 import { observeMissionRuns, runState, seatsAt, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
-import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
@@ -50,11 +42,8 @@ import { useInvitesStore } from '@/stores/invites';
 import { useLockedMission } from '@/stores/locked-mission';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
-import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { deleteMission } from './commands';
-import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard, RefusedMissionCard, type CardShare } from './list/MissionCard';
 import { NoticeCard } from './list/NoticeCard';
@@ -112,7 +101,9 @@ export function MissionsScreen() {
   const chosenFilter = useSettings((s) => s.missionFilter);
   const setFilter = useSettings((s) => s.setMissionFilter);
   const [search, setQuery] = useState<string | null>(null);
-  // With no missions there is nothing to search: the account section and the empty state show (see confirmDelete).
+  // With no missions there is nothing to search: the account section and the empty state show, and the search ends, so it
+  // doesn't reopen when the next mission is made (the last one deleted from its ⋯ sheet).
+  if (missions !== null && missions.length === 0 && search !== null) setQuery(null);
   const query = missions !== null && missions.length === 0 ? null : search;
   const [now, setNow] = useState(Date.now);
   useFocusEffect(
@@ -192,82 +183,8 @@ export function MissionsScreen() {
     }
   };
 
-  // Swipe-to-delete: one row open at a time, and every delete goes through the confirmation.
-  const openRow = useRef<SwipeableMethods | null>(null);
-  const [pending, setPending] = useState<{ id: string; name: string; counts: CategoryCounts } | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const deleting = useRef(false);
-  const rowOpened = useCallback(
-    (row: SwipeableMethods) => {
-      if (openRow.current && openRow.current !== row) openRow.current.close();
-      openRow.current = row;
-    },
-    [openRow],
-  );
-  const openMenu = (missionId: string) => {
-    openRow.current?.close();
-    router.push({ pathname: '/missions/actions/[missionId]', params: { missionId } });
-  };
-  const openRename = useCallback(
-    (missionId: string) => {
-      openRow.current?.close();
-      router.push({ pathname: '/missions/rename/[missionId]', params: { missionId } });
-    },
-    [router],
-  );
-  const askDelete = useCallback(
-    (mission: MissionSummary, counts: CategoryCounts) => {
-      openRow.current?.close();
-      setDeleteError(null);
-      setPending({ id: mission.id, name: mission.name, counts });
-    },
-    [openRow],
-  );
-  // Leave (a member's mission): the Team screen's leave flow, with or without a copy, from the same confirmation.
-  const [leaving, setLeaving] = useState<{ id: string; name: string } | null>(null);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
-  const leavingBusy = useRef(false);
-  const askLeave = useCallback(
-    (mission: MissionSummary) => {
-      openRow.current?.close();
-      setLeaveError(null);
-      setLeaving({ id: mission.id, name: mission.name });
-    },
-    [openRow],
-  );
-  const confirmLeave = async (keepCopy: boolean) => {
-    if (!leaving || leavingBusy.current) return;
-    leavingBusy.current = true;
-    setLeaveError(null);
-    let result: Awaited<ReturnType<typeof leave>>;
-    try {
-      result = await leave(ctx.db, leaving.id, myPublicId, { keepCopy });
-    } catch (error) {
-      console.error('[sharing] leave', error);
-      return setLeaveError(leaveMessages.unexpected(leaving.name));
-    } finally {
-      leavingBusy.current = false;
-    }
-    // No longer in it (the mission is now hidden): nothing to confirm, so the dialog closes and a toast says so.
-    if (!result.ok && result.error.code === 'not_found') {
-      useToast.getState().show(result.error.message, 'info');
-      return setLeaving(null);
-    }
-    if (!result.ok) return setLeaveError(result.error.message);
-    notifySuccess();
-    setLeaving(null);
-  };
-  const confirmDelete = async () => {
-    if (!pending || deleting.current) return;
-    deleting.current = true;
-    const result = await deleteMission(ctx, pending.id);
-    deleting.current = false;
-    if (result.ok) notifySuccess();
-    // Deleting the last mission ends a search, so it doesn't reopen when the next mission is made.
-    if (result.ok && (missions?.length ?? 0) <= 1) setQuery(null);
-    if (result.ok || result.error === 'not_found') setPending(null);
-    else setDeleteError('Could not delete the mission. Try again.');
-  };
+  // A card's ⋯ (or long press): its sheet, with what can be done with it (Start sharing, Team, Rename, Delete or Leave).
+  const openMenu = (missionId: string) => router.push({ pathname: '/missions/actions/[missionId]', params: { missionId } });
 
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
@@ -313,8 +230,6 @@ export function MissionsScreen() {
     };
   };
   const cardProps = (m: MissionSummary, kind: MissionKind) => {
-    const share = shares.get(m.id);
-    const actions = missionActions(share?.role ?? 'local');
     return {
       mission: m,
       counts: countsOf(m.id),
@@ -324,10 +239,6 @@ export function MissionsScreen() {
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),
-      onRename: actions.rename ? () => openRename(m.id) : undefined,
-      onDelete: actions.remove === 'delete' ? () => askDelete(m, countsOf(m.id)) : undefined,
-      onLeave: actions.remove === 'leave' ? () => askLeave(m) : undefined,
-      onOpenActions: rowOpened,
       onMenu: () => openMenu(m.id),
     };
   };
@@ -514,27 +425,6 @@ export function MissionsScreen() {
         </>
       )}
       {landscape ? null : toastHost}
-      <ConfirmDialog
-        visible={pending !== null}
-        title="Delete mission?"
-        message={pending ? `Delete ${pending.name} and its ${formatCategoryCounts(pending.counts, ' and ')}? This can't be undone.` : ''}
-        confirmLabel="Delete"
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setPending(null)}
-        error={deleteError}
-      />
-      <ConfirmDialog
-        visible={leaving !== null}
-        title={leaving ? leaveTitle(leaving.name) : ''}
-        message={LEAVE_MESSAGE}
-        confirmLabel={KEEP_A_COPY}
-        tone="accent"
-        secondaryLabel={LEAVE_WITHOUT_COPY}
-        onSecondary={() => void confirmLeave(false)}
-        onConfirm={() => void confirmLeave(true)}
-        onCancel={() => setLeaving(null)}
-        error={leaveError}
-      />
       <ConfirmDialog
         visible={lockedMission !== null}
         title={lockedMission ? lockedTitle(lockedMission.name) : ''}

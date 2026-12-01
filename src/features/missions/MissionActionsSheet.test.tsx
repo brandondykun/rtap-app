@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import * as sharingApi from '@/features/sharing/api';
+import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
+import { useToast } from '@/stores/toast';
 import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY } from '@/features/sharing/messages';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
@@ -19,6 +21,8 @@ const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useNavigation: () => mockNavigation }));
 jest.mock('@/features/sharing/api', () => ({
   ...jest.requireActual('@/features/sharing/api'),
+  leaveMission: jest.fn(async () => ({ ok: true, value: undefined })),
+  reachServer: jest.fn(async () => ({ ok: true, value: undefined })),
   endMissionOnServer: jest.fn(async () => ({
     ok: true,
     value: { state: 'ended', running: false, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false },
@@ -144,4 +148,65 @@ it('Rename with a blank name says so and stays', async () => {
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Enter a mission name.')).toBeTruthy();
   expect(mockRouter.back).not.toHaveBeenCalled();
+});
+
+describe('Leave, from the sheet', () => {
+  const leaveWith = async (button: string) => {
+    const id = await open('member', 'running');
+    await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+    await fireEvent.press(screen.getByRole('button', { name: button }));
+    return id;
+  };
+  const named = (name: string) => mockCtx!.db.getAll('SELECT id FROM missions WHERE name = ?', [name]);
+  const mine = (name: string) => mockCtx!.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', [name, ME]);
+
+  it('Keep a copy leaves with a copy, then the sheet goes', async () => {
+    const id = await leaveWith('Keep a copy');
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(id, expect.any(String), true));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(await mine('Op Iron')).toHaveLength(1);
+  });
+
+  it('Leave without a copy leaves with none', async () => {
+    const id = await leaveWith('Leave without a copy');
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(id, expect.any(String), false));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(await mine('Op Iron')).toHaveLength(0);
+  });
+
+  it('offline: says what to do, stays, and makes no copy', async () => {
+    jest.mocked(sharingApi.reachServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
+    await leaveWith('Keep a copy');
+    expect(await screen.findByText("Couldn't reach the server, so leaving Op Iron was unsuccessful. Make sure you're online, then try again.")).toBeTruthy();
+    expect(sharingApi.leaveMission).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(await named('Op Iron')).toHaveLength(1);
+  });
+
+  it('one that throws says so, and can be tapped again', async () => {
+    jest.mocked(sharingApi.reachServer).mockRejectedValueOnce(new Error('boom'));
+    await leaveWith('Keep a copy');
+    expect(
+      await screen.findByText('Something went wrong while leaving Op Iron, so it may not have finished. If Op Iron is still on your Missions list, tap Leave again.'),
+    ).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
+    await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledTimes(1));
+  });
+
+  it('answered not_found: the sheet goes and a toast says so', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    await leaveWith('Keep a copy');
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(useToast.getState().toast?.message).toMatch(/^You're no longer in Op Iron, so there was nothing to leave/);
+  });
+
+  it('refused: the reason shows and the copy is kept', async () => {
+    jest.mocked(sharingApi.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'callsign_required', message: 'server text' } });
+    await leaveWith('Keep a copy');
+    expect(
+      await screen.findByText(`Leaving Op Iron didn't work, so you're still in the shared mission. Your copy is kept on this device. ${CALLSIGN_REQUIRED}, then tap Leave again.`),
+    ).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(await named('Op Iron')).toHaveLength(2);
+  });
 });

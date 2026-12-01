@@ -1,5 +1,4 @@
 import { Pressable, Text, View } from 'react-native';
-import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Icon } from '@/components/ui/Icon';
 import type { SyncMark } from '@/features/sync/repository';
@@ -13,7 +12,7 @@ import { formatAgo, formatLastOpened } from '../format';
 import { totalItems } from '../mission-list';
 import type { CategoryCounts, MissionSummary } from '../repository';
 import { CountsRow } from './CategoryCounts';
-import { MissionSwipeRow } from './MissionSwipeRow';
+import { MissionPressRow } from './MissionPressRow';
 import { MissionThumb } from './MissionThumb';
 import { RunTag } from './RunTag';
 
@@ -28,11 +27,6 @@ export type CardProps = {
   counts: CategoryCounts;
   now: number;
   onOpen: () => void;
-  /** Left out for a shared mission the user doesn't own (see MissionSwipeRow). */
-  onRename?: () => void;
-  onDelete?: () => void;
-  onLeave?: () => void;
-  onOpenActions: (row: SwipeableMethods) => void;
   /** Its ⋯ sheet (Start sharing, Team, Rename, Delete…); without it the card ends in a chevron. */
   onMenu?: () => void;
   /** Its sync mark; null (or left out) on a file that doesn't sync. Only shown when it isn't synced. */
@@ -67,10 +61,6 @@ export function MissionCard({
   counts,
   now,
   onOpen,
-  onRename,
-  onDelete,
-  onLeave,
-  onOpenActions,
   onMenu,
   mark = null,
   kind = 'local',
@@ -89,14 +79,10 @@ export function MissionCard({
       : runWhen(shared.run, ago, { host: shared.host === null, passRanOut: shared.passRanOut });
   const opened = shared === null || shared.run === 'not_started' ? (mission.lastOpenedAt === null ? 'Never opened' : `Opened ${formatLastOpened(mission.lastOpenedAt, now)}`) : null;
   return (
-    <MissionSwipeRow
+    <MissionPressRow
       name={mission.name}
       hint={cardHint(lastOpened, shared, when ?? opened)}
       onPress={onOpen}
-      onRename={onRename}
-      onDelete={onDelete}
-      onLeave={onLeave}
-      onOpenActions={onOpenActions}
       onMenu={onMenu}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
       <View testID="mission-card-thumb">
@@ -171,7 +157,7 @@ export function MissionCard({
       ) : (
         <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
       )}
-    </MissionSwipeRow>
+    </MissionPressRow>
   );
 }
 

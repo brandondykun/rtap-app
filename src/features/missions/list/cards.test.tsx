@@ -20,7 +20,7 @@ const mission = (over: Partial<MissionSummary> = {}): MissionSummary => ({
   ...over,
 });
 const counts = { units: 6, points: 3, lines: 3, polygons: 1 };
-const handlers = () => ({ onOpen: jest.fn(), onRename: jest.fn(), onDelete: jest.fn(), onOpenActions: jest.fn() });
+const handlers = () => ({ onOpen: jest.fn(), onMenu: jest.fn() });
 
 // See MissionsScreen.test: the swipeable's worklet warning only appears under Jest.
 const consoleError = console.error;
@@ -55,20 +55,18 @@ describe('MissionCard', () => {
     expect(screen.getByTestId('mission-thumb-placeholder')).toBeTruthy();
   });
 
-  it('offers Rename and Delete as accessibility actions and swipe buttons', async () => {
+  it("doesn't swipe: a tap opens it, and a long press or VoiceOver's More opens its ⋯ sheet", async () => {
     const h = handlers();
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...h} />);
-    await fireEvent(screen.getByLabelText('Open FTIG'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
-    expect(h.onDelete).toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Edit FTIG'));
-    expect(h.onRename).toHaveBeenCalled();
-  });
-
-  it('sits the card on an opaque backing, so Delete never shows through it as it dims under a press', async () => {
-    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
-    const backing = screen.getByTestId('mission-card-backing');
-    expect(backing.props.className).toMatch(/\bbg-surface-sunken\b/);
-    expect(within(backing).getByLabelText('Open FTIG').props.className).toContain('active:opacity-60');
+    const card = screen.getByLabelText('Open FTIG');
+    expect(screen.queryByLabelText('Edit FTIG')).toBeNull();
+    expect(screen.queryByLabelText('Delete FTIG')).toBeNull();
+    expect(card.props.accessibilityActions).toEqual([{ name: 'more', label: 'More' }]);
+    await fireEvent(card, 'accessibilityAction', { nativeEvent: { actionName: 'more' } });
+    await fireEvent(card, 'longPress');
+    expect(h.onMenu).toHaveBeenCalledTimes(2);
+    await fireEvent.press(card);
+    expect(h.onOpen).toHaveBeenCalled();
   });
 });
 
