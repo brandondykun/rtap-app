@@ -21,7 +21,7 @@ export const UPLOAD_WAIT_MS = 30_000;
 
 /** What Start does besides the server: replaced in tests. */
 export type StartDeps = {
-  start(missionId: string): Promise<SharingResult<MissionSharing>>;
+  start(missionId: string, opPass: string | null): Promise<SharingResult<MissionSharing>>;
   refreshMe(): Promise<void>;
   user(): User | null;
   now(): number;
@@ -73,11 +73,18 @@ function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<b
  * the server would refuse is recorded and shown, and nothing is shared until it's fixed), then shared: copied to the
  * synced tables, and uploaded before the server can start it. Already shared (or restarting), it's just started.
  *
+ * `opPass`: the unused Op Pass the host picked to start with (Start with…); none, the server picks.
+ *
  * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
  * before anything is shared when `/me` (asked again) shows nothing to start with, `needs_fixing` when the check found
  * problems, or `not_uploaded` when the mission is still waiting to upload (offline).
  */
-export async function startMission(ctx: CommandContext, missionId: string, deps: StartDeps = appDeps): Promise<SharingResult<MissionSharing>> {
+export async function startMission(
+  ctx: CommandContext,
+  missionId: string,
+  deps: StartDeps = appDeps,
+  opPass: string | null = null,
+): Promise<SharingResult<MissionSharing>> {
   if (!canStart(deps.user(), missionId, deps.now())) {
     // A purchase or grant this phone hasn't heard of yet.
     await deps.refreshMe().catch(() => {});
@@ -97,7 +104,10 @@ export async function startMission(ctx: CommandContext, missionId: string, deps:
     await shareMission(ctx.db, missionId);
   }
   if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
-  return deps.start(missionId);
+  const started = await deps.start(missionId, opPass);
+  // A pass may have been used: the account's passes (Account, Plans) catch up.
+  if (started.ok) void deps.refreshMe().catch(() => {});
+  return started;
 }
 
 /** End: stops sharing the mission. Everything stays, and Start picks up where it left off. */

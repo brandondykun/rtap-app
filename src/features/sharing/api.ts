@@ -137,6 +137,12 @@ export const ackDeparture = (missionId: string): Promise<SharingResult<void>> =>
 
 export const missionSharing = (missionId: string) => call(() => api.GET('/api/v1/missions/{mission_id}/sharing/', missionPath(missionId)));
 
-export const startMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/start/', missionPath(missionId)));
+/** `opPass`: one of the host's unused Op Passes to start with; without one the server uses the subscription, or the smallest pass that fits. */
+export const startMissionOnServer = (missionId: string, opPass: string | null = null) =>
+  call(() => api.POST('/api/v1/missions/{mission_id}/start/', { ...missionPath(missionId), body: opPass ? { op_pass: opPass } : {} }));
+
+/** Uses an unused Op Pass on the running mission, for more seats; its 72 hours start now. */
+export const addOpPassOnServer = (missionId: string, opPass: string) =>
+  call(() => api.POST('/api/v1/missions/{mission_id}/op-pass/', { ...missionPath(missionId), body: { op_pass: opPass } }));
 
 export const endMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/end/', missionPath(missionId)));

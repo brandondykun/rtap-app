@@ -26,6 +26,7 @@ export type SharingAction =
   | 'loadTeam'
   | 'leave'
   | 'start'
+  | 'addPass'
   | 'end';
 
 /** How to try the action again, after "then …". */
@@ -46,6 +47,7 @@ const AGAIN: Record<SharingAction, string> = {
   loadTeam: 'tap Try again',
   leave: 'tap Leave again',
   start: 'tap Start again',
+  addPass: 'tap Use pass again',
   end: 'tap End again',
 };
 
@@ -150,6 +152,12 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       const seats = err.data?.seats;
       const counts = typeof players === 'number' && typeof seats === 'number' ? ` It has ${players} players and your plan allows ${seats}.` : '';
       return `This mission has more players than your plan allows, so it didn't start.${counts} Remove someone or upgrade, then ${again}.`;
+    }
+    case 'op_pass_unavailable':
+      return `That Op Pass has already been used, so it can't be used here. Pick another, then ${again}.`;
+    case 'op_pass_too_small': {
+      const seats = typeof err.data?.seats === 'number' ? ` (${err.data.seats})` : '';
+      return `That Op Pass doesn't add players: the mission already has room for as many${seats}. Pick a bigger one, then ${again}.`;
     }
     case 'needs_fixing':
       return `Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then ${again}.`;
@@ -260,6 +268,41 @@ export const RUNNING_PREFIX = 'Running · ';
 export const runningLine = (players: number, seats: number | null): string => `${RUNNING_PREFIX}${playersLine(players, seats)}`;
 /** Read out after a full mission's players (their count is red on screen). */
 export const MISSION_AT_CAPACITY = 'mission full';
+
+// Seats: a full mission, too many players to start, and picking the plan or Op Pass
+
+/** Under a full running mission, for its host: how to make room for more, with See plans (and Use an Op Pass when they have a bigger one). */
+export const fullMissionHint = (hasBiggerPass: boolean) =>
+  hasBiggerPass
+    ? 'No seats left. Use one of your Op Passes for more players, or upgrade your plan or buy a bigger Op Pass in Plans.'
+    : 'No seats left. To add more players, upgrade your plan or buy a bigger Op Pass in Plans.';
+
+/** A stopped mission with more players than anything the host has allows: remove players, or get a bigger plan or pass. */
+export function overSeatsLine(players: number, seats: number): string {
+  const extra = players - seats;
+  return `Too many players to start: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your plan or buy a bigger Op Pass in Plans, then start it.`;
+}
+
+/** The Start with… sheet. */
+export const START_WITH = {
+  title: 'Start with',
+  hint: 'Pick what covers this mission. An Op Pass runs for 72 hours from now, on this mission only.',
+  submit: 'Start',
+} as const;
+/** The Use an Op Pass sheet, over a running mission. */
+export const USE_PASS = {
+  title: 'Use an Op Pass',
+  hint: 'More players for this mission. The pass runs for 72 hours from now, on this mission only.',
+  submit: 'Use pass',
+} as const;
+/** An option's second line: its players, and what it is. */
+export function coverDetail(option: { kind: 'subscription' | 'pass'; seats: number; count?: number }): string {
+  if (option.kind === 'subscription') return `Up to ${option.seats} players · your subscription`;
+  const more = option.count && option.count > 1 ? ` · ${option.count} unused` : '';
+  return `Up to ${option.seats} players · 72 hours${more}`;
+}
+/** Toasts once it's done. */
+export const passAdded = (name: string, seats: number) => `${name} in use: room for ${seats} players for the next 72 hours.`;
 
 // The scanner
 

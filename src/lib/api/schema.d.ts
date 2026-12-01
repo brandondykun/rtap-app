@@ -666,13 +666,38 @@ export interface paths {
          * Start sharing a mission
          * @description Owner only (`not_mission_owner`). Starts the mission, or starts it again where it left off; already running changes nothing. A host runs one mission at a time.
          *
-         *     Every active member must fit the host's seats. When the subscription doesn't cover them, the host's smallest unused Op Pass that does is used: it is bound to this mission for good and its clock starts.
+         *     Every active member must fit the host's seats. `op_pass` starts it with that unused Op Pass of the host's. Without one, when the subscription doesn't cover them, the host's smallest unused Op Pass that does is used. A pass used is bound to this mission for good and its clock starts.
          *
          *     - **409 `other_mission_running`:** `data` has the running mission's `mission_id` and `name`.
+         *     - **409 `op_pass_unavailable`:** the pass picked is used, refunded or not theirs.
          *     - **403 `no_entitlement`:** no subscription or Op Pass covers the mission.
          *     - **403 `over_seat_cap`:** `data` has `players` and `seats`.
          */
         post: operations["v1_missions_start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/op-pass/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use an Op Pass on a running mission
+         * @description Owner only (`not_mission_owner`). Binds one of the host's unused Op Passes to the running mission for more seats; its clock starts now.
+         *
+         *     - **409 `mission_not_running`:** start it with the pass instead.
+         *     - **409 `op_pass_unavailable`:** the pass is used, refunded or not theirs.
+         *     - **409 `op_pass_too_small`:** it adds no seats; `data` has `pass_seats` and `seats`.
+         */
+        post: operations["v1_missions_op_pass_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1515,6 +1540,13 @@ export interface components {
             joined_at: string;
             is_owner: boolean;
         };
+        MissionAddPassRequest: {
+            /**
+             * Format: uuid
+             * @description One of the host's unused Op Passes, bigger than now.
+             */
+            op_pass: string;
+        };
         MissionDeleteOperationRequest: {
             data?: components["schemas"]["DeleteDataRequest"];
             op: components["schemas"]["UploadOpDeleteEnum"];
@@ -1634,6 +1666,15 @@ export interface components {
              * @description When the Op Pass used on this mission runs out.
              */
             op_pass_expires_at: string | null;
+            /**
+             * @description The tier of the Op Pass used on this mission, while it lasts.
+             *
+             *     * `squad` - Squad
+             *     * `platoon` - Platoon
+             *     * `company` - Company
+             *     * `battalion` - Battalion
+             */
+            op_pass_plan: (components["schemas"]["OpPassPlanEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         /**
          * @description * `not_started` - not_started
@@ -1644,6 +1685,13 @@ export interface components {
          * @enum {string}
          */
         MissionSharingStateEnum: "not_started" | "ended" | "idle" | "lapsed" | "running";
+        MissionStartRequest: {
+            /**
+             * Format: uuid
+             * @description One of the host's unused Op Passes to start with; empty: the subscription, or else the smallest unused pass that fits.
+             */
+            op_pass?: string | null;
+        };
         /** @enum {unknown} */
         NullEnum: null;
         OpPass: {
@@ -1666,6 +1714,14 @@ export interface components {
              */
             readonly expires_at: string | null;
         };
+        /**
+         * @description * `squad` - Squad
+         *     * `platoon` - Platoon
+         *     * `company` - Company
+         *     * `battalion` - Battalion
+         * @enum {string}
+         */
+        OpPassPlanEnum: "squad" | "platoon" | "company" | "battalion";
         OperationRequest: components["schemas"]["MissionPutOperationRequest"] | components["schemas"]["MissionPatchOperationRequest"] | components["schemas"]["MissionDeleteOperationRequest"] | components["schemas"]["MapItemPutOperationRequest"] | components["schemas"]["MapItemPatchOperationRequest"] | components["schemas"]["MapItemDeleteOperationRequest"] | components["schemas"]["OverlayPutOperationRequest"] | components["schemas"]["OverlayPatchOperationRequest"] | components["schemas"]["OverlayDeleteOperationRequest"] | components["schemas"]["MapItemOverlayPutOperationRequest"] | components["schemas"]["MapItemOverlayPatchOperationRequest"] | components["schemas"]["MapItemOverlayDeleteOperationRequest"];
         OverlayDeleteOperationRequest: {
             data?: components["schemas"]["DeleteDataRequest"];
@@ -3589,7 +3645,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MissionStartRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MissionStartRequest"];
+                "multipart/form-data": components["schemas"]["MissionStartRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3597,6 +3659,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_op_pass_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionAddPassRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MissionAddPassRequest"];
+                "multipart/form-data": components["schemas"]["MissionAddPassRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             401: {

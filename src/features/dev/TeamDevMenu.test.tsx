@@ -15,6 +15,7 @@ const sharing = (extra: Record<string, unknown> = {}) => ({
   players: 2,
   seats: 9,
   op_pass_expires_at: null,
+  op_pass_plan: null,
   ...extra,
 });
 const answer = (status: number, body?: unknown) =>

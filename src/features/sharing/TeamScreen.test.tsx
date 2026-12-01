@@ -5,6 +5,7 @@ import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
+import type { components } from '@/lib/api/schema';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
@@ -14,6 +15,7 @@ import { copyId } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
+import { useSharingAnswers } from './sharing-answers';
 import { BRAVO, M, ME, OWNER, serverMember, serverMission, setRun, sharedMission, signIn, user } from './team-fixtures';
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
@@ -40,6 +42,7 @@ jest.mock('./api', () => {
     setMembersCanInvite: ok({ members_can_invite: true }),
     missionSharing: ok(mockSharing('not_started')),
     startMissionOnServer: ok(mockSharing('running')),
+    addOpPassOnServer: ok(mockSharing('running')),
     endMissionOnServer: ok(mockSharing('ended')),
   };
 });
@@ -55,6 +58,7 @@ function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'laps
     players: 2,
     seats: 9,
     op_pass_expires_at: null,
+    op_pass_plan: null,
   };
 }
 
@@ -682,7 +686,7 @@ describe('TeamScreen sharing', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
 
     expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
-    expect(api.startMissionOnServer).toHaveBeenCalledWith(M);
+    expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
     expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
   });
 
@@ -774,4 +778,96 @@ describe('TeamScreen sharing', () => {
     expect(await screen.findByText('Running · 2 players')).toBeTruthy();
   });
 
+});
+
+
+describe('TeamScreen seats', () => {
+  type OpPass = components['schemas']['OpPass'];
+  const opPass = (id: string, plan: 'squad' | 'platoon', seats: number, over: Partial<OpPass> = {}): OpPass => ({
+    id,
+    plan,
+    source: 'test_store',
+    created_at: '2026-11-30T00:00:00Z',
+    seats,
+    mission: null,
+    expires_at: null,
+    ...over,
+  });
+  /** The owner on Squad monthly (9 seats), with these Op Passes. */
+  const owns = (passes: OpPass[], squad = true) => {
+    const me = user(OWNER);
+    useAccount.setState({
+      user: {
+        ...me,
+        subscription: squad ? { plan: 'squad', source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: 9, period: 'monthly' } : null,
+        op_passes: passes,
+      },
+    });
+  };
+
+  it('with a subscription and an Op Pass that both fit, Start opens Start with… to pick', async () => {
+    const ctx = await sharedMission('owner');
+    owns([opPass('pp', 'platoon', 30)]);
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    expect(api.startMissionOnServer).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
+  });
+
+  it('with only the subscription, Start starts', async () => {
+    const ctx = await sharedMission('owner');
+    owns([]);
+    await openTeam(ctx);
+    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
+  });
+
+  it('full while running: how to make room, Use an Op Pass (when there is a bigger one) and See plans', async () => {
+    const full = { ok: true as const, value: { ...mockSharing('running'), seats: 2 } };
+    jest.mocked(api.missionSharing).mockResolvedValueOnce(full).mockResolvedValueOnce(full);
+    const ctx = await sharedMission('owner');
+    owns([opPass('pp', 'platoon', 30)]);
+    await setRun(ctx.db, M, 'running');
+    await openTeam(ctx);
+    expect(await screen.findByText(/^No seats left\. Use one of your Op Passes/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Use an Op Pass' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'add', players: '2', seats: '2' } });
+    await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/plans');
+  });
+
+  it('full with no bigger pass: upgrade or buy one in Plans', async () => {
+    const full = { ok: true as const, value: { ...mockSharing('running'), seats: 2 } };
+    jest.mocked(api.missionSharing).mockResolvedValueOnce(full).mockResolvedValueOnce(full);
+    const ctx = await sharedMission('owner');
+    owns([]);
+    await setRun(ctx.db, M, 'running');
+    await openTeam(ctx);
+    expect(await screen.findByText('No seats left. To add more players, upgrade your plan or buy a bigger Op Pass in Plans.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Use an Op Pass' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+  });
+
+  it('stopped with more players than anything allows: how many to remove, See plans, and no Start', async () => {
+    const ctx = await sharedMission('owner');
+    owns([], false);
+    // A spent Squad pass and a Squad pass not used: 9 seats at most, for 10 players.
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, op_passes: [opPass('s', 'squad', 9)] } }));
+    for (let i = 0; i < 8; i++) await serverMember(ctx.db, `X${i}AA-2345`, `X${i}`, false, '2026-11-22T00:00:00Z');
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText(/^Too many players to start: 10, and your plan allows 9\. Remove 1 player below/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+  });
+
+  it("shows Start with…'s answer at once", async () => {
+    const ctx = await sharedMission('owner');
+    owns([opPass('pp', 'platoon', 30)]);
+    await openTeam(ctx);
+    await screen.findByRole('button', { name: 'Start mission' });
+    await act(async () => useSharingAnswers.getState().publish(M, { ...mockSharing('running'), seats: 30, op_pass_plan: 'platoon' }));
+    expect(await screen.findByText('Running · 2 / 30 players')).toBeTruthy();
+  });
 });

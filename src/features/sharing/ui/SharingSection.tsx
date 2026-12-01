@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -11,7 +11,22 @@ import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import type { MissionSharing, SharingResult } from '../api';
-import { END_CONFIRM, ENDING, MISSION_AT_CAPACITY, notRunningLine, PERSONAL_MISSION, playersLine, RUNNING_PREFIX, runningLine, sharingMessage, STARTING } from '../messages';
+import { biggerPasses, coverOf, startPlan } from '../cover';
+import {
+  END_CONFIRM,
+  ENDING,
+  fullMissionHint,
+  MISSION_AT_CAPACITY,
+  notRunningLine,
+  overSeatsLine,
+  PERSONAL_MISSION,
+  playersLine,
+  RUNNING_PREFIX,
+  runningLine,
+  sharingMessage,
+  STARTING,
+} from '../messages';
+import { useSharingAnswers } from '../sharing-answers';
 import { canStart, endMission, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
@@ -31,6 +46,11 @@ type Props = {
  * Team's top card: whether the mission is running, its players and seats, and, for its host, Start or End. A personal
  * mission says it's only on this phone; Start shares it. End asks first (it stops the whole team's map). Failures show as
  * toasts that say what happened and what to do next.
+ *
+ * Seats, for the host: when they have more than one thing that fits the players (their subscription and an Op Pass, or
+ * several passes), Start opens Start with… to pick. A full running mission says how to make room, with Use an Op Pass
+ * (when they have a bigger one) and See plans. A stopped mission with more players than anything they have allows says
+ * how many to remove (from the members below), with See plans, and no Start until they fit.
  */
 export function SharingSection({ missionId, host, personal, players }: Props) {
   const ctx = useCommandContext();
@@ -48,6 +68,24 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   // Start's or End's answer, shown until sync brings the change (a second or two), so the button doesn't flick back.
   const [answered, setAnswered] = useState<{ running: boolean; over: RunState | null } | null>(null);
   const status = sharing.status;
+
+  // Start with… or Use an Op Pass answered on its sheet (this card stays mounted under it): shown here at once, as for
+  // this card's own Start.
+  const syncedNow = useRef(synced);
+  useEffect(() => {
+    syncedNow.current = synced;
+  }, [synced]);
+  const setStatus = sharing.set;
+  useEffect(
+    () =>
+      useSharingAnswers.subscribe((state, prev) => {
+        const answer = state.answer;
+        if (!answer || answer === prev.answer || answer.missionId !== missionId) return;
+        setStatus(answer.status);
+        setAnswered({ running: answer.status.running, over: syncedNow.current });
+      }),
+    [missionId, setStatus],
+  );
 
   const run = async (action: 'start' | 'end', send: () => Promise<SharingResult<MissionSharing>>) => {
     if (busy) return;
@@ -83,6 +121,17 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const canAct = host && !loading;
   // A host with no subscription or Op Pass for it: Plans, under Start, rather than a Start that can only be refused.
   const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
+  // What Start does with what the host has (as /me last said) for this many players.
+  const cover = coverOf(user, missionId, now);
+  const plan = canAct && !running && !needsPlan && !personal ? startPlan(cover, playerCount) : null;
+  const over = plan?.kind === 'over' ? plan : null;
+  const bigger = full ? biggerPasses(cover, seats ?? 0) : [];
+  const openCover = (mode: 'start' | 'add') =>
+    router.push({ pathname: '/team/cover/[missionId]', params: { missionId, mode, players: String(playerCount), seats: String(seats ?? 0) } });
+  const start = () => {
+    if (plan?.kind === 'choose') openCover('start');
+    else void run('start', () => startMission(ctx, missionId));
+  };
 
   return (
     <TeamSection testID="team-sharing" label="Sharing">
@@ -100,7 +149,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
                 </Text>
               ) : (
                 <Text testID="team-sharing-line" className="flex-1 text-base text-text">
-                  {line}
+                  {over ? overSeatsLine(over.players, over.seats) : line}
                 </Text>
               )
             ) : (
@@ -112,17 +161,21 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           {canAct ? (
             running ? (
               <SharingButton label="End mission" text={busy === 'end' ? ENDING : 'End mission'} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
-            ) : (
-              <SharingButton
-                label="Start mission"
-                text={busy === 'start' ? STARTING : 'Start mission'}
-                accent
-                busy={busy !== null}
-                onPress={() => void run('start', () => startMission(ctx, missionId))}
-              />
+            ) : over ? null : (
+              <SharingButton label="Start mission" text={busy === 'start' ? STARTING : 'Start mission'} accent busy={busy !== null} onPress={start} />
             )
           ) : null}
-          {needsPlan ? <SharingButton label="See plans" text="See plans" busy={busy !== null} onPress={() => router.push('/plans')} /> : null}
+          {canAct && full ? (
+            <Text testID="team-sharing-full" className="text-sm text-text-muted">
+              {fullMissionHint(bigger.length > 0)}
+            </Text>
+          ) : null}
+          {canAct && full && bigger.length > 0 ? (
+            <SharingButton label="Use an Op Pass" text="Use an Op Pass" busy={busy !== null} onPress={() => openCover('add')} />
+          ) : null}
+          {needsPlan || over || (canAct && full) ? (
+            <SharingButton label="See plans" text="See plans" busy={busy !== null} onPress={() => router.push('/plans')} />
+          ) : null}
         </View>
       </TeamCard>
       <ConfirmDialog
