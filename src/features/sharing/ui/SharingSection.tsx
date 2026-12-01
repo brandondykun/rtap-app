@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
+import { formatDateTime, PLAN_NAMES } from '@/features/account/subscription';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
@@ -19,6 +20,7 @@ import {
   MISSION_AT_CAPACITY,
   notRunningLine,
   overSeatsLine,
+  passLine,
   PERSONAL_MISSION,
   playersLine,
   RUNNING_PREFIX,
@@ -59,15 +61,17 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   // When the card opened: whether the account's subscription or pass still covers it is read against it.
   const [now] = useState(Date.now);
   const { colors } = useTheme();
-  // Whether it runs comes through sync; the host's card also asks the server once for why not and the plan's seats, and
-  // again whenever that changes.
+  // Whether it runs comes through sync. The host's card also asks the server once for why not, the plan's seats and
+  // the Op Pass on it; a member's only while it runs, for the pass. Again whenever whether it runs or its players change.
   const synced = useMissionRunState(missionId);
-  const sharing = useMissionSharing(missionId, !personal && host, synced);
+  const sharing = useMissionSharing(missionId, !personal && (host || synced === 'running'), `${synced}:${players ?? ''}`);
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
   const [confirmEnd, setConfirmEnd] = useState(false);
   // Start's or End's answer, shown until sync brings the change (a second or two), so the button doesn't flick back.
   const [answered, setAnswered] = useState<{ running: boolean; over: RunState | null } | null>(null);
-  const status = sharing.status;
+  // Seats and the reason it stopped are the host's to act on; members' cards show the synced state, as before.
+  const status = host ? sharing.status : null;
+  const passStatus = sharing.status;
 
   // Start with… or Use an Op Pass answered on its sheet (this card stays mounted under it): shown here at once, as for
   // this card's own Start.
@@ -118,6 +122,11 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   // Every seat taken (or more players than seats, after a downgrade): no one else can join, so the count shows red.
   const full = running && seats !== null && playerCount >= seats;
   const line = personal ? PERSONAL_MISSION : loading ? null : running ? runningLine(playerCount, seats) : why();
+  // The Op Pass on a running mission, and whether its end stops sharing.
+  const pass =
+    running && passStatus?.running && passStatus.op_pass_expires_at && passStatus.op_pass_plan
+      ? passLine(`${PLAN_NAMES[passStatus.op_pass_plan]} Op Pass`, formatDateTime(Date.parse(passStatus.op_pass_expires_at)), passStatus.op_pass_ends_sharing, host)
+      : null;
   const canAct = host && !loading;
   // A host with no subscription or Op Pass for it: Plans, under Start, rather than a Start that can only be refused.
   const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
@@ -158,6 +167,12 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
             {/* Development builds: make it idle, or fill its seats with placeholder players. */}
             {__DEV__ && host && !personal ? <TeamDevMenu missionId={missionId} status={status} /> : null}
           </View>
+          {pass ? (
+            <View testID="team-sharing-pass" className="flex-row items-start gap-3">
+              <Icon name="ticket-outline" size={22} color={colors['text-muted']} />
+              <Text className="flex-1 text-sm text-text-muted">{pass}</Text>
+            </View>
+          ) : null}
           {canAct ? (
             running ? (
               <SharingButton label="End mission" text={busy === 'end' ? ENDING : 'End mission'} busy={busy !== null} onPress={() => setConfirmEnd(true)} />

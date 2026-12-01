@@ -32,7 +32,7 @@ const user = (extra: Partial<User> = {}): User => ({
 });
 const pass = (extra: Partial<OpPass> = {}): OpPass => ({ id: 'p1', plan: 'squad', source: 'dev', created_at: '2026-11-01T00:00:00Z', seats: 9, mission: null, expires_at: null, ...extra });
 
-const running = { state: 'running', running: true, started_at: null, ended_at: null, runs_until: null, players: 1, seats: 9, op_pass_expires_at: null, op_pass_plan: null } as const;
+const running = { state: 'running', running: true, started_at: null, ended_at: null, runs_until: null, players: 1, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false } as const;
 
 function deps(who: User | null, extra: Partial<StartDeps> = {}): StartDeps & { start: jest.Mock; refreshMe: jest.Mock } {
   return {

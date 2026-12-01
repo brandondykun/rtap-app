@@ -1676,6 +1676,8 @@ export interface components {
              *     * `battalion` - Battalion
              */
             op_pass_plan: (components["schemas"]["OpPassPlanEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Running, and its Op Pass's end stops it: nothing else (the host's subscription) covers its players after `op_pass_expires_at`. */
+            op_pass_ends_sharing: boolean;
         };
         /**
          * @description * `not_started` - not_started

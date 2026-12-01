@@ -303,6 +303,15 @@ export function coverDetail(option: { kind: 'subscription' | 'pass'; seats: numb
   const more = option.count && option.count > 1 ? ` · ${option.count} unused` : '';
   return `Up to ${option.seats} players · 72 hours${more}`;
 }
+/**
+ * Under a running mission's line, while an Op Pass is on it: when its end stops sharing (for everyone), or, for the
+ * host, that their subscription carries the mission on after it. `pass`: "Platoon Op Pass"; `when`: its end, formatted.
+ */
+export function passLine(pass: string, when: string, endsSharing: boolean, host: boolean): string | null {
+  if (endsSharing) return `Sharing stops ${when}, when ${host ? 'your' : 'its'} ${pass} ends.`;
+  return host ? `${pass} until ${when}. Your subscription covers the mission after that.` : null;
+}
+
 /** Toasts once it's done. */
 export const passAdded = (name: string, seats: number) => `${name} in use: room for ${seats} players for the next 72 hours.`;
 

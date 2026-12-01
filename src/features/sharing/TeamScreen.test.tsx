@@ -59,6 +59,7 @@ function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'laps
     seats: 9,
     op_pass_expires_at: null,
     op_pass_plan: null,
+    op_pass_ends_sharing: false,
   };
 }
 
@@ -764,7 +765,7 @@ describe('TeamScreen sharing', () => {
     );
   });
 
-  it('a member sees whether it runs (as synced, never asking), but has no Start or End', async () => {
+  it('a member sees whether it runs (as synced, asking nothing while it is stopped), but has no Start or End', async () => {
     const ctx = await sharedMission('member');
     await setRun(ctx.db, M, 'ended');
     await openTeam(ctx);
@@ -778,6 +779,30 @@ describe('TeamScreen sharing', () => {
     expect(await screen.findByText('Running · 2 players')).toBeTruthy();
   });
 
+  it("an Op Pass whose end stops sharing: when, for the host and for members", async () => {
+    const onPass = { ok: true as const, value: { ...mockSharing('running'), op_pass_plan: 'platoon' as const, op_pass_expires_at: new Date(2099, 11, 4, 14, 5).toISOString(), op_pass_ends_sharing: true } };
+    jest.mocked(api.missionSharing).mockResolvedValue(onPass);
+    const host = await sharedMission('owner');
+    await setRun(host.db, M, 'running');
+    const view = await openTeam(host);
+    expect(await screen.findByText('Sharing stops 4 Dec 2099, 14:05, when your Platoon Op Pass ends.')).toBeTruthy();
+    view.unmount();
+    const member = await sharedMission('member');
+    await setRun(member.db, M, 'running');
+    await openTeam(member);
+    expect(await screen.findByText('Sharing stops 4 Dec 2099, 14:05, when its Platoon Op Pass ends.')).toBeTruthy();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
+  it('an Op Pass the subscription takes over from: the host is told; members see nothing', async () => {
+    const onPass = { ok: true as const, value: { ...mockSharing('running'), op_pass_plan: 'platoon' as const, op_pass_expires_at: new Date(2099, 11, 4, 14, 5).toISOString(), op_pass_ends_sharing: false } };
+    jest.mocked(api.missionSharing).mockResolvedValue(onPass);
+    const host = await sharedMission('owner');
+    await setRun(host.db, M, 'running');
+    await openTeam(host);
+    expect(await screen.findByText('Platoon Op Pass until 4 Dec 2099, 14:05. Your subscription covers the mission after that.')).toBeTruthy();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
 });
 
 
