@@ -382,6 +382,16 @@ export const CANCEL_REQUEST_TITLE = 'Cancel request?';
 export const cancelRequestConfirm = (mission: string) => `You'll stop waiting to join ${mission}. To ask again, scan its code.`;
 export const inviteAccepted = (mission: string) => `You joined ${mission}. It shows on your Missions list once it syncs.`;
 
+// Signed out
+
+/** Exact: Start sharing while signed out (a mission's ⋯ sheet): an account comes first, with the way to get one. */
+export const SIGN_IN_TO_SHARE = {
+  title: 'Sign in to share',
+  message: (mission: string) =>
+    `You need to sign in to share ${mission} with your team. Creating an account is free; sharing then needs a plan or an Op Pass.`,
+  confirm: 'Sign in or create an account',
+};
+
 // Leave
 
 /** Exact: Leave's confirmation (Team, and a member's mission card): the title, the line, and the two ways to leave. */

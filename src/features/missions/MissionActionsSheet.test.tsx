@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { useToast } from '@/stores/toast';
-import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY } from '@/features/sharing/messages';
+import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE } from '@/features/sharing/messages';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { AppDb } from '@/lib/db/app-db';
@@ -209,4 +209,20 @@ describe('Leave, from the sheet', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(await named('Op Iron')).toHaveLength(2);
   });
+});
+
+it('Start sharing signed out: the sheet says an account is needed, with Sign in or create an account in its place', async () => {
+  useAccount.setState({ user: null });
+  await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+  expect(screen.getByText('Sign in to share')).toBeTruthy();
+  expect(screen.getByText(SIGN_IN_TO_SHARE.message('Op Iron'))).toBeTruthy();
+  expect(useMissionIntent.getState().intent).toBeNull();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in or create an account' }));
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
+  expect(mockRouter.back).toHaveBeenCalled();
 });

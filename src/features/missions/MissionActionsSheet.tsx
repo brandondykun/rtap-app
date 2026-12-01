@@ -17,6 +17,7 @@ import {
   leaveMessages,
   LEAVE_WITHOUT_COPY,
   leaveTitle,
+  SIGN_IN_TO_SHARE,
   sharingMessage,
   START_SHARING,
   STOP_SHARING,
@@ -61,8 +62,21 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
       router.push(to);
     });
   };
-  // Start sharing goes back for Missions to do (it may open Plans or Start with…).
+  // Start sharing goes back for Missions to do (it may open Plans or Start with…). Signed out, the sheet first says an
+  // account is needed, with Sign in or create an account.
+  const signedOut = useAccount((s) => s.user === null);
+  // Sign in opens in the sheet's place, as Team does (the busy state, not the ref, keeps it to one tap).
+  const openSignIn = () => {
+    if (busy) return;
+    setBusy(true);
+    navigation.setOptions({ animation: 'none' });
+    requestAnimationFrame(() => {
+      router.back();
+      router.push({ pathname: '/account/sign-in', params: { from: 'menu' } });
+    });
+  };
   const askStart = () => {
+    if (signedOut) return confirm('signIn');
     if (leaving.current) return;
     leaving.current = true;
     useMissionIntent.getState().ask(missionId, 'start');
@@ -162,7 +176,13 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
       ];
 
   const step: ConfirmStep | null =
-    confirming === 'delete'
+    confirming === 'signIn'
+      ? {
+          title: SIGN_IN_TO_SHARE.title,
+          message: SIGN_IN_TO_SHARE.message(name),
+          confirm: { label: SIGN_IN_TO_SHARE.confirm, tone: 'accent', onPress: openSignIn },
+        }
+      : confirming === 'delete'
       ? {
           title: 'Delete mission?',
           message: `Delete ${name}${counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : ''}? This can't be undone.`,
@@ -207,7 +227,7 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
   );
 }
 
-type Confirmable = 'stop' | 'delete' | 'leave';
+type Confirmable = 'signIn' | 'stop' | 'delete' | 'leave';
 type ConfirmStep = {
   title: string;
   message: string;
