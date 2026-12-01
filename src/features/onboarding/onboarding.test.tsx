@@ -5,7 +5,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { EmptyMissions } from './EmptyMissions';
 import { GetStartedCard } from './GetStartedCard';
 import { HelpScreen } from './HelpScreen';
-import { HELP_SECTIONS, HOST_STEPS, JOIN_TEXT } from './steps';
+import { GET_STARTED_STEPS, HELP_SECTIONS, HOST_STEPS, JOIN_TEXT, plainText } from './steps';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -15,11 +15,15 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 beforeEach(() => jest.clearAllMocks());
 
 describe('EmptyMissions', () => {
-  it('two ways in: host a mission in three steps with Create mission, or join one with Scan to join', async () => {
+  it.each([false, true])('two ways in: host with Create mission, or join with Scan to join; then how hosting works (landscape %s)', async (landscape) => {
     const p = { onCreate: jest.fn(), onScan: jest.fn(), onSignIn: jest.fn() };
-    await renderWithProviders(<EmptyMissions {...p} />);
+    await renderWithProviders(<EmptyMissions {...p} landscape={landscape} />);
     expect(screen.getByText('No missions yet')).toBeTruthy();
-    for (const [i, step] of HOST_STEPS.entries()) expect(screen.getByTestId(`step-${i + 1}`)).toHaveTextContent(new RegExp(step.title));
+    expect(screen.getByText('HOW HOSTING WORKS')).toBeTruthy();
+    for (const [i, step] of HOST_STEPS.entries()) {
+      expect(screen.getByTestId(`step-${i + 1}`)).toHaveTextContent(new RegExp(step.title));
+      expect(screen.getByTestId(`step-${i + 1}`)).toHaveTextContent(plainText(step.text), { exact: false });
+    }
     expect(screen.getByText(JOIN_TEXT)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Create mission' }));
     expect(p.onCreate).toHaveBeenCalled();
@@ -38,12 +42,15 @@ describe('EmptyMissions', () => {
 
 describe('GetStartedCard', () => {
   it('ticks off what is done, counts it, and offers the next step', async () => {
-    const next = { label: 'Start sharing Op Iron', onPress: jest.fn() };
+    const next = { label: 'Start sharing Op Iron', icon: 'access-point' as const, onPress: jest.fn() };
     const onDismiss = jest.fn();
     await renderWithProviders(<GetStartedCard done={[true, false, false]} next={next} onDismiss={onDismiss} />);
-    expect(screen.getByText('GET STARTED  ·  1 OF 3')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Get started, 1 of 3 done' })).toHaveTextContent('GET STARTED  ·  1 OF 3');
     expect(screen.getByTestId('step-1').props.accessibilityLabel).toMatch(/^Step 1, done: Create a mission/);
     expect(screen.getByTestId('step-2').props.accessibilityLabel).toMatch(/^Step 2: Start sharing/);
+    // Only the next step says what it means; a done one is just its title.
+    expect(screen.getByTestId('step-1')).not.toHaveTextContent(plainText(GET_STARTED_STEPS[0].text), { exact: false });
+    expect(screen.getByTestId('step-2')).toHaveTextContent(plainText(GET_STARTED_STEPS[1].text), { exact: false });
     await fireEvent.press(screen.getByRole('button', { name: 'Start sharing Op Iron' }));
     expect(next.onPress).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Close Get started' }));

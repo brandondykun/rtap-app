@@ -3,20 +3,36 @@
  * make a mission (free, offline), start sharing it (a plan or an Op Pass) and bring their team in; members join free.
  */
 
-export type Step = { title: string; text: string };
+/** A line with some words in bold: plain text, or `{ bold }` for the words to stand out. */
+export type RichText = readonly (string | { bold: string })[];
+export type Step = { title: string; text: RichText };
+
+/** The line as plain text, for screen readers and tests. */
+export const plainText = (text: RichText): string => text.map((part) => (typeof part === 'string' ? part : part.bold)).join('');
+
+export const NO_MISSIONS_TITLE = 'No missions yet';
+export const NO_MISSIONS_TEXT = 'A mission is a shared map for one operation or training day.';
+export const HOW_HOSTING_WORKS = 'How hosting works';
 
 export const HOST_TITLE = 'Host a mission';
+export const HOST_TEXT = 'Build your map, then share it with your team.';
 export const HOST_STEPS: readonly Step[] = [
-  { title: 'Create a mission', text: "A mission is a map for one operation or training day. It's free, and works offline on this phone." },
-  { title: 'Start sharing', text: 'This puts it in front of your team. You need a plan, or a 72-hour Op Pass for a single operation.' },
-  { title: 'Bring your team in', text: "Show them the mission's code to scan, or invite them by ID. They join free." },
+  { title: 'Create a mission', text: [{ bold: 'Free' }, ', and works offline on this phone.'] },
+  { title: 'Start sharing', text: ['Needs a ', { bold: 'plan' }, ' or a ', { bold: '72-hour Op Pass' }, '.'] },
+  { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free.' }] },
+];
+/** Get started's steps: the last one says what to do with the mission now shared. */
+export const GET_STARTED_STEPS: readonly Step[] = [
+  HOST_STEPS[0],
+  HOST_STEPS[1],
+  { title: 'Bring your team in', text: ['Show them your mission code to scan, or invite by ID. ', { bold: 'They join free.' }] },
 ];
 
-export const JOIN_TITLE = "Joining someone's mission?";
-export const JOIN_TEXT = 'Scan the mission code your host shows you, or accept their invite. Joining is always free.';
+export const JOIN_TITLE = 'Join a mission';
+export const JOIN_TEXT = 'Scan the code your host shows you. Joining is always free.';
 
 /** Help's further sections. */
-export const HELP_SECTIONS: readonly Step[] = [
+export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
   {
     title: 'Plans and Op Passes',
     text: 'Only the host pays. A plan shares any of your missions, one at a time, with up to 9, 30, 120 or 300 players. An Op Pass shares one mission for 72 hours, from when you start sharing it.',

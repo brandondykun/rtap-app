@@ -346,10 +346,11 @@ export function MissionsScreen() {
   };
   const nextStep =
     !steps[1] && toStart
-      ? { label: `Start sharing ${toStart.name}`, onPress: () => startFor(toStart) }
+      ? { label: `Start sharing ${toStart.name}`, icon: 'access-point' as const, onPress: () => startFor(toStart) }
       : steps[1] && !steps[2] && toInvite
-        ? { label: `Show ${toInvite.name}'s code`, onPress: () => router.push({ pathname: '/team/code/[missionId]', params: { missionId: toInvite.id } }) }
+        ? { label: `Show ${toInvite.name}'s code`, icon: 'qrcode' as const, onPress: () => router.push({ pathname: '/team/code/[missionId]', params: { missionId: toInvite.id } }) }
         : null;
+  const getStarted = <GetStartedCard done={steps} next={nextStep} onDismiss={() => useSettings.getState().setGetStartedDismissed(true)} />;
   const showGetStarted = !getStartedDismissed && !steps.every(Boolean) && byKind.local.length + byKind.hosting.length > 0;
 
   // Start sharing asked on a mission's ⋯ sheet, or by Plans after buying to start sharing: done here once Missions is
@@ -422,9 +423,10 @@ export function MissionsScreen() {
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
           {noticeCards}
-          <EmptyMissions onCreate={openCreate} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
+          <EmptyMissions landscape={landscape} onCreate={openCreate} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
         </View>
       ) : (
+        <View className="flex-1 flex-row">
         <SectionList
           testID="missions-scroll"
           sections={missions === null ? [] : sections}
@@ -443,9 +445,7 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
-                {query === null && showGetStarted ? (
-                  <GetStartedCard done={steps} next={nextStep} onDismiss={() => useSettings.getState().setGetStartedDismissed(true)} />
-                ) : null}
+                {query === null && showGetStarted && !landscape ? getStarted : null}
                 {/* Stays while searching: a search looks within the chosen group. */}
                 <MissionsFilterRow
                   counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
@@ -481,6 +481,13 @@ export function MissionsScreen() {
             );
           }}
         />
+          {/* Landscape: Get started beside the missions, on the right. */}
+          {landscape && query === null && showGetStarted && missions !== null ? (
+            <View testID="get-started-column" className="w-[42%] pt-2" style={{ paddingRight: LIST_RIGHT }}>
+              {getStarted}
+            </View>
+          ) : null}
+        </View>
       )}
       {landscape ? toastHost : null}
     </View>
