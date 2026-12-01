@@ -78,3 +78,55 @@ it('does nothing signed out, or in a build without purchases', async () => {
   await renderHook(() => usePurchasesSync());
   expect(mocked.configure).not.toHaveBeenCalled();
 });
+
+describe('when a store plan reaches its end', () => {
+  const plan = (expires_at: string, source: 'test_store' | 'dev' = 'test_store') => ({ plan: 'squad' as const, source, expires_at, seats: 9 });
+  const wait = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-01T01:45:00Z') });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('asks the server whether it renewed, and keeps asking for a while if not yet', async () => {
+    useAccount.setState({ user: { ...USER, subscription: plan('2026-12-01T01:50:00Z') } });
+    // Not renewed at the first check (the account has no plan), renewed at the second.
+    fetchMock.mockImplementationOnce(async () => json(200, { ...USER, subscription: null }));
+    fetchMock.mockImplementationOnce(async () => json(200, { ...USER, subscription: plan('2026-12-01T01:55:00Z') }));
+    const { unmount } = await renderHook(() => usePurchasesSync());
+
+    await wait(5 * 60_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await wait(5_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(useAccount.getState().user?.subscription).toBeNull();
+    await wait(55_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(useAccount.getState().user?.subscription?.expires_at).toBe('2026-12-01T01:55:00Z');
+    // The new end replaces the old checks: nothing more until it comes.
+    await wait(3 * 60_000);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await wait(65_000);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    await unmount();
+  });
+
+  it('leaves plans the store has nothing to do with, and stops on sign-out', async () => {
+    useAccount.setState({ user: { ...USER, subscription: plan('2026-12-01T01:50:00Z', 'dev') } });
+    const dev = await renderHook(() => usePurchasesSync());
+    await wait(10 * 60_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await dev.unmount();
+
+    useAccount.setState({ user: { ...USER, subscription: plan('2026-12-01T02:00:00Z') } });
+    await renderHook(() => usePurchasesSync());
+    await act(async () => useAccount.setState({ user: null }));
+    await wait(60 * 60_000);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
