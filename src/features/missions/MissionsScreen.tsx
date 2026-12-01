@@ -335,10 +335,15 @@ export function MissionsScreen() {
       <View style={sidePadding}>{header}</View>
       <View testID="missions-header-divider" className={`h-px ${listScroll.scrolled && !noMissions ? 'bg-border-subtle' : 'bg-transparent'}`} />
       {noMissions ? (
-        <View className="flex-1" style={sidePadding}>
-          {noticeCards}
-          <EmptyMissions landscape={landscape} onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })} onScan={openScan} onSignIn={openSignIn} />
-        </View>
+        // The side padding is inside the scroll, so its scroll bar runs at the screen's edge, clear of the cards.
+        <EmptyMissions
+          landscape={landscape}
+          header={noticeCards}
+          contentStyle={sidePadding}
+          onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })}
+          onScan={openScan}
+          onSignIn={openSignIn}
+        />
       ) : (
         <View className="flex-1 flex-row">
         <SectionList

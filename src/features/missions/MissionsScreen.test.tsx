@@ -175,6 +175,8 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
     expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
+    // The side padding is inside the scroll, so its scroll bar runs at the screen's edge.
+    expect(screen.getByTestId('missions-empty').props.contentContainerStyle).toContainEqual({ paddingHorizontal: 16 });
     await fireEvent.press(screen.getByText('Create mission'));
     // It stays on Missions once made, for Get started to show the next step.
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });

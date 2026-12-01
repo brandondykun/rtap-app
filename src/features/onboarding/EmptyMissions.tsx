@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,7 +20,16 @@ import {
   type Way,
 } from './steps';
 
-type Props = { onCreate: () => void; onScan?: () => void; onSignIn: () => void; landscape?: boolean };
+type Props = {
+  onCreate: () => void;
+  onScan?: () => void;
+  onSignIn: () => void;
+  landscape?: boolean;
+  /** Above it, scrolling with it (invites, notices). */
+  header?: ReactNode;
+  /** The screen's side padding, inside the scroll, so its scroll bar runs at the screen's edge. */
+  contentStyle?: StyleProp<ViewStyle>;
+};
 
 /**
  * Missions with none yet: what a mission is, and the ways to use RTAP with what each needs (on your own: nothing; join a
@@ -28,7 +38,7 @@ type Props = { onCreate: () => void; onScan?: () => void; onSignIn: () => void; 
  * needs an account). Under them, how hosting works, step by step. Landscape: what a mission is, the ways and the steps on
  * the left, the two ways in on the right.
  */
-export function EmptyMissions({ onCreate, onScan, onSignIn, landscape = false }: Props) {
+export function EmptyMissions({ onCreate, onScan, onSignIn, landscape = false, header, contentStyle }: Props) {
   const { colors } = useTheme();
   const intro = (
     <View className="flex-row gap-4">
@@ -89,7 +99,8 @@ export function EmptyMissions({ onCreate, onScan, onSignIn, landscape = false }:
     </View>
   );
   return (
-    <ScrollView testID="missions-empty" contentContainerClassName="pb-8 pt-2">
+    <ScrollView testID="missions-empty" contentContainerStyle={[{ paddingTop: 8, paddingBottom: 32 }, contentStyle]}>
+      {header}
       {landscape ? (
         <View className="flex-row gap-6">
           <View className="flex-1 gap-8">
