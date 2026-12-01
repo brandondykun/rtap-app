@@ -59,7 +59,7 @@ describe('GetStartedCard', () => {
 });
 
 describe('HelpScreen', () => {
-  it('repeats the steps, how to join, and explains plans, when sharing stops and missions on this phone', async () => {
+  it('repeats the steps, how to join, and explains plans, when sharing stops and missions on this device', async () => {
     await renderWithProviders(<HelpScreen />);
     const help = within(screen.getByTestId('help'));
     for (const step of HOST_STEPS) expect(help.getByText(step.title)).toBeTruthy();

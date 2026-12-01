@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * How RTAP works, from the app menu: the same steps as the empty Missions screen (host a mission in three steps, or join
- * one free), then plans and Op Passes, when sharing stops, and missions kept on this phone.
+ * one free), then plans and Op Passes, when sharing stops, and missions kept on this device.
  */
 export function HelpScreen() {
   const router = useRouter();

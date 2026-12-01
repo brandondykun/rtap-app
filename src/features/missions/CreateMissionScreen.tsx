@@ -1,12 +1,17 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
+import { notifySuccess } from '@/features/feedback/feedback';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 
 import { createMission } from './commands';
 import { MissionNameForm } from './MissionNameForm';
 import { suggestMissionName } from './repository';
 
-export function CreateMissionScreen() {
+/**
+ * New mission: its name, then its map in the sheet's place; or, with `stay` (made from the empty Missions screen), back
+ * to Missions, where the new card shows and Get started moves on to the next step.
+ */
+export function CreateMissionScreen({ stay = false }: { stay?: boolean }) {
   const ctx = useCommandContext();
   const router = useRouter();
   const [name, setName] = useState('');
@@ -30,6 +35,11 @@ export function CreateMissionScreen() {
     busy.current = true;
     setError(null);
     const result = await createMission(ctx, { name });
+    if (result.ok && stay) {
+      notifySuccess();
+      router.back();
+      return;
+    }
     if (result.ok) {
       // Stay locked: the sheet is being replaced by the map.
       router.replace({ pathname: '/missions/[missionId]', params: { missionId: result.value.id } });

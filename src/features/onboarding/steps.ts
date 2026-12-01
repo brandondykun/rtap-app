@@ -11,13 +11,13 @@ export type Step = { title: string; text: RichText };
 export const plainText = (text: RichText): string => text.map((part) => (typeof part === 'string' ? part : part.bold)).join('');
 
 export const NO_MISSIONS_TITLE = 'No missions yet';
-export const NO_MISSIONS_TEXT = 'A mission is a shared map for one operation or training day.';
+export const NO_MISSIONS_TEXT = 'A mission is a map for one operation or training day. Keep it on this device, or share it with your team.';
 export const HOW_HOSTING_WORKS = 'How hosting works';
 
 export const HOST_TITLE = 'Host a mission';
 export const HOST_TEXT = 'Build your map, then share it with your team.';
 export const HOST_STEPS: readonly Step[] = [
-  { title: 'Create a mission', text: [{ bold: 'Free' }, ', and works offline on this phone.'] },
+  { title: 'Create a mission', text: [{ bold: 'Free' }, ', and works offline on this device.'] },
   { title: 'Start sharing', text: ['Needs a ', { bold: 'plan' }, ' or a ', { bold: '72-hour Op Pass' }, '.'] },
   { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free.' }] },
 ];
@@ -42,8 +42,8 @@ export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
     text: "Stop sharing whenever you're done: the map, your team and its history are kept. Sharing also stops after 24 hours unused, or when your plan or pass runs out. Start sharing again to pick up where you left off.",
   },
   {
-    title: 'Missions on this phone',
-    text: "Missions you haven't shared stay on this phone only, and work with no signal. Nothing leaves the phone until you start sharing.",
+    title: 'Missions on this device',
+    text: "Missions you haven't shared stay on this device only, and work with no signal. Nothing leaves the device until you start sharing.",
   },
 ];
 

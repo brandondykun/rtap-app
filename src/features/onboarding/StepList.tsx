@@ -51,8 +51,8 @@ export function StepList({ steps, done }: { steps: readonly Step[]; done?: reado
                   <Text className={`font-mono-bold text-sm ${isCurrent ? 'text-accent' : 'text-text'}`}>{i + 1}</Text>
                 )}
               </View>
-              {/* The line down to the next step. */}
-              <View className="w-0.5 flex-1 bg-border" />
+              {/* The line down to the next step; none under the last. */}
+              {i < steps.length - 1 ? <View className="w-0.5 flex-1 bg-border" /> : null}
             </View>
             <View className={`flex-1 gap-0.5 ${i < steps.length - 1 ? 'pb-4' : ''} ${showText ? '' : 'justify-center'}`}>
               <View className="min-h-8 justify-center">

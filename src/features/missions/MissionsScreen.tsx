@@ -423,7 +423,7 @@ export function MissionsScreen() {
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
           {noticeCards}
-          <EmptyMissions landscape={landscape} onCreate={openCreate} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
+          <EmptyMissions landscape={landscape} onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
         </View>
       ) : (
         <View className="flex-1 flex-row">

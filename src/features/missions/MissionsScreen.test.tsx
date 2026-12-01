@@ -178,7 +178,8 @@ describe('MissionsScreen', () => {
     expect(await screen.findByText('No missions yet')).toBeTruthy();
     expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
     await fireEvent.press(screen.getByText('Create mission'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
+    // It stays on Missions once made, for Get started to show the next step.
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
   });
 
   // Three missions: Op Iron opened first, then Op Cobra (the last opened); Op Zulu never opened.
