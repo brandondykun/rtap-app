@@ -31,6 +31,8 @@ describe('theme tokens', () => {
   it('makes the selected amber solid: 10% amber over the surface, the same on any background', () => {
     // amber-500 (245, 158, 11) at 0.1 over stone-900 (28, 25, 23) = (50, 38, 22).
     expect(themeColors('dark')['accent-selected']).toBe('#322616');
+    // A tag on it, a step stronger: 26% amber over stone-900 = (84, 60, 20).
+    expect(themeColors('dark')['accent-selected-tag']).toBe('#543c14');
   });
 
   it('offers grid shades from white (the grid as it was) to black, with a dark outline on light shades and a light one on dark', () => {

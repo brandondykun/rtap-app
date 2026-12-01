@@ -73,7 +73,12 @@ const dark = {
    * accent-wash as it looks over `surface`, made solid, so it reads the same over the backdrop, a panel or the map.
    */
   'accent-selected': { color: 'amber-500', alpha: 0.1, over: 'stone-900' },
-  /** A tag on accent-wash (LAST OPENED): a step stronger, so it shows as a pill. */
+  /**
+   * A tag on accent-selected (LAST OPENED, the picked account's avatar): accent-tag laid over it, made solid. 18% amber
+   * over 10% comes to 26% over the surface.
+   */
+  'accent-selected-tag': { color: 'amber-500', alpha: 0.26, over: 'stone-900' },
+  /** See-through amber a step stronger than accent-wash: Team's amber tags, the scan line, the account picker's open ring. */
   'accent-tag': { color: 'amber-500', alpha: 0.18 },
   /** The quick-plot card's header strip: accent-subtle a shade darker, laid over surface-input (no darker amber in the palette). */
   'accent-header': { color: 'amber-950', alpha: 0.7 },

@@ -71,7 +71,7 @@ export function MissionCard({
       onDelete={onDelete}
       onLeave={onLeave}
       onOpenActions={onOpenActions}
-      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
+      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
       <View testID="mission-card-thumb" className={locked ? 'opacity-30' : undefined}>
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
       </View>
@@ -81,7 +81,7 @@ export function MissionCard({
             {mission.name}
           </Text>
           {lastOpened ? (
-            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-tag px-2 py-0.5">
+            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-selected-tag px-2 py-0.5">
               <View className="h-1.5 w-1.5 rounded-full bg-accent" />
               <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-accent">
                 Last opened

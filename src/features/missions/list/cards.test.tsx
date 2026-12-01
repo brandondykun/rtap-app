@@ -143,9 +143,9 @@ describe('MissionCard, last opened', () => {
     expect(screen.getByTestId('mission-card-last-opened')).toBeTruthy();
     const card = screen.getByLabelText('Open FTIG');
     expect(card.props.className).toContain('border-accent');
-    expect(card.props.className).toContain('bg-accent-wash');
+    expect(card.props.className).toContain('bg-accent-selected');
     expect(card.props.className).not.toMatch(/(^|\s)border(\s|$)/);
-    expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-tag');
+    expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-selected-tag');
     expect(card.props.accessibilityHint).toBe('Last opened');
   });
 
