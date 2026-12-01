@@ -382,13 +382,13 @@ describe('MissionsScreen', () => {
     expect(screen.queryByPlaceholderText('Search by name')).toBeNull();
   });
 
-  it('portrait: searching keeps the top row (RTAP and its button) and folds away what is under it', async () => {
+  it('portrait: searching keeps the top row (the NOT SIGNED IN pill and ☰) and folds away what is under it', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(screen.getByTestId('missions-account-details')).toBeTruthy();
     await fireEvent.press(await screen.findByLabelText('Search missions'));
     expect(screen.getByTestId('missions-account')).toBeTruthy();
-    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Not signed in\. / })).toBeTruthy();
     expect(screen.queryByTestId('missions-account-details')).toBeNull();
     expect(screen.queryByTestId('missions-divider')).toBeNull();
     await fireEvent.press(screen.getByText('Cancel'));

@@ -37,9 +37,11 @@ afterAll(() => {
 });
 
 describe('MissionsAccountPanel (portrait)', () => {
-  it('shows RTAP at the top', async () => {
+  it('signed out: the NOT SIGNED IN pill at the top left, where the callsign chip goes once signed in; no RTAP', async () => {
     await renderWithProviders(<MissionsAccountPanel />);
-    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.queryByText('RTAP')).toBeNull();
+    // First in the top row, ☰ after it.
+    expect(screen.getAllByRole('button')[0].props.accessibilityLabel).toBe('Not signed in. Hide sign in');
   });
 
   it('signed in: initials, callsign, email and ID; ☰ opens the app menu', async () => {
@@ -134,7 +136,6 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(useSettings.getState().accountCollapsed).toBe(true);
     expect(screen.queryByRole('header', { name: 'Sign in to join your team' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
-    expect(screen.getByText('RTAP')).toBeTruthy();
     expect(screen.getByTestId('sign-in-nudge')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Not signed in. Show sign in' }));
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
