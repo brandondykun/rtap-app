@@ -5,7 +5,8 @@ import { Text, View } from 'react-native';
 import { AuthScreen } from '@/features/account/ui/AuthScreen';
 
 import { StepList } from './StepList';
-import { HELP_SECTIONS, HELP_TITLE, HOST_STEPS, HOST_TITLE, JOIN_TEXT, JOIN_TITLE } from './steps';
+import { HELP_SECTIONS, HELP_TITLE, HOST_STEPS, HOST_TITLE, JOIN_TEXT, JOIN_TITLE, WAYS_TITLE } from './steps';
+import { Ways } from './Ways';
 
 /** A group of Help: an amber label in the account screens' style, then its contents. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -20,14 +21,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * How RTAP works, from the app menu: the same steps as the empty Missions screen (host a mission in four steps, or join
- * one free), then plans and Op Passes, when sharing stops, and missions kept on this device.
+ * How RTAP works, from the app menu, the empty Missions screen and the join sheet: the ways to use RTAP and what each
+ * needs, hosting a mission in four steps, joining one free, then plans and Op Passes, when sharing stops, and missions
+ * kept on this device.
  */
 export function HelpScreen() {
   const router = useRouter();
   return (
     <AuthScreen topTitle="Help" title={HELP_TITLE} subtitle="Map with your team in four steps. Only the host pays." onBack={() => router.back()}>
       <View testID="help" className="gap-8">
+        <Section title={WAYS_TITLE}>
+          <Ways />
+        </Section>
         <Section title={HOST_TITLE}>
           <StepList steps={HOST_STEPS} />
         </Section>

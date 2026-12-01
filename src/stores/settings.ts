@@ -78,8 +78,8 @@ type SettingsValues = {
   missionFilter: MissionFilter;
   /** The account section at the top of the missions (who is signed in, or the sign-in prompt) folded down to a chip or rail. */
   accountCollapsed: boolean;
-  /** Missions' Get started card was closed (it also goes once its steps are done). */
-  getStartedDismissed: boolean;
+  /** Missions' share box (Sign in, then See plans, to share a first mission) was closed. */
+  shareNudgeDismissed: boolean;
   panelBackground: PanelBackground;
 };
 
@@ -113,7 +113,7 @@ type SettingsActions = {
   setMissionSort: (sort: MissionSort) => void;
   setMissionFilter: (filter: MissionFilter) => void;
   setAccountCollapsed: (collapsed: boolean) => void;
-  setGetStartedDismissed: (dismissed: boolean) => void;
+  setShareNudgeDismissed: (dismissed: boolean) => void;
   setPanelBackground: (level: PanelBackground) => void;
   /** One-tap toggle used by the readout: grid ↔ magnetic (true north goes to grid). */
   toggleGridMagnetic: () => void;
@@ -153,7 +153,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   missionSort: 'recent',
   missionFilter: 'all',
   accountCollapsed: false,
-  getStartedDismissed: false,
+  shareNudgeDismissed: false,
   panelBackground: 'heavy',
 };
 
@@ -209,7 +209,7 @@ function mergePersisted(persisted: unknown, current: SettingsState): SettingsSta
     missionSort: pick(p.missionSort, MISSION_SORTS, current.missionSort),
     missionFilter: pick(p.missionFilter, MISSION_FILTERS, current.missionFilter),
     accountCollapsed: typeof p.accountCollapsed === 'boolean' ? p.accountCollapsed : current.accountCollapsed,
-    getStartedDismissed: typeof p.getStartedDismissed === 'boolean' ? p.getStartedDismissed : current.getStartedDismissed,
+    shareNudgeDismissed: typeof p.shareNudgeDismissed === 'boolean' ? p.shareNudgeDismissed : current.shareNudgeDismissed,
     panelBackground: pick(p.panelBackground, PANEL_BACKGROUNDS, current.panelBackground),
   };
 }
@@ -250,7 +250,7 @@ export const useSettings = create<SettingsState>()(
       setMissionSort: (missionSort) => set({ missionSort }),
       setMissionFilter: (missionFilter) => set({ missionFilter }),
       setAccountCollapsed: (accountCollapsed) => set({ accountCollapsed }),
-      setGetStartedDismissed: (getStartedDismissed) => set({ getStartedDismissed }),
+      setShareNudgeDismissed: (shareNudgeDismissed) => set({ shareNudgeDismissed }),
       setPanelBackground: (panelBackground) => set({ panelBackground }),
       toggleGridMagnetic: () => set({ northRef: get().northRef === 'grid' ? 'magnetic' : 'grid' }),
       setDeclinationOverride: (deg) => {
@@ -264,7 +264,7 @@ export const useSettings = create<SettingsState>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: mergePersisted,
-      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, shareLocation, liveDeletePending, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, missionFilter, accountCollapsed, getStartedDismissed, panelBackground }) => ({
+      partialize: ({ coordinateFormat, angleUnit, northRef, declinationOverrideDeg, basemap, altitudeUnit, showLineDistances, showZoomButtons, longPressAddUnit, keyboardSuggestions, shareLocation, liveDeletePending, showCenterGrid, minimalLandscapeGrids, showToolbarText, showMgrsGrid, showGridLabels, showGrid100m, gridColor, gridStrength, showMapLabels, terrain3d, terrainExaggeration, terrainIn2d, labelSize, symbolSize, missionSort, missionFilter, accountCollapsed, shareNudgeDismissed, panelBackground }) => ({
         coordinateFormat,
         angleUnit,
         northRef,
@@ -294,7 +294,7 @@ export const useSettings = create<SettingsState>()(
         missionSort,
         missionFilter,
         accountCollapsed,
-        getStartedDismissed,
+        shareNudgeDismissed,
         panelBackground,
       }),
     },

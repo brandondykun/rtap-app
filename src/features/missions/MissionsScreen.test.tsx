@@ -174,12 +174,27 @@ describe('MissionsScreen', () => {
   it('shows an empty state that opens the create sheet', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
-    expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
     // The side padding is inside the scroll, so its scroll bar runs at the screen's edge.
     expect(screen.getByTestId('missions-empty').props.contentContainerStyle).toContainEqual({ paddingHorizontal: 16 });
     await fireEvent.press(screen.getByText('Create mission'));
-    // It stays on Missions once made, for Get started to show the next step.
+    // It stays on Missions once made, for the share box to show the next step.
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
+    await fireEvent.press(screen.getByRole('link', { name: 'How RTAP works' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/help');
+  });
+
+  it('signed out, Join a mission (and Scan to join) open the sheet that says joining needs an account', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
+    expect(openScanner).not.toHaveBeenCalled();
+  });
+
+  it('signed in, Join a mission opens the scanner', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', subscription: null, op_passes: [] } as never });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
+    expect(openScanner).toHaveBeenCalledWith('mission');
   });
 
   // Three missions: Op Iron opened first, then Op Cobra (the last opened); Op Zulu never opened.
@@ -206,7 +221,6 @@ describe('MissionsScreen', () => {
     expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
     expect(screen.queryByText(/^HOSTING/)).toBeNull();
     expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
-    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
@@ -350,7 +364,7 @@ describe('MissionsScreen', () => {
   it('a waiting join request goes as soon as its mission arrives on this device, without a pull-down', async () => {
     const ctx = makeTestContext();
     const missionId = '0b8e3c5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
-    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123' } as never });
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123', op_passes: [] } as never });
     const waiting = { id: 'r1', mission_id: missionId, mission_name: 'Op Cobra', member_count: 2, state: 'pending' as const, created_at: 'x' };
     const listed = jest.mocked(sharingApi.myRequests);
     listed.mockResolvedValue({ ok: true, value: [waiting] });
@@ -461,7 +475,6 @@ describe('MissionsScreen', () => {
       pathname: '/missions/[missionId]',
       params: { missionId: iron.value.id },
     });
-    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('New mission'));
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
   });
@@ -496,7 +509,7 @@ describe('MissionsScreen', () => {
 });
 
 describe('MissionsScreen invites', () => {
-  const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: 'x', subscription: null };
+  const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: 'x', subscription: null, op_passes: [] };
   const invite = { id: 'i1', mission: { id: 'm1', name: 'Op Northfield', member_count: 3 }, invited_by_callsign: 'HAWK' };
 
   it('fetches when Missions opens and shows the invites section at the top', async () => {

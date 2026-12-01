@@ -1,7 +1,7 @@
 /**
- * How RTAP works, in the same words wherever it's told: the empty Missions screen, the Get started card and Help. Anyone
- * makes missions (free, offline, no account); hosts sign in, start sharing one (a plan or an Op Pass) and bring their
- * team in; members join free, with a free account.
+ * How RTAP works, in the same words wherever it's told: the empty Missions screen, the share box over the missions, the
+ * join sheet and Help. Anyone makes missions (free, offline, no account); hosts sign in, start sharing one (a plan or an
+ * Op Pass) and bring their team in; members join free, with a free account.
  */
 
 /** A line with some words in bold: plain text, or `{ bold }` for the words to stand out. */
@@ -13,12 +13,8 @@ export const plainText = (text: RichText): string => text.map((part) => (typeof 
 
 export const NO_MISSIONS_TITLE = 'No missions yet';
 export const NO_MISSIONS_TEXT = 'A mission is a map for one operation or training day. Keep it on this device, or share it with your team.';
-export const HOW_HOSTING_WORKS = 'How hosting works';
 
 export const HOST_TITLE = 'Host a mission';
-export const HOST_TEXT = 'Build your map, then share it with your team.';
-/** Under Create mission: making one needs nothing. */
-export const HOST_NOTE = 'No account needed. Share it later.';
 
 const MAKE: Step = { title: 'Create a mission', text: [{ bold: 'Free' }, ', no account needed, and works offline on this device.'] };
 const SIGN_IN: Step = { title: 'Sign in or create an account', text: ["You need one to share or join. It's ", { bold: 'free' }, '.'] };
@@ -28,13 +24,6 @@ export const HOST_STEPS: readonly Step[] = [
   SIGN_IN,
   SHARE,
   { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free' }, ' with a free account.'] },
-];
-/** Get started's steps: the last one says what to do with the mission now shared. */
-export const GET_STARTED_STEPS: readonly Step[] = [
-  MAKE,
-  SIGN_IN,
-  SHARE,
-  { title: 'Bring your team in', text: ['Show them your mission code to scan, or invite by ID. ', { bold: 'They join free.' }] },
 ];
 
 /** The ways to use RTAP, each with what it needs: on your own, joining a team, hosting one. */
@@ -48,6 +37,19 @@ export const WAYS: readonly Way[] = [
 
 export const JOIN_TITLE = 'Join a mission';
 export const JOIN_TEXT = 'Scan the code your host shows you. Joining is always free.';
+
+/** Over the missions, for someone who hasn't shared one yet: the one thing that comes next, until it's done or closed. */
+export const SHARE_NUDGE = {
+  signIn: { text: (mission: string) => `Sign in to share ${mission} with your team.`, action: 'Sign in' },
+  plan: { text: (mission: string) => `Choose a plan or an Op Pass to share ${mission} with your team.`, action: 'See plans' },
+} as const;
+
+/** Join a mission, signed out: joining needs an account. */
+export const JOIN_SIGN_IN = {
+  title: 'Join a mission',
+  message: "You need an account to join a mission. It's free: you can create one from Sign in.",
+  confirm: 'Sign in',
+} as const;
 
 /** Help's further sections. */
 export const HELP_SECTIONS: readonly { title: string; text: string }[] = [

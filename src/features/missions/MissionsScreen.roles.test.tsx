@@ -257,7 +257,7 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     expect(screen.getByLabelText('Hosting, 2 missions')).toBeTruthy();
   });
 
-  it('an empty group\'s filter: its heading at 0, what to do to get one, and no swipe hint; All lists the rest', async () => {
+  it('an empty group\'s filter: its heading at 0 and what to do to get one; All lists the rest', async () => {
     useSettings.setState({ missionFilter: 'joined' });
     const ctx = makeTestContext({ synced: true });
     for (const name of ['Op One', 'Op Two']) await createMission(ctx, { name });
@@ -266,10 +266,8 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     expect(screen.getByText('JOINED  ·  0')).toBeTruthy();
     expect(screen.getByText('Hosted by someone else. You see what they share.')).toBeTruthy();
     expect(listedNames()).toEqual([]);
-    expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
     await fireEvent.press(screen.getByLabelText('All, 2 missions'));
     await waitFor(() => expect(listedNames().sort()).toEqual(['Op One', 'Op Two']));
-    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
   });
 });
 
@@ -287,7 +285,7 @@ it('a filter with nothing in it says so', async () => {
 });
 
 
-describe('MissionsScreen: a mission\'s ⋯ and Get started', () => {
+describe('MissionsScreen: a mission\'s ⋯ and the share box', () => {
   beforeEach(() => {
     missionsRun(true);
     useMissionIntent.setState({ intent: null });
@@ -307,33 +305,43 @@ describe('MissionsScreen: a mission\'s ⋯ and Get started', () => {
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: ids['Op Local'] } }));
   });
 
-  it('Get started, signed out: a first mission ticks step 1 and asks to sign in or create an account', async () => {
+  it('the share box, signed out: a first mission asks to sign in to share it', async () => {
     useAccount.setState({ user: null });
     const ctx = makeTestContext({ synced: true });
     await createMission(ctx, { name: 'Op One' });
     await renderWithProviders(<MissionsScreen />, ctx);
-    const card = await screen.findByTestId('get-started');
-    expect(within(card).getByText('GET STARTED  ·  1 OF 4')).toBeTruthy();
-    await fireEvent.press(within(card).getByRole('button', { name: 'Sign in or create an account' }));
+    const box = await screen.findByTestId('share-nudge');
+    expect(within(box).getByText('Sign in to share Op One with your team.')).toBeTruthy();
+    await fireEvent.press(within(box).getByRole('button', { name: 'Sign in' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
   });
 
-  it('Get started: a first mission of your own, signed in, ticks steps 1 and 2 and offers Start sharing it; closing it is remembered', async () => {
+  it('the share box, signed in with nothing to share with: See plans, for that mission (it starts once bought); closing it is remembered', async () => {
     const ctx = makeTestContext({ synced: true });
     const r = await createMission(ctx, { name: 'Op One' });
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MissionsScreen />, ctx);
-    const card = await screen.findByTestId('get-started');
-    expect(within(card).getByText('GET STARTED  ·  2 OF 4')).toBeTruthy();
-    await fireEvent.press(within(card).getByRole('button', { name: 'Start sharing Op One' }));
+    const box = await screen.findByTestId('share-nudge');
+    expect(within(box).getByText('Choose a plan or an Op Pass to share Op One with your team.')).toBeTruthy();
+    await fireEvent.press(within(box).getByRole('button', { name: 'See plans' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: r.value.id } });
-    await fireEvent.press(within(card).getByRole('button', { name: 'Close Get started' }));
-    await waitFor(() => expect(screen.queryByTestId('get-started')).toBeNull());
-    expect(useSettings.getState().getStartedDismissed).toBe(true);
+    await fireEvent.press(within(box).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByTestId('share-nudge')).toBeNull());
+    expect(useSettings.getState().shareNudgeDismissed).toBe(true);
   });
 
-  it('Get started goes once a mission of yours is shared with someone', async () => {
+  it('no share box once they can share (an unused Op Pass)', async () => {
+    const user = useAccount.getState().user as User;
+    useAccount.setState({ user: { ...user, op_passes: [{ mission: null, expires_at: null }] } as unknown as User });
+    const ctx = makeTestContext({ synced: true });
+    await createMission(ctx, { name: 'Op One' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByLabelText('Open Op One')).toBeTruthy();
+    expect(screen.queryByTestId('share-nudge')).toBeNull();
+  });
+
+  it('no share box once a mission of yours is shared', async () => {
     await setup();
-    expect(screen.queryByTestId('get-started')).toBeNull();
+    expect(screen.queryByTestId('share-nudge')).toBeNull();
   });
 });

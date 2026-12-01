@@ -7,7 +7,6 @@ import { map, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/components/ui/PageChrome';
-import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
 import { copyMission } from '@/features/sharing/copy-mission';
@@ -24,12 +23,14 @@ import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { useStartSharing } from '@/features/sharing/use-start-sharing';
 import { EmptyMissions } from '@/features/onboarding/EmptyMissions';
-import { GetStartedCard } from '@/features/onboarding/GetStartedCard';
+import { ShareNudge } from '@/features/onboarding/ShareNudge';
+import { SHARE_NUDGE } from '@/features/onboarding/steps';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { isViewOnly, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
+import { canStart } from '@/features/sharing/start-mission';
 import { observeMissionRuns, runState, seatsAt, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -42,7 +43,6 @@ import { useInvitesStore } from '@/stores/invites';
 import { useLockedMission } from '@/stores/locked-mission';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
-import { useTheme } from '@/theme/ThemeProvider';
 
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
 import { MissionCard, RefusedMissionCard, type CardShare } from './list/MissionCard';
@@ -114,7 +114,8 @@ export function MissionsScreen() {
 
   // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground), every 15 s while
   // it is on screen, and on pull-down.
-  const signedIn = useAccount((s) => s.user !== null);
+  const user = useAccount((s) => s.user);
+  const signedIn = user !== null;
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
   // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
   // or deletes; a member leaves.
@@ -154,7 +155,8 @@ export function MissionsScreen() {
     if (myPublicId === null || !ctx.synced) return;
     return watchCallsignNotes(ctx.db, myPublicId, () => useAccount.getState().user?.preferred_callsign ?? '');
   }, [ctx, myPublicId]);
-  const openScan = signedIn ? () => openScanner('mission') : undefined;
+  // Signed out, joining first says an account is needed (a sheet), with Sign in.
+  const openJoin = signedIn ? () => openScanner('mission') : () => router.push('/missions/join');
   const openSignIn = () => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } });
 
   const openCreate = () => router.push('/missions/new');
@@ -244,28 +246,28 @@ export function MissionsScreen() {
     };
   };
 
-  // Get started, until a host's first mission is shared with a team (or it's closed): a mission made, sharing started,
-  // someone joined, and a button for the next step. Only for someone with missions of their own.
+  // The share box, for someone who hasn't shared a mission yet: the one next step to share their latest mission on this
+  // device (Sign in, then See plans, which starts sharing it once bought). Once they can share, or have, or closed it, none.
   const startSharing = useStartSharing();
-  const getStartedDismissed = useSettings((st) => st.getStartedDismissed);
-  const started = byKind.hosting.filter((m) => (runs.get(m.id)?.startedAt ?? null) !== null);
-  // Made a mission, signed in, started sharing one, someone joined it.
-  const steps = [all.length > 0, signedIn, started.length > 0, byKind.hosting.some((m) => (shares.get(m.id)?.members ?? 0) > 1)];
-  const toStart = sortMissions([...byKind.local.filter((m) => !refusedById.has(m.id)), ...byKind.hosting.filter((m) => !started.includes(m))], 'recent')[0] ?? null;
-  const toInvite = sortMissions(started, 'recent')[0] ?? null;
+  const nudgeDismissed = useSettings((st) => st.shareNudgeDismissed);
   const startFor = (m: MissionSummary) => {
     const run = runs.get(m.id) ?? NOT_STARTED_RUN;
     void startSharing.start(m.id, { name: m.name, players: shares.get(m.id)?.members ?? 1, seats: seatsAt(run, runsNow) });
   };
-  const nextStep = !steps[1]
-    ? { label: 'Sign in or create an account', icon: 'account-plus-outline' as const, onPress: openSignIn }
-    : !steps[2] && toStart
-      ? { label: `Start sharing ${toStart.name}`, icon: 'access-point' as const, onPress: () => startFor(toStart) }
-      : steps[2] && !steps[3] && toInvite
-        ? { label: `Show ${toInvite.name}'s code`, icon: 'qrcode' as const, onPress: () => router.push({ pathname: '/team/code/[missionId]', params: { missionId: toInvite.id } }) }
-        : null;
-  const getStarted = <GetStartedCard done={steps} next={nextStep} onDismiss={() => useSettings.getState().setGetStartedDismissed(true)} />;
-  const showGetStarted = !getStartedDismissed && !steps.every(Boolean) && byKind.local.length + byKind.hosting.length > 0;
+  const toShare = byKind.hosting.length > 0 ? null : (sortMissions(byKind.local.filter((m) => !refusedById.has(m.id)), 'recent')[0] ?? null);
+  const nudge =
+    nudgeDismissed || !toShare
+      ? null
+      : !user
+        ? { text: SHARE_NUDGE.signIn.text(toShare.name), action: SHARE_NUDGE.signIn.action, onPress: openSignIn }
+        : !canStart(user, toShare.id, now)
+          ? {
+              text: SHARE_NUDGE.plan.text(toShare.name),
+              action: SHARE_NUDGE.plan.action,
+              onPress: () => router.push({ pathname: '/plans', params: { start: toShare.id } }),
+            }
+          : null;
+  const shareNudge = nudge ? <ShareNudge {...nudge} onDismiss={() => useSettings.getState().setShareNudgeDismissed(true)} /> : null;
 
   // Start sharing asked on a mission's ⋯ sheet, or by Plans after buying to start sharing: done here once Missions is
   // on top again.
@@ -287,7 +289,7 @@ export function MissionsScreen() {
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
-      onScan={openScan}
+      onScan={openJoin}
       landscape={landscape}
       extra={
         __DEV__ ? <MissionsDevMenu onOpenMission={openMission} /> : null
@@ -337,15 +339,13 @@ export function MissionsScreen() {
       {noMissions ? (
         // The side padding is inside the scroll, so its scroll bar runs at the screen's edge, clear of the cards.
         <EmptyMissions
-          landscape={landscape}
           header={noticeCards}
           contentStyle={sidePadding}
           onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })}
-          onScan={openScan}
-          onSignIn={openSignIn}
+          onJoin={openJoin}
+          onHelp={() => router.push('/help')}
         />
       ) : (
-        <View className="flex-1 flex-row">
         <SectionList
           testID="missions-scroll"
           sections={missions === null ? [] : sections}
@@ -364,7 +364,7 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
-                {query === null && showGetStarted && !landscape ? getStarted : null}
+                {query === null ? shareNudge : null}
                 {/* Stays while searching: a search looks within the chosen group. */}
                 <MissionsFilterRow
                   counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
@@ -387,8 +387,6 @@ export function MissionsScreen() {
               </Text>
             ) : null
           }
-          // The swipe hint only under missions to swipe.
-          ListFooterComponent={missions === null || sections.every((section) => section.data.length === 0) ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
           renderItem={({ item, section }) => {
@@ -400,13 +398,6 @@ export function MissionsScreen() {
             );
           }}
         />
-          {/* Landscape: Get started beside the missions, on the right. */}
-          {landscape && query === null && showGetStarted && missions !== null ? (
-            <View testID="get-started-column" className="w-[42%] pt-2" style={{ paddingRight: LIST_RIGHT }}>
-              {getStarted}
-            </View>
-          ) : null}
-        </View>
       )}
       {landscape ? toastHost : null}
     </View>
@@ -474,14 +465,4 @@ function withRefused(visible: MissionSummary[], refused: RefusedMission[]): Miss
     ...visible.filter((m) => !hidden.has(m.id)),
     ...refused.map((r) => ({ id: r.rowId, name: r.name, createdAt: r.createdAt, lastOpenedAt: r.lastOpenedAt, camera: null, snapshot: null })),
   ];
-}
-
-function SwipeHint() {
-  const { colors } = useTheme();
-  return (
-    <View className="mt-4 flex-row items-center justify-center gap-2">
-      <Icon name="chevron-left" size={18} color={colors['text-muted']} />
-      <Text className="text-sm text-text-muted">Tap ⋯ on a mission to share, rename or delete it</Text>
-    </View>
-  );
 }

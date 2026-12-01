@@ -13,7 +13,7 @@ import { canStart, startMission } from './start-mission';
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
 
 /**
- * Start sharing a mission from anywhere (a Missions card's ⋯, the Get started card, back from Plans), the way Team's
+ * Start sharing a mission from anywhere (a Missions card's ⋯, back from Plans), the way Team's
  * Start sharing does: signed out, Sign in; nothing to share it with, Plans (which comes back and starts it once bought);
  * a pass that could cover it, Start with… to pick (a pass is only used on purpose); too many players, says so. Otherwise
  * it starts, and a toast says what to do next (or why it didn't).

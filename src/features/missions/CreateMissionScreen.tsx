@@ -9,7 +9,7 @@ import { suggestMissionName } from './repository';
 
 /**
  * New mission: its name, then its map in the sheet's place; or, with `stay` (made from the empty Missions screen), back
- * to Missions, where the new card shows and Get started moves on to the next step.
+ * to Missions, where the new card shows and the share box says the next step.
  */
 export function CreateMissionScreen({ stay = false }: { stay?: boolean }) {
   const ctx = useCommandContext();
