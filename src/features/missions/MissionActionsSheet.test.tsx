@@ -23,6 +23,11 @@ const OWNER = 'RAVN-2345';
 beforeEach(() => {
   jest.clearAllMocks();
   useMissionIntent.setState({ intent: null });
+  // The sheet goes, and asks, on the next frames: run them at once.
+  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
+    cb(0);
+    return 0;
+  });
   useAccount.setState({ user: { id: 'u', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null, op_passes: [] } as unknown as components['schemas']['User'] });
 });
 
@@ -54,6 +59,8 @@ it("a mission only on this phone: Start sharing, Team, Rename, Delete; Start sha
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(useMissionIntent.getState().intent).toMatchObject({ missionId: id, action: 'start' });
   expect(mockRouter.back).toHaveBeenCalled();
+  // Gone at once, without its slide down, so Missions' confirm can show (iOS drops a dialog opened mid-slide).
+  expect(mockNavigation.setOptions).toHaveBeenCalledWith({ animation: 'none' });
 });
 
 it('its host while sharing: Show mission code and Stop sharing instead of Start', async () => {
@@ -70,10 +77,6 @@ it('a member: Team and Leave', async () => {
 
 it('Team opens in place of the sheet', async () => {
   const id = await open('local');
-  jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
-    cb(0);
-    return 0;
-  });
   await fireEvent.press(screen.getByRole('button', { name: 'Team' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: id } }));
   expect(mockRouter.back).toHaveBeenCalled();

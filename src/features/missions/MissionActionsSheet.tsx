@@ -41,11 +41,16 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
       router.push(to);
     });
   };
+  // Delete, Leave and Stop sharing confirm in a dialog on Missions. iOS won't show it while this sheet is still sliding
+  // down (the dialog silently never appears), so the sheet goes at once, as for open, and Missions asks once it's gone.
   const ask = (action: IntentAction) => {
     if (leaving.current) return;
     leaving.current = true;
-    useMissionIntent.getState().ask(missionId, action);
-    router.back();
+    navigation.setOptions({ animation: 'none' });
+    requestAnimationFrame(() => {
+      router.back();
+      requestAnimationFrame(() => useMissionIntent.getState().ask(missionId, action));
+    });
   };
 
   const role = access?.role ?? null;
