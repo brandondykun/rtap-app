@@ -9,6 +9,7 @@ const sub = (expires: Date | null, source: 'admin' | 'dev' = 'admin', plan: Sub[
   source,
   expires_at: expires && expires.toISOString(),
   seats,
+  period: null,
 });
 const user = (subscription: components['schemas']['Subscription'] | null) => ({ subscription }) as components['schemas']['User'];
 
@@ -21,6 +22,12 @@ it('names the tier and its players, and when an active one ends, in local time',
     title: 'Platoon · 30 players',
     detail: 'Active until 7 Dec 2026, 14:05',
   });
+});
+
+it('names how often a store plan renews', () => {
+  const store = { ...sub(new Date(2026, 11, 7, 14, 5), 'admin', 'squad', 9), source: 'test_store' as const };
+  expect(subscriptionText({ ...store, period: 'monthly' }, NOW).title).toBe('Squad Monthly · 9 players');
+  expect(subscriptionText({ ...store, period: 'annual' }, NOW).title).toBe('Squad Annual · 9 players');
 });
 
 it('says a lifetime grant never ends', () => {

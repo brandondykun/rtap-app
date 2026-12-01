@@ -12,7 +12,7 @@ import { PlansScreen } from './PlansScreen';
 import { resetPurchasesForTests } from './purchases';
 
 const mockRouter = { back: jest.fn(), replace: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => true }));
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
@@ -29,7 +29,7 @@ const USER: User = {
   op_passes: [],
   live_locations: false,
 };
-const SQUAD = { plan: 'squad', source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: 9 } as const;
+const SQUAD = { plan: 'squad', source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: 9, period: 'monthly' } as const;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
 const mocked = Purchases as unknown as { getOfferings: jest.Mock; purchasePackage: jest.Mock; __store: { packages: unknown[] } };
@@ -115,16 +115,20 @@ it('shows Op Passes with how long one lasts, and buys the one picked', async () 
   await waitFor(() => expect(mocked.purchasePackage).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'rtap.pass.squad' }), null, null));
 });
 
-it('buys the tier picked: the server confirms, the account updates, and Plans closes', async () => {
+it('buys the tier picked: the server confirms, the account updates, and Plans stays open to say so', async () => {
   await openPlans();
   await fireEvent.press(await screen.findByLabelText('Platoon, up to 30 players, $9.99 a month'));
   expect(buyButton().props.accessibilityLabel).toBe('Subscribe to Platoon, $9.99 a month');
   serverUser = { ...USER, subscription: { ...SQUAD, plan: 'platoon', seats: 30 } };
   await press(buyButton());
-  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  // The toast shows on Plans itself, which now marks what was bought.
+  expect(await screen.findByText('Platoon is active. Start a mission to share it.')).toBeTruthy();
+  expect(useToast.getState().toast).toMatchObject({ kind: 'info' });
+  expect(mockRouter.back).not.toHaveBeenCalled();
   expect(mocked.purchasePackage).toHaveBeenCalledWith(expect.objectContaining({ identifier: 'rtap.platoon.monthly' }), null, null);
   expect(useAccount.getState().user?.subscription?.plan).toBe('platoon');
-  expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Platoon is active. Start a mission to share it.' });
+  expect(screen.getByLabelText('Platoon plan')).toBeTruthy();
+  expect(buyButton().props.accessibilityLabel).toBe(CURRENT_PLAN);
 });
 
 it('marks the plan in use, which it starts on and cannot buy again; another tier is a switch', async () => {
@@ -138,6 +142,28 @@ it('marks the plan in use, which it starts on and cannot buy again; another tier
   await fireEvent.press(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month'));
   expect(buyButton().props.accessibilityLabel).toBe('Switch to Platoon, $9.99 a month');
   expect(within(buyButton()).getByText('SWITCH')).toBeTruthy();
+});
+
+it("marks the plan in use only on its own period: monthly Squad isn't annual Squad, and it opens on the plan's period", async () => {
+  serverUser = { ...USER, subscription: { ...SQUAD, period: 'annual' } };
+  useAccount.setState({ user: serverUser });
+  await openPlans();
+  expect(await screen.findByLabelText('Squad, up to 9 players, $49.99 a year')).toBeTruthy();
+  expect(screen.getByText('CURRENT')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Monthly'));
+  expect(await screen.findByLabelText('Squad, up to 9 players, $4.99 a month')).toBeTruthy();
+  expect(screen.queryByText('CURRENT')).toBeNull();
+  expect(buyButton().props.accessibilityLabel).toBe('Switch to Squad, $4.99 a month');
+});
+
+it('a free grant (no period) is current on both periods', async () => {
+  serverUser = { ...USER, subscription: { ...SQUAD, source: 'admin', period: null } };
+  useAccount.setState({ user: serverUser });
+  await openPlans();
+  expect(await screen.findByText('CURRENT')).toBeTruthy();
+  await fireEvent.press(screen.getByLabelText('Annual'));
+  expect(await screen.findByLabelText('Squad, up to 9 players, $49.99 a year')).toBeTruthy();
+  expect(screen.getByText('CURRENT')).toBeTruthy();
 });
 
 it('the pill shows the plan in use, whichever it is, and follows the account', async () => {
@@ -198,6 +224,8 @@ it('restore with nothing bought says so', async () => {
   await openPlans();
   await press(await screen.findByLabelText('Restore purchases'));
   await waitFor(() => expect(useToast.getState().toast?.message).toBe(NOTHING_TO_RESTORE));
+  // Shown on Plans, where Restore was pressed.
+  expect(screen.getByText(NOTHING_TO_RESTORE)).toBeTruthy();
 });
 
 it('offers to try again when the store cannot be reached', async () => {

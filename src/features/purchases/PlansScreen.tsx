@@ -1,9 +1,12 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { MenuSegmented } from '@/components/menu/MenuSegmented';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Toast } from '@/components/ui/Toast';
 import { PRIVACY_URL, TERMS_URL } from '@/features/account/links';
 import { activeSubscription, PLAN_NAMES, type Plan } from '@/features/account/subscription';
 import { Label } from '@/features/account/ui/AccountParts';
@@ -90,7 +93,8 @@ function SignedIn({ user }: { user: User }) {
   const available = purchasesAvailable();
   const [loaded, setLoaded] = useState<Loaded>(available ? { state: 'loading' } : { state: 'unavailable' });
   const [kind, setKind] = useState<Kind>('subscription');
-  const [period, setPeriod] = useState<Period>('monthly');
+  // Opens on the period of the plan in use, so its tier reads CURRENT straight away.
+  const [period, setPeriod] = useState<Period>(() => activeSubscription(user, Date.now())?.period ?? 'monthly');
   // The tier picked on each list; until one is, the list's own default (see below).
   const [picked, setPicked] = useState<Record<Kind, Plan | null>>({ subscription: null, op_pass: null });
   // What is being bought (a product id) or restored; a ref too, so a second tap in the same frame sees the first.
@@ -155,10 +159,8 @@ function SignedIn({ user }: { user: User }) {
     void run(
       offer.pkg.product.identifier,
       () => buy(user.public_id, offer.pkg),
-      () => {
-        useToast.getState().show(offer.sold.kind === 'op_pass' ? BOUGHT_PASS(offer.sold.plan) : BOUGHT_PLAN(offer.sold.plan), 'info');
-        router.back();
-      },
+      // Plans stays open: the toast shows here, and the pill and CURRENT move to what was just bought.
+      () => useToast.getState().show(offer.sold.kind === 'op_pass' ? BOUGHT_PASS(offer.sold.plan) : BOUGHT_PLAN(offer.sold.plan), 'info'),
     );
 
   const restorePurchases = () =>
@@ -172,14 +174,17 @@ function SignedIn({ user }: { user: User }) {
       },
     );
 
-  const current = activeSubscription(user, now)?.plan ?? null;
+  const sub = activeSubscription(user, now);
+  const current = sub?.plan ?? null;
+  // A store plan is current only on its own period (Squad monthly isn't Squad annual); a free grant has none, so it is on both.
+  const isCurrent = (plan: Plan) => plan === current && (sub?.period == null || sub.period === period);
   const offers = loaded.state === 'ready' && hasOffers(loaded.offers) ? loaded.offers : null;
 
   // The rows: every tier for a subscription (one the store doesn't offer says so, and can't be picked); the passes on offer.
   const choices: Choice[] = !offers
     ? []
     : kind === 'subscription'
-      ? PLANS.map((plan) => ({ plan, offer: offers.subscriptions[plan]?.[period] ?? null, current: plan === current }))
+      ? PLANS.map((plan) => ({ plan, offer: offers.subscriptions[plan]?.[period] ?? null, current: isCurrent(plan) }))
       : offers.passes.map((offer) => ({ plan: offer.sold.plan, offer, current: false }));
   // What was picked, else the plan in use, else the first on offer.
   const chosen =
@@ -250,49 +255,66 @@ function SignedIn({ user }: { user: User }) {
     />
   );
 
+  const toast = <PlansToast landscape={landscape} />;
   if (landscape) {
     return (
+      <View className="flex-1">
+        <AuthScreen
+          modal
+          compact
+          eyebrow="Plans"
+          title={PLANS_TITLE}
+          mark={false}
+          onBack={() => router.back()}
+          topRight={<PlanPill plan={current} />}
+          aside={
+            <View className="gap-6">
+              <Text className="font-mono text-base leading-6 text-text-muted">{PLANS_SUBTITLE}</Text>
+              {kindSwitch}
+              {terms}
+            </View>
+          }>
+          {offers ? heading : null}
+          {list}
+          {buyButton}
+        </AuthScreen>
+        {toast}
+      </View>
+    );
+  }
+  return (
+    <View className="flex-1">
       <AuthScreen
         modal
         compact
         eyebrow="Plans"
         title={PLANS_TITLE}
-        mark={false}
+        subtitle={PLANS_SUBTITLE}
         onBack={() => router.back()}
         topRight={<PlanPill plan={current} />}
-        aside={
-          <View className="gap-6">
-            <Text className="font-mono text-base leading-6 text-text-muted">{PLANS_SUBTITLE}</Text>
-            {kindSwitch}
+        footer={
+          <View className="w-full gap-4">
+            {buyButton}
             {terms}
           </View>
         }>
+        {kindSwitch}
         {offers ? heading : null}
         {list}
-        {buyButton}
       </AuthScreen>
-    );
-  }
-  return (
-    <AuthScreen
-      modal
-      compact
-      eyebrow="Plans"
-      title={PLANS_TITLE}
-      subtitle={PLANS_SUBTITLE}
-      onBack={() => router.back()}
-      topRight={<PlanPill plan={current} />}
-      footer={
-        <View className="w-full gap-4">
-          {buyButton}
-          {terms}
-        </View>
-      }>
-      {kindSwitch}
-      {offers ? heading : null}
-      {list}
-    </AuthScreen>
+      {toast}
+    </View>
   );
+}
+
+/**
+ * Plans' own toasts (bought, restored, a failure), shown over it while it is the screen on top, as Team does: under the
+ * iOS card the top inset is the card's, not the screen's.
+ */
+function PlansToast({ landscape }: { landscape: boolean }) {
+  const focused = useIsFocused();
+  const insets = useSafeAreaInsets();
+  return focused ? <Toast top={(Platform.OS === 'ios' && !landscape ? 0 : insets.top) + 8} landscape={landscape} /> : null;
 }
 
 const hasOffers = (offers: Offers) => offers.passes.length > 0 || Object.keys(offers.subscriptions).length > 0;

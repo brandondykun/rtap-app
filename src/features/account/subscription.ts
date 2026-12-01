@@ -12,6 +12,10 @@ export type Plan = Subscription['plan'];
 /** Each tier's name, as the stores and the Account screen show it. */
 export const PLAN_NAMES: Record<Plan, string> = { squad: 'Squad', platoon: 'Platoon', company: 'Company', battalion: 'Battalion' };
 
+export type Period = NonNullable<Subscription['period']>;
+/** How often a store subscription renews, as Account and Plans name it. */
+export const PERIOD_NAMES: Record<Period, string> = { monthly: 'Monthly', annual: 'Annual' };
+
 /** Whether a subscription is still running at `now`: one with no end (a lifetime grant) always is. */
 const running = (sub: Subscription, now: number) => sub.expires_at === null || Date.parse(sub.expires_at) > now;
 
@@ -28,12 +32,14 @@ export function formatDateTime(ts: number): string {
 }
 
 /**
- * The Subscription row's words: "No subscription", or the tier ("Platoon · 30 players") with when it ends: a test one
+ * The Subscription row's words: "No subscription", or the tier ("Platoon · 30 players"; a store one with its period,
+ * "Platoon Annual · 30 players") with when it ends: a test one
  * is on until turned off, a lifetime grant never ends.
  */
 export function subscriptionText(sub: Subscription | null, now: number): { title: string; detail: string | null } {
   if (!sub || !running(sub, now)) return { title: 'No subscription', detail: null };
-  const title = `${PLAN_NAMES[sub.plan]} · ${sub.seats} players`;
+  const name = sub.period ? `${PLAN_NAMES[sub.plan]} ${PERIOD_NAMES[sub.period]}` : PLAN_NAMES[sub.plan];
+  const title = `${name} · ${sub.seats} players`;
   const ends = sub.expires_at === null ? null : Date.parse(sub.expires_at);
   if (sub.source === 'dev') {
     // A test grant with minutes (to try a lapse) ends soon; one without stays on.

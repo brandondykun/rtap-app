@@ -1644,6 +1644,8 @@ export interface components {
          * @enum {string}
          */
         MissionSharingStateEnum: "not_started" | "ended" | "idle" | "lapsed" | "running";
+        /** @enum {unknown} */
+        NullEnum: null;
         OpPass: {
             /** Format: uuid */
             readonly id: string;
@@ -1767,6 +1769,8 @@ export interface components {
             last_name?: string;
             rank?: string;
         };
+        /** @enum {string} */
+        PeriodEnum: "monthly" | "annual";
         /**
          * @description * `squad` - Squad
          *     * `platoon` - Platoon
@@ -1901,6 +1905,8 @@ export interface components {
             readonly expires_at: string | null;
             /** @description Players a mission on this tier may have, the host included. */
             readonly seats: number;
+            /** @description A store subscription: how often it renews. Empty for a free grant. */
+            readonly period: (components["schemas"]["PeriodEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         SyncLimits: {
             /** @description Most bytes one upload may carry. */

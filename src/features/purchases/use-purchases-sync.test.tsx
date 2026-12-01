@@ -80,7 +80,7 @@ it('does nothing signed out, or in a build without purchases', async () => {
 });
 
 describe('when a store plan reaches its end', () => {
-  const plan = (expires_at: string, source: 'test_store' | 'dev' = 'test_store') => ({ plan: 'squad' as const, source, expires_at, seats: 9 });
+  const plan = (expires_at: string, source: 'test_store' | 'dev' = 'test_store') => ({ plan: 'squad' as const, source, expires_at, seats: 9, period: null });
   const wait = (ms: number) =>
     act(async () => {
       await jest.advanceTimersByTimeAsync(ms);

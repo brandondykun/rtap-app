@@ -133,6 +133,7 @@ function signedInWith(subscription: TestSub | null, devPasses = 0) {
         source: subscription.source,
         expires_at: new Date(Date.now() + 3600_000).toISOString(),
         seats: 300,
+        period: null,
       },
       subscription_ended_at: null,
       op_passes: Array.from({ length: devPasses }, (_, i) => ({ id: `p${i}`, plan: 'squad' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 9, mission: null, expires_at: null })),
