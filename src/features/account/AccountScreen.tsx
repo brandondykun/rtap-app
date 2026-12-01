@@ -13,10 +13,13 @@ import { CALLSIGN_MAX } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useProfile } from '@/stores/profile';
+import { useRememberedObservable } from '@/hooks/use-observable';
+import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { callsignRefusal, saveCallsign } from './callsign-sync';
 import { nameAndRank } from './name-and-rank';
+import { currentPasses, observeMissionNames, passText } from './op-passes';
 import { refreshMe } from './refresh-me';
 import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
@@ -31,7 +34,8 @@ const COPIED_MS = 2000;
 
 /**
  * Account: the callsign (edited in its card); the email, CONFIRMED or a Confirm action;
- * the public ID with Copy; the subscription (Team until its end, else No subscription); Change password, Sign out and Delete account. Opening it refreshes
+ * the public ID with Copy; the subscription (the tier, and its period for a store plan, until its end, else No
+ * subscription) and any Op Passes in use (on which mission, until when) or not used yet; Change password, Sign out and Delete account. Opening it refreshes
  * the user from the server; offline it shows the one stored on the phone. Nothing here touches the maps on this phone.
  */
 export function AccountScreen() {
@@ -66,6 +70,7 @@ const SUBTITLE = 'Your maps stay on this device when you sign out.';
 
 function SignedIn({ user }: { user: User }) {
   const router = useRouter();
+  const ctx = useCommandContext();
   const { colors } = useTheme();
   const landscape = useAuthLandscape();
   const storedCallsign = useProfile((s) => s.callsign);
@@ -180,6 +185,13 @@ function SignedIn({ user }: { user: User }) {
 
   const [now] = useState(Date.now);
   const subscription = subscriptionText(activeSubscription(user, now), now);
+  // Op Passes in use (with when they expire) and not used yet; the missions they're on named as this phone has them.
+  const passes = currentPasses(user.op_passes, now);
+  const passMissions = passes.flatMap((p) => (p.mission === null ? [] : [p.mission]));
+  const missionNames = useRememberedObservable(ctx.db, `pass-missions:${passMissions.join(',')}`, () => observeMissionNames(ctx.db, passMissions), new Map<string, string>(), [
+    ctx,
+    passMissions.join(','),
+  ]);
   const nameLine = nameAndRank(user);
   const copyLabel = copied ? 'Copied' : 'Copy public ID';
   const details = (
@@ -211,6 +223,23 @@ function SignedIn({ user }: { user: User }) {
           <Text className="font-mono text-base text-text">{subscription.title}</Text>
           {subscription.detail ? <Text className="font-mono text-sm text-text-muted">{subscription.detail}</Text> : null}
         </Detail>,
+        ...(passes.length > 0
+          ? [
+              <Detail key="passes" label={<Label>Op Passes</Label>}>
+                <View testID="account-passes" className="gap-3">
+                  {passes.map((pass) => {
+                    const text = passText(pass, pass.mission === null ? null : (missionNames.get(pass.mission) ?? null));
+                    return (
+                      <View key={pass.id} accessible accessibilityLabel={`${text.title}. ${text.detail}`} className="gap-0.5">
+                        <Text className="font-mono text-base text-text">{text.title}</Text>
+                        <Text className="font-mono text-sm text-text-muted">{text.detail}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              </Detail>,
+            ]
+          : []),
       ].map((row, i) => (
         <Fragment key={row.key}>
           {i > 0 ? <View className="h-px bg-border" /> : null}

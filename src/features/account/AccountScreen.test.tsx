@@ -123,6 +123,43 @@ describe('AccountScreen', () => {
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
+  it('lists the Op Passes in use, with the mission and when they expire, then the unused ones; not used-up ones', async () => {
+    const ctx = makeTestContext();
+    const m = await createMission(ctx, { name: 'Op Viper' });
+    if (!m.ok) throw new Error('mission');
+    const pass = (id: string, mission: string | null, expires: Date | null, created = new Date(2026, 10, 30, 9, 0)) => ({
+      id,
+      plan: 'squad' as const,
+      source: 'test_store' as const,
+      created_at: created.toISOString(),
+      seats: 9,
+      mission,
+      expires_at: expires && expires.toISOString(),
+    });
+    const withPasses = {
+      ...USER,
+      op_passes: [
+        pass('p1', null, null),
+        pass('p2', m.value.id, new Date(2099, 11, 4, 14, 5)),
+        pass('p3', m.value.id, new Date(2020, 0, 1)),
+        pass('p4', 'gone', new Date(2099, 11, 5, 8, 0)),
+      ],
+    };
+    useAccount.setState({ user: withPasses });
+    fetchMock.mockImplementation(async () => json(200, withPasses));
+    await renderWithProviders(<AccountScreen />, ctx);
+    const list = screen.getByTestId('account-passes');
+    expect(await within(list).findByText('In use on Op Viper. Expires 4 Dec 2099, 14:05')).toBeTruthy();
+    expect(within(list).getByText('In use on a mission not on this phone. Expires 5 Dec 2099, 08:00')).toBeTruthy();
+    expect(within(list).getByText('Not used yet. Bought 30 Nov 2026, 09:00')).toBeTruthy();
+    expect(within(list).getAllByText('Squad Op Pass')).toHaveLength(3);
+  });
+
+  it('has no Op Passes row without any', async () => {
+    await renderWithProviders(<AccountScreen />);
+    expect(screen.queryByTestId('account-passes')).toBeNull();
+  });
+
   it('in landscape: the callsign card on the left; details, actions and Delete on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<AccountScreen />);
