@@ -24,14 +24,14 @@ const notice = (reason: string, departedAt = T1, extra: { dismissed?: boolean; n
 
 describe('noticeText', () => {
   it.each([
-    ['removed', 'You were removed from Op Northfield. Your copy is kept on this phone.'],
-    ['mission_deleted', 'Op Northfield was deleted by its owner. Your copy is kept on this phone.'],
-    ['left', 'You left Op Northfield on another phone and kept a copy.'],
-    ['left_no_copy', 'You left Op Northfield on another phone without keeping a copy.'],
-    ['force_removed', 'Op Northfield was removed from this phone by its owner.'],
-    ['left_here', 'You left Op Northfield. Your copy is kept on this phone.'],
+    ['removed', 'You were removed from Op Northfield. Your copy is kept on this device.'],
+    ['mission_deleted', 'Op Northfield was deleted by its owner. Your copy is kept on this device.'],
+    ['left', 'You left Op Northfield on another device and kept a copy.'],
+    ['left_no_copy', 'You left Op Northfield on another device without keeping a copy.'],
+    ['force_removed', 'Op Northfield was removed from this device by its owner.'],
+    ['left_here', 'You left Op Northfield. Your copy is kept on this device.'],
     ['left_here_no_copy', 'You left Op Northfield.'],
-    ['', 'Op Northfield is no longer on this phone.'],
+    ['', 'Op Northfield is no longer on this device.'],
   ])('%s', (reason, text) => {
     expect(noticeText({ missionName: 'Op Northfield', reason: reason as never })).toBe(text);
   });
@@ -70,7 +70,7 @@ describe('addNotice', () => {
     await addNotice(db, notice('removed'));
     const [n] = await shown(db);
     expect(n).toMatchObject({ missionId: M, missionName: 'Op Northfield', reason: 'removed', departedAt: T1 });
-    expect(n.text).toBe('You were removed from Op Northfield. Your copy is kept on this phone.');
+    expect(n.text).toBe('You were removed from Op Northfield. Your copy is kept on this device.');
 
     await dismissNotice(db, n.id, 5);
     await addNotice(db, notice('removed'));
@@ -82,10 +82,10 @@ describe('addNotice', () => {
     const db = createSqlTestDb();
     await addNotice(db, notice('', ''));
     await addNotice(db, notice('', ''));
-    expect((await shown(db)).map((n) => n.text)).toEqual(['Op Northfield is no longer on this phone.']);
+    expect((await shown(db)).map((n) => n.text)).toEqual(['Op Northfield is no longer on this device.']);
 
     await addNotice(db, notice('left'));
-    expect((await shown(db)).map((n) => n.text)).toEqual(['You left Op Northfield on another phone and kept a copy.']);
+    expect((await shown(db)).map((n) => n.text)).toEqual(['You left Op Northfield on another device and kept a copy.']);
     expect(await all(db)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: null }]);
 
     // Left on this phone: the notice is there, already dismissed, and stays so once the time is known.
@@ -96,7 +96,7 @@ describe('addNotice', () => {
     expect(await all(other)).toEqual([{ mission_id: M, reason: 'left', departed_at: T1, dismissed_at: 9 }]);
   });
 
-  it('a dismissed notice added with no time dismisses the unknown-time notice already there (the user left on this phone)', async () => {
+  it('a dismissed notice added with no time dismisses the unknown-time notice already there (the user left on this device)', async () => {
     const db = createSqlTestDb();
     await addNotice(db, notice('left_here', '', { now: 1 }));
     await addNotice(db, notice('left', '', { dismissed: true, now: 2 }));

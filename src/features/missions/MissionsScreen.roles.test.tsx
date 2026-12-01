@@ -183,7 +183,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
     await waitFor(() => expect(screen.queryByText('Leave Op Shared?')).toBeNull());
     expect(useToast.getState().toast).toMatchObject({
-      message: "You're no longer in Op Shared, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Shared is off your Missions list now; there's nothing else to do.",
+      message: "You're no longer in Op Shared, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Your copy is kept on this device. Op Shared is off your Missions list now; there's nothing else to do.",
     });
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', ['Op Shared', ME])).toHaveLength(1);
   });
@@ -195,7 +195,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Keep a copy' }));
     expect(
       await screen.findByText(
-        `Leaving Op Shared didn't work, so you're still in the shared mission. Your copy is kept on this phone. ${CALLSIGN_REQUIRED}, then tap Leave again.`,
+        `Leaving Op Shared didn't work, so you're still in the shared mission. Your copy is kept on this device. ${CALLSIGN_REQUIRED}, then tap Leave again.`,
       ),
     ).toBeTruthy();
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE name = ?', ['Op Shared'])).toHaveLength(2);
@@ -283,7 +283,7 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(tag.props.className).toContain('text-danger');
   });
 
-  it('a mission only on this phone has no run tag', async () => {
+  it('a mission only on this device has no run tag', async () => {
     missionsRun(true);
     await setup();
     await within(card('Op Shared')).findByText('Running');

@@ -110,7 +110,7 @@ describe('RegisterScreen', () => {
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
   });
 
-  it('lets the phone fill emails; and suggest a new password (one password field)', async () => {
+  it('lets the device fill emails; and suggest a new password (one password field)', async () => {
     serve(() => json(201, AUTH));
     await renderWithProviders(<RegisterScreen from="welcome" />);
     expect(email().props).toMatchObject({ textContentType: 'emailAddress', autoComplete: 'email', keyboardType: 'email-address', autoCapitalize: 'none' });
@@ -158,7 +158,7 @@ describe('RegisterScreen', () => {
     expect(registerCalls()).toHaveLength(0);
   });
 
-  it('registers with the terms accepted and the phone\'s callsign, signs in unconfirmed and opens Confirm email', async () => {
+  it('registers with the terms accepted and the device\'s callsign, signs in unconfirmed and opens Confirm email', async () => {
     serve(() => json(201, AUTH));
     useProfile.setState({ callsign: 'VIPER 1' });
     await renderWithProviders(<RegisterScreen from="welcome" />);
@@ -238,7 +238,7 @@ describe('RegisterScreen', () => {
       expect(labels()).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
     });
 
-    it("an account already on the phone: a callsign field after Email, prefilled with the phone's, and the edited value is sent", async () => {
+    it("an account already on the device: a callsign field after Email, prefilled with the device's, and the edited value is sent", async () => {
       serve(() => json(201, AUTH));
       onPhone();
       await renderWithProviders(<RegisterScreen from="menu" />);
@@ -280,7 +280,7 @@ describe('RegisterScreen', () => {
     });
   });
 
-  it('a new account on a phone with another one opens its own missions and tells Confirm email it switched', async () => {
+  it('a new account on a device with another one opens its own missions and tells Confirm email it switched', async () => {
     const other = { ...USER, id: '0b9e2a77-1c4d-4f5e-8a6b-7c8d9e0f1a2b', email: 'ghost@ridgeline.team', preferred_callsign: 'GHOST' };
     usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(other).userId);
     serve(() => json(201, AUTH));

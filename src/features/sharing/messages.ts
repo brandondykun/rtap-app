@@ -67,7 +67,7 @@ function waitFor(seconds: number | undefined): string {
 function appCopy(err: SharingError, action: SharingAction): string | null {
   const again = AGAIN[action];
   const loading = action === 'loadTeam';
-  if (SESSION_ENDED_CODES.includes(err.code)) return `Your sign-in has ended on this phone. Sign in again, then ${again}.`;
+  if (SESSION_ENDED_CODES.includes(err.code)) return `Your sign-in has ended on this device. Sign in again, then ${again}.`;
   switch (err.code) {
     case 'offline':
       return loading ? `You're offline. Connect to the internet, then ${again}.` : `You're offline, so nothing was sent. Connect to the internet, then ${again}.`;
@@ -80,7 +80,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'rate_limited':
       return `Too many tries in a short time. Wait ${waitFor(err.waitSeconds)}, then ${again}.`;
     case 'sharing_disabled':
-      return `Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; ${again} later.`;
+      return `Sharing is switched off for now, so it didn't go through. Your missions still work on this device; ${again} later.`;
     case 'account_disabled':
       return "This account has been disabled, so it can't share. Contact support if you think that's a mistake.";
     case 'account_pending_deletion':
@@ -142,7 +142,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
           return `This mission isn't being shared. Its host needs to start sharing it; then ${again}.`;
       }
     case 'no_entitlement':
-      return `Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then ${again}. Your missions still work on this phone.`;
+      return `Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then ${again}. Your missions still work on this device.`;
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
       return `${name} is already being shared, and you can share one mission at a time. Stop sharing it, then ${again}.`;
@@ -223,7 +223,7 @@ export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it aga
 /** Exact. */
 export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 /** Exact. */
-export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
+export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their device?`;
 export const inviteSent = (who: string) => `Invite sent to ${who}`;
 
 // Start sharing and Stop sharing (a mission's host)
@@ -231,7 +231,7 @@ export const inviteSent = (who: string) => `Invite sent to ${who}`;
 export const START_SHARING = 'Start sharing';
 export const STOP_SHARING = 'Stop sharing';
 /** Team's sharing card, for a personal mission: it's on this phone only until its host starts sharing it. */
-export const PERSONAL_MISSION = 'Only on this phone. Start sharing to bring your team in.';
+export const PERSONAL_MISSION = 'Only on this device. Start sharing to bring your team in.';
 /** Exact. */
 export const END_CONFIRM = {
   title: 'Stop sharing this mission?',
@@ -340,7 +340,7 @@ export const MY_CODE_HINT = "A teammate scans it in RTAP to invite you to their 
 /** The mission code sheet. */
 export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
-export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this phone yet. Connect to the internet; it shows here once it arrives.";
+export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this device yet. Connect to the internet; it shows here once it arrives.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
 /** Under Invite by ID's field: where to find a public ID. */
 export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";
@@ -392,24 +392,24 @@ export const LEAVE_WITHOUT_COPY = 'Leave without a copy';
 
 /** What a failed leave says: what happened, and what to do next. */
 export const leaveMessages = {
-  notOnPhone: "That mission isn't on this phone any more, so there's nothing to leave.",
+  notOnPhone: "That mission isn't on this device any more, so there's nothing to leave.",
   signedOut: (name: string, copied = false) =>
-    `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this phone.' : ''} Sign in, then tap Leave again.`,
+    `You're signed out, so you're still in ${name}.${copied ? ' Your copy is kept on this device.' : ''} Sign in, then tap Leave again.`,
   offline: (name: string) => `Couldn't reach the server, so leaving ${name} was unsuccessful. Make sure you're online, then try again.`,
   unreachable: (name: string) => `Couldn't reach the server, so you're still in ${name}. Try Leave again in a moment.`,
-  copyFailed: (name: string) => `Couldn't make the copy on this phone, so you're still in ${name}. Try Leave again.`,
+  copyFailed: (name: string) => `Couldn't make the copy on this device, so you're still in ${name}. Try Leave again.`,
   /** `nextStep`: the refusal's reason and what to do about it, as whole sentences (`refusalNextStep`). */
   refused: (name: string, nextStep: string, copied: boolean) =>
-    `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this phone.' : ''} ${nextStep}`,
+    `Leaving ${name} didn't work, so you're still in the shared mission.${copied ? ' Your copy is kept on this device.' : ''} ${nextStep}`,
   noAnswer: (name: string, copied: boolean) =>
-    `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
+    `The connection dropped while leaving ${name}, so it may not have gone through.${copied ? ' Your copy is kept on this device.' : ''} If ${name} is still on your Missions list, tap Leave again.`,
   /** The server answered with an error of its own (5xx): it may have applied the leave. */
   serverError: (name: string, copied: boolean) =>
-    `RTAP's server had a problem, so we can't tell whether you left ${name}.${copied ? ' Your copy is kept on this phone.' : ''} If ${name} is still on your Missions list, wait a moment, then tap Leave again.`,
+    `RTAP's server had a problem, so we can't tell whether you left ${name}.${copied ? ' Your copy is kept on this device.' : ''} If ${name} is still on your Missions list, wait a moment, then tap Leave again.`,
   /** The server check before leaving refused (account disabled, rate limited…): `nextStep` says why and what to do. */
   stillIn: (name: string, nextStep: string) => `You're still in ${name}. ${nextStep}`,
   notMember: (name: string, copied: boolean) =>
-    `You're no longer in ${name}, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone.${copied ? ' Your copy is kept on this phone.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
+    `You're no longer in ${name}, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device.${copied ? ' Your copy is kept on this device.' : ''} ${name} is off your Missions list now; there's nothing else to do.`,
   /** Leave threw (a bug, or the file failed): it may have got as far as the server. */
   unexpected: (name: string) => `Something went wrong while leaving ${name}, so it may not have finished. If ${name} is still on your Missions list, tap Leave again.`,
 };
@@ -433,25 +433,25 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
     case 'callsign_kept':
       return `${accountCallsign} is already taken in ${name}, so you're still ${callsign} there. Change it on its Team screen.`;
     case 'removed':
-      return `You were removed from ${name}. Your copy is kept on this phone.`;
+      return `You were removed from ${name}. Your copy is kept on this device.`;
     case 'mission_deleted':
-      return `${name} was deleted by its owner. Your copy is kept on this phone.`;
+      return `${name} was deleted by its owner. Your copy is kept on this device.`;
     case 'removed_not_here':
       return `You were removed from ${name}.`;
     case 'mission_deleted_not_here':
       return `${name} was deleted by its owner.`;
     case 'left':
-      return `You left ${name} on another phone and kept a copy.`;
+      return `You left ${name} on another device and kept a copy.`;
     case 'left_no_copy':
-      return `You left ${name} on another phone without keeping a copy.`;
+      return `You left ${name} on another device without keeping a copy.`;
     case 'left_here':
-      return `You left ${name}. Your copy is kept on this phone.`;
+      return `You left ${name}. Your copy is kept on this device.`;
     case 'left_here_no_copy':
       return `You left ${name}.`;
     case 'force_removed':
-      return `${name} was removed from this phone by its owner.`;
+      return `${name} was removed from this device by its owner.`;
     default:
-      return `${name} is no longer on this phone.`;
+      return `${name} is no longer on this device.`;
   }
 }
 
@@ -460,18 +460,18 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
 /** The popup's title and line, by why the mission went. Never says who did it. With `copy`, the copy is on the phone. */
 export function missionGoneText(reason: string, name: string, copy: boolean): { title: string; message: string } {
   const mission = name || 'this mission';
-  const next = copy ? 'Your copy is kept on this phone: open it to keep working, or go to Missions.' : 'Go to Missions to open another mission.';
+  const next = copy ? 'Your copy is kept on this device: open it to keep working, or go to Missions.' : 'Go to Missions to open another mission.';
   switch (reason) {
     case 'mission_deleted':
       return { title: 'Mission deleted', message: `${capitalize(mission)} has been deleted. ${next}` };
     case 'left':
     case 'left_no_copy':
-      return { title: 'You left this mission', message: `You left ${mission} on another phone. ${next}` };
+      return { title: 'You left this mission', message: `You left ${mission} on another device. ${next}` };
     case 'removed':
     case 'force_removed':
       return { title: 'Removed from mission', message: `You've been removed from ${mission}. ${next}` };
     default:
-      return { title: 'Mission no longer available', message: `${capitalize(mission)} is no longer on this phone. ${next}` };
+      return { title: 'Mission no longer available', message: `${capitalize(mission)} is no longer on this device. ${next}` };
   }
 }
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -497,7 +497,7 @@ export const OPEN_VIEW_ONLY = 'Open';
 /** A toast on the map when the mission stops while it's open. */
 export const STOPPED_WHILE_OPEN = "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again.";
 export const MAKE_A_COPY = 'Make a copy';
-export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
+export const COPY_FAILED = "Couldn't make a copy on this device. Tap Make a copy again.";
 
 // Missions grouped by kind: Hosting (yours, shared), Joined (someone else's) and On this device (not shared yet)
 
@@ -513,7 +513,7 @@ export const noMissionsOfKind = (kind: MissionKind) =>
   ({
     hosting: 'None yet. To host one, tap ⋯ on a mission of yours and Start sharing.',
     joined: "None yet. To join one, scan its host's mission code, or accept an invite they send you.",
-    local: 'None yet. Tap New to make a mission: it stays on this phone until you start sharing it.',
+    local: 'None yet. Tap New to make a mission: it stays on this device until you start sharing it.',
   })[kind];
 
 // A shared mission's card: who hosts it and its members, and when its run state last changed

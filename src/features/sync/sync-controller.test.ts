@@ -243,7 +243,7 @@ describe('back in the foreground', () => {
   });
 });
 
-it('switching phone account disconnects before the new file opens, and connects it with a connector of its own', async () => {
+it('switching device account disconnects before the new file opens, and connects it with a connector of its own', async () => {
   const m = load();
   signIn(m, user('a', subscription(NOW + 600_000)), 'a.db');
   const { settle, connectors } = start(m);
@@ -495,7 +495,7 @@ describe('edits set aside as made while lapsed', () => {
     expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(CACHED)}'`)).toBe(0);
   });
 
-  it("/me can't be asked for (offline): the copy is made anyway, for the lapse the phone knows", async () => {
+  it("/me can't be asked for (offline): the copy is made anyway, for the lapse the device knows", async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const { m, deps } = await lapsedUpload(async () => {
       throw new Error('offline');

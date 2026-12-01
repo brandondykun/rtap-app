@@ -247,7 +247,7 @@ describe('MissionsScreen', () => {
 
     const card = await screen.findByTestId('refused-mission-card');
     expect(within(card).getByText('Op Alpha')).toBeTruthy();
-    expect(within(card).getByText("Didn't sync. It's saved on this phone.")).toBeTruthy();
+    expect(within(card).getByText("Didn't sync. It's saved on this device.")).toBeTruthy();
     expect(within(card).getByLabelText('1 unit · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     // In the list where it was: first, before Op Bravo.
     expect(screen.getAllByText(/^Op (Alpha|Bravo)$/).map((t) => t.props.children)).toEqual(['Op Alpha', 'Op Bravo']);
@@ -269,7 +269,7 @@ describe('MissionsScreen', () => {
     await ctx.db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [cobraId, cobraId, '', 1]);
     await renderWithProviders(<MissionsScreen />, ctx);
 
-    const text = 'You were removed from Op Cobra. Your copy is kept on this phone.';
+    const text = 'You were removed from Op Cobra. Your copy is kept on this device.';
     const notice = await screen.findByTestId('notice-card');
     expect(within(notice).getByText(text)).toBeTruthy();
     expect(order()).toEqual(['Open Op Iron', 'Open Op Zulu']);
@@ -283,7 +283,7 @@ describe('MissionsScreen', () => {
     const ctx = makeTestContext();
     await addNotice(ctx.db, { missionId: 'm-1', missionName: 'Op Cobra', reason: 'force_removed', departedAt: 'x', now: 1 });
     await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByText('Op Cobra was removed from this phone by its owner.')).toBeTruthy();
+    expect(await screen.findByText('Op Cobra was removed from this device by its owner.')).toBeTruthy();
     expect(screen.getByText('No missions yet')).toBeTruthy();
   });
 
@@ -347,7 +347,7 @@ describe('MissionsScreen', () => {
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
-  it('a waiting join request goes as soon as its mission arrives on this phone, without a pull-down', async () => {
+  it('a waiting join request goes as soon as its mission arrives on this device, without a pull-down', async () => {
     const ctx = makeTestContext();
     const missionId = '0b8e3c5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123' } as never });

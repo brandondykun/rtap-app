@@ -41,7 +41,7 @@ describe('MissionCodeScreen', () => {
     expect(screen.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
   });
 
-  it('draws the code synced to this phone, with no call to the server (so it shows offline)', async () => {
+  it('draws the code synced to this device, with no call to the server (so it shows offline)', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch');
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     await screen.findByTestId('mission-code-qr');
@@ -58,11 +58,11 @@ describe('MissionCodeScreen', () => {
     await waitFor(() => expect(shown()).toBe('rtap:j1:join-code-reset-elsewhere'));
   });
 
-  it("a code that hasn't reached the phone yet says so and that it comes on its own, with no Try again", async () => {
+  it("a code that hasn't reached the device yet says so and that it comes on its own, with no Try again", async () => {
     const ctx = await sharedMission('member');
     await serverMission(ctx.db, 0, 'RAVN-2345', null);
     await renderWithProviders(<MissionCodeScreen missionId={M} />, ctx);
-    expect(await screen.findByText("The mission code hasn't reached this phone yet. Connect to the internet; it shows here once it arrives.")).toBeTruthy();
+    expect(await screen.findByText("The mission code hasn't reached this device yet. Connect to the internet; it shows here once it arrives.")).toBeTruthy();
     expect(screen.getByTestId('mission-code-failed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     await serverMission(ctx.db, 0, 'RAVN-2345', JOIN_CODE);

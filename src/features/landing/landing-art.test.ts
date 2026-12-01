@@ -88,7 +88,7 @@ describe('landing art', () => {
     expect(along).toBeLessThan(0.5);
   });
 
-  it('tightens the landing to the phone: roomy on a large one, compact on an SE, tight on a small Android', () => {
+  it('tightens the landing to the device: roomy on a large one, compact on an SE, tight on a small Android', () => {
     // Height between the safe-area insets.
     expect(landingFit(844 - 47 - 34, false)).toBe('roomy');
     expect(landingFit(667 - 20, false)).toBe('compact');

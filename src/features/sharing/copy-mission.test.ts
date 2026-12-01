@@ -59,7 +59,7 @@ describe('copyId', () => {
     await expect(copyId('lapsed', 'pub-1', 'mission-1')).rejects.toThrow('lapse');
   });
 
-  it("a lapse is the end of the subscription that ended, in ms (every phone of the account agrees); 'none' when none has", () => {
+  it("a lapse is the end of the subscription that ended, in ms (every device of the account agrees); 'none' when none has", () => {
     expect(lapseGeneration('2026-11-20T12:00:00Z')).toBe('1795176000000');
     expect(lapseGeneration('2026-11-20T12:00:00.000000Z')).toBe('1795176000000');
     expect(lapseGeneration(null)).toBe('none');
@@ -110,7 +110,7 @@ describe('copyMission', () => {
     expect(await missionRows(db, id)).toEqual(original);
   });
 
-  it("two phones' departure copies share ids", async () => {
+  it("two devices' departure copies share ids", async () => {
     const { id } = richestMission();
     const phoneA = await seeded({ synced: true });
     const phoneB = await seeded({ synced: true });
@@ -144,7 +144,7 @@ describe('copyMission', () => {
     expect(await count(db, 'missions')).toBe(missions);
   });
 
-  it('a second copy of the same departure on the same phone updates instead of duplicating, keeping edits made to the copy and its extra rows', async () => {
+  it('a second copy of the same departure on the same device updates instead of duplicating, keeping edits made to the copy and its extra rows', async () => {
     const db = await seeded({ synced: true });
     const { id, rows } = richestMission();
     const copyMissionId = await copyMission(db, id, { purpose: 'departure', token: TOKEN, userPublicId: USER, now: NOW });
@@ -250,7 +250,7 @@ describe('copyMission', () => {
     expect(copied).toEqual({ notes: 'not uploaded yet' });
   });
 
-  it('refuses a mission that is not on the phone, writing nothing', async () => {
+  it('refuses a mission that is not on the device, writing nothing', async () => {
     const db = await seeded();
     const missions = await count(db, 'missions');
     await expect(copyMission(db, 'no-such-mission', { purpose: 'manual', userPublicId: USER, now: NOW })).rejects.toThrow('no-such-mission');

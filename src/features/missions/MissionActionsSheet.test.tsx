@@ -64,7 +64,7 @@ async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended'
 
 const rows = () => screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).filter((l) => l !== 'Close');
 
-it("a mission only on this phone: Start sharing, Team, Rename, Delete; Start sharing goes back for Missions to do", async () => {
+it("a mission only on this device: Start sharing, Team, Rename, Delete; Start sharing goes back for Missions to do", async () => {
   const id = await open('local');
   expect(screen.getByText('Op Iron')).toBeTruthy();
   expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);

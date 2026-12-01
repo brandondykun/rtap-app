@@ -118,7 +118,7 @@ describe('sync state', () => {
     expect(activity.waiting).toEqual([]);
   });
 
-  it('marks a fixing row whose row is no longer on the phone as gone', async () => {
+  it('marks a fixing row whose row is no longer on the device as gone', async () => {
     const db = await syncedFile();
     await recordProblems(db, [problem('gone', 'map_items', M1)]);
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.fixing.length === 1);

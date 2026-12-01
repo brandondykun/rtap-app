@@ -90,7 +90,7 @@ describe('edited_while_lapsed in the connector', () => {
     );
   });
 
-  it('a mission no longer on the phone is skipped, and the upload still completes', async () => {
+  it('a mission no longer on the device is skipped, and the upload still completes', async () => {
     const db = createSqlTestDb({ synced: true });
     await db.writeTransaction(async (tx) => {
       expect(await keepLapsedEditsIn(tx, M, ME, ENDED, NOW)).toBeNull();

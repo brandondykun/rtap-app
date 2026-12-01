@@ -39,7 +39,7 @@ describe('activitySample', () => {
     expect(fresh.some((r) => r.actor === 'Someone')).toBe(false);
   });
 
-  it("a file that never synced shows only this phone's changes, and its problems can't be dismissed", () => {
+  it("a file that never synced shows only this device's changes, and its problems can't be dismissed", () => {
     const local = activitySample('local', NOW);
     expect(local.history.rows.every((r) => r.self)).toBe(true);
     expect(local.localNote).toBe('This mission stays on this device. Sign in, then Start sharing to bring your team in.');

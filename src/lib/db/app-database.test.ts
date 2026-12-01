@@ -331,7 +331,7 @@ it('switching to synced does nothing and rejects when another file is open by it
   expect([...mockSynced]).toEqual(['rtap-u2.db']);
 });
 
-it('lib and the phone accounts store agree on the first file', () => {
+it('lib and the device accounts store agree on the first file', () => {
   const { appDatabase } = load();
   // The store's FIRST_FILE (src/stores/phone-accounts.ts) is the same literal; lib can't import the store.
   expect(appDatabase.DEFAULT_DB_FILE).toBe('rtap.db');

@@ -52,7 +52,7 @@ describe('watchCallsignNotes', () => {
     expect(await shown(db)).toHaveLength(1);
   });
 
-  it('a note set before the account reached this phone is old news: no notice, now or later', async () => {
+  it('a note set before the account reached this device is old news: no notice, now or later', async () => {
     const db = createSqlTestDb({ synced: true });
     await onPhoneSince(db, Date.parse('2026-11-25T00:00:00Z'));
     await server(db, [{ ...row(ME, 'HAWK 2', 'numbered'), callsign_note_at: '2026-11-22T00:00:00Z' }]);
@@ -65,7 +65,7 @@ describe('watchCallsignNotes', () => {
     expect(await shown(db)).toEqual([]);
   });
 
-  it('a note set after the account reached this phone is told', async () => {
+  it('a note set after the account reached this device is told', async () => {
     const db = createSqlTestDb({ synced: true });
     await onPhoneSince(db, Date.parse('2026-11-25T00:00:00Z'));
     await server(db, [{ ...row(ME, 'HAWK 2', 'numbered'), callsign_note_at: '2026-11-26T00:00:00Z' }]);

@@ -63,7 +63,7 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
         title="Mission code"
         value={code ? formatMissionCode(code) : null}
         label="Mission code"
-        failedLabel="Mission code not on this phone yet"
+        failedLabel="Mission code not on this device yet"
         error={mission !== undefined && !code ? MISSION_CODE_NOT_SYNCED : null}
         owner={mission?.name}
         heading={MISSION_CODE_HEADING}

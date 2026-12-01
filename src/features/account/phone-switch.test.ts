@@ -192,16 +192,16 @@ describe('openAccountOnPhone', () => {
     }
   });
 
-  it('an account that is not on the phone is refused', async () => {
+  it('an account that is not on the device is refused', async () => {
     await expect(openAccountOnPhone('nobody')).rejects.toThrow();
     expect(switchAppDatabase).not.toHaveBeenCalled();
   });
 });
 
-describe("the phone's callsign is the open account's", () => {
+describe("the device's callsign is the open account's", () => {
   const entry = (id: string) => usePhoneAccounts.getState().accounts.find((a) => a.userId === id);
 
-  it("switching sets the phone's callsign to the incoming account's", async () => {
+  it("switching sets the device's callsign to the incoming account's", async () => {
     await ghostOnPhone();
     await keepSignIn(signIn(RABBIT));
     expect(useProfile.getState().callsign).toBe('WHITE RABBIT');
@@ -212,14 +212,14 @@ describe("the phone's callsign is the open account's", () => {
     expect(useProfile.getState().callsign).toBe('GHOST');
   });
 
-  it("switching to an account with no callsign clears the phone's", async () => {
+  it("switching to an account with no callsign clears the device's", async () => {
     await ghostOnPhone();
     await keepSignIn(signIn(NO_CALLSIGN));
     // No callsign, and the first-launch callsign card stays answered.
     expect(useProfile.getState()).toMatchObject({ callsign: null, callsignPrompted: true });
   });
 
-  it("the first sign-in keeps the phone's callsign", async () => {
+  it("the first sign-in keeps the device's callsign", async () => {
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     expect(await keepSignIn(signIn(GHOST))).toEqual({ switched: false });
     expect(useProfile.getState().callsign).toBe('VIPER 1');
@@ -230,7 +230,7 @@ describe("the phone's callsign is the open account's", () => {
     expect(useProfile.getState().callsign).toBe('VIPER 1');
   });
 
-  it("the first sign-in with no server callsign puts the phone's callsign on the entry, so a switch away and back keeps it", async () => {
+  it("the first sign-in with no server callsign puts the device's callsign on the entry, so a switch away and back keeps it", async () => {
     // The PATCH sending it to the account never lands (offline): the entry is all that remembers it.
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     await keepSignIn(signIn(NO_CALLSIGN));
@@ -272,7 +272,7 @@ describe("the phone's callsign is the open account's", () => {
     }
   });
 
-  it('with no account on the phone, editing the callsign touches no list', () => {
+  it('with no account on the device, editing the callsign touches no list', () => {
     const stop = startCallsignFollowsAccount();
     try {
       useProfile.getState().setCallsign('eagle 2');

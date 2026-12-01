@@ -547,7 +547,7 @@ describe('Recent changes', () => {
     expect(spy).toHaveBeenLastCalledWith(expect.anything(), M1, expect.objectContaining({ selfPublicId: 'PUB-a' }));
   });
 
-  it("your own rows' initials come from your callsign in this mission, not the phone's", async () => {
+  it("your own rows' initials come from your callsign in this mission, not the device's", async () => {
     syncingAccount();
     useProfile.setState({ callsign: 'HAWK' });
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: 'HAWK', email: 'a@test', file: 'a.db' }], openUserId: 'a' });

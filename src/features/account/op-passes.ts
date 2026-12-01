@@ -9,7 +9,7 @@ import { formatDateTime, PLAN_NAMES } from './subscription';
 type OpPass = components['schemas']['OpPass'];
 
 /** A running pass's mission when it isn't on this phone (used from another phone). */
-const SOME_MISSION = 'a mission not on this phone';
+const SOME_MISSION = 'a mission not on this device';
 
 /**
  * One line of Account's Op Passes: the pass ("Squad Op Pass") and where it stands: not used yet (bought when), or in use

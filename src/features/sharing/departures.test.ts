@@ -145,7 +145,7 @@ describe('watchDepartures', () => {
 
     expect(api.ackDeparture).toHaveBeenCalledWith(M);
     expect(atAck).toEqual([true, true]);
-    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this device.']);
     expect(await listed(db)).toEqual([copy]);
     expect(api.ackDeparture).toHaveBeenCalledTimes(1);
     // Kept for the map left open on the mission, which offers the copy.
@@ -163,7 +163,7 @@ describe('watchDepartures', () => {
     expect(await db.getAll('SELECT id FROM missions WHERE id = ?', [copy])).toHaveLength(1);
     expect(await db.getAll('SELECT id FROM map_items WHERE mission_id = ?', [copy])).toHaveLength(1);
     expect((await listed(db)).sort()).toEqual([copy]);
-    expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this device.']);
   });
 
   it('two departures of the same mission (removed, rejoined, removed again) make two different copies', async () => {
@@ -242,7 +242,7 @@ describe('watchDepartures', () => {
     await member(db, ME, 'departing', 'mission_deleted', TOKEN2);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
 
-    expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner. Your copy is kept on this device.']);
   });
 
   it('a mission that leaves sync: the recorded reason (force removed), no copy', async () => {
@@ -254,12 +254,12 @@ describe('watchDepartures', () => {
     await syncRemoves(db);
     await until(async () => (await notices(db)).length > 0);
 
-    expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
+    expect(await notices(db)).toEqual(['Op Northfield was removed from this device by its owner.']);
     expect(await listed(db)).toEqual([]);
     expect(api.ackDeparture).not.toHaveBeenCalled();
   });
 
-  it('left with a copy on the account\'s other phone, and sync takes the mission off first: no notice, and the copy is known once it syncs here', async () => {
+  it('left with a copy on the account\'s other device, and sync takes the mission off first: no notice, and the copy is known once it syncs here', async () => {
     const db = await sharedFile();
     watch(db);
     await until(async () => (await listed(db)).length === 1);
@@ -291,7 +291,7 @@ describe('watchDepartures', () => {
     await syncRemoves(db);
     await until(async () => (await notices(db)).length > 0);
 
-    expect(await notices(db)).toEqual(['Op Northfield is no longer on this phone.']);
+    expect(await notices(db)).toEqual(['Op Northfield is no longer on this device.']);
   });
 
   it("drops a departed mission's record once sync takes the mission off", async () => {
@@ -303,7 +303,7 @@ describe('watchDepartures', () => {
     await syncRemoves(db);
     await until(async () => !(await has(db, 'SELECT 1 FROM departed_missions WHERE mission_id = ?', [M])));
     // The departure's own notice, not a second one.
-    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this device.']);
   });
 });
 
@@ -333,7 +333,7 @@ describe('mission_departing in the connector', () => {
     const copy = await copyOf();
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [copy])).toBe(false);
     expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
-    expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
+    expect(await notices(db)).toEqual(['Op Northfield was removed from this device by its owner.']);
     expect(await listed(db)).toEqual([]);
     expect(await db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [M])).toEqual({ copy_id: null });
   });
@@ -386,7 +386,7 @@ describe('mission_departing in the connector', () => {
     expect(onDeparted).toHaveBeenCalled();
   });
 
-  it('left on another phone without a copy: no copy, the queued edits dropped with the mission, and no notice shown', async () => {
+  it('left on another device without a copy: no copy, the queued edits dropped with the mission, and no notice shown', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
     await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
@@ -406,7 +406,7 @@ describe('mission_departing in the connector', () => {
 });
 
 describe('checkDepartures', () => {
-  it('an ended left departure on a late phone: kept dismissed (the person left, on another phone)', async () => {
+  it('an ended left departure on a late device: kept dismissed (the person left, on another device)', async () => {
     const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false)]));
 
@@ -417,7 +417,7 @@ describe('checkDepartures', () => {
     expect(api.ackDeparture).not.toHaveBeenCalled();
   });
 
-  it('left on another phone without a copy, mission still here: no copy, hidden, no notice shown', async () => {
+  it('left on another device without a copy, mission still here: no copy, hidden, no notice shown', async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { keepCopy: false })]));
 
@@ -429,7 +429,7 @@ describe('checkDepartures', () => {
     expect(await noted(db)).toEqual(['left_no_copy (dismissed)']);
   });
 
-  it("left on another phone with a copy, mission still here: copied with the leave's token and hidden", async () => {
+  it("left on another device with a copy, mission still here: copied with the leave's token and hidden", async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: TOKEN2 })]));
     await checkDepartures(db, ME);
@@ -438,32 +438,32 @@ describe('checkDepartures', () => {
     expect(await noted(db)).toEqual(['left (dismissed)']);
   });
 
-  it('a departure from before the account was on this phone makes no notice (this phone never had the mission)', async () => {
+  it('a departure from before the account was on this device makes no notice (this device never had the mission)', async () => {
     const db = createSqlTestDb({ synced: true });
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('mission_deleted', false), departure('force_removed', false)]));
     await checkDepartures(db, ME);
     expect(await notices(db)).toEqual([]);
   });
 
-  it('a late phone that no longer has the mission says why, without claiming a copy it never made', async () => {
+  it('a late device that no longer has the mission says why, without claiming a copy it never made', async () => {
     const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('mission_deleted', false)]));
     await checkDepartures(db, ME);
     expect(await notices(db)).toEqual(['Op Northfield was deleted by its owner.']);
   });
 
-  it('removed, on a late phone that no longer has the mission: no copy claimed', async () => {
+  it('removed, on a late device that no longer has the mission: no copy claimed', async () => {
     const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', false)]));
     await checkDepartures(db, ME);
     expect(await notices(db)).toEqual(['You were removed from Op Northfield.']);
   });
 
-  it('force removed: <name> was removed from this phone by its owner', async () => {
+  it('force removed: <name> was removed from this device by its owner', async () => {
     const db = await onPhoneSince(createSqlTestDb({ synced: true }));
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('force_removed', false)]));
     await checkDepartures(db, ME);
-    expect(await notices(db)).toEqual(['Op Northfield was removed from this phone by its owner.']);
+    expect(await notices(db)).toEqual(['Op Northfield was removed from this device by its owner.']);
   });
 
   it('a lapsed pending departure (not syncing) copies, acks and hides the original', async () => {
@@ -476,10 +476,10 @@ describe('checkDepartures', () => {
     expect(api.ackDeparture).toHaveBeenCalledWith(M);
     expect(await listed(db)).toEqual([copy]);
     expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [M])).toBe(true);
-    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this device.']);
   });
 
-  it('an ended departure whose mission is still on the phone is copied and hidden too (not acked)', async () => {
+  it('an ended departure whose mission is still on the device is copied and hidden too (not acked)', async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', false)]));
     await checkDepartures(db, ME);
@@ -526,10 +526,10 @@ describe('checkDepartures', () => {
     await member(db, ME, 'departing', 'removed', TOKEN2);
     watch(db);
     await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 2);
-    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this phone.']);
+    expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this device.']);
   });
 
-  it('a lapsed phone whose departure is no longer listed stays hidden', async () => {
+  it('a lapsed device whose departure is no longer listed stays hidden', async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('removed', true)]));
     await checkDepartures(db, ME);
@@ -689,12 +689,12 @@ describe('leave', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'copy_failed', message: "Couldn't make the copy on this phone, so you're still in Op Northfield. Try Leave again." },
+      error: { code: 'copy_failed', message: "Couldn't make the copy on this device, so you're still in Op Northfield. Try Leave again." },
     });
     expect(api.leaveMission).not.toHaveBeenCalled();
   });
 
-  it('a mission no longer on the phone: nothing to leave', async () => {
+  it('a mission no longer on the device: nothing to leave', async () => {
     const db = createSqlTestDb({ synced: true });
     const result = await leave(db, M, ME, { keepCopy: true });
     expect(result).toMatchObject({ ok: false, error: { code: 'not_found' } });
@@ -713,7 +713,7 @@ describe('leave', () => {
       error: {
         code: 'owner_cannot_leave',
         message:
-          "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
+          "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this device. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       },
     });
     const copy = await copyOf(sentToken());
@@ -748,7 +748,7 @@ describe('leave', () => {
       error: {
         code: 'offline',
         message:
-          'The connection dropped while leaving Op Northfield, so it may not have gone through. Your copy is kept on this phone. If Op Northfield is still on your Missions list, tap Leave again.',
+          'The connection dropped while leaving Op Northfield, so it may not have gone through. Your copy is kept on this device. If Op Northfield is still on your Missions list, tap Leave again.',
       },
     });
     expect((await listed(db)).sort()).toEqual([M, await copyOf(sentToken())].sort());
@@ -765,13 +765,13 @@ describe('leave', () => {
       error: {
         code,
         message:
-          "RTAP's server had a problem, so we can't tell whether you left Op Northfield. Your copy is kept on this phone. If Op Northfield is still on your Missions list, wait a moment, then tap Leave again.",
+          "RTAP's server had a problem, so we can't tell whether you left Op Northfield. Your copy is kept on this device. If Op Northfield is still on your Missions list, wait a moment, then tap Leave again.",
       },
     });
     expect((await listed(db)).sort()).toEqual([M, await copyOf(sentToken())].sort());
   });
 
-  it('not_found (no longer a member, e.g. left on another phone): the copy is kept, the original hidden, and the message says so', async () => {
+  it('not_found (no longer a member, e.g. left on another device): the copy is kept, the original hidden, and the message says so', async () => {
     const db = await sharedFile();
     jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
 
@@ -782,7 +782,7 @@ describe('leave', () => {
       error: {
         code: 'not_found',
         message:
-          "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+          "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Your copy is kept on this device. Op Northfield is off your Missions list now; there's nothing else to do.",
       },
     });
     const copy = await copyOf(sentToken());
@@ -796,7 +796,7 @@ describe('leave', () => {
     const result = await leave(db, M, ME, { keepCopy: true });
     expect(result).toEqual({
       ok: false,
-      error: { code: 'signed_out', message: "You're signed out, so you're still in Op Northfield. Your copy is kept on this phone. Sign in, then tap Leave again." },
+      error: { code: 'signed_out', message: "You're signed out, so you're still in Op Northfield. Your copy is kept on this device. Sign in, then tap Leave again." },
     });
   });
 
@@ -808,7 +808,7 @@ describe('leave', () => {
 
     const again = await leave(db, M, ME, { keepCopy: true });
 
-    expect(again).toEqual({ ok: false, error: { code: 'not_found', message: "That mission isn't on this phone any more, so there's nothing to leave." } });
+    expect(again).toEqual({ ok: false, error: { code: 'not_found', message: "That mission isn't on this device any more, so there's nothing to leave." } });
     expect(api.leaveMission).toHaveBeenCalledTimes(1);
     expect(await mine(db)).toEqual([{ id: await copyOf(first) }]);
   });
@@ -819,7 +819,7 @@ describe('leave', () => {
     const result = await leave(db, M, ME, { keepCopy: false });
     expect(result).toMatchObject({
       ok: false,
-      error: { message: "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Op Northfield is off your Missions list now; there's nothing else to do." },
+      error: { message: "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Op Northfield is off your Missions list now; there's nothing else to do." },
     });
     expect(await listed(db)).toEqual([]);
   });
@@ -829,7 +829,7 @@ describe('leave', () => {
       ['callsign_required', 'Set a callsign first.', 'Set a callsign so your team can see who you are, then tap Leave again.'],
       ['rate_limited', 'Too many tries. Wait 60 s.', 'Too many tries in a short time. Wait 60 seconds, then tap Leave again.', 60],
       ['owner_cannot_leave', "The owner can't leave; delete the mission instead.", "You own this mission, so you can't leave it. Delete it from your Missions list instead."],
-      ['sharing_disabled', 'Sharing is currently unavailable.', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; tap Leave again later."],
+      ['sharing_disabled', 'Sharing is currently unavailable.', "Sharing is switched off for now, so it didn't go through. Your missions still work on this device; tap Leave again later."],
       ['permission_denied', "You can't do that.", "RTAP couldn't do that. Update the app, then tap Leave again."],
     ])('%s', async (...[code, message, tail, waitSeconds]) => {
       const db = await sharedFile();
@@ -837,7 +837,7 @@ describe('leave', () => {
       const result = await leave(db, M, ME, { keepCopy: true });
       expect(result).toEqual({
         ok: false,
-        error: { code, message: `Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. ${tail}` },
+        error: { code, message: `Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this device. ${tail}` },
       });
     });
   });
@@ -876,10 +876,10 @@ describe('leave', () => {
     });
 
     it.each<[boolean, string]>([
-      [true, 'You left Op Northfield. Your copy is kept on this phone.'],
+      [true, 'You left Op Northfield. Your copy is kept on this device.'],
       [false, 'You left Op Northfield.'],
     ])(
-      'applied but unanswered (keep a copy: %s), tried again and answered not_found, then its departure listed: the same token, this phone left, one copy',
+      'applied but unanswered (keep a copy: %s), tried again and answered not_found, then its departure listed: the same token, this device left, one copy',
       async (keepCopy, line) => {
         const db = await sharedFile();
         jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
@@ -906,9 +906,9 @@ describe('leave', () => {
     );
 
     it.each<[string, { ok: false; error: { code: string; message: string } }, string]>([
-      ['no answer', offline, 'Your copy is kept on this phone.'],
-      ['a server error', { ok: false, error: { code: 'unavailable', message: 'Down.' } }, 'Your copy is kept on this phone.'],
-      ['not_found', { ok: false, error: { code: 'not_found', message: 'Not found.' } }, 'Your copy is kept on this phone.'],
+      ['no answer', offline, 'Your copy is kept on this device.'],
+      ['a server error', { ok: false, error: { code: 'unavailable', message: 'Down.' } }, 'Your copy is kept on this device.'],
+      ['not_found', { ok: false, error: { code: 'not_found', message: 'Not found.' } }, 'Your copy is kept on this device.'],
     ])('a copy kept on an unanswered try, then tried again without a copy and %s: the message says the copy is kept', async (_what, answer, line) => {
       const db = await sharedFile();
       jest.mocked(api.leaveMission).mockResolvedValueOnce(offline).mockResolvedValueOnce(answer);
@@ -951,9 +951,9 @@ describe('leave', () => {
     });
 
     it.each<[boolean, string]>([
-      [true, 'You left Op Northfield. Your copy is kept on this phone.'],
+      [true, 'You left Op Northfield. Your copy is kept on this device.'],
       [false, 'You left Op Northfield.'],
-    ])('applied but unanswered (keep a copy: %s), then its departure listed: the notice says this phone left, not another', async (keepCopy, line) => {
+    ])('applied but unanswered (keep a copy: %s), then its departure listed: the notice says this device left, not another', async (keepCopy, line) => {
       const db = await sharedFile();
       jest.mocked(api.leaveMission).mockResolvedValueOnce(offline);
       await leave(db, M, ME, { keepCopy });
@@ -965,7 +965,7 @@ describe('leave', () => {
       expect(await pending(db)).toEqual([]);
     });
 
-    it('applied but unanswered, then sync takes the mission off: the notice says this phone left', async () => {
+    it('applied but unanswered, then sync takes the mission off: the notice says this device left', async () => {
       const db = await sharedFile();
       watch(db);
       await until(async () => (await listed(db)).length === 1);
@@ -978,7 +978,7 @@ describe('leave', () => {
       expect(await notices(db)).toEqual(['You left Op Northfield.']);
     });
 
-    it("another phone's leave (a different token) still says another phone", async () => {
+    it("another device's leave (a different token) still says another device", async () => {
       const db = await sharedFile();
       jest.mocked(api.leaveMission).mockResolvedValueOnce(refused);
       await leave(db, M, ME, { keepCopy: true });

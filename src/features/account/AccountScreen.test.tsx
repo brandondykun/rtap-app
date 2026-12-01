@@ -150,7 +150,7 @@ describe('AccountScreen', () => {
     await renderWithProviders(<AccountScreen />, ctx);
     const list = screen.getByTestId('account-passes');
     expect(await within(list).findByText('In use on Op Viper. Expires 4 Dec 2099, 14:05')).toBeTruthy();
-    expect(within(list).getByText('In use on a mission not on this phone. Expires 5 Dec 2099, 08:00')).toBeTruthy();
+    expect(within(list).getByText('In use on a mission not on this device. Expires 5 Dec 2099, 08:00')).toBeTruthy();
     expect(within(list).getByText('Not used yet. Bought 30 Nov 2026, 09:00')).toBeTruthy();
     expect(within(list).getAllByText('Squad Op Pass')).toHaveLength(3);
   });

@@ -73,7 +73,7 @@ describe('CodeInput', () => {
     expect(onChange).toHaveBeenLastCalledWith('481902');
   });
 
-  it('asks the phone for its one-time-code autofill, on a number pad', async () => {
+  it('asks the device for its one-time-code autofill, on a number pad', async () => {
     await renderWithProviders(<Harness />);
     const input = screen.getByLabelText('Code');
     expect(input.props.textContentType).toBe('oneTimeCode');

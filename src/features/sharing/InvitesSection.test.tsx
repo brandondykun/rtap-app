@@ -121,7 +121,7 @@ describe('InvitesSection', () => {
     expect(mocked.cancelRequest).toHaveBeenCalledWith('r2');
   });
 
-  it('a waiting request goes once its mission is on this phone (approved, arrived through sync), and the lists are fetched again', async () => {
+  it('a waiting request goes once its mission is on this device (approved, arrived through sync), and the lists are fetched again', async () => {
     server([], [WAITING, DECLINED]);
     await loaded();
     await renderWithProviders(<InvitesSection />);

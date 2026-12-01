@@ -320,7 +320,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
 
-    expect(screen.getByText('Remove K9-BRAVO and delete Op Northfield from their phone?')).toBeTruthy();
+    expect(screen.getByText('Remove K9-BRAVO and delete Op Northfield from their device?')).toBeTruthy();
     expect(api.removeMember).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Force remove'));
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
@@ -332,7 +332,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove'));
-    await waitFor(() => expect(screen.queryByText('Remove K9-BRAVO and delete Op Northfield from their phone?')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Remove K9-BRAVO and delete Op Northfield from their device?')).toBeNull());
     expect(useToast.getState().toast).toMatchObject({ message: "They're no longer in this mission. There's nothing else to do." });
   });
 
@@ -347,7 +347,7 @@ describe('TeamScreen', () => {
     expect(members.getByText(BRAVO)).toBeTruthy();
     await fireEvent.press(members.getByLabelText(`More for ${BRAVO}`));
     await fireEvent.press(screen.getByLabelText(`Force remove ${BRAVO}`));
-    expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their phone?`)).toBeTruthy();
+    expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their device?`)).toBeTruthy();
   });
 
   /** The token the last leave sent. */
@@ -406,7 +406,7 @@ describe('TeamScreen', () => {
 
     expect(
       await screen.findByText(
-        "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this phone. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
+        "Leaving Op Northfield didn't work, so you're still in the shared mission. Your copy is kept on this device. You own this mission, so you can't leave it. Delete it from your Missions list instead.",
       ),
     ).toBeTruthy();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
@@ -424,7 +424,7 @@ describe('TeamScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalled();
     expect(useToast.getState().toast).toMatchObject({
       message:
-        "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another phone. Your copy is kept on this phone. Op Northfield is off your Missions list now; there's nothing else to do.",
+        "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Your copy is kept on this device. Op Northfield is off your Missions list now; there's nothing else to do.",
     });
     expect(screen.queryByText('Leave Op Northfield?')).toBeNull();
     expect(api.leaveMission).toHaveBeenCalledTimes(1);
@@ -620,17 +620,17 @@ describe('TeamScreen', () => {
     await openTeam(ctx);
 
     expect(
-      screen.getByText("This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it."),
+      screen.getByText("This mission is in another account's missions on this device, so it stays here. Sign in to that account to share it."),
     ).toBeTruthy();
   });
 
-  it('a personal mission in a syncing file: only on this phone, and its host can start it', async () => {
+  it('a personal mission in a syncing file: only on this device, and its host can start it', async () => {
     const ctx = makeTestContext({ synced: true, allShared: false });
     await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     signIn(ME);
     await openTeam(ctx);
 
-    expect(screen.getByText('Only on this phone. Start sharing to bring your team in.')).toBeTruthy();
+    expect(screen.getByText('Only on this device. Start sharing to bring your team in.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Start sharing' })).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     // Nothing to ask the server about a mission it doesn't have.

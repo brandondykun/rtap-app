@@ -80,7 +80,7 @@ beforeEach(() => {
   Storage.removeItemSync('synced-files');
 });
 
-it('clears every account file on the phone, leaving rtap.db open, and deletes the thumbnails', async () => {
+it('clears every account file on the device, leaving rtap.db open, and deletes the thumbnails', async () => {
   usePhoneAccounts.setState({ accounts: [entry(1, 'rtap.db'), entry(2, 'rtap-u2.db'), entry(3, 'rtap-u3.db')], openUserId: 'u2' });
   for (const f of ['rtap.db', 'rtap-u2.db', 'rtap-u3.db']) await seedFile(f);
   expect(files.size).toBe(3);

@@ -159,7 +159,7 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [] });
   });
 
-  it('local: signed out (no public ID) even with member rows on the phone', async () => {
+  it('local: signed out (no public ID) even with member rows on the device', async () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 1);
     await serverMembers(db, [owner(), me()]);
@@ -185,7 +185,7 @@ describe('observeMySharedMissions', () => {
     expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2, host: 'K9-BRAVO' }]]));
   });
 
-  it('nothing for a mission only on this phone, or while signed out', async () => {
+  it('nothing for a mission only on this device, or while signed out', async () => {
     const db = createSqlTestDb({ synced: true });
     await insertRows(db, 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
     expect((await shared(db)).size).toBe(0);

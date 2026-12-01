@@ -190,7 +190,7 @@ describe('LandingScreen', () => {
     expect(screen.getByRole('button', { name: 'Get started' })).toBeTruthy();
   });
 
-  it('fits a phone on its side with a smaller title', async () => {
+  it('fits a device on its side with a smaller title', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<LandingScreen />);
     expect(screen.getByRole('header', { name: 'RTAP' })).toHaveStyle({ fontSize: 48 });

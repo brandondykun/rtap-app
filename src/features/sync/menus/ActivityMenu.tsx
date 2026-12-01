@@ -105,7 +105,7 @@ export function localNote(reason: LocalReason, fixing: number): string {
         ? 'Fix the problems above, then Start sharing. Until then, it stays on this device.'
         : 'This mission stays on this device. Start sharing to bring your team in.';
     case 'other-account':
-      return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it.";
+      return "This mission is in another account's missions on this device, so it stays here. Sign in to that account to share it.";
   }
 }
 

@@ -189,7 +189,7 @@ export function RefusedMissionCard({ missionId, name, counts, onTryAgain }: { mi
           <Text numberOfLines={1} className="text-lg font-bold text-text">
             {name}
           </Text>
-          <Text className="text-sm text-text-muted">{"Didn't sync. It's saved on this phone."}</Text>
+          <Text className="text-sm text-text-muted">{"Didn't sync. It's saved on this device."}</Text>
           {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
         </View>
       </View>

@@ -278,7 +278,7 @@ describe('MapScreen', () => {
 
       const dialog = within(await screen.findByTestId('mission-gone'));
       expect(dialog.getByText('Removed from mission')).toBeTruthy();
-      expect(dialog.getByText("You've been removed from Op Iron. Your copy is kept on this phone: open it to keep working, or go to Missions.")).toBeTruthy();
+      expect(dialog.getByText("You've been removed from Op Iron. Your copy is kept on this device: open it to keep working, or go to Missions.")).toBeTruthy();
       await fireEvent.press(dialog.getByLabelText('Open my copy'));
       expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } });
       await waitFor(async () => expect(await ctx.db.getAll('SELECT 1 FROM sharing_notices WHERE dismissed_at IS NULL')).toHaveLength(0));
@@ -301,10 +301,10 @@ describe('MapScreen', () => {
     it('deleted by its owner: says it was deleted', async () => {
       await openThenGo('mission_deleted', { copy: true });
       expect(await screen.findByText('Mission deleted')).toBeTruthy();
-      expect(screen.getByText('Op Iron has been deleted. Your copy is kept on this phone: open it to keep working, or go to Missions.')).toBeTruthy();
+      expect(screen.getByText('Op Iron has been deleted. Your copy is kept on this device: open it to keep working, or go to Missions.')).toBeTruthy();
     });
 
-    describe('left on another phone (the person did it): no popup', () => {
+    describe('left on another device (the person did it): no popup', () => {
       async function openThenLeftElsewhere({ copy, copyHere }: { copy: boolean; copyHere: boolean }) {
         const ctx = makeTestContext();
         const r = await createMission(ctx, { name: 'Op Iron' });
@@ -321,7 +321,7 @@ describe('MapScreen', () => {
         return { ctx, copyId };
       }
 
-      it('with the copy on the phone: switches the map to it', async () => {
+      it('with the copy on the device: switches the map to it', async () => {
         const { copyId } = await openThenLeftElsewhere({ copy: true, copyHere: true });
         await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } }));
         expect(screen.queryByTestId('mission-gone')).toBeNull();

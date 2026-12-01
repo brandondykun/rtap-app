@@ -258,10 +258,10 @@ describe('account store', () => {
   });
 });
 
-describe('account store and the phone accounts', () => {
+describe('account store and the device accounts', () => {
   beforeEach(() => usePhoneAccounts.setState({ accounts: [], openUserId: null }));
 
-  it("setUser refreshes the phone account's callsign", () => {
+  it("setUser refreshes the device account's callsign", () => {
     usePhoneAccounts.getState().remember(USER);
     useAccount.getState().setUser({ ...USER, preferred_callsign: 'RENAMED' });
     expect(usePhoneAccounts.getState().accounts).toMatchObject([{ userId: USER.id, callsign: 'RENAMED', file: 'rtap.db' }]);
@@ -274,12 +274,12 @@ describe('account store and the phone accounts', () => {
     expect(usePhoneAccounts.getState().accounts).toMatchObject([{ userId: USER.id, callsign: 'EAGLE 2', email: 'new@example.com' }]);
   });
 
-  it('setUser never adds an account to the phone', () => {
+  it('setUser never adds an account to the device', () => {
     useAccount.getState().setUser(USER);
     expect(usePhoneAccounts.getState().accounts).toEqual([]);
   });
 
-  it('signOut and sessionEnded leave the phone accounts and the open account alone', async () => {
+  it('signOut and sessionEnded leave the device accounts and the open account alone', async () => {
     usePhoneAccounts.getState().remember(USER);
     usePhoneAccounts.getState().setOpen(USER.id);
     const before = usePhoneAccounts.getState().accounts;

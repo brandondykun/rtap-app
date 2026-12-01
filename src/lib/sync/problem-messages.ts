@@ -53,7 +53,7 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       // A row restored from a file's originals and refused again: its originals stay on the phone, hidden. Try again
       // (retryRestore) restores it once more, and so does the next app update (retryRefusedRestores). Most likely a bug,
       // already reported to us.
-      return { what: `${lead} didn't sync. It's saved on this phone.`, fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it." };
+      return { what: `${lead} didn't sync. It's saved on this device.`, fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it." };
     case 'operation_too_large':
       // The server refused the change: it's dropped from the upload queue and its row is marked here until the person
       // makes it smaller (a later change that fits uploads and clears the mark).
@@ -74,14 +74,14 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       // first, so the changes are in a copy, named "<name> (copy)", on this phone only.
       return {
         what: "Changed while the mission wasn't running.",
-        fix: `Your changes are in ${names.mission} (copy), on this phone only. A mission can't be changed while its host has it stopped.`,
+        fix: `Your changes are in ${names.mission} (copy), on this device only. A mission can't be changed while its host has it stopped.`,
       };
     case 'no_entitlement':
       // Set aside by the server (shared with no subscription or Op Pass, so it never took the mission): the connector
       // made it personal again, every change kept.
       return {
         what: `"${names.mission}" wasn't shared: sharing needs a subscription or an Op Pass.`,
-        fix: 'It stays on this phone, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
+        fix: 'It stays on this device, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
       };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };

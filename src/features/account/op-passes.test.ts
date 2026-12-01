@@ -22,7 +22,7 @@ it('says an unused pass is not used yet, and when it was bought', () => {
 
 it('says which mission a pass is in use on and when it expires', () => {
   expect(passText(pass('a', { mission: 'm', expires_at: at(3, 14) }), 'Op Viper').detail).toBe('In use on Op Viper. Expires 3 Dec 2026, 14:00');
-  expect(passText(pass('a', { mission: 'm', expires_at: at(3, 14) }), null).detail).toBe('In use on a mission not on this phone. Expires 3 Dec 2026, 14:00');
+  expect(passText(pass('a', { mission: 'm', expires_at: at(3, 14) }), null).detail).toBe('In use on a mission not on this device. Expires 3 Dec 2026, 14:00');
 });
 
 it('lists the ones in use (soonest to expire first), then unused (newest first), and leaves out used-up and refunded ones', () => {

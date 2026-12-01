@@ -66,7 +66,7 @@ describe('afterSignIn', () => {
     expect((fetchMock.mock.calls[0][0] as Request).method).toBe('PATCH');
   });
 
-  it('still brings the account callsign to the phone before leaving', async () => {
+  it('still brings the account callsign to the device before leaving', async () => {
     await afterSignIn({ ...RES, user: { ...RES.user, preferred_callsign: 'GHOST 3' } }, 'welcome');
     expect(useProfile.getState().callsign).toBe('GHOST 3');
     expect(mockRouter.replace).toHaveBeenCalledWith('/');

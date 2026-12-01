@@ -9,14 +9,14 @@ beforeEach(() => {
 });
 
 describe('missionsJoiningAccount', () => {
-  it("counts the phone's missions when this account would take them over", async () => {
+  it("counts the device's missions when this account would take them over", async () => {
     const ctx = makeTestContext();
     await createMission(ctx, { name: 'Op Iron' });
     await createMission(ctx, { name: 'Op Steel' });
     expect(await missionsJoiningAccount(ctx.db, 'aaaa')).toBe(2);
   });
 
-  it('is 0 when the phone has no missions', async () => {
+  it('is 0 when the device has no missions', async () => {
     expect(await missionsJoiningAccount(makeTestContext().db, 'aaaa')).toBe(0);
   });
 
