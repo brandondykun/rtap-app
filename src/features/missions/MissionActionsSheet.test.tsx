@@ -222,7 +222,7 @@ it('Start sharing signed out: the sheet says an account is needed, with Sign in 
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
   expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
-  await fireEvent.press(screen.getByRole('button', { name: 'Sign in or create an account' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
   expect(mockRouter.back).toHaveBeenCalled();
 });

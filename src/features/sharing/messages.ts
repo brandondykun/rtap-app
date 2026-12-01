@@ -388,8 +388,8 @@ export const inviteAccepted = (mission: string) => `You joined ${mission}. It sh
 export const SIGN_IN_TO_SHARE = {
   title: 'Sign in to share',
   message: (mission: string) =>
-    `You need to sign in to share ${mission} with your team. Creating an account is free; sharing then needs a plan or an Op Pass.`,
-  confirm: 'Sign in or create an account',
+    `You need to sign in to share ${mission} with your team. No account yet? You can create one, free, from Sign in. Sharing then needs a plan or an Op Pass.`,
+  confirm: 'Sign in',
 };
 
 // Leave
