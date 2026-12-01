@@ -8,6 +8,8 @@ import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { CONFIRM_EMAIL_FIRST, CURRENT_PLAN, LOAD_FAILED, NOTHING_TO_RESTORE, UNAVAILABLE } from './messages';
+import { useMissionIntent } from '@/features/sharing/mission-intent';
+
 import { PlansScreen } from './PlansScreen';
 import { resetPurchasesForTests } from './purchases';
 
@@ -129,6 +131,18 @@ it('buys the tier picked: the server confirms, the account updates, and Plans st
   expect(useAccount.getState().user?.subscription?.plan).toBe('platoon');
   expect(screen.getByLabelText('Platoon plan')).toBeTruthy();
   expect(buyButton().props.accessibilityLabel).toBe(CURRENT_PLAN);
+});
+
+it('opened to start sharing a mission: says so, and buying goes back for it to start, with no toast here', async () => {
+  useMissionIntent.setState({ intent: null });
+  await renderWithProviders(<PlansScreen startMissionId="m-1" />);
+  await settle();
+  expect(screen.getByText('To start sharing, pick a plan or an Op Pass. Only the host pays; teammates join free.')).toBeTruthy();
+  serverUser = { ...USER, subscription: SQUAD };
+  await press(buyButton());
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect(useMissionIntent.getState().intent).toMatchObject({ missionId: 'm-1', action: 'start' });
+  expect(useToast.getState().toast).toBeNull();
 });
 
 it('marks the plan in use, which it starts on and cannot buy again; another tier is a switch', async () => {

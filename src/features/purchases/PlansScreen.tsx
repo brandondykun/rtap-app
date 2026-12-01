@@ -12,6 +12,7 @@ import { activeSubscription, PLAN_NAMES, type Plan } from '@/features/account/su
 import { Label } from '@/features/account/ui/AccountParts';
 import { AuthButton } from '@/features/account/ui/AuthButton';
 import { AuthScreen, useAuthLandscape } from '@/features/account/ui/AuthScreen';
+import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -30,6 +31,7 @@ import {
   PASS_HOURS,
   planPill,
   PLANS_SUBTITLE,
+  PLANS_SUBTITLE_TO_START,
   PLANS_TITLE,
   PENDING,
   purchaseFailed,
@@ -68,7 +70,7 @@ const unusedPasses = (user: User) => user.op_passes.filter((p) => p.mission === 
  * shows the plan in use. Buying goes through the store, then the server confirms it and the account updates: access only
  * ever comes from the server.
  */
-export function PlansScreen() {
+export function PlansScreen({ startMissionId = null }: { startMissionId?: string | null } = {}) {
   const router = useRouter();
   const user = useAccount((s) => s.user);
   if (!user) {
@@ -79,7 +81,7 @@ export function PlansScreen() {
       </AuthScreen>
     );
   }
-  return <SignedIn user={user} />;
+  return <SignedIn user={user} startMissionId={startMissionId} />;
 }
 
 type Loaded = { state: 'loading' } | { state: 'ready'; offers: Offers } | { state: 'failed' } | { state: 'unavailable' };
@@ -87,7 +89,7 @@ type Loaded = { state: 'loading' } | { state: 'ready'; offers: Offers } | { stat
 /** One row of the list: a tier, its offer (null when the store doesn't have it) and whether it's the plan in use. */
 type Choice = { plan: Plan; offer: StoreOffer | null; current: boolean };
 
-function SignedIn({ user }: { user: User }) {
+function SignedIn({ user, startMissionId }: { user: User; startMissionId: string | null }) {
   const router = useRouter();
   const landscape = useAuthLandscape();
   const available = purchasesAvailable();
@@ -159,8 +161,17 @@ function SignedIn({ user }: { user: User }) {
     void run(
       offer.pkg.product.identifier,
       () => buy(user.public_id, offer.pkg),
-      // Plans stays open: the toast shows here, and the pill and CURRENT move to what was just bought.
-      () => useToast.getState().show(offer.sold.kind === 'op_pass' ? BOUGHT_PASS(offer.sold.plan) : BOUGHT_PLAN(offer.sold.plan), 'info'),
+      () => {
+        // Opened to start sharing a mission: back to where Start sharing was tapped, which starts it (Start with…
+        // first when a pass could cover it). Otherwise Plans stays open: the toast shows here, and the pill and CURRENT
+        // move to what was just bought.
+        if (startMissionId) {
+          useMissionIntent.getState().ask(startMissionId, 'start');
+          router.back();
+          return;
+        }
+        useToast.getState().show(offer.sold.kind === 'op_pass' ? BOUGHT_PASS(offer.sold.plan) : BOUGHT_PLAN(offer.sold.plan), 'info');
+      },
     );
 
   const restorePurchases = () =>
@@ -269,7 +280,7 @@ function SignedIn({ user }: { user: User }) {
           topRight={<PlanPill plan={current} />}
           aside={
             <View className="gap-6">
-              <Text className="font-mono text-base leading-6 text-text-muted">{PLANS_SUBTITLE}</Text>
+              <Text className="font-mono text-base leading-6 text-text-muted">{startMissionId ? PLANS_SUBTITLE_TO_START : PLANS_SUBTITLE}</Text>
               {kindSwitch}
               {terms}
             </View>
@@ -289,7 +300,7 @@ function SignedIn({ user }: { user: User }) {
         compact
         eyebrow="Plans"
         title={PLANS_TITLE}
-        subtitle={PLANS_SUBTITLE}
+        subtitle={startMissionId ? PLANS_SUBTITLE_TO_START : PLANS_SUBTITLE}
         onBack={() => router.back()}
         topRight={<PlanPill plan={current} />}
         footer={

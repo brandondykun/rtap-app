@@ -81,7 +81,7 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
       // made it personal again, every change kept.
       return {
         what: `"${names.mission}" wasn't shared: sharing needs a subscription or an Op Pass.`,
-        fix: 'It stays on this phone, with all your changes. Get a subscription or an Op Pass, then start it to share it.',
+        fix: 'It stays on this phone, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
       };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };

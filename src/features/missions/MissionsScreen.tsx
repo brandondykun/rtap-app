@@ -1,6 +1,6 @@
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, SectionList, Text, useWindowDimensions, View } from 'react-native';
+import { SectionList, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,11 +23,19 @@ import {
   LOCKED_MESSAGE,
   OPEN_VIEW_ONLY,
   lockedTitle,
+  END_CONFIRM,
   MAKE_A_COPY,
   noMissionsOfKind,
+  sharingMessage,
   type MissionKind,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
+import { useMissionIntent } from '@/features/sharing/mission-intent';
+import { useSharingAnswers } from '@/features/sharing/sharing-answers';
+import { endMission } from '@/features/sharing/start-mission';
+import { useStartSharing } from '@/features/sharing/use-start-sharing';
+import { EmptyMissions } from '@/features/onboarding/EmptyMissions';
+import { GetStartedCard } from '@/features/onboarding/GetStartedCard';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
@@ -162,6 +170,7 @@ export function MissionsScreen() {
   const openScan = signedIn ? () => openScanner('mission') : undefined;
 
   const openCreate = () => router.push('/missions/new');
+
   const openMission = (missionId: string) => router.push({ pathname: '/missions/[missionId]', params: { missionId } });
   const [copyError, setCopyError] = useState<string | null>(null);
   const copying = useRef(false);
@@ -199,6 +208,10 @@ export function MissionsScreen() {
     },
     [openRow],
   );
+  const openMenu = (missionId: string) => {
+    openRow.current?.close();
+    router.push({ pathname: '/missions/actions/[missionId]', params: { missionId } });
+  };
   const openRename = useCallback(
     (missionId: string) => {
       openRow.current?.close();
@@ -319,7 +332,59 @@ export function MissionsScreen() {
       onDelete: actions.remove === 'delete' ? () => askDelete(m, countsOf(m.id)) : undefined,
       onLeave: actions.remove === 'leave' ? () => askLeave(m) : undefined,
       onOpenActions: rowOpened,
+      onMenu: () => openMenu(m.id),
     };
+  };
+
+  // Get started, until a host's first mission is shared with a team (or it's closed): a mission made, sharing started,
+  // someone joined, and a button for the next step. Only for someone with missions of their own.
+  const startSharing = useStartSharing();
+  const getStartedDismissed = useSettings((st) => st.getStartedDismissed);
+  const started = byKind.hosting.filter((m) => (runs.get(m.id)?.startedAt ?? null) !== null);
+  const steps = [all.length > 0, started.length > 0, byKind.hosting.some((m) => (shares.get(m.id)?.members ?? 0) > 1)];
+  const toStart = sortMissions([...byKind.local.filter((m) => !refusedById.has(m.id)), ...byKind.hosting.filter((m) => !started.includes(m))], 'recent')[0] ?? null;
+  const toInvite = sortMissions(started, 'recent')[0] ?? null;
+  const startFor = (m: MissionSummary) => {
+    const run = runs.get(m.id) ?? NOT_STARTED_RUN;
+    void startSharing.start(m.id, { name: m.name, players: shares.get(m.id)?.members ?? 1, seats: seatsAt(run, runsNow) });
+  };
+  const nextStep =
+    !steps[1] && toStart
+      ? { label: `Start sharing ${toStart.name}`, onPress: () => startFor(toStart) }
+      : steps[1] && !steps[2] && toInvite
+        ? { label: `Show ${toInvite.name}'s code`, onPress: () => router.push({ pathname: '/team/code/[missionId]', params: { missionId: toInvite.id } }) }
+        : null;
+  const showGetStarted = !getStartedDismissed && !steps.every(Boolean) && byKind.local.length + byKind.hosting.length > 0;
+
+  // Asked on a mission's ⋯ sheet (or by Plans, after buying to start sharing): done here once Missions is on top again.
+  const intent = useMissionIntent((st) => st.intent);
+  const [stopping, setStopping] = useState<{ id: string; name: string } | null>(null);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const askStop = (m: MissionSummary) => {
+    setStopError(null);
+    setStopping({ id: m.id, name: m.name });
+  };
+  const latest = useRef({ all, startFor, askDelete, askLeave, askStop, countsOf });
+  useEffect(() => {
+    latest.current = { all, startFor, askDelete, askLeave, askStop, countsOf };
+  });
+  useEffect(() => {
+    if (!focused || !intent || missions === null) return;
+    const m = latest.current.all.find((x) => x.id === intent.missionId);
+    if (!m || !useMissionIntent.getState().take(intent.id)) return;
+    if (intent.action === 'start') latest.current.startFor(m);
+    else if (intent.action === 'delete') latest.current.askDelete(m, latest.current.countsOf(m.id));
+    else if (intent.action === 'leave') latest.current.askLeave(m);
+    else latest.current.askStop(m);
+  }, [focused, intent, missions]);
+  const confirmStop = async () => {
+    if (!stopping) return;
+    const r = await endMission(stopping.id).catch(() => null);
+    if (r?.ok) {
+      useSharingAnswers.getState().publish(stopping.id, r.value);
+      notifySuccess();
+      setStopping(null);
+    } else setStopError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'end'));
   };
 
   const header = (
@@ -378,7 +443,7 @@ export function MissionsScreen() {
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
           {noticeCards}
-          <EmptyState onCreate={openCreate} onScan={openScan} />
+          <EmptyMissions onCreate={openCreate} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
         </View>
       ) : (
         <SectionList
@@ -399,6 +464,9 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
+                {query === null && showGetStarted ? (
+                  <GetStartedCard done={steps} next={nextStep} onDismiss={() => useSettings.getState().setGetStartedDismissed(true)} />
+                ) : null}
                 {/* Stays while searching: a search looks within the chosen group. */}
                 <MissionsFilterRow
                   counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
@@ -460,6 +528,16 @@ export function MissionsScreen() {
         </>
       )}
       {landscape ? null : toastHost}
+      <ConfirmDialog
+        visible={stopping !== null}
+        title={END_CONFIRM.title}
+        message={END_CONFIRM.message}
+        confirmLabel={END_CONFIRM.confirm}
+        tone="danger"
+        onConfirm={() => void confirmStop()}
+        onCancel={() => setStopping(null)}
+        error={stopError}
+      />
       <ConfirmDialog
         visible={pending !== null}
         title="Delete mission?"
@@ -529,26 +607,7 @@ function SwipeHint() {
   return (
     <View className="mt-4 flex-row items-center justify-center gap-2">
       <Icon name="chevron-left" size={18} color={colors['text-muted']} />
-      <Text className="text-sm text-text-muted">Swipe a mission for edit & delete</Text>
-    </View>
-  );
-}
-
-function EmptyState({ onCreate, onScan }: { onCreate: () => void; onScan?: () => void }) {
-  return (
-    <View className="flex-1 items-center justify-center gap-3 px-4 pb-8">
-      <Text className="text-lg font-semibold text-text">No missions yet</Text>
-      <Text className="text-center text-sm text-text-muted">
-        A mission is a map for one operation or training day. Create one to start placing points.
-      </Text>
-      <Pressable accessibilityRole="button" onPress={onCreate} className="active:opacity-60 mt-2 rounded-xl bg-accent px-6 py-3">
-        <Text className="font-bold text-on-accent">Create mission</Text>
-      </Pressable>
-      {onScan ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Scan to join" onPress={onScan} className="active:opacity-60 rounded-xl border border-border px-6 py-3">
-          <Text className="font-bold text-text">Scan to join</Text>
-        </Pressable>
-      ) : null}
+      <Text className="text-sm text-text-muted">Tap ⋯ on a mission to share, rename or delete it</Text>
     </View>
   );
 }

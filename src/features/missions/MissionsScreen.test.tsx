@@ -176,7 +176,7 @@ describe('MissionsScreen', () => {
   it('shows an empty state that opens the create sheet', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
-    expect(screen.queryByText('Swipe a mission for edit & delete')).toBeNull();
+    expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
     await fireEvent.press(screen.getByText('Create mission'));
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
   });
@@ -205,7 +205,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
     expect(screen.queryByText(/^HOSTING/)).toBeNull();
     expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
-    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
+    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
@@ -460,7 +460,7 @@ describe('MissionsScreen', () => {
       pathname: '/missions/[missionId]',
       params: { missionId: iron.value.id },
     });
-    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
+    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('New mission'));
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
   });

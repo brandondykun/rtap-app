@@ -15,6 +15,7 @@ import { copyId } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
+import { useMissionIntent } from './mission-intent';
 import { useSharingAnswers } from './sharing-answers';
 import { BRAVO, M, ME, OWNER, serverMember, serverMission, setRun, sharedMission, signIn, user } from './team-fixtures';
 
@@ -606,7 +607,7 @@ describe('TeamScreen', () => {
     await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     await openTeam(ctx);
 
-    expect(screen.getByText('This mission stays on this device. Sign in and start it to share it with your team.')).toBeTruthy();
+    expect(screen.getByText('This mission stays on this device. Sign in, then Start sharing to bring your team in.')).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     expect(screen.queryByLabelText('Invite by scanning a code')).toBeNull();
   });
@@ -629,23 +630,24 @@ describe('TeamScreen', () => {
     signIn(ME);
     await openTeam(ctx);
 
-    expect(screen.getByText('Only on this phone. Start it to share it with your team.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
+    expect(screen.getByText('Only on this phone. Start sharing to bring your team in.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start sharing' })).toBeTruthy();
     expect(screen.queryByTestId('team-qr')).toBeNull();
     // Nothing to ask the server about a mission it doesn't have.
     expect(api.missionSharing).not.toHaveBeenCalled();
   });
 
-  it('a host with nothing to start it with also sees See plans, which opens Plans', async () => {
+  it('a host with nothing to start it with: Start sharing opens Plans for this mission, and starts it when back with a plan', async () => {
     const ctx = makeTestContext({ synced: true, allShared: false });
     await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     signIn(ME);
     useAccount.setState({ user: { ...user(ME), subscription: null, op_passes: [] } });
     await openTeam(ctx);
 
-    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/plans');
+    expect(screen.queryByRole('button', { name: 'See plans' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: M } });
+    expect(api.startMissionOnServer).not.toHaveBeenCalled();
   });
 
   it('a host with a subscription sees no See plans', async () => {
@@ -654,7 +656,7 @@ describe('TeamScreen', () => {
     signIn(ME);
     await openTeam(ctx);
 
-    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start sharing' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'See plans' })).toBeNull();
   });
 
@@ -664,8 +666,8 @@ describe('TeamScreen', () => {
     signIn(ME);
     await openTeam(ctx);
 
-    expect(await screen.findByText('Not started. Start it to share it with your team.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start mission' })).toBeTruthy();
+    expect(await screen.findByText('Not shared yet. Start sharing to bring your team in.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start sharing' })).toBeTruthy();
   });
 
   it('shows the note in a card with an icon', async () => {
@@ -684,11 +686,11 @@ describe('TeamScreen sharing', () => {
   it('the owner starts the mission: the server is asked, and it shows running with its players and seats', async () => {
     const ctx = await sharedMission('owner');
     await openTeam(ctx);
-    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
 
     expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
-    expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeTruthy();
   });
 
   it('opening a running mission never shows Start first: a spinner until its state is read, then End', async () => {
@@ -699,12 +701,12 @@ describe('TeamScreen sharing', () => {
     let sawStart = false;
     const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
     const check = () => {
-      if (screen.queryByRole('button', { name: 'Start mission' })) sawStart = true;
+      if (screen.queryByRole('button', { name: 'Start sharing' })) sawStart = true;
     };
     check();
     await waitFor(() => {
       check();
-      expect(screen.getByRole('button', { name: 'End mission' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeTruthy();
     });
     expect(sawStart).toBe(false);
     view.unmount();
@@ -739,15 +741,15 @@ describe('TeamScreen sharing', () => {
     const ctx = await sharedMission('owner');
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
-    fireEvent.press(await screen.findByRole('button', { name: 'End mission' }));
-    expect(await screen.findByText('End this mission?')).toBeTruthy();
+    fireEvent.press(await screen.findByRole('button', { name: 'Stop sharing' }));
+    expect(await screen.findByText('Stop sharing this mission?')).toBeTruthy();
     expect(api.endMissionOnServer).not.toHaveBeenCalled();
 
     // The dialog's own End button (the last one) confirms.
-    const ends = screen.getAllByRole('button', { name: 'End mission' });
+    const ends = screen.getAllByRole('button', { name: 'Stop sharing' });
     fireEvent.press(ends[ends.length - 1]);
 
-    expect(await screen.findByText('Ended. Start it again to pick up where you left off.')).toBeTruthy();
+    expect(await screen.findByText('Not sharing. Start sharing again to pick up where you left off.')).toBeTruthy();
     expect(api.endMissionOnServer).toHaveBeenCalledWith(M);
   });
 
@@ -758,10 +760,10 @@ describe('TeamScreen sharing', () => {
     });
     const ctx = await sharedMission('owner');
     await openTeam(ctx);
-    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
 
     await waitFor(() =>
-      expect(useToast.getState().toast?.message).toBe('"Op Alpha" is already running, and you can run one mission at a time. End it, then tap Start again.'),
+      expect(useToast.getState().toast?.message).toBe('"Op Alpha" is already being shared, and you can share one mission at a time. Stop sharing it, then tap Start sharing again.'),
     );
   });
 
@@ -770,9 +772,9 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'ended');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Ended by its host. You can look but not change it until they start it again.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'End mission' })).toBeNull();
+    expect(await screen.findByText('Its host stopped sharing it. You can look but not change it until they start sharing again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
     expect(api.missionSharing).not.toHaveBeenCalled();
     // Its host starts it: the line follows as soon as sync brings it.
     await act(async () => setRun(ctx.db, M, 'running'));
@@ -834,7 +836,7 @@ describe('TeamScreen seats', () => {
     const ctx = await sharedMission('owner');
     owns([opPass('pp', 'platoon', 30)]);
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
     expect(api.startMissionOnServer).not.toHaveBeenCalled();
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
   });
@@ -843,16 +845,27 @@ describe('TeamScreen seats', () => {
     const ctx = await sharedMission('owner');
     owns([opPass('pp', 'platoon', 30)], false);
     await openTeam(ctx);
-    await fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
     expect(api.startMissionOnServer).not.toHaveBeenCalled();
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
+  });
+
+  it('back from Plans having bought to start sharing it: starts it', async () => {
+    const ctx = await sharedMission('owner');
+    owns([]);
+    await openTeam(ctx);
+    await screen.findByRole('button', { name: 'Start sharing' });
+    await act(async () => useMissionIntent.getState().ask(M, 'start'));
+    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
+    expect(useMissionIntent.getState().intent).toBeNull();
   });
 
   it('with only the subscription, Start starts', async () => {
     const ctx = await sharedMission('owner');
     owns([]);
     await openTeam(ctx);
-    fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
     expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
   });
@@ -891,8 +904,8 @@ describe('TeamScreen seats', () => {
     for (let i = 0; i < 8; i++) await serverMember(ctx.db, `X${i}AA-2345`, `X${i}`, false, '2026-11-22T00:00:00Z');
     await setRun(ctx.db, M, 'stopped');
     await openTeam(ctx);
-    expect(await screen.findByText(/^Too many players to start: 10, and your plan allows 9\. Remove 1 player below/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Start mission' })).toBeNull();
+    expect(await screen.findByText(/^Too many players to share it: 10, and your plan allows 9\. Remove 1 player below/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
     expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
   });
 
@@ -900,7 +913,7 @@ describe('TeamScreen seats', () => {
     const ctx = await sharedMission('owner');
     owns([opPass('pp', 'platoon', 30)]);
     await openTeam(ctx);
-    await screen.findByRole('button', { name: 'Start mission' });
+    await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useSharingAnswers.getState().publish(M, { ...mockSharing('running'), seats: 30, op_pass_plan: 'platoon' }));
     expect(await screen.findByText('Running · 2 / 30 players')).toBeTruthy();
   });

@@ -46,8 +46,8 @@ describe('Activity preview', () => {
   });
 
   it.each([
-    ['Not synced', 'This mission stays on this device. Sign in and start it to share it with your team.'],
-    ['Starting sync', 'Fix the problems above, then start this mission to share it. Until then, it stays on this device.'],
+    ['Not synced', 'This mission stays on this device. Sign in, then Start sharing to bring your team in.'],
+    ['Starting sync', 'Fix the problems above, then Start sharing. Until then, it stays on this device.'],
     ['Offline', "4 changes will upload when you're back online."],
     ['Syncing stopped', /^Your team's changes stop at/],
   ])('%s: its note sits in the one block of notes, spaced like the others', async (chip, text) => {

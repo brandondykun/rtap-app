@@ -7,6 +7,8 @@ import { TIER_SEATS, type Period } from './catalog';
 
 export const PLANS_TITLE = 'Share your map with your team';
 export const PLANS_SUBTITLE = 'Only the host pays. Teammates join free. Pick a size that fits your team.';
+/** Opened from Start sharing: buying comes straight back and starts sharing the mission. */
+export const PLANS_SUBTITLE_TO_START = 'To start sharing, pick a plan or an Op Pass. Only the host pays; teammates join free.';
 /** Over the tiers: what a subscription covers, for the period shown. */
 export const coversLine = (period: Period) => (period === 'monthly' ? 'Every mission, all month' : 'Every mission, all year');
 /** The Op Pass card; the hours are set apart (bold) by the screen. */

@@ -74,7 +74,7 @@ describe('ActivityMenu', () => {
 
   it('on a file that does not sync, signed out: says the mission stays on this device, and how to share it', async () => {
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Sign in and start it to share it with your team.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Sign in, then Start sharing to bring your team in.')).toBeTruthy();
     expect(screen.getByLabelText('Not shared')).toBeTruthy();
   });
 
@@ -82,13 +82,13 @@ describe('ActivityMenu', () => {
     useAccount.setState({ user: { ...subscribed('a'), email_confirmed: false } });
     usePhoneAccounts.setState({ accounts: [{ userId: 'a', publicId: 'PUB-a', callsign: '', email: 'a@test', file: 'a.db' }], openUserId: 'a' });
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Confirm your email, then start it to share it with your team.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Confirm your email, then Start sharing to bring your team in.')).toBeTruthy();
   });
 
   it('signed in, a personal mission: says it stays on this device until it is started', async () => {
     syncingAccount();
     await openActivity(await file(false));
-    expect(await screen.findByText('This mission stays on this device. Start it to share it with your team.')).toBeTruthy();
+    expect(await screen.findByText('This mission stays on this device. Start sharing to bring your team in.')).toBeTruthy();
   });
 
   it('lists what needs fixing (what happened and the fix) and counts what waits', async () => {
@@ -266,7 +266,7 @@ describe('ActivityMenu', () => {
     await openActivity(ctx);
     expect(await screen.findByTestId('menu-section-Needs fixing')).toBeTruthy();
     expect(screen.queryByTestId('activity-waiting-summary')).toBeNull();
-    expect(screen.getByText('Fix the problems above, then start this mission to share it. Until then, it stays on this device.')).toBeTruthy();
+    expect(screen.getByText('Fix the problems above, then Start sharing. Until then, it stays on this device.')).toBeTruthy();
     expect(screen.queryByText(/Subscribe/)).toBeNull();
   });
 });

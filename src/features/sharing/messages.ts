@@ -46,9 +46,9 @@ const AGAIN: Record<SharingAction, string> = {
   missionIdentity: 'tap Save again',
   loadTeam: 'tap Try again',
   leave: 'tap Leave again',
-  start: 'tap Start again',
+  start: 'tap Start sharing again',
   addPass: 'tap Use pass again',
-  end: 'tap End again',
+  end: 'tap Stop sharing again',
 };
 
 /** Exact: `callsign_required`, and the callsign field's hint while signed in. */
@@ -134,18 +134,18 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'mission_not_running':
       switch (action) {
         case 'approve':
-          return `This mission isn't running, so they weren't added. Its host needs to start it; then ${again}.`;
+          return `This mission isn't being shared, so they weren't added. Its host needs to start sharing it; then ${again}.`;
         case 'join':
         case 'acceptInvite':
-          return `That mission isn't running right now, so you couldn't join. Ask its host to start it, then ${again}.`;
+          return `That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then ${again}.`;
         default:
-          return `This mission isn't running. Its host needs to start it; then ${again}.`;
+          return `This mission isn't being shared. Its host needs to start sharing it; then ${again}.`;
       }
     case 'no_entitlement':
-      return `Starting a mission needs a subscription or an Op Pass, and this account has neither. Get one with See plans, then ${again}. Your missions still work on this phone.`;
+      return `Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then ${again}. Your missions still work on this phone.`;
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
-      return `${name} is already running, and you can run one mission at a time. End it, then ${again}.`;
+      return `${name} is already being shared, and you can share one mission at a time. Stop sharing it, then ${again}.`;
     }
     case 'over_seat_cap': {
       const players = err.data?.players;
@@ -226,18 +226,22 @@ export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their phone?`;
 export const inviteSent = (who: string) => `Invite sent to ${who}`;
 
-// Starting and ending a mission
+// Start sharing and Stop sharing (a mission's host)
 
-/** Team's sharing card, for a personal mission: it's on this phone only until its host starts it. */
-export const PERSONAL_MISSION = 'Only on this phone. Start it to share it with your team.';
+export const START_SHARING = 'Start sharing';
+export const STOP_SHARING = 'Stop sharing';
+/** Team's sharing card, for a personal mission: it's on this phone only until its host starts sharing it. */
+export const PERSONAL_MISSION = 'Only on this phone. Start sharing to bring your team in.';
 /** Exact. */
 export const END_CONFIRM = {
-  title: 'End this mission?',
-  message: "Your team can look at it but not change it, and live locations turn off. Everything is kept; start it again to pick up where you left off.",
-  confirm: 'End mission',
+  title: 'Stop sharing this mission?',
+  message: "Your team can look at it but not change it, and live locations turn off. Everything is kept; start sharing again to pick up where you left off.",
+  confirm: 'Stop sharing',
 };
 export const STARTING = 'Starting…';
-export const ENDING = 'Ending…';
+export const ENDING = 'Stopping…';
+/** A toast when sharing starts from Missions (Team shows it on its card instead). */
+export const sharingStarted = (name: string) => `${name} is shared. Show your team its code to bring them in.`;
 
 /** "7 / 9 players", or "7 players" when no plan covers the mission. */
 export const playersLine = (players: number, seats: number | null): string =>
@@ -249,18 +253,22 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
     case 'stopped':
       // Stopped on its own, the reason not known here: unused for a day, or the host's plan ended.
       return host
-        ? 'Stopped: unused for 24 hours, or your plan ran out. Start it again to pick up where you left off.'
-        : 'Stopped. You can look but not change it until its host starts it again.';
+        ? 'Stopped: unused for 24 hours, or your plan ran out. Start sharing again to pick up where you left off.'
+        : 'Stopped. You can look but not change it until its host starts sharing it again.';
     case 'not_started':
-      return host ? "Not started. Start it to share it with your team." : "Not started yet. Its host needs to start it.";
+      return host ? 'Not shared yet. Start sharing to bring your team in.' : 'Not shared yet. Its host needs to start sharing it.';
     case 'ended':
-      return host ? 'Ended. Start it again to pick up where you left off.' : 'Ended by its host. You can look but not change it until they start it again.';
+      return host
+        ? 'Not sharing. Start sharing again to pick up where you left off.'
+        : 'Its host stopped sharing it. You can look but not change it until they start sharing again.';
     case 'idle':
-      return host ? 'Ended after 24 hours unused. Start it again to pick up where you left off.' : 'Ended after 24 hours unused. Its host can start it again.';
+      return host
+        ? 'Sharing stopped after 24 hours unused. Start sharing again to pick up where you left off.'
+        : 'Sharing stopped after 24 hours unused. Its host can start sharing it again.';
     case 'lapsed':
       return host
-        ? "Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start it again."
-        : "Stopped: its host's plan no longer covers it. You can look but not change it until they start it again.";
+        ? 'Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start sharing again.'
+        : "Stopped: its host's plan no longer covers it. You can look but not change it until they start sharing again.";
   }
 }
 
@@ -282,14 +290,14 @@ export const fullMissionHint = (hasBiggerPass: boolean) =>
 /** A stopped mission with more players than anything the host has allows: remove players, or get a bigger plan or pass. */
 export function overSeatsLine(players: number, seats: number): string {
   const extra = players - seats;
-  return `Too many players to start: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your subscription or get a larger Op Pass in Plans, then start it.`;
+  return `Too many players to share it: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing.`;
 }
 
 /** The Start with… sheet. */
 export const START_WITH = {
   title: 'Start with',
-  hint: 'Pick what covers this mission. An Op Pass starts its 72 hours when you tap Start, and stays with this mission.',
-  submit: 'Start',
+  hint: 'Pick what covers this mission. An Op Pass starts its 72 hours when you tap Start sharing, and stays with this mission.',
+  submit: 'Start sharing',
 } as const;
 /** The Use an Op Pass sheet, over a running mission. */
 export const USE_PASS = {
@@ -484,10 +492,10 @@ export const RUN_TAG: Record<'running' | 'not_started' | 'ended' | 'stopped', st
 /** The popup when it's tapped: open it to look, or make a copy to keep working on your own. */
 export const lockedTitle = (name: string) => `${name} isn't running`;
 export const LOCKED_MESSAGE =
-  "Its host has stopped it, so you can look at it but not change it until they start it again. Make a copy to keep working on your own.";
+  "Its host stopped sharing it, so you can look at it but not change it until they start sharing again. Make a copy to keep working on your own.";
 export const OPEN_VIEW_ONLY = 'Open';
 /** A toast on the map when the mission stops while it's open. */
-export const STOPPED_WHILE_OPEN = "This mission isn't running any more, so you can look at it but not change it. Its host can start it again.";
+export const STOPPED_WHILE_OPEN = "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again.";
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
 
@@ -503,9 +511,9 @@ export const MISSION_KINDS: Record<MissionKind, { pill: string; heading: string;
 /** Under an empty group's heading (which says what the group is): how to get a mission into it. */
 export const noMissionsOfKind = (kind: MissionKind) =>
   ({
-    hosting: 'None yet. To host one, open a mission of yours, go to Team and tap Start mission.',
+    hosting: 'None yet. To host one, tap ⋯ on a mission of yours and Start sharing.',
     joined: "None yet. To join one, scan its host's mission code, or accept an invite they send you.",
-    local: 'None yet. Tap New to make a mission: it stays on this phone until you start it.',
+    local: 'None yet. Tap New to make a mission: it stays on this phone until you start sharing it.',
   })[kind];
 
 // A shared mission's card: who hosts it and its members, and when its run state last changed

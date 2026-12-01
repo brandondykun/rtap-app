@@ -17,6 +17,8 @@ type Props = {
   /** A member's mission: Leave in Delete's place. */
   onLeave?: () => void;
   onOpenActions: (row: SwipeableMethods) => void;
+  /** Its ⋯ sheet: also on a long press, and a screen reader's "More" action. */
+  onMenu?: () => void;
   /** The card's own look. */
   className: string;
   /** Read after the name by screen readers ("Last opened"). */
@@ -35,6 +37,7 @@ export function MissionSwipeRow({
   onDelete,
   onLeave,
   onOpenActions,
+  onMenu,
   className,
   hint,
   children,
@@ -46,6 +49,7 @@ export function MissionSwipeRow({
     ...(onDelete ? [{ name: "delete", label: "Delete", run: onDelete }] : []),
     ...(onLeave ? [{ name: "leave", label: "Leave", run: onLeave }] : []),
   ];
+  const a11yActions = [...actions, ...(onMenu ? [{ name: "more", label: "More", run: onMenu }] : [])];
   return (
     <ReanimatedSwipeable
       ref={row}
@@ -107,9 +111,10 @@ export function MissionSwipeRow({
           accessibilityLabel={`Open ${name}`}
           accessibilityHint={hint}
           // Swiping is hard to find with VoiceOver, so the swipe actions are also accessibility actions.
-          accessibilityActions={actions.map(({ name: action, label }) => ({ name: action, label }))}
-          onAccessibilityAction={(e) => actions.find((a) => a.name === e.nativeEvent.actionName)?.run()}
+          accessibilityActions={a11yActions.map(({ name: action, label }) => ({ name: action, label }))}
+          onAccessibilityAction={(e) => a11yActions.find((a) => a.name === e.nativeEvent.actionName)?.run()}
           onPress={onPress}
+          onLongPress={onMenu}
           className={`active:opacity-60 ${className}`}
         >
           {children}

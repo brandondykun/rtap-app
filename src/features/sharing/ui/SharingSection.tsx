@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
@@ -26,8 +26,11 @@ import {
   RUNNING_PREFIX,
   runningLine,
   sharingMessage,
+  START_SHARING,
   STARTING,
+  STOP_SHARING,
 } from '../messages';
+import { useMissionIntent } from '../mission-intent';
 import { useSharingAnswers } from '../sharing-answers';
 import { canStart, endMission, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
@@ -128,7 +131,8 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
       ? passLine(`${PLAN_NAMES[passStatus.op_pass_plan]} Op Pass`, formatDateTime(Date.parse(passStatus.op_pass_expires_at)), passStatus.op_pass_ends_sharing, host)
       : null;
   const canAct = host && !loading;
-  // A host with no subscription or Op Pass for it: Plans, under Start, rather than a Start that can only be refused.
+  // A host with no subscription or Op Pass for it: Start sharing opens Plans, which comes back here and starts it once
+  // bought, rather than a Start that can only be refused.
   const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
   // What Start does with what the host has (as /me last said) for this many players.
   const cover = coverOf(user, missionId, now);
@@ -138,9 +142,22 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const openCover = (mode: 'start' | 'add') =>
     router.push({ pathname: '/team/cover/[missionId]', params: { missionId, mode, players: String(playerCount), seats: String(seats ?? 0) } });
   const start = () => {
-    if (plan?.kind === 'choose') openCover('start');
+    if (needsPlan) router.push({ pathname: '/plans', params: { start: missionId } });
+    else if (plan?.kind === 'choose') openCover('start');
     else void run('start', () => startMission(ctx, missionId));
   };
+
+  // Back from Plans having bought something to start sharing this mission: start it now, with what was bought.
+  const focused = useIsFocused();
+  const intent = useMissionIntent((st) => st.intent);
+  const latestStart = useRef(start);
+  useEffect(() => {
+    latestStart.current = start;
+  });
+  useEffect(() => {
+    if (!focused || !canAct || intent?.action !== 'start' || intent.missionId !== missionId) return;
+    if (useMissionIntent.getState().take(intent.id)) latestStart.current();
+  }, [focused, canAct, intent, missionId]);
 
   return (
     <TeamSection testID="team-sharing" label="Sharing">
@@ -175,9 +192,9 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           ) : null}
           {canAct ? (
             running ? (
-              <SharingButton label="End mission" text={busy === 'end' ? ENDING : 'End mission'} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
+              <SharingButton label={STOP_SHARING} text={busy === 'end' ? ENDING : STOP_SHARING} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
             ) : over ? null : (
-              <SharingButton label="Start mission" text={busy === 'start' ? STARTING : 'Start mission'} accent busy={busy !== null} onPress={start} />
+              <SharingButton label={START_SHARING} text={busy === 'start' ? STARTING : START_SHARING} accent busy={busy !== null} onPress={start} />
             )
           ) : null}
           {canAct && full ? (
@@ -188,7 +205,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           {canAct && full && bigger.length > 0 ? (
             <SharingButton label="Use an Op Pass" text="Use an Op Pass" busy={busy !== null} onPress={() => openCover('add')} />
           ) : null}
-          {needsPlan || over || (canAct && full) ? (
+          {over || (canAct && full) ? (
             <SharingButton label="See plans" text="See plans" busy={busy !== null} onPress={() => router.push('/plans')} />
           ) : null}
         </View>

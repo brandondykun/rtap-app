@@ -9,9 +9,9 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
     ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; try again later."],
     ['mission_full', 'This mission is full. Someone has to leave or be removed first, then try again.'],
-    ['mission_not_running', "This mission isn't running. Its host needs to start it; then try again."],
-    ['no_entitlement', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Get one with See plans, then try again. Your missions still work on this phone.'],
-    ['other_mission_running', 'Another of your missions is already running, and you can run one mission at a time. End it, then try again.'],
+    ['mission_not_running', "This mission isn't being shared. Its host needs to start sharing it; then try again."],
+    ['no_entitlement', 'Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then try again. Your missions still work on this phone.'],
+    ['other_mission_running', 'Another of your missions is already being shared, and you can share one mission at a time. Stop sharing it, then try again.'],
     ['over_seat_cap', "This mission has more players than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
     ['needs_fixing', "Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then try again."],
     ['not_uploaded', "This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then try again."],
@@ -77,9 +77,9 @@ describe('sharingMessage: the next step names the button for each action', () =>
     ['mission_full', 'approve', "This mission is full, so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again."],
     ['mission_full', 'join', "That mission is full, so you couldn't join. Ask its host to make room, then scan the code again."],
     ['mission_full', 'acceptInvite', "That mission is full, so you couldn't join. Ask its host to make room, then tap Accept again."],
-    ['mission_not_running', 'approve', "This mission isn't running, so they weren't added. Its host needs to start it; then tap Approve again."],
-    ['mission_not_running', 'acceptInvite', "That mission isn't running right now, so you couldn't join. Ask its host to start it, then tap Accept again."],
-    ['no_entitlement', 'start', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Get one with See plans, then tap Start again. Your missions still work on this phone.'],
+    ['mission_not_running', 'approve', "This mission isn't being shared, so they weren't added. Its host needs to start sharing it; then tap Approve again."],
+    ['mission_not_running', 'acceptInvite', "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again."],
+    ['no_entitlement', 'start', 'Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then tap Start sharing again. Your missions still work on this phone.'],
     ['already_member', 'invite', "They're already in this mission, so there's nothing to send."],
     ['already_member', 'approve', "They're already in this mission, so there's nothing to approve."],
     ['already_member', 'join', "You're already in that mission. It shows on your Missions list once it syncs."],
@@ -99,10 +99,10 @@ describe('sharingMessage: the next step names the button for each action', () =>
 describe('sharingMessage: what the server said, in the line', () => {
   it('names the running mission, and gives the players and seats', () => {
     expect(sharingMessage({ code: 'other_mission_running', message: '', data: { name: 'Op Alpha' } }, 'start')).toBe(
-      '"Op Alpha" is already running, and you can run one mission at a time. End it, then tap Start again.',
+      '"Op Alpha" is already being shared, and you can share one mission at a time. Stop sharing it, then tap Start sharing again.',
     );
     expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
-      "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start again.",
+      "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
     );
     expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
       "That mission is full (9 of 9 players), so you couldn't join. Ask its host to make room, then tap Accept again.",
@@ -112,6 +112,6 @@ describe('sharingMessage: what the server said, in the line', () => {
 
 it('op_pass_needed: a pass is only used when picked, and Start again offers it', () => {
   expect(sharingMessage({ code: 'op_pass_needed', message: '' }, 'start')).toBe(
-    'Only one of your Op Passes covers this mission, and a pass is only used when you pick it. Tap Start again to pick one: its 72 hours start then.',
+    'Only one of your Op Passes covers this mission, and a pass is only used when you pick it. Tap Start sharing again to pick one: its 72 hours start then.',
   );
 });

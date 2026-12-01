@@ -97,13 +97,13 @@ export function localReason(s: SyncState): LocalReason {
 export function localNote(reason: LocalReason, fixing: number): string {
   switch (reason) {
     case 'signed-out':
-      return 'This mission stays on this device. Sign in and start it to share it with your team.';
+      return 'This mission stays on this device. Sign in, then Start sharing to bring your team in.';
     case 'unconfirmed':
-      return 'This mission stays on this device. Confirm your email, then start it to share it with your team.';
+      return 'This mission stays on this device. Confirm your email, then Start sharing to bring your team in.';
     case 'personal':
       return fixing > 0
-        ? 'Fix the problems above, then start this mission to share it. Until then, it stays on this device.'
-        : 'This mission stays on this device. Start it to share it with your team.';
+        ? 'Fix the problems above, then Start sharing. Until then, it stays on this device.'
+        : 'This mission stays on this device. Start sharing to bring your team in.';
     case 'other-account':
       return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it.";
   }

@@ -2,7 +2,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
-import { LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
+import { END_CONFIRM, LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
+import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
@@ -30,6 +31,10 @@ jest.mock('@/features/sharing/api', () => ({
   myInvites: jest.fn(async () => ({ ok: true, value: [] })),
   myRequests: jest.fn(async () => ({ ok: true, value: [] })),
   leaveMission: jest.fn(async () => ({ ok: true, value: undefined })),
+  endMissionOnServer: jest.fn(async () => ({
+    ok: true,
+    value: { state: 'ended', running: false, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false },
+  })),
   reachServer: jest.fn(async () => ({ ok: true, value: undefined })),
 }));
 /** Whether the shared missions run, as synced. */
@@ -56,7 +61,7 @@ beforeEach(() => {
   useLockedMission.setState({ missionId: null });
   useAccount.setState({
     ...DEFAULT_ACCOUNT,
-    user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null } as User,
+    user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null, op_passes: [] } as unknown as User,
   });
 });
 
@@ -97,7 +102,7 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     await setup();
     expect(screen.queryByLabelText('Delete Op Shared')).toBeNull();
     expect(screen.queryByLabelText('Edit Op Shared')).toBeNull();
-    expect(actionsOf('Op Shared')).toEqual(['leave']);
+    expect(actionsOf('Op Shared')).toEqual(['leave', 'more']);
   });
 
   it('the owner and a local mission keep Edit and Delete', async () => {
@@ -106,14 +111,14 @@ describe('MissionsScreen: what each role may do to a mission', () => {
       expect(screen.getByLabelText(`Edit ${name}`)).toBeTruthy();
       expect(screen.getByLabelText(`Delete ${name}`)).toBeTruthy();
       expect(screen.queryByLabelText(`Leave ${name}`)).toBeNull();
-      expect(actionsOf(name)).toEqual(['rename', 'delete']);
+      expect(actionsOf(name)).toEqual(['rename', 'delete', 'more']);
     }
   });
 
   it('a departing mission offers neither', async () => {
     await setup();
     for (const label of ['Edit', 'Delete', 'Leave']) expect(screen.queryByLabelText(`${label} Op Gone`)).toBeNull();
-    expect(actionsOf('Op Gone')).toEqual([]);
+    expect(actionsOf('Op Gone')).toEqual(['more']);
   });
 
   it('shared cards say who hosts and the members: You host, or Host and their callsign; a mission only here has neither', async () => {
@@ -350,10 +355,10 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     expect(screen.getByText('JOINED  ·  0')).toBeTruthy();
     expect(screen.getByText('Hosted by someone else. You see what they share.')).toBeTruthy();
     expect(listedNames()).toEqual([]);
-    expect(screen.queryByText('Swipe a mission for edit & delete')).toBeNull();
+    expect(screen.queryByText('Tap ⋯ on a mission to share, rename or delete it')).toBeNull();
     await fireEvent.press(screen.getByLabelText('All, 2 missions'));
     await waitFor(() => expect(listedNames().sort()).toEqual(['Op One', 'Op Two']));
-    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
+    expect(screen.getByText('Tap ⋯ on a mission to share, rename or delete it')).toBeTruthy();
   });
 });
 
@@ -368,4 +373,57 @@ it('a filter with nothing in it says so', async () => {
   await renderWithProviders(<MissionsScreen />, ctx);
   await fireEvent.press(await screen.findByLabelText('Hosting, 0 missions'));
   expect(await screen.findByText(noMissionsOfKind('hosting'))).toBeTruthy();
+});
+
+
+describe('MissionsScreen: a mission\'s ⋯ and Get started', () => {
+  beforeEach(() => {
+    missionsRun(true);
+    useMissionIntent.setState({ intent: null });
+  });
+
+  it('⋯ (or a long press) opens the mission\'s sheet', async () => {
+    const { ids } = await setup();
+    await fireEvent.press(screen.getByRole('button', { name: 'More for Op Local' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Local'] } });
+    await fireEvent(card('Op Mine'), 'longPress');
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Mine'] } });
+  });
+
+  it('what the sheet asks is done here, with Missions\' own confirms: Delete, Leave, Stop sharing', async () => {
+    const { ids } = await setup();
+    await act(async () => useMissionIntent.getState().ask(ids['Op Local'], 'delete'));
+    expect(await screen.findByText('Delete mission?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await act(async () => useMissionIntent.getState().ask(ids['Op Mine'], 'stop'));
+    expect(await screen.findByText(END_CONFIRM.title)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: END_CONFIRM.confirm }));
+    await waitFor(() => expect(sharingApi.endMissionOnServer).toHaveBeenCalledWith(ids['Op Mine']));
+    expect(useMissionIntent.getState().intent).toBeNull();
+  });
+
+  it('Start sharing with nothing to share it with opens Plans for that mission', async () => {
+    const { ids } = await setup();
+    await act(async () => useMissionIntent.getState().ask(ids['Op Local'], 'start'));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: ids['Op Local'] } }));
+  });
+
+  it('Get started: a first mission of your own ticks step 1 and offers Start sharing it; closing it is remembered', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const r = await createMission(ctx, { name: 'Op One' });
+    if (!r.ok) throw new Error('setup');
+    await renderWithProviders(<MissionsScreen />, ctx);
+    const card = await screen.findByTestId('get-started');
+    expect(within(card).getByText('GET STARTED  ·  1 OF 3')).toBeTruthy();
+    await fireEvent.press(within(card).getByRole('button', { name: 'Start sharing Op One' }));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: r.value.id } });
+    await fireEvent.press(within(card).getByRole('button', { name: 'Close Get started' }));
+    await waitFor(() => expect(screen.queryByTestId('get-started')).toBeNull());
+    expect(useSettings.getState().getStartedDismissed).toBe(true);
+  });
+
+  it('Get started goes once a mission of yours is shared with someone', async () => {
+    await setup();
+    expect(screen.queryByTestId('get-started')).toBeNull();
+  });
 });

@@ -33,6 +33,8 @@ export type CardProps = {
   onDelete?: () => void;
   onLeave?: () => void;
   onOpenActions: (row: SwipeableMethods) => void;
+  /** Its ⋯ sheet (Start sharing, Team, Rename, Delete…); without it the card ends in a chevron. */
+  onMenu?: () => void;
   /** Its sync mark; null (or left out) on a file that doesn't sync. Only shown when it isn't synced. */
   mark?: SyncMark | null;
   /** Hosting or Joined (with `share`), or only on this device. */
@@ -69,6 +71,7 @@ export function MissionCard({
   onDelete,
   onLeave,
   onOpenActions,
+  onMenu,
   mark = null,
   kind = 'local',
   share = null,
@@ -94,6 +97,7 @@ export function MissionCard({
       onDelete={onDelete}
       onLeave={onLeave}
       onOpenActions={onOpenActions}
+      onMenu={onMenu}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
       <View testID="mission-card-thumb">
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
@@ -154,7 +158,19 @@ export function MissionCard({
           {mark && mark !== 'synced' ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
         </View>
       </View>
-      <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+      {onMenu ? (
+        <Pressable
+          testID="mission-card-menu"
+          accessibilityRole="button"
+          accessibilityLabel={`More for ${mission.name}`}
+          onPress={onMenu}
+          hitSlop={8}
+          className="-mr-1 h-11 w-10 items-center justify-center rounded-xl active:opacity-60">
+          <Icon name="dots-horizontal" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+        </Pressable>
+      ) : (
+        <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+      )}
     </MissionSwipeRow>
   );
 }

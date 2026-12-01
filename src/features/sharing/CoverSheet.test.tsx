@@ -54,7 +54,7 @@ describe('Start with…', () => {
     expect(screen.getByText('Start with')).toBeTruthy();
     expect(screen.getByLabelText('Squad Monthly, Up to 9 players · your subscription').props.accessibilityState).toMatchObject({ checked: true });
     expect(screen.getByLabelText('Platoon Op Pass, Up to 30 players · 72 hours · 2 unused')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(startMission).toHaveBeenCalledWith(ctx, M, undefined, null);
     expect(useSharingAnswers.getState().answer).toMatchObject({ missionId: M, status: SHARING });
@@ -64,7 +64,7 @@ describe('Start with…', () => {
     const ctx = makeTestContext();
     await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />, ctx);
     await fireEvent.press(screen.getByLabelText('Platoon Op Pass, Up to 30 players · 72 hours · 2 unused'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
     await waitFor(() => expect(startMission).toHaveBeenCalledWith(ctx, M, undefined, 'p1'));
   });
 
@@ -77,8 +77,8 @@ describe('Start with…', () => {
   it('a refusal shows on the sheet, saying what to do, and it stays open', async () => {
     jest.mocked(startMission).mockResolvedValue({ ok: false, error: { code: 'op_pass_unavailable', message: '' } });
     await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Start' }));
-    expect(await screen.findByText("That Op Pass has already been used, so it can't be used here. Pick another, then tap Start again.")).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+    expect(await screen.findByText("That Op Pass has already been used, so it can't be used here. Pick another, then tap Start sharing again.")).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

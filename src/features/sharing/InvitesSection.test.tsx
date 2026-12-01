@@ -167,7 +167,7 @@ describe('InvitesSection', () => {
     mocked.acceptInvite.mockResolvedValue({ ok: false, error: { code: 'mission_not_running', message: 'No.' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Accept' }));
     await waitFor(() => expect(useToast.getState().toast).toMatchObject({
-        message: "That mission isn't running right now, so you couldn't join. Ask its host to start it, then tap Accept again.",
+        message: "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again.",
         kind: 'error',
       }),
     );

@@ -1,0 +1,62 @@
+import { fireEvent, screen, within } from '@testing-library/react-native';
+
+import { renderWithProviders } from '@/test-utils/render';
+
+import { EmptyMissions } from './EmptyMissions';
+import { GetStartedCard } from './GetStartedCard';
+import { HelpScreen } from './HelpScreen';
+import { HELP_SECTIONS, HOST_STEPS, JOIN_TEXT } from './steps';
+
+const mockRouter = { back: jest.fn(), push: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('EmptyMissions', () => {
+  it('two ways in: host a mission in three steps with Create mission, or join one with Scan to join', async () => {
+    const p = { onCreate: jest.fn(), onScan: jest.fn(), onSignIn: jest.fn() };
+    await renderWithProviders(<EmptyMissions {...p} />);
+    expect(screen.getByText('No missions yet')).toBeTruthy();
+    for (const [i, step] of HOST_STEPS.entries()) expect(screen.getByTestId(`step-${i + 1}`)).toHaveTextContent(new RegExp(step.title));
+    expect(screen.getByText(JOIN_TEXT)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Create mission' }));
+    expect(p.onCreate).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Scan to join' }));
+    expect(p.onScan).toHaveBeenCalled();
+  });
+
+  it('signed out, joining asks to sign in first', async () => {
+    const p = { onCreate: jest.fn(), onSignIn: jest.fn() };
+    await renderWithProviders(<EmptyMissions {...p} />);
+    expect(screen.queryByRole('button', { name: 'Scan to join' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to join' }));
+    expect(p.onSignIn).toHaveBeenCalled();
+  });
+});
+
+describe('GetStartedCard', () => {
+  it('ticks off what is done, counts it, and offers the next step', async () => {
+    const next = { label: 'Start sharing Op Iron', onPress: jest.fn() };
+    const onDismiss = jest.fn();
+    await renderWithProviders(<GetStartedCard done={[true, false, false]} next={next} onDismiss={onDismiss} />);
+    expect(screen.getByText('GET STARTED  ·  1 OF 3')).toBeTruthy();
+    expect(screen.getByTestId('step-1').props.accessibilityLabel).toMatch(/^Step 1, done: Create a mission/);
+    expect(screen.getByTestId('step-2').props.accessibilityLabel).toMatch(/^Step 2: Start sharing/);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing Op Iron' }));
+    expect(next.onPress).toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close Get started' }));
+    expect(onDismiss).toHaveBeenCalled();
+  });
+});
+
+describe('HelpScreen', () => {
+  it('repeats the steps, how to join, and explains plans, when sharing stops and missions on this phone', async () => {
+    await renderWithProviders(<HelpScreen />);
+    const help = within(screen.getByTestId('help'));
+    for (const step of HOST_STEPS) expect(help.getByText(step.title)).toBeTruthy();
+    expect(help.getByText(JOIN_TEXT)).toBeTruthy();
+    for (const section of HELP_SECTIONS) expect(help.getByText(section.text)).toBeTruthy();
+  });
+});

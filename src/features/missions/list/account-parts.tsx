@@ -5,6 +5,7 @@ import { Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui/Icon';
+import { activeSubscription, PLAN_NAMES } from '@/features/account/subscription';
 import type { components } from '@/lib/api/schema';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -98,6 +99,40 @@ export function IdChip({ publicId }: { publicId: string }) {
       <Text className="font-mono text-[13px] tracking-[2px] text-text-muted">ID</Text>
       <Text className="font-mono-bold text-[13px] text-text">{publicId}</Text>
       <Icon name={copied ? 'check' : 'content-copy'} size={14} color={colors.accent} />
+    </Pressable>
+  );
+}
+
+/**
+ * The account's plan beside its ID: FREE, or the tier and its players (SQUAD · 9), and any Op Passes not used yet.
+ * Tapping it opens Plans, to see the plan or get one. Read against the time the panel was drawn, as Account does.
+ */
+export function PlanChip({ user }: { user: User }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const [now] = useState(Date.now);
+  const sub = activeSubscription(user, now);
+  const passes = (user.op_passes ?? []).filter((p) => p.mission === null && p.expires_at === null).length;
+  const plan = sub ? `${PLAN_NAMES[sub.plan]} · ${sub.seats}` : 'Free';
+  const passText = passes > 0 ? `${passes} ${passes === 1 ? 'pass' : 'passes'}` : null;
+  const label = `Plan: ${sub ? `${PLAN_NAMES[sub.plan]}, ${sub.seats} players` : 'free'}${passText ? `, ${passText} not used yet` : ''}. Opens Plans`;
+  return (
+    <Pressable
+      testID="plan-chip"
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={() => router.push('/plans')}
+      hitSlop={8}
+      className="active:opacity-60 mt-1 flex-row items-center gap-1.5 self-start rounded-md border border-border-subtle bg-surface px-2.5 py-[3px]">
+      <Icon name={sub ? 'star' : 'star-outline'} size={14} color={sub ? colors.accent : colors['text-muted']} />
+      <Text className={`font-mono-bold text-[13px] uppercase tracking-[1px] ${sub ? 'text-text' : 'text-text-muted'}`}>{plan}</Text>
+      {passText ? (
+        <>
+          <View className="h-3 w-px bg-border" />
+          <Icon name="ticket-outline" size={14} color={colors.accent} />
+          <Text className="font-mono-bold text-[13px] uppercase tracking-[1px] text-text">{passText}</Text>
+        </>
+      ) : null}
     </Pressable>
   );
 }
@@ -215,7 +250,10 @@ export function Profile({ user, stacked, onOpen, aside }: { user: User; stacked:
             </Text>
           ) : null}
         </Pressable>
-        <IdChip publicId={user.public_id} />
+        <View className="flex-row flex-wrap items-center gap-2">
+          <IdChip publicId={user.public_id} />
+          <PlanChip user={user} />
+        </View>
       </View>
       {aside}
     </View>

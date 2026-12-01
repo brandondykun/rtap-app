@@ -94,7 +94,7 @@ describe('problemMessage', () => {
   it('no_entitlement says the mission was not shared, that it stays on this phone, and what to do', () => {
     const m = problemMessage(p({ code: 'no_entitlement', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
     expect(`${m.what} ${m.fix}`).toBe(
-      '"Op Northfield" wasn\'t shared: sharing needs a subscription or an Op Pass. It stays on this phone, with all your changes. Get a subscription or an Op Pass, then start it to share it.',
+      '"Op Northfield" wasn\'t shared: sharing needs a subscription or an Op Pass. It stays on this phone, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
     );
   });
 

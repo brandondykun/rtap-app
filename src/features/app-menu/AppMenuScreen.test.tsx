@@ -28,11 +28,11 @@ afterAll(() => {
 });
 
 describe('AppMenuScreen', () => {
-  it('a Menu sheet with Account then About; ✕ closes it', async () => {
+  it('a Menu sheet with Account, How RTAP works, then About; ✕ closes it', async () => {
     await renderWithProviders(<AppMenuScreen />);
     expect(screen.getByRole('header', { name: 'Menu' })).toBeTruthy();
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-    expect(rows).toEqual(['Close', 'Account', 'About']);
+    expect(rows).toEqual(['Close', 'Account', 'How RTAP works', 'About']);
     expect(screen.getByText(/^Toolbar guide/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
