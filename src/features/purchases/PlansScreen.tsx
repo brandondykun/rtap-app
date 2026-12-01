@@ -1,34 +1,38 @@
 import { useRouter } from 'expo-router';
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { MenuSegmented } from '@/components/menu/MenuSegmented';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { PRIVACY_URL, TERMS_URL } from '@/features/account/links';
-import { activeSubscription, PLAN_NAMES, subscriptionText } from '@/features/account/subscription';
-import { ActionRow, CardButton, Detail, Label } from '@/features/account/ui/AccountParts';
+import { activeSubscription, PLAN_NAMES, type Plan } from '@/features/account/subscription';
+import { Label } from '@/features/account/ui/AccountParts';
 import { AuthButton } from '@/features/account/ui/AuthButton';
-import { AuthScreen } from '@/features/account/ui/AuthScreen';
+import { AuthScreen, useAuthLandscape } from '@/features/account/ui/AuthScreen';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { PLANS, type Period } from './catalog';
+import { PLANS, TIER_SEATS, type Period } from './catalog';
 import {
   BOUGHT_PASS,
   BOUGHT_PLAN,
   CONFIRM_EMAIL_FIRST,
+  coversLine,
+  CURRENT_PLAN,
   LOAD_FAILED,
   NONE_OFFERED,
   NOTHING_TO_RESTORE,
-  passName,
-  PASSES_HINT,
-  PENDING,
+  PASS_HINT,
+  PASS_HOURS,
+  planPill,
   PLANS_SUBTITLE,
-  playersLine,
+  PLANS_TITLE,
+  PENDING,
   purchaseFailed,
-  RENEWAL_NOTE_ANDROID,
-  RENEWAL_NOTE_IOS,
   RESTORED,
+  termsNote,
+  tierLabel,
   unconfirmed,
   UNAVAILABLE,
   unusedPassesLine,
@@ -36,22 +40,30 @@ import {
 import { buy, loadOffers, purchasesAvailable, refreshAccess, restore, type Bought, type Offers, type StoreOffer } from './purchases';
 
 type User = NonNullable<ReturnType<typeof useAccount.getState>['user']>;
+type Kind = 'subscription' | 'op_pass';
 
 const open = (url: string) => void Linking.openURL(url).catch(() => {});
 
+const KINDS = [
+  { value: 'subscription' as const, label: 'Subscription' },
+  { value: 'op_pass' as const, label: 'Op Pass' },
+];
 const PERIODS = [
   { value: 'monthly' as const, label: 'Monthly' },
   { value: 'annual' as const, label: 'Annual' },
 ];
-const PER: Record<Period, string> = { monthly: 'month', annual: 'year' };
+/** After a subscription's price on its row and the button ("$3.99/mo"), and read out in full. */
+const PER: Record<Period, { short: string; spoken: string }> = { monthly: { short: '/mo', spoken: ' a month' }, annual: { short: '/yr', spoken: ' a year' } };
 
 /** The account's unused Op Passes (bought, not yet bound to a mission). */
 const unusedPasses = (user: User) => user.op_passes.filter((p) => p.mission === null && p.expires_at === null).length;
 
 /**
- * Plans (from Account, or from Team when a host has nothing to start with): the four tiers, monthly or annual, and Op
- * Passes, with the store's prices; Restore purchases; the renewal terms. Buying goes through the store, then the server
- * confirms it and the account updates: access only ever comes from the server.
+ * Plans (from Account, or from Team when a host has nothing to start with), in the account screens' frame: a
+ * Subscription / Op Pass switch, the tiers as a pick-one list with the store's prices (monthly or annual), and one buy
+ * button for the tier picked, with the store's terms, Restore purchases, Terms and Privacy under it. The pill at the top
+ * shows the plan in use. Buying goes through the store, then the server confirms it and the account updates: access only
+ * ever comes from the server.
  */
 export function PlansScreen() {
   const router = useRouter();
@@ -59,7 +71,7 @@ export function PlansScreen() {
   if (!user) {
     const signIn = () => router.replace('/account/sign-in?from=menu');
     return (
-      <AuthScreen modal eyebrow="Account" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
+      <AuthScreen modal eyebrow="Plans" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
         <AuthButton title="Sign in" variant="primary" onPress={signIn} />
       </AuthScreen>
     );
@@ -69,12 +81,18 @@ export function PlansScreen() {
 
 type Loaded = { state: 'loading' } | { state: 'ready'; offers: Offers } | { state: 'failed' } | { state: 'unavailable' };
 
+/** One row of the list: a tier, its offer (null when the store doesn't have it) and whether it's the plan in use. */
+type Choice = { plan: Plan; offer: StoreOffer | null; current: boolean };
+
 function SignedIn({ user }: { user: User }) {
   const router = useRouter();
-  const { colors } = useTheme();
+  const landscape = useAuthLandscape();
   const available = purchasesAvailable();
   const [loaded, setLoaded] = useState<Loaded>(available ? { state: 'loading' } : { state: 'unavailable' });
+  const [kind, setKind] = useState<Kind>('subscription');
   const [period, setPeriod] = useState<Period>('monthly');
+  // The tier picked on each list; until one is, the list's own default (see below).
+  const [picked, setPicked] = useState<Record<Kind, Plan | null>>({ subscription: null, op_pass: null });
   // What is being bought (a product id) or restored; a ref too, so a second tap in the same frame sees the first.
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
@@ -148,78 +166,60 @@ function SignedIn({ user }: { user: User }) {
       'restore',
       () => restore(user.public_id),
       () => {
-        const now = Date.now();
         const after = useAccount.getState().user;
-        const has = after !== null && (activeSubscription(after, now) !== null || unusedPasses(after) > 0);
+        const has = after !== null && (activeSubscription(after, Date.now()) !== null || unusedPasses(after) > 0);
         useToast.getState().show(has ? RESTORED : NOTHING_TO_RESTORE, 'info');
       },
     );
 
-  const current = activeSubscription(user, now);
-  const currentText = subscriptionText(current, now);
-  const unused = unusedPasses(user);
+  const current = activeSubscription(user, now)?.plan ?? null;
+  const offers = loaded.state === 'ready' && hasOffers(loaded.offers) ? loaded.offers : null;
 
-  const status = (
-    <Card testID="plans-current">
-      <Detail label={<Label>Your plan</Label>}>
-        <Text className="font-mono text-base text-text">{currentText.title}</Text>
-        {currentText.detail ? <Text className="font-mono text-sm text-text-muted">{currentText.detail}</Text> : null}
-        {unused > 0 ? <Text className="font-mono text-sm text-text-muted">{unusedPassesLine(unused)}</Text> : null}
-      </Detail>
-    </Card>
-  );
+  // The rows: every tier for a subscription (one the store doesn't offer says so, and can't be picked); the passes on offer.
+  const choices: Choice[] = !offers
+    ? []
+    : kind === 'subscription'
+      ? PLANS.map((plan) => ({ plan, offer: offers.subscriptions[plan]?.[period] ?? null, current: plan === current }))
+      : offers.passes.map((offer) => ({ plan: offer.sold.plan, offer, current: false }));
+  // What was picked, else the plan in use, else the first on offer.
+  const chosen =
+    choices.find((c) => c.plan === picked[kind] && c.offer) ?? choices.find((c) => c.current && c.offer) ?? choices.find((c) => c.offer) ?? null;
+  const pick = (plan: Plan) => setPicked((prev) => ({ ...prev, [kind]: plan }));
 
-  let offers: ReactNode;
-  if (loaded.state === 'ready' && hasOffers(loaded.offers)) {
-    const { subscriptions, passes } = loaded.offers;
-    offers = (
-      <>
-        <MenuSegmented options={PERIODS} value={period} onChange={setPeriod} />
-        <Card testID="plans-tiers">
-          {PLANS.map((plan) => {
-            const offer = subscriptions[plan]?.[period];
-            const isCurrent = current?.plan === plan;
-            return (
-              <Detail
-                key={plan}
-                label={<Label>{PLAN_NAMES[plan]}</Label>}
-                action={
-                  isCurrent ? (
-                    <Badge text="CURRENT" />
-                  ) : offer ? (
-                    <CardButton
-                      title={current ? 'Switch' : 'Subscribe'}
-                      accessibilityLabel={`${current ? 'Switch to' : 'Subscribe to'} ${PLAN_NAMES[plan]}`}
-                      icon="star-outline"
-                      tone="accent"
-                      busy={busy === offer.pkg.product.identifier}
-                      onPress={() => purchase(offer)}
-                    />
-                  ) : null
-                }>
-                <Text className="font-mono text-base text-text">{offer ? `${offer.price} / ${PER[period]}` : 'Not on offer'}</Text>
-                <Text className="font-mono text-sm text-text-muted">{playersLine(plan)}</Text>
-              </Detail>
-            );
-          })}
-        </Card>
-        {passes.length > 0 ? (
-          <View className="gap-2">
-            <Text className="font-mono text-sm text-text-muted">{PASSES_HINT}</Text>
-            <Card testID="plans-passes">
-              {passes.map((offer) => (
-                <PassRow key={offer.pkg.product.identifier} offer={offer} busy={busy === offer.pkg.product.identifier} onBuy={() => purchase(offer)} />
-              ))}
-            </Card>
-          </View>
-        ) : null}
-      </>
+  const kindSwitch = <MenuSegmented options={KINDS} value={kind} onChange={setKind} />;
+
+  const heading =
+    kind === 'subscription' ? (
+      <View className="flex-row flex-wrap items-center justify-between gap-3">
+        <Label>{coversLine(period)}</Label>
+        <View className="w-48">
+          <MenuSegmented options={PERIODS} value={period} onChange={setPeriod} />
+        </View>
+      </View>
+    ) : (
+      <PassCard unused={unusedPasses(user)} />
+    );
+
+  let list: ReactNode;
+  if (offers) {
+    list = (
+      <View testID="plans-list" accessibilityRole="radiogroup" className="gap-3">
+        {choices.map((choice) => (
+          <ChoiceRow
+            key={choice.plan}
+            choice={choice}
+            per={kind === 'subscription' ? PER[period] : null}
+            selected={chosen?.plan === choice.plan}
+            onPick={() => pick(choice.plan)}
+          />
+        ))}
+      </View>
     );
   } else if (loaded.state === 'loading') {
-    offers = <ActivityIndicator testID="plans-loading" color={colors['text-muted']} />;
+    list = <Spinner />;
   } else {
     const message = loaded.state === 'unavailable' ? UNAVAILABLE : loaded.state === 'failed' ? LOAD_FAILED : NONE_OFFERED;
-    offers = (
+    list = (
       <View className="gap-3">
         <Text testID="plans-message" className="font-mono text-base text-text-muted">
           {message}
@@ -238,64 +238,214 @@ function SignedIn({ user }: { user: User }) {
     );
   }
 
+  const buyButton = chosen?.offer ? (
+    <BuyButton offer={chosen.offer} current={chosen.current} switching={current !== null} period={period} busy={busy} onBuy={purchase} />
+  ) : null;
+
+  const terms = (
+    <Terms
+      note={offers ? termsNote(kind, period, Platform.OS) : null}
+      centred={!landscape}
+      restore={available ? { busy: busy === 'restore', onPress: restorePurchases } : null}
+    />
+  );
+
+  if (landscape) {
+    return (
+      <AuthScreen
+        modal
+        eyebrow="Plans"
+        title={PLANS_TITLE}
+        mark={false}
+        onBack={() => router.back()}
+        topRight={<PlanPill plan={current} />}
+        aside={
+          <View className="gap-6">
+            <Text className="font-mono text-base leading-6 text-text-muted">{PLANS_SUBTITLE}</Text>
+            {kindSwitch}
+            {terms}
+          </View>
+        }>
+        {offers ? heading : null}
+        {list}
+        {buyButton}
+      </AuthScreen>
+    );
+  }
   return (
-    <AuthScreen modal eyebrow="Account" title="Plans" subtitle={PLANS_SUBTITLE} onBack={() => router.back()}>
-      <View className="gap-3">
-        {status}
-        {offers}
-        {available ? (
-          <Card testID="plans-actions">
-            <ActionRow title="Restore purchases" icon="restore" busy={busy === 'restore'} onPress={restorePurchases} />
-          </Card>
-        ) : null}
-        <Text className="font-mono text-xs leading-5 text-text-muted">
-          {Platform.OS === 'android' ? RENEWAL_NOTE_ANDROID : RENEWAL_NOTE_IOS}{' '}
-          <Text accessibilityRole="link" accessibilityLabel="Terms" onPress={() => open(TERMS_URL)} className="text-accent">
-            Terms
-          </Text>
-          {' · '}
-          <Text accessibilityRole="link" accessibilityLabel="Privacy Policy" onPress={() => open(PRIVACY_URL)} className="text-accent">
-            Privacy Policy
-          </Text>
-        </Text>
-      </View>
+    <AuthScreen
+      modal
+      eyebrow="Plans"
+      title={PLANS_TITLE}
+      subtitle={PLANS_SUBTITLE}
+      onBack={() => router.back()}
+      topRight={<PlanPill plan={current} />}
+      footer={
+        <View className="w-full gap-4">
+          {buyButton}
+          {terms}
+        </View>
+      }>
+      {kindSwitch}
+      {offers ? heading : null}
+      {list}
     </AuthScreen>
   );
 }
 
 const hasOffers = (offers: Offers) => offers.passes.length > 0 || Object.keys(offers.subscriptions).length > 0;
 
-function PassRow({ offer, busy, onBuy }: { offer: StoreOffer; busy: boolean; onBuy: () => void }) {
+/** Top right: the plan in use, as an outlined pill (a filled green dot when there is one). */
+function PlanPill({ plan }: { plan: Plan | null }) {
+  const text = planPill(plan);
   return (
-    <Detail
-      label={<Label>{passName(offer.sold.plan)}</Label>}
-      action={<CardButton title="Buy" accessibilityLabel={`Buy ${passName(offer.sold.plan)}`} icon="ticket-outline" tone="accent" busy={busy} onPress={onBuy} />}>
-      <Text className="font-mono text-base text-text">{offer.price}</Text>
-      <Text className="font-mono text-sm text-text-muted">{playersLine(offer.sold.plan)}</Text>
-    </Detail>
-  );
-}
-
-/** The Account screen's card: rows with hairlines between them. */
-function Card({ testID, children }: { testID: string; children: ReactNode }) {
-  const rows = Array.isArray(children) ? children : [children];
-  return (
-    <View testID={testID} className="overflow-hidden rounded-2xl border border-border bg-surface-sunken">
-      {rows.map((row, i) => (
-        <Fragment key={i}>
-          {i > 0 ? <View className="h-px bg-border" /> : null}
-          {row}
-        </Fragment>
-      ))}
+    <View testID="plans-pill" accessible accessibilityLabel={text} className="min-h-9 flex-row items-center gap-2 rounded-full border border-border px-3.5">
+      <View className={`h-2 w-2 rounded-full border ${plan ? 'border-success bg-success' : 'border-text-muted'}`} />
+      <Text className={`font-mono-bold text-xs tracking-[2px] ${plan ? 'text-success' : 'text-text-muted'}`}>{text.toUpperCase()}</Text>
     </View>
   );
 }
 
-/** A small outlined capitals badge (the current tier), like Account's CONFIRMED. */
-function Badge({ text }: { text: string }) {
+/** Over the Op Passes: how long one lasts and when it starts, and any the account already has. */
+function PassCard({ unused }: { unused: number }) {
+  const { colors } = useTheme();
   return (
-    <View className="rounded-lg border border-success px-2.5 py-1">
-      <Text className="font-mono-bold text-xs tracking-[2px] text-success">{text}</Text>
+    <View testID="plans-pass-card" className="flex-row items-start gap-3 rounded-2xl border border-border bg-surface-sunken p-4">
+      <Icon name="clock-outline" size={22} color={colors.accent} />
+      <View className="flex-1 gap-1">
+        <Text className="font-mono text-sm leading-5 text-text-body">
+          <Text className="font-mono-bold text-text">{PASS_HOURS}</Text>
+          {PASS_HINT}
+        </Text>
+        {unused > 0 ? <Text className="font-mono text-sm leading-5 text-text-muted">{unusedPassesLine(unused)}</Text> : null}
+      </View>
     </View>
   );
+}
+
+/** One tier, picked with a radio: its name, players and price; the plan in use is marked CURRENT. */
+function ChoiceRow({ choice, per, selected, onPick }: { choice: Choice; per: (typeof PER)[Period] | null; selected: boolean; onPick: () => void }) {
+  const { colors } = useTheme();
+  const { plan, offer, current } = choice;
+  const off = offer === null;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityLabel={tierLabel(plan, offer?.price ?? null, per?.spoken ?? '')}
+      accessibilityState={{ checked: selected, disabled: off }}
+      disabled={off}
+      onPress={onPick}
+      className={`active:opacity-60 min-h-20 flex-row items-center gap-4 rounded-2xl border px-4 py-3 ${
+        selected ? 'border-accent bg-accent-subtle' : 'border-border bg-surface-sunken'
+      } ${off ? 'opacity-40' : ''}`}>
+      <Radio on={selected} />
+      <View className="flex-1 gap-1">
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="font-mono-bold text-sm tracking-[3px] text-text">{PLAN_NAMES[plan].toUpperCase()}</Text>
+          {current ? (
+            <View className="rounded-md border border-success px-1.5 py-0.5">
+              <Text className="font-mono-bold text-[10px] tracking-[2px] text-success">CURRENT</Text>
+            </View>
+          ) : null}
+        </View>
+        <View className="flex-row items-center gap-1.5">
+          <Icon name="account-multiple-outline" size={16} color={colors['text-muted']} />
+          <Text className="shrink font-mono text-sm text-text-muted">
+            {'Up to '}
+            <Text className="font-mono-bold text-text">{TIER_SEATS[plan]}</Text>
+            {' players'}
+          </Text>
+        </View>
+      </View>
+      {offer ? (
+        <Text className="font-mono-bold text-xl text-text">
+          {offer.price}
+          {per ? <Text className="font-mono text-xs text-text-muted">{` ${per.short}`}</Text> : null}
+        </Text>
+      ) : (
+        <Text className="font-mono text-sm text-text-muted">Not on offer</Text>
+      )}
+    </Pressable>
+  );
+}
+
+/** The list's radio: an empty ring, or amber with a dark centre when picked. */
+function Radio({ on }: { on: boolean }) {
+  return (
+    <View className={`h-6 w-6 items-center justify-center rounded-full border-2 ${on ? 'border-accent bg-accent' : 'border-text-muted'}`}>
+      {on ? <View className="h-2.5 w-2.5 rounded-full bg-on-accent" /> : null}
+    </View>
+  );
+}
+
+/**
+ * Buys the tier picked: "Subscribe · Platoon $9.99/mo" (or "Switch · …" from another plan), "Buy · Squad pass $2.99";
+ * on the plan in use it says so, and does nothing.
+ */
+function BuyButton({
+  offer,
+  current,
+  switching,
+  period,
+  busy,
+  onBuy,
+}: {
+  offer: StoreOffer;
+  current: boolean;
+  switching: boolean;
+  period: Period;
+  busy: string | null;
+  onBuy: (offer: StoreOffer) => void;
+}) {
+  const name = PLAN_NAMES[offer.sold.plan];
+  let title: string;
+  let icon: IconName;
+  if (offer.sold.kind === 'op_pass') {
+    title = `Buy · ${name} pass ${offer.price}`;
+    icon = 'ticket-outline';
+  } else {
+    title = current ? CURRENT_PLAN : `${switching ? 'Switch' : 'Subscribe'} · ${name} ${offer.price}${PER[period].short}`;
+    icon = 'star-outline';
+  }
+  return (
+    <View testID="plans-buy">
+      <AuthButton title={title} variant="primary" icon={icon} disabled={current} busy={busy === offer.pkg.product.identifier} onPress={() => onBuy(offer)} />
+    </View>
+  );
+}
+
+/** Under the button: the store's terms for what is picked, then Restore purchases · Terms · Privacy. */
+function Terms({ note, centred, restore }: { note: string | null; centred: boolean; restore: { busy: boolean; onPress: () => void } | null }) {
+  const align = centred ? 'text-center' : '';
+  const link = (title: string, onPress: () => void, busy = false) => (
+    <Text
+      accessibilityRole="link"
+      accessibilityLabel={title}
+      accessibilityState={{ busy, disabled: busy }}
+      onPress={busy ? undefined : onPress}
+      className={`font-mono-bold text-accent ${busy ? 'opacity-40' : ''}`}>
+      {title}
+    </Text>
+  );
+  return (
+    <View testID="plans-terms" className="gap-1.5">
+      {note ? <Text className={`font-mono text-xs leading-5 text-text-muted ${align}`}>{note}</Text> : null}
+      <Text className={`font-mono text-xs leading-5 text-text-muted ${align}`}>
+        {restore ? (
+          <>
+            {link('Restore purchases', restore.onPress, restore.busy)}
+            {' · '}
+          </>
+        ) : null}
+        {link('Terms', () => open(TERMS_URL))}
+        {' · '}
+        {link('Privacy', () => open(PRIVACY_URL))}
+      </Text>
+    </View>
+  );
+}
+
+function Spinner() {
+  const { colors } = useTheme();
+  return <ActivityIndicator testID="plans-loading" color={colors['text-muted']} />;
 }
