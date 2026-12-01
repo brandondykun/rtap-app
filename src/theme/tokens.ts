@@ -80,8 +80,6 @@ const dark = {
   'accent-selected-tag': { color: 'amber-500', alpha: 0.28, over: 'stone-950' },
   /** See-through amber a step stronger than accent-wash: Team's amber tags, the scan line, the account picker's open ring. */
   'accent-tag': { color: 'amber-500', alpha: 0.18 },
-  /** The line under the quick-plot card's header strip: a darker amber than accent, so it divides without glaring. */
-  'accent-header-line': 'amber-800',
   'on-accent': 'neutral-950',
   success: 'green-400',
   /** Fill behind a success state (Activity's Synced badge), as accent-subtle is to accent. */
