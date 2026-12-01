@@ -2,9 +2,11 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View, type LayoutRectangle } from 'react-native';
 import Animated, { ReduceMotion, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
-type Option<T extends string> = { value: T; label: string; icon?: ReactNode; disabled?: boolean };
+/** `icon` stands in for the label; `leadingIcon` sits before it, in its color (Plans' Subscription / Op Pass). */
+type Option<T extends string> = { value: T; label: string; icon?: ReactNode; leadingIcon?: IconName; disabled?: boolean };
 
 /**
  * The highlight glides across the control on a spring that settles without overshoot (a quick tap mid-slide turns it
@@ -79,7 +81,8 @@ export function MenuSegmented<T extends string>({ options, value, onChange, disa
               const l = e.nativeEvent.layout;
               setLayouts((prev) => ({ ...prev, [option.value]: l }));
             }}
-            className={`active:opacity-60 flex-1 items-center justify-center rounded-lg border border-transparent py-2 ${option.disabled ? 'opacity-40' : ''}`}>
+            className={`active:opacity-60 flex-1 flex-row items-center justify-center gap-2 rounded-lg border border-transparent py-2 ${option.disabled ? 'opacity-40' : ''}`}>
+            {option.leadingIcon && !option.icon ? <Icon name={option.leadingIcon} size={18} color={selected ? colors.accent : colors.text} /> : null}
             {option.icon ?? (
               <Animated.Text
                 className="text-sm font-semibold"

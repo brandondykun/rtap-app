@@ -17,6 +17,8 @@ type Props = {
    * an icon before the title (DELETE ACCOUNT's bin).
    */
   icon?: IconName;
+  /** Read in place of the title, when the title leans on what is around it ("Subscribe" under the tier picked). */
+  accessibilityLabel?: string;
 };
 
 /**
@@ -24,11 +26,11 @@ type Props = {
  * in tracked capitals and an arrow at the right. Secondary is outlined, its title centred. Danger is the primary's size
  * in red, its icon and title centred (DELETE ACCOUNT). All grow with the text size.
  */
-export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon }: Props) {
+export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   const inactive = disabled || busy;
   const label = title.toUpperCase();
-  const a11y = { accessibilityRole: 'button' as const, accessibilityLabel: title, accessibilityState: { disabled: inactive, busy } };
+  const a11y = { accessibilityRole: 'button' as const, accessibilityLabel: accessibilityLabel ?? title, accessibilityState: { disabled: inactive, busy } };
 
   if (variant === 'primary') {
     return (

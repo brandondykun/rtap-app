@@ -38,6 +38,8 @@ type Props = {
    * there, as Settings does. Android's modal covers the whole screen and keeps it.
    */
   modal?: boolean;
+  /** A smaller title, closer to the top (Plans, whose title is a sentence and whose list needs the room). */
+  compact?: boolean;
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -63,7 +65,7 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, children, footer }: Props) {
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, compact = false, children, footer }: Props) {
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
@@ -111,8 +113,10 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
             }}
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}>
-            {showMark ? null : <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
-            <Text accessibilityRole="header" className={`${showMark ? 'mt-6' : 'mt-2'} font-mono-bold text-[32px] leading-[40px] text-text`}>
+            {showMark ? null : <View className={compact ? 'mt-4' : onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
+            <Text
+              accessibilityRole="header"
+              className={`${showMark ? 'mt-6' : 'mt-2'} font-mono-bold text-text ${compact ? 'text-2xl leading-8' : 'text-[32px] leading-[40px]'}`}>
               {title}
             </Text>
             <View testID="auth-aside" className="mt-3 gap-3">
@@ -169,8 +173,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
           paddingRight: insets.right + PAGE_PORTRAIT_SIDE,
         }}
         showsVerticalScrollIndicator={false}>
-        <View className="mt-12">{eyebrowText}</View>
-        <Text accessibilityRole="header" className="mt-2 font-mono-bold text-4xl leading-[44px] text-text">
+        <View className={compact ? 'mt-4' : 'mt-12'}>{eyebrowText}</View>
+        <Text accessibilityRole="header" className={`mt-2 font-mono-bold text-text ${compact ? 'text-[28px] leading-[34px]' : 'text-4xl leading-[44px]'}`}>
           {title}
         </Text>
         {subtitle != null ? (

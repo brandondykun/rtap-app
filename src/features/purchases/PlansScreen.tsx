@@ -45,8 +45,8 @@ type Kind = 'subscription' | 'op_pass';
 const open = (url: string) => void Linking.openURL(url).catch(() => {});
 
 const KINDS = [
-  { value: 'subscription' as const, label: 'Subscription' },
-  { value: 'op_pass' as const, label: 'Op Pass' },
+  { value: 'subscription' as const, label: 'Subscription', leadingIcon: 'star-outline' as const },
+  { value: 'op_pass' as const, label: 'Op Pass', leadingIcon: 'ticket-outline' as const },
 ];
 const PERIODS = [
   { value: 'monthly' as const, label: 'Monthly' },
@@ -254,6 +254,7 @@ function SignedIn({ user }: { user: User }) {
     return (
       <AuthScreen
         modal
+        compact
         eyebrow="Plans"
         title={PLANS_TITLE}
         mark={false}
@@ -275,6 +276,7 @@ function SignedIn({ user }: { user: User }) {
   return (
     <AuthScreen
       modal
+      compact
       eyebrow="Plans"
       title={PLANS_TITLE}
       subtitle={PLANS_SUBTITLE}
@@ -310,7 +312,7 @@ function PlanPill({ plan }: { plan: Plan | null }) {
 function PassCard({ unused }: { unused: number }) {
   const { colors } = useTheme();
   return (
-    <View testID="plans-pass-card" className="flex-row items-start gap-3 rounded-2xl border border-border bg-surface-sunken p-4">
+    <View testID="plans-pass-card" className="flex-row items-start gap-3 rounded-2xl border border-border bg-surface p-4">
       <Icon name="clock-outline" size={22} color={colors.accent} />
       <View className="flex-1 gap-1">
         <Text className="font-mono text-sm leading-5 text-text-body">
@@ -323,7 +325,7 @@ function PassCard({ unused }: { unused: number }) {
   );
 }
 
-/** One tier, picked with a radio: its name, players and price; the plan in use is marked CURRENT. */
+/** One tier, picked with a radio: its name, players and price, on a card a step lighter than the page; the plan in use is marked CURRENT. */
 function ChoiceRow({ choice, per, selected, onPick }: { choice: Choice; per: (typeof PER)[Period] | null; selected: boolean; onPick: () => void }) {
   const { colors } = useTheme();
   const { plan, offer, current } = choice;
@@ -335,9 +337,11 @@ function ChoiceRow({ choice, per, selected, onPick }: { choice: Choice; per: (ty
       accessibilityState={{ checked: selected, disabled: off }}
       disabled={off}
       onPress={onPick}
-      className={`active:opacity-60 min-h-20 flex-row items-center gap-4 rounded-2xl border px-4 py-3 ${
-        selected ? 'border-accent bg-accent-subtle' : 'border-border bg-surface-sunken'
+      className={`active:opacity-60 min-h-20 flex-row items-center gap-4 overflow-hidden rounded-2xl border bg-surface px-4 py-3 ${
+        selected ? 'border-accent' : 'border-border'
       } ${off ? 'opacity-40' : ''}`}>
+      {/* Picked: a faint amber over the card (as the last-opened mission has), not a solid fill. */}
+      {selected ? <View testID="plans-picked-wash" pointerEvents="none" className="absolute inset-0 bg-accent-wash" /> : null}
       <Radio on={selected} />
       <View className="flex-1 gap-1">
         <View className="flex-row flex-wrap items-center gap-2">
@@ -379,8 +383,8 @@ function Radio({ on }: { on: boolean }) {
 }
 
 /**
- * Buys the tier picked: "Subscribe · Platoon $9.99/mo" (or "Switch · …" from another plan), "Buy · Squad pass $2.99";
- * on the plan in use it says so, and does nothing.
+ * Buys the tier picked: Subscribe (Switch from another plan) or Buy, the tier and price being on the card picked above
+ * it (and read out with the button); on the plan in use it says so, and does nothing.
  */
 function BuyButton({
   offer,
@@ -399,17 +403,28 @@ function BuyButton({
 }) {
   const name = PLAN_NAMES[offer.sold.plan];
   let title: string;
+  let label: string;
   let icon: IconName;
   if (offer.sold.kind === 'op_pass') {
-    title = `Buy · ${name} pass ${offer.price}`;
+    title = 'Buy';
+    label = `Buy ${name} pass, ${offer.price}`;
     icon = 'ticket-outline';
   } else {
-    title = current ? CURRENT_PLAN : `${switching ? 'Switch' : 'Subscribe'} · ${name} ${offer.price}${PER[period].short}`;
+    title = current ? CURRENT_PLAN : switching ? 'Switch' : 'Subscribe';
+    label = current ? CURRENT_PLAN : `${title} to ${name}, ${offer.price}${PER[period].spoken}`;
     icon = 'star-outline';
   }
   return (
     <View testID="plans-buy">
-      <AuthButton title={title} variant="primary" icon={icon} disabled={current} busy={busy === offer.pkg.product.identifier} onPress={() => onBuy(offer)} />
+      <AuthButton
+        title={title}
+        accessibilityLabel={label}
+        variant="primary"
+        icon={icon}
+        disabled={current}
+        busy={busy === offer.pkg.product.identifier}
+        onPress={() => onBuy(offer)}
+      />
     </View>
   );
 }
