@@ -155,6 +155,7 @@ export function MissionsScreen() {
     return watchCallsignNotes(ctx.db, myPublicId, () => useAccount.getState().user?.preferred_callsign ?? '');
   }, [ctx, myPublicId]);
   const openScan = signedIn ? () => openScanner('mission') : undefined;
+  const openSignIn = () => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } });
 
   const openCreate = () => router.push('/missions/new');
 
@@ -248,17 +249,19 @@ export function MissionsScreen() {
   const startSharing = useStartSharing();
   const getStartedDismissed = useSettings((st) => st.getStartedDismissed);
   const started = byKind.hosting.filter((m) => (runs.get(m.id)?.startedAt ?? null) !== null);
-  const steps = [all.length > 0, started.length > 0, byKind.hosting.some((m) => (shares.get(m.id)?.members ?? 0) > 1)];
+  // Made a mission, signed in, started sharing one, someone joined it.
+  const steps = [all.length > 0, signedIn, started.length > 0, byKind.hosting.some((m) => (shares.get(m.id)?.members ?? 0) > 1)];
   const toStart = sortMissions([...byKind.local.filter((m) => !refusedById.has(m.id)), ...byKind.hosting.filter((m) => !started.includes(m))], 'recent')[0] ?? null;
   const toInvite = sortMissions(started, 'recent')[0] ?? null;
   const startFor = (m: MissionSummary) => {
     const run = runs.get(m.id) ?? NOT_STARTED_RUN;
     void startSharing.start(m.id, { name: m.name, players: shares.get(m.id)?.members ?? 1, seats: seatsAt(run, runsNow) });
   };
-  const nextStep =
-    !steps[1] && toStart
+  const nextStep = !steps[1]
+    ? { label: 'Sign in or create an account', icon: 'account-plus-outline' as const, onPress: openSignIn }
+    : !steps[2] && toStart
       ? { label: `Start sharing ${toStart.name}`, icon: 'access-point' as const, onPress: () => startFor(toStart) }
-      : steps[1] && !steps[2] && toInvite
+      : steps[2] && !steps[3] && toInvite
         ? { label: `Show ${toInvite.name}'s code`, icon: 'qrcode' as const, onPress: () => router.push({ pathname: '/team/code/[missionId]', params: { missionId: toInvite.id } }) }
         : null;
   const getStarted = <GetStartedCard done={steps} next={nextStep} onDismiss={() => useSettings.getState().setGetStartedDismissed(true)} />;
@@ -334,7 +337,7 @@ export function MissionsScreen() {
       {noMissions ? (
         <View className="flex-1" style={sidePadding}>
           {noticeCards}
-          <EmptyMissions landscape={landscape} onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })} onScan={openScan} onSignIn={() => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } })} />
+          <EmptyMissions landscape={landscape} onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })} onScan={openScan} onSignIn={openSignIn} />
         </View>
       ) : (
         <View className="flex-1 flex-row">

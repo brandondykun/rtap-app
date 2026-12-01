@@ -1,6 +1,7 @@
 /**
- * How RTAP works, in the same words wherever it's told: the empty Missions screen, the Get started card and Help. Hosts
- * make a mission (free, offline), start sharing it (a plan or an Op Pass) and bring their team in; members join free.
+ * How RTAP works, in the same words wherever it's told: the empty Missions screen, the Get started card and Help. Anyone
+ * makes missions (free, offline, no account); hosts sign in, start sharing one (a plan or an Op Pass) and bring their
+ * team in; members join free, with a free account.
  */
 
 /** A line with some words in bold: plain text, or `{ bold }` for the words to stand out. */
@@ -16,16 +17,33 @@ export const HOW_HOSTING_WORKS = 'How hosting works';
 
 export const HOST_TITLE = 'Host a mission';
 export const HOST_TEXT = 'Build your map, then share it with your team.';
+/** Under Create mission: making one needs nothing. */
+export const HOST_NOTE = 'No account needed. Share it later.';
+
+const MAKE: Step = { title: 'Create a mission', text: [{ bold: 'Free' }, ', no account needed, and works offline on this device.'] };
+const SIGN_IN: Step = { title: 'Sign in or create an account', text: ["You need one to share or join. It's ", { bold: 'free' }, '.'] };
+const SHARE: Step = { title: 'Start sharing', text: ['Needs a ', { bold: 'plan' }, ' or a ', { bold: '72-hour Op Pass' }, '.'] };
 export const HOST_STEPS: readonly Step[] = [
-  { title: 'Create a mission', text: [{ bold: 'Free' }, ', and works offline on this device.'] },
-  { title: 'Start sharing', text: ['Needs a ', { bold: 'plan' }, ' or a ', { bold: '72-hour Op Pass' }, '.'] },
-  { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free.' }] },
+  MAKE,
+  SIGN_IN,
+  SHARE,
+  { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free' }, ' with a free account.'] },
 ];
 /** Get started's steps: the last one says what to do with the mission now shared. */
 export const GET_STARTED_STEPS: readonly Step[] = [
-  HOST_STEPS[0],
-  HOST_STEPS[1],
+  MAKE,
+  SIGN_IN,
+  SHARE,
   { title: 'Bring your team in', text: ['Show them your mission code to scan, or invite by ID. ', { bold: 'They join free.' }] },
+];
+
+/** The ways to use RTAP, each with what it needs: on your own, joining a team, hosting one. */
+export const WAYS_TITLE = 'Ways to use RTAP';
+export type Way = { key: 'solo' | 'join' | 'host'; title: string; text: string; needs: string };
+export const WAYS: readonly Way[] = [
+  { key: 'solo', title: 'On your own', text: 'Missions on this device, offline', needs: 'Free' },
+  { key: 'join', title: 'Join a team', text: 'Scan their code', needs: 'Free account' },
+  { key: 'host', title: 'Host a team', text: 'Share your mission', needs: 'Plan' },
 ];
 
 export const JOIN_TITLE = 'Join a mission';
