@@ -96,7 +96,7 @@ export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuH
             disabled={trailing.disabled}
             onPress={trailing.onPress}
             hitSlop={8}
-            className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${trailing.active ? 'border-accent bg-accent-subtle' : 'border-border bg-surface-raised'} ${trailing.disabled ? 'opacity-40' : ''}`}>
+            className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${trailing.active ? 'border-accent bg-accent-wash' : 'border-border bg-surface-raised'} ${trailing.disabled ? 'opacity-40' : ''}`}>
             <Icon name={trailing.icon} size={20} color={trailing.active ? colors.accent : colors.text} />
           </Pressable>
         ) : trailing ? (

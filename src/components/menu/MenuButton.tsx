@@ -29,7 +29,7 @@ export function MenuButton({
 }) {
   const { colors } = useTheme();
   const halo = glass ? glassHalo(colors) : undefined;
-  const surface = active ? 'border border-accent bg-accent-subtle' : glass ? 'bg-surface-glass' : 'border border-border bg-surface-raised';
+  const surface = active ? 'border border-accent bg-accent-wash' : glass ? 'bg-surface-glass' : 'border border-border bg-surface-raised';
   return (
     <Pressable
       accessibilityRole="button"
