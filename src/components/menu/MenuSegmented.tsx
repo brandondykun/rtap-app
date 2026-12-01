@@ -59,7 +59,7 @@ export function MenuSegmented<T extends string>({ options, value, onChange, disa
         <Animated.View
           testID="segmented-highlight"
           pointerEvents="none"
-          className="absolute left-0 border border-accent bg-accent-subtle"
+          className="absolute left-0 border border-accent bg-accent-wash"
           style={[{ top: SEGMENTED_PAD, bottom: SEGMENTED_PAD, borderRadius: SEGMENTED_HIGHLIGHT_RADIUS }, highlight]}
         />
       ) : null}
