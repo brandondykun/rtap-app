@@ -120,3 +120,28 @@ it('Team opens in place of the sheet', async () => {
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: id } }));
   expect(mockRouter.back).toHaveBeenCalled();
 });
+
+it('Rename edits the name in the sheet; Cancel goes back to the rows, Save renames and the sheet goes', async () => {
+  const id = await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
+  expect(screen.getByText('Rename mission')).toBeTruthy();
+  const field = screen.getByLabelText('Mission name');
+  expect(field.props.value).toBe('Op Iron');
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
+  await fireEvent.changeText(screen.getByLabelText('Mission name'), 'Op Steel');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  expect((await findMission(mockCtx!.db, id))?.name).toBe('Op Steel');
+  expect(mockRouter.push).not.toHaveBeenCalled();
+});
+
+it('Rename with a blank name says so and stays', async () => {
+  await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
+  await fireEvent.changeText(screen.getByLabelText('Mission name'), '   ');
+  await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Enter a mission name.')).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+});

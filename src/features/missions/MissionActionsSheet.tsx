@@ -29,15 +29,16 @@ import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { deleteMission } from './commands';
+import { deleteMission, renameMission } from './commands';
+import { MissionNameFields } from './MissionNameForm';
 import { formatCategoryCounts } from './format';
 import { observeMissionCategoryCounts, type CategoryCounts } from './repository';
 
 /**
  * A mission's ⋯ on Missions, a form sheet (like the app menu): what can be done with it. Its host (or a mission only on
  * this phone): Start sharing, or Stop sharing and Show mission code while it's shared; then Team, Rename and Delete. A
- * member: Team and Leave. Stop sharing, Delete and Leave confirm in the sheet, then it slides away; Start sharing goes
- * back for Missions to do; the others open their screen in the sheet's place.
+ * member: Team and Leave. Rename edits the name in the sheet, and Stop sharing, Delete and Leave confirm in it; then it
+ * slides away. Start sharing goes back for Missions to do; Team and the code open in the sheet's place.
  */
 export function MissionActionsSheet({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
@@ -91,6 +92,20 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
     }
   };
   const name = mission?.name ?? 'this mission';
+  // Rename, in the sheet too: the name field in place of the rows; Cancel goes back to them.
+  const [newName, setNewName] = useState<string | null>(null);
+  const startRename = () => {
+    setError(null);
+    setNewName(mission?.name ?? '');
+  };
+  const saveName = () =>
+    go(async () => {
+      if (newName === null) return;
+      const r = await renameMission(ctx, missionId, { name: newName });
+      if (r.ok) return done();
+      if (r.error === 'not_found') return router.back();
+      setError(r.error === 'invalid_name' ? 'Enter a mission name.' : 'Could not rename the mission. Try again.');
+    });
   const stopSharing = () =>
     go(async () => {
       const r = await endMission(missionId).catch(() => null);
@@ -141,7 +156,7 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
             ]
           : []),
         { icon: 'account-group-outline', title: 'Team', subtitle: 'Members, invites and sharing', onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }) },
-        ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: () => open({ pathname: '/missions/rename/[missionId]', params: { missionId } }) }] : []),
+        ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: startRename }] : []),
         ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => confirm('delete') }] : []),
         ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave') }] : []),
       ];
@@ -165,8 +180,21 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
           : null;
 
   return (
-    <FormSheet testID="mission-actions" title={step ? step.title : (mission?.name ?? 'Mission')} onClose={() => router.back()} closeButton>
-      {step ? (
+    <FormSheet
+      testID="mission-actions"
+      title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? 'Mission')}
+      onClose={() => router.back()}
+      closeButton={newName === null}>
+      {newName !== null ? (
+        <MissionNameFields
+          name={newName}
+          onChangeName={setNewName}
+          submitLabel="Save"
+          onSubmit={() => void saveName()}
+          onCancel={() => setNewName(null)}
+          error={error}
+        />
+      ) : step ? (
         <SheetConfirm step={step} error={error} busy={busy} onCancel={() => setConfirming(null)} />
       ) : ready ? (
         <LinkGroup links={links} />
