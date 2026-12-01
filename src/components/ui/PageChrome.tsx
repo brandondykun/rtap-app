@@ -56,7 +56,7 @@ export function PageTopBar({
       testID={testID}
       style={style ?? { paddingTop: insets.top + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}>
       <View className="min-h-11 justify-center">
-        <Text accessibilityRole={title === 'RTAP' ? undefined : 'header'} className="text-center font-mono-bold text-base tracking-[6px] text-text-muted">
+        <Text accessibilityRole={title === 'RTAP' ? undefined : 'header'} className="text-center font-mono-bold text-base uppercase tracking-[6px] text-text-muted">
           {title}
         </Text>
         {onBack ? (
