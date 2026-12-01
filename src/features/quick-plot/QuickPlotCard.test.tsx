@@ -137,9 +137,9 @@ describe('QuickPlotCard', () => {
   it('heads the card with an amber strip, its text lined up with the grid, like the Average header', async () => {
     await renderWithProviders(<QuickPlotCard landscape={false} />);
     const header = screen.getByTestId('quick-plot-header').props.className as string;
-    expect(header).toMatch(/\bbg-accent-header\b/);
-    // Over near-black, so the see-through amber reads a shade darker than accent-subtle.
-    expect(screen.getByTestId('quick-plot-header').parent?.props.className).toMatch(/\bborder-b\b.*\bborder-accent-header-line\b.*\bbg-surface-input\b/);
+    // The solid selected amber: the same over any map.
+    expect(header).toMatch(/\bbg-accent-selected\b/);
+    expect(screen.getByTestId('quick-plot-header').parent?.props.className).toMatch(/\bborder-b\b.*\bborder-accent-header-line\b/);
     // 16 pt in, as the grid is (the body's 8 pt plus its own 8 pt).
     expect(header).toMatch(/\bpl-4\b/);
     expect(screen.getByTestId('quick-plot-grid-row').props.className).toMatch(/\bpx-2\b/);

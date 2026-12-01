@@ -25,7 +25,7 @@ export type MenuHeaderStatus = { icon: IconName; label: string; tone: 'success' 
 
 const STATUS_TONES = {
   success: { box: 'border-success bg-success-subtle', icon: 'success' },
-  accent: { box: 'border-accent bg-accent-subtle', icon: 'accent' },
+  accent: { box: 'border-accent bg-accent-selected', icon: 'accent' },
   danger: { box: 'border-danger bg-danger-subtle', icon: 'danger' },
   muted: { box: 'border-border bg-surface-raised', icon: 'text-muted' },
 } as const;

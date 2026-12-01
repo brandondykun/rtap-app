@@ -155,7 +155,7 @@ function TeamNote({ text, icon }: { text: string; icon: IconName }) {
   const { colors } = useTheme();
   return (
     <View testID="team-note" className="flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
-      <View testID="team-note-icon" className="h-10 w-10 items-center justify-center rounded-full bg-accent-subtle">
+      <View testID="team-note-icon" className="h-10 w-10 items-center justify-center rounded-full bg-accent-selected">
         <Icon name={icon} size={22} color={colors.accent} />
       </View>
       <Text className="flex-1 text-base text-text">{text}</Text>
