@@ -7,7 +7,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 /** Width of each icon column at a row's right edge; column headers (MenuCountButton) line up over it. */
 export const LIST_COLUMN_WIDTH = 52;
 
-type Column = { icon: IconName; label: string; onPress: () => void; /** An "on" state: accent icon on an accent-subtle tile. */ active?: boolean };
+type Column = { icon: IconName; label: string; onPress: () => void; /** An "on" state: accent icon on an accent-selected tile. */ active?: boolean };
 
 /**
  * A list row with a thin line above it: leading visual, title, subtitle, then up to two icon columns. The row and each
@@ -65,7 +65,7 @@ function ColumnButton({ column, muted = false }: { column: Column; muted?: boole
         accessibilityLabel={column.label}
         onPress={column.onPress}
         hitSlop={4}
-        className={`active:opacity-60 h-11 w-11 items-center justify-center rounded-lg ${column.active ? 'bg-accent-subtle' : ''}`}>
+        className={`active:opacity-60 h-11 w-11 items-center justify-center rounded-lg ${column.active ? 'bg-accent-selected' : ''}`}>
         <Icon name={column.icon} size={22} color={color} />
       </Pressable>
     </View>
