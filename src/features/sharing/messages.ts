@@ -276,13 +276,13 @@ export const MISSION_AT_CAPACITY = 'mission full';
 /** Under a full running mission, for its host: how to make room for more, with See plans (and Use an Op Pass when they have a bigger one). */
 export const fullMissionHint = (hasBiggerPass: boolean) =>
   hasBiggerPass
-    ? 'No seats left. Use one of your Op Passes for more players, or upgrade your plan or buy a bigger Op Pass in Plans.'
-    : 'No seats left. To add more players, upgrade your plan or buy a bigger Op Pass in Plans.';
+    ? 'No seats left. Use one of your Op Passes for more players, or upgrade your subscription or get a larger Op Pass in Plans.'
+    : 'No seats left. To add more players, upgrade your subscription or get a larger Op Pass in Plans.';
 
 /** A stopped mission with more players than anything the host has allows: remove players, or get a bigger plan or pass. */
 export function overSeatsLine(players: number, seats: number): string {
   const extra = players - seats;
-  return `Too many players to start: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your plan or buy a bigger Op Pass in Plans, then start it.`;
+  return `Too many players to start: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your subscription or get a larger Op Pass in Plans, then start it.`;
 }
 
 /** The Start with… sheet. */

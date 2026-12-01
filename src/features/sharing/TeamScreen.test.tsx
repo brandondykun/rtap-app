@@ -878,7 +878,7 @@ describe('TeamScreen seats', () => {
     owns([]);
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
-    expect(await screen.findByText('No seats left. To add more players, upgrade your plan or buy a bigger Op Pass in Plans.')).toBeTruthy();
+    expect(await screen.findByText('No seats left. To add more players, upgrade your subscription or get a larger Op Pass in Plans.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Use an Op Pass' })).toBeNull();
     expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
   });

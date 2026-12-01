@@ -24,14 +24,6 @@ import { readFixtureTables } from './repository';
 
 const NOT_WHILE_SYNCED = 'Not available while this account syncs.';
 
-/** The test subscription's tiers in the order the dev menu steps through them; Off comes after the last. */
-const TEST_PLANS: readonly Plan[] = ['squad', 'platoon', 'company', 'battalion'];
-
-/** The tier after `current` (Squad after Off), or null (Off) after Battalion. */
-export function nextTestPlan(current: Plan | null): Plan | null {
-  if (current === null) return TEST_PLANS[0];
-  return TEST_PLANS[TEST_PLANS.indexOf(current) + 1] ?? null;
-}
 
 /** How long the example toasts show: long enough to look them over. */
 const EXAMPLE_TOAST_MS = 10_000;
@@ -97,8 +89,8 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
   };
 
   /** Steps the test subscription to the next tier, Off after Battalion (only where the server allows them), then refreshes the account. */
-  const nextTestSubscription = async () => {
-    const next = nextTestPlan(testPlan);
+  /** Turns the test subscription on at `next` (a tier), or off (null): straight to it, from whatever is on. */
+  const setTestSubscription = async (next: Plan | null) => {
     if (next === null) {
       const result = await request(() => api.DELETE('/api/v1/subscriptions/test/'));
       if ('failure' in result) return toast(failureMessage(result.failure), 'error');
@@ -120,11 +112,11 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     notifyInfo(`Test subscription on: ${PLAN_NAMES[plan]}, ending in 1 minute.`);
   };
 
-  const addTestPass = async () => {
-    const result = await request(() => api.POST('/api/v1/subscriptions/test/pass/', { body: { plan: 'squad' } }));
+  const addTestPass = async (plan: Plan) => {
+    const result = await request(() => api.POST('/api/v1/subscriptions/test/pass/', { body: { plan } }));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
     await refreshMe();
-    notifyInfo('Added an unused Squad test Op Pass.');
+    notifyInfo(`Added an unused ${PLAN_NAMES[plan]} test Op Pass.`);
   };
 
   const removeTestPasses = async () => {
@@ -133,6 +125,9 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     await refreshMe();
     notifyInfo('Removed the test Op Passes.');
   };
+
+  const testPlanLabel = (plan: Plan | null) => `Test subscription: ${plan ? PLAN_NAMES[plan] : 'Off'}${plan === testPlan ? ' (on)' : ''}`;
+  const testPlanIcon = (plan: Plan | null) => (plan === testPlan ? ('star' as const) : ('star-outline' as const));
 
   const fresh = async () => {
     const { failed } = await freshInstall();
@@ -155,13 +150,17 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Shows the first-launch landing screen again (the missions route sends it there).
           { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
-          {
-            label: `Test subscription: ${testPlan ? PLAN_NAMES[testPlan] : 'Off'}`,
-            icon: testPlan ? 'star' : 'star-outline',
-            onPress: () => void once(nextTestSubscription),
-          },
+          // One row per tier (and Off), straight to it; the one on has a filled star and "(on)". Written out: a row
+          // built in a loop trips the hooks lint over `once`'s ref.
+          { label: testPlanLabel(null), icon: testPlanIcon(null), onPress: () => void once(() => setTestSubscription(null)) },
+          { label: testPlanLabel('squad'), icon: testPlanIcon('squad'), onPress: () => void once(() => setTestSubscription('squad')) },
+          { label: testPlanLabel('platoon'), icon: testPlanIcon('platoon'), onPress: () => void once(() => setTestSubscription('platoon')) },
+          { label: testPlanLabel('company'), icon: testPlanIcon('company'), onPress: () => void once(() => setTestSubscription('company')) },
+          { label: testPlanLabel('battalion'), icon: testPlanIcon('battalion'), onPress: () => void once(() => setTestSubscription('battalion')) },
           { label: 'Test subscription: end in 1 min', icon: 'timer-sand', onPress: () => void once(lapseSoon) },
-          { label: 'Add test Op Pass', icon: 'ticket-outline', onPress: () => void once(addTestPass) },
+          { label: 'Add test Op Pass: Squad', icon: 'ticket-outline', onPress: () => void once(() => addTestPass('squad')) },
+          { label: 'Add test Op Pass: Platoon', icon: 'ticket-outline', onPress: () => void once(() => addTestPass('platoon')) },
+          { label: 'Add test Op Pass: Company', icon: 'ticket-outline', onPress: () => void once(() => addTestPass('company')) },
           ...(testPasses > 0
             ? [{ label: `Remove test Op Passes (${testPasses})`, icon: 'ticket-confirmation-outline' as const, onPress: () => void once(removeTestPasses) }]
             : []),
