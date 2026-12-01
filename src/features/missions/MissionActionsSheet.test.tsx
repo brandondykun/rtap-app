@@ -1,5 +1,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import * as sharingApi from '@/features/sharing/api';
+import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY } from '@/features/sharing/messages';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { AppDb } from '@/lib/db/app-db';
@@ -9,15 +11,24 @@ import { useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createMission } from './commands';
+import { findMission } from './repository';
 import { MissionActionsSheet } from './MissionActionsSheet';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useNavigation: () => mockNavigation }));
+jest.mock('@/features/sharing/api', () => ({
+  ...jest.requireActual('@/features/sharing/api'),
+  endMissionOnServer: jest.fn(async () => ({
+    ok: true,
+    value: { state: 'ended', running: false, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false },
+  })),
+}));
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
 const ME = 'MEME-2345';
+let mockCtx: ReturnType<typeof makeTestContext> | null = null;
 const OWNER = 'RAVN-2345';
 
 beforeEach(() => {
@@ -38,6 +49,7 @@ async function member(db: AppDb, missionId: string, publicId: string, isOwner: b
 
 async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended' = 'ended') {
   const ctx = makeTestContext({ synced: true });
+  mockCtx = ctx;
   const r = await createMission(ctx, { name: 'Op Iron' });
   if (!r.ok) throw new Error('setup');
   if (role !== 'local') {
@@ -59,20 +71,47 @@ it("a mission only on this phone: Start sharing, Team, Rename, Delete; Start sha
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(useMissionIntent.getState().intent).toMatchObject({ missionId: id, action: 'start' });
   expect(mockRouter.back).toHaveBeenCalled();
-  // Gone at once, without its slide down, so Missions' confirm can show (iOS drops a dialog opened mid-slide).
-  expect(mockNavigation.setOptions).toHaveBeenCalledWith({ animation: 'none' });
+  // It slides away as usual: only Team, Rename and the code replace it at once.
+  expect(mockNavigation.setOptions).not.toHaveBeenCalled();
+});
+
+it('Delete asks in the sheet, then deletes and the sheet goes', async () => {
+  const id = await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+  expect(screen.getByText('Delete mission?')).toBeTruthy();
+  expect(screen.getByText(/Delete Op Iron and its .*This can't be undone\./)).toBeTruthy();
+  expect(mockRouter.back).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+  const ctx = mockCtx!;
+  expect(await findMission(ctx.db, id)).toBeNull();
+});
+
+it('Cancel goes back to the rows, and nothing is deleted', async () => {
+  await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
 it('its host while sharing: Show mission code and Stop sharing instead of Start', async () => {
   await open('owner', 'running');
   expect(rows()).toEqual(['Show mission code', 'Stop sharing', 'Team', 'Rename', 'Delete']);
   await fireEvent.press(screen.getByRole('button', { name: 'Stop sharing' }));
-  expect(useMissionIntent.getState().intent?.action).toBe('stop');
+  expect(screen.getByText(END_CONFIRM.title)).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: END_CONFIRM.confirm }));
+  await waitFor(() => expect(sharingApi.endMissionOnServer).toHaveBeenCalled());
+  await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
 });
 
-it('a member: Team and Leave', async () => {
+it('a member: Team and Leave; Leave asks in the sheet, with or without a copy', async () => {
   await open('member', 'running');
   expect(rows()).toEqual(['Team', 'Leave']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
+  expect(screen.getByText('Leave Op Iron?')).toBeTruthy();
+  expect(screen.getByRole('button', { name: KEEP_A_COPY })).toBeTruthy();
+  expect(screen.getByRole('button', { name: LEAVE_WITHOUT_COPY })).toBeTruthy();
 });
 
 it('Team opens in place of the sheet', async () => {

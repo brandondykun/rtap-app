@@ -1,24 +1,43 @@
 import { useNavigation, useRouter, type Href } from 'expo-router';
-import { useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { LinkGroup, type Link } from '@/components/menu/LinkGroup';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
-import { useMissionIntent, type IntentAction } from '@/features/sharing/mission-intent';
+import { notifySuccess } from '@/features/feedback/feedback';
+import { leave } from '@/features/sharing/departures';
+import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { useMissionRunState } from '@/features/sharing/mission-run';
-import { START_SHARING, STOP_SHARING } from '@/features/sharing/messages';
+import {
+  END_CONFIRM,
+  KEEP_A_COPY,
+  LEAVE_MESSAGE,
+  leaveMessages,
+  LEAVE_WITHOUT_COPY,
+  leaveTitle,
+  sharingMessage,
+  START_SHARING,
+  STOP_SHARING,
+} from '@/features/sharing/messages';
 import { missionActions, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
+import { useSharingAnswers } from '@/features/sharing/sharing-answers';
+import { endMission } from '@/features/sharing/start-mission';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
 import { useAccount } from '@/stores/account';
+import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
+
+import { deleteMission } from './commands';
+import { formatCategoryCounts } from './format';
+import { observeMissionCategoryCounts, type CategoryCounts } from './repository';
 
 /**
  * A mission's ⋯ on Missions, a form sheet (like the app menu): what can be done with it. Its host (or a mission only on
  * this phone): Start sharing, or Stop sharing and Show mission code while it's shared; then Team, Rename and Delete. A
- * member: Team and Leave. Starting, stopping, deleting and leaving go back to Missions, which does them with its own
- * confirms; the others open their screen in the sheet's place.
+ * member: Team and Leave. Stop sharing, Delete and Leave confirm in the sheet, then it slides away; Start sharing goes
+ * back for Missions to do; the others open their screen in the sheet's place.
  */
 export function MissionActionsSheet({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
@@ -41,17 +60,70 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
       router.push(to);
     });
   };
-  // Delete, Leave and Stop sharing confirm in a dialog on Missions. iOS won't show it while this sheet is still sliding
-  // down (the dialog silently never appears), so the sheet goes at once, as for open, and Missions asks once it's gone.
-  const ask = (action: IntentAction) => {
+  // Start sharing goes back for Missions to do (it may open Plans or Start with…).
+  const askStart = () => {
     if (leaving.current) return;
     leaving.current = true;
-    navigation.setOptions({ animation: 'none' });
-    requestAnimationFrame(() => {
-      router.back();
-      requestAnimationFrame(() => useMissionIntent.getState().ask(missionId, action));
-    });
+    useMissionIntent.getState().ask(missionId, 'start');
+    router.back();
   };
+  // Stop sharing, Delete and Leave ask first here, in the sheet, then it slides away once done.
+  const [confirming, setConfirming] = useState<Confirmable | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const counts = useObservable<CategoryCounts | null>(() => observeMissionCategoryCounts(ctx.db, missionId), null, [ctx, missionId]);
+  const confirm = (action: Confirmable) => {
+    setError(null);
+    setConfirming(action);
+  };
+  const done = () => {
+    notifySuccess();
+    router.back();
+  };
+  const go = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name = mission?.name ?? 'this mission';
+  const stopSharing = () =>
+    go(async () => {
+      const r = await endMission(missionId).catch(() => null);
+      if (!r?.ok) return setError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'end'));
+      useSharingAnswers.getState().publish(missionId, r.value);
+      done();
+    });
+  const remove = () =>
+    go(async () => {
+      const r = await deleteMission(ctx, missionId);
+      if (r.ok) return done();
+      if (r.error === 'not_found') {
+        return router.back();
+      }
+      setError('Could not delete the mission. Try again.');
+    });
+  const leaveIt = (keepCopy: boolean) =>
+    go(async () => {
+      let r: Awaited<ReturnType<typeof leave>>;
+      try {
+        r = await leave(ctx.db, missionId, myPublicId, { keepCopy });
+      } catch (e) {
+        console.error('[sharing] leave', e);
+        return setError(leaveMessages.unexpected(name));
+      }
+      // No longer in it (the mission is now hidden): nothing to confirm, so the sheet goes and a toast says so.
+      if (!r.ok && r.error.code === 'not_found') {
+        useToast.getState().show(r.error.message, 'info');
+        return router.back();
+      }
+      if (!r.ok) return setError(r.error.message);
+      done();
+    });
 
   const role = access?.role ?? null;
   const ready = mission !== null && role !== null && run !== null;
@@ -61,22 +133,42 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
   const links: Link[] = !ready
     ? []
     : [
-        ...(hosts && !sharing ? [{ icon: 'broadcast' as const, title: START_SHARING, subtitle: 'Share it with your team', onPress: () => ask('start') }] : []),
+        ...(hosts && !sharing ? [{ icon: 'broadcast' as const, title: START_SHARING, subtitle: 'Share it with your team', onPress: askStart }] : []),
         ...(role === 'owner' && sharing
           ? [
               { icon: 'qrcode' as const, title: 'Show mission code', subtitle: 'For your team to scan and join', onPress: () => open({ pathname: '/team/code/[missionId]', params: { missionId } }) },
-              { icon: 'broadcast-off' as const, title: STOP_SHARING, subtitle: 'Everything is kept; start again any time', onPress: () => ask('stop') },
+              { icon: 'broadcast-off' as const, title: STOP_SHARING, subtitle: 'Everything is kept; start again any time', onPress: () => confirm('stop') },
             ]
           : []),
         { icon: 'account-group-outline', title: 'Team', subtitle: 'Members, invites and sharing', onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }) },
         ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: () => open({ pathname: '/missions/rename/[missionId]', params: { missionId } }) }] : []),
-        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => ask('delete') }] : []),
-        ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => ask('leave') }] : []),
+        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => confirm('delete') }] : []),
+        ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave') }] : []),
       ];
 
+  const step: ConfirmStep | null =
+    confirming === 'delete'
+      ? {
+          title: 'Delete mission?',
+          message: `Delete ${name}${counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : ''}? This can't be undone.`,
+          confirm: { label: 'Delete', tone: 'danger', onPress: () => void remove() },
+        }
+      : confirming === 'stop'
+        ? { title: END_CONFIRM.title, message: END_CONFIRM.message, confirm: { label: END_CONFIRM.confirm, tone: 'danger', onPress: () => void stopSharing() } }
+        : confirming === 'leave'
+          ? {
+              title: leaveTitle(name),
+              message: LEAVE_MESSAGE,
+              confirm: { label: KEEP_A_COPY, tone: 'accent', onPress: () => void leaveIt(true) },
+              second: { label: LEAVE_WITHOUT_COPY, onPress: () => void leaveIt(false) },
+            }
+          : null;
+
   return (
-    <FormSheet testID="mission-actions" title={mission?.name ?? 'Mission'} onClose={() => router.back()} closeButton>
-      {ready ? (
+    <FormSheet testID="mission-actions" title={step ? step.title : (mission?.name ?? 'Mission')} onClose={() => router.back()} closeButton>
+      {step ? (
+        <SheetConfirm step={step} error={error} busy={busy} onCancel={() => setConfirming(null)} />
+      ) : ready ? (
         <LinkGroup links={links} />
       ) : (
         <View className="items-center py-6">
@@ -84,5 +176,46 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
         </View>
       )}
     </FormSheet>
+  );
+}
+
+type Confirmable = 'stop' | 'delete' | 'leave';
+type ConfirmStep = {
+  title: string;
+  message: string;
+  confirm: { label: string; tone: 'danger' | 'accent'; onPress: () => void };
+  /** A second way to go ahead (red), under the confirm: Leave without a copy. */
+  second?: { label: string; onPress: () => void };
+};
+
+/**
+ * The sheet's confirm step, in place of its rows (a dialog over a sheet is unreliable on iOS): what will happen, the
+ * confirm (red, or amber for a choice that isn't destructive), any second way to go ahead, and Cancel back to the rows.
+ * Like ConfirmDialog's buttons; a failure shows under the message and the step stays to retry.
+ */
+function SheetConfirm({ step, error, busy, onCancel }: { step: ConfirmStep; error: string | null; busy: boolean; onCancel: () => void }) {
+  const button = (label: string, onPress: () => void, look: string, text: string) => (
+    <Pressable
+      key={label}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: busy, busy }}
+      disabled={busy}
+      onPress={onPress}
+      className={`items-center rounded-xl px-4 py-3 active:opacity-60 ${look} ${busy ? 'opacity-50' : ''}`}>
+      <Text className={`font-bold ${text}`}>{label}</Text>
+    </Pressable>
+  );
+  const accent = step.confirm.tone === 'accent';
+  return (
+    <View testID="mission-actions-confirm" className="gap-3 pb-2">
+      <Text className="text-base text-text-muted">{step.message}</Text>
+      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
+      <View className="mt-2 gap-3">
+        {button(step.confirm.label, step.confirm.onPress, accent ? 'bg-accent' : 'bg-danger', accent ? 'text-on-accent' : 'text-text')}
+        {step.second ? button(step.second.label, step.second.onPress, 'bg-danger', 'text-text') : null}
+        {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
+      </View>
+    </View>
   );
 }

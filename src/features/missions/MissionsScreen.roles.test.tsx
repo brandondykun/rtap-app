@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
-import { END_CONFIRM, LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
+import { LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { components } from '@/lib/api/schema';
@@ -388,18 +388,6 @@ describe('MissionsScreen: a mission\'s ⋯ and Get started', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Local'] } });
     await fireEvent(card('Op Mine'), 'longPress');
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Mine'] } });
-  });
-
-  it('what the sheet asks is done here, with Missions\' own confirms: Delete, Leave, Stop sharing', async () => {
-    const { ids } = await setup();
-    await act(async () => useMissionIntent.getState().ask(ids['Op Local'], 'delete'));
-    expect(await screen.findByText('Delete mission?')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    await act(async () => useMissionIntent.getState().ask(ids['Op Mine'], 'stop'));
-    expect(await screen.findByText(END_CONFIRM.title)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: END_CONFIRM.confirm }));
-    await waitFor(() => expect(sharingApi.endMissionOnServer).toHaveBeenCalledWith(ids['Op Mine']));
-    expect(useMissionIntent.getState().intent).toBeNull();
   });
 
   it('Start sharing with nothing to share it with opens Plans for that mission', async () => {

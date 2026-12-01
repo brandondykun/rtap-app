@@ -23,16 +23,12 @@ import {
   LOCKED_MESSAGE,
   OPEN_VIEW_ONLY,
   lockedTitle,
-  END_CONFIRM,
   MAKE_A_COPY,
   noMissionsOfKind,
-  sharingMessage,
   type MissionKind,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
-import { useSharingAnswers } from '@/features/sharing/sharing-answers';
-import { endMission } from '@/features/sharing/start-mission';
 import { useStartSharing } from '@/features/sharing/use-start-sharing';
 import { EmptyMissions } from '@/features/onboarding/EmptyMissions';
 import { GetStartedCard } from '@/features/onboarding/GetStartedCard';
@@ -356,36 +352,19 @@ export function MissionsScreen() {
         : null;
   const showGetStarted = !getStartedDismissed && !steps.every(Boolean) && byKind.local.length + byKind.hosting.length > 0;
 
-  // Asked on a mission's ⋯ sheet (or by Plans, after buying to start sharing): done here once Missions is on top again.
+  // Start sharing asked on a mission's ⋯ sheet, or by Plans after buying to start sharing: done here once Missions is
+  // on top again.
   const intent = useMissionIntent((st) => st.intent);
-  const [stopping, setStopping] = useState<{ id: string; name: string } | null>(null);
-  const [stopError, setStopError] = useState<string | null>(null);
-  const askStop = (m: MissionSummary) => {
-    setStopError(null);
-    setStopping({ id: m.id, name: m.name });
-  };
-  const latest = useRef({ all, startFor, askDelete, askLeave, askStop, countsOf });
+  const latest = useRef({ all, startFor });
   useEffect(() => {
-    latest.current = { all, startFor, askDelete, askLeave, askStop, countsOf };
+    latest.current = { all, startFor };
   });
   useEffect(() => {
     if (!focused || !intent || missions === null) return;
     const m = latest.current.all.find((x) => x.id === intent.missionId);
     if (!m || !useMissionIntent.getState().take(intent.id)) return;
-    if (intent.action === 'start') latest.current.startFor(m);
-    else if (intent.action === 'delete') latest.current.askDelete(m, latest.current.countsOf(m.id));
-    else if (intent.action === 'leave') latest.current.askLeave(m);
-    else latest.current.askStop(m);
+    latest.current.startFor(m);
   }, [focused, intent, missions]);
-  const confirmStop = async () => {
-    if (!stopping) return;
-    const r = await endMission(stopping.id).catch(() => null);
-    if (r?.ok) {
-      useSharingAnswers.getState().publish(stopping.id, r.value);
-      notifySuccess();
-      setStopping(null);
-    } else setStopError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'end'));
-  };
 
   const header = (
     <MissionsHeader
@@ -528,16 +507,6 @@ export function MissionsScreen() {
         </>
       )}
       {landscape ? null : toastHost}
-      <ConfirmDialog
-        visible={stopping !== null}
-        title={END_CONFIRM.title}
-        message={END_CONFIRM.message}
-        confirmLabel={END_CONFIRM.confirm}
-        tone="danger"
-        onConfirm={() => void confirmStop()}
-        onCancel={() => setStopping(null)}
-        error={stopError}
-      />
       <ConfirmDialog
         visible={pending !== null}
         title="Delete mission?"

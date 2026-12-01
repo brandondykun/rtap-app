@@ -1,11 +1,10 @@
 import { create } from 'zustand';
 
 /**
- * Something asked of a mission on a screen over the one that does it: a mission's ⋯ sheet (Start sharing, Stop sharing,
- * Delete, Leave, done by Missions with its own confirms), or Plans after a purchase made to start sharing (done by the
- * screen Plans was opened from, Missions or Team). The screen on top again takes it (`take`), so it's done once.
+ * Start sharing, asked of a mission on a screen over the one that does it: a mission's ⋯ sheet (done by Missions), or
+ * Plans after a purchase made to start sharing (done by the screen Plans was opened from, Missions or Team). The screen on top again takes it (`take`), so it's done once.
  */
-export type IntentAction = 'start' | 'stop' | 'delete' | 'leave';
+export type IntentAction = 'start';
 export type MissionIntent = { id: number; missionId: string; action: IntentAction };
 
 let nextId = 1;
