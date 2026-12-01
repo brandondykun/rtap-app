@@ -41,7 +41,7 @@ export function OverlayChips({
             disabled={disabled}
             onPress={() => onToggle(o)}
             hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 max-w-full justify-center rounded-full border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-subtle' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
+            className={`h-9 max-w-full justify-center rounded-full border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-wash' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
             <Text numberOfLines={1} className={`text-sm font-semibold ${on ? 'text-accent' : 'text-text-muted'}`}>
               {o.name}
             </Text>

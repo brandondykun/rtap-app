@@ -407,7 +407,7 @@ function UnitFilterChips({ all, counts, value, onChange }: { all: number; counts
             disabled={disabled}
             onPress={() => onChange(chip.affiliation)}
             hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 flex-1 flex-row items-center justify-center gap-1.5 rounded-full border active:opacity-60 ${selected ? 'border-accent bg-accent-subtle' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
+            className={`h-9 flex-1 flex-row items-center justify-center gap-1.5 rounded-full border active:opacity-60 ${selected ? 'border-accent bg-accent-wash' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
             {chip.affiliation ? (
               <SymbolImage sidc={composeSidc(chip.affiliation, 'unspecified')} width={18} height={16} />
             ) : (
