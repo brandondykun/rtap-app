@@ -1,5 +1,3 @@
-import { splitMgrs, toMgrs } from '@/lib/geo/coords/mgrs';
-import type { LatLon } from '@/lib/geo/types';
 import type { MissionSort } from '@/stores/settings';
 
 import type { CategoryCounts, MissionSummary } from './repository';
@@ -50,12 +48,4 @@ export function pinnedMission(list: readonly MissionSummary[]): MissionSummary |
     if (m.lastOpenedAt !== null && (best === null || m.lastOpenedAt > (best.lastOpenedAt ?? 0))) best = m;
   }
   return best;
-}
-
-/** "18S UJ": the grid zone and 100 km square of a position, or null outside MGRS. */
-export function mgrsSquare(center: LatLon): string | null {
-  const mgrs = toMgrs(center, 1);
-  if (!mgrs.ok) return null;
-  const parts = splitMgrs(mgrs.value);
-  return parts.ok ? `${parts.value.zoneBand} ${parts.value.square}` : null;
 }

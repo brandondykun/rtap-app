@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
-import { LOCKED_LINE, LOCKED_MESSAGE, lockedTitle, NO_PERSONAL_MISSIONS } from '@/features/sharing/messages';
+import { LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
@@ -116,15 +116,16 @@ describe('MissionsScreen: what each role may do to a mission', () => {
     expect(actionsOf('Op Gone')).toEqual([]);
   });
 
-  it('shared missions stand out: Shared · <n> with Owner or Member; a phone-only or owner-only mission has no mark', async () => {
+  it('shared cards say who hosts and the members: You host, or Host and their callsign; a mission only here has neither', async () => {
     await setup();
-    const tag = (name: string) => within(screen.getByLabelText(`Open ${name}`)).queryByTestId('mission-card-shared');
-    await waitFor(() => expect(tag('Op Shared')).not.toBeNull());
-    expect(within(tag('Op Shared')!).getByText('Shared · 2')).toBeTruthy();
-    expect(within(tag('Op Shared')!).getByText('Member')).toBeTruthy();
-    expect(within(tag('Op Mine')!).getByText('Owner')).toBeTruthy();
-    expect(tag('Op Local')).toBeNull();
-    expect(tag('Op Solo')).toBeNull();
+    const members = (name: string) => within(screen.getByLabelText(`Open ${name}`)).queryByTestId('mission-card-members');
+    await waitFor(() => expect(members('Op Shared')).not.toBeNull());
+    expect(within(members('Op Shared')!).getByText(OWNER)).toBeTruthy();
+    expect(within(members('Op Shared')!).getByText(/^Host /)).toBeTruthy();
+    expect(within(members('Op Mine')!).getByText(/You host/)).toBeTruthy();
+    expect(within(members('Op Mine')!).getByTestId('mission-card-seats').props.children).toBe('2');
+    expect(members('Op Solo')).not.toBeNull();
+    expect(members('Op Local')).toBeNull();
   });
 
   it('Leave asks with the Team copy; Keep a copy leaves through the leave flow with a copy', async () => {
@@ -204,14 +205,11 @@ function missionsRun(running: boolean) {
 const card = (name: string) => screen.getByLabelText(`Open ${name}`);
 
 describe('MissionsScreen: a shared mission that is not running', () => {
-  it("a member's mission that isn't running says so, and a tap asks instead of opening the map", async () => {
+  it("a member's mission that isn't running: its tag says so (undimmed), and a tap asks instead of opening the map", async () => {
     missionsRun(false);
     await setup();
-    expect(await within(card('Op Shared')).findByText(LOCKED_LINE)).toBeTruthy();
-    // Faded so it reads as out of reach; an open mission's card isn't.
-    expect(within(card('Op Shared')).getByTestId('mission-card-thumb').props.className).toBe('opacity-30');
-    expect(within(card('Op Shared')).getByText('Op Shared').parent?.props.className).toContain('opacity-40');
-    expect(within(card('Op Mine')).getByTestId('mission-card-thumb').props.className).toBeUndefined();
+    expect(await within(card('Op Shared')).findByText('Ended')).toBeTruthy();
+    expect(within(card('Op Shared')).getByTestId('mission-card-thumb').props.className).toBeUndefined();
     await fireEvent.press(card('Op Shared'));
     expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
     expect(screen.getByText(LOCKED_MESSAGE)).toBeTruthy();
@@ -224,16 +222,16 @@ describe('MissionsScreen: a shared mission that is not running', () => {
   it('its own and phone-only missions stay open', async () => {
     missionsRun(false);
     await setup();
-    await within(card('Op Shared')).findByText(LOCKED_LINE);
-    for (const name of ['Op Mine', 'Op Local']) expect(within(card(name)).queryByText(LOCKED_LINE)).toBeNull();
+    await within(card('Op Shared')).findByText('Ended');
     await fireEvent.press(card('Op Mine'));
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
+    expect(useLockedMission.getState().missionId).toBeNull();
   });
 
   it('a member of a running mission opens it as before', async () => {
     missionsRun(true);
     const { ids } = await setup();
-    expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull();
+    await within(card('Op Shared')).findByText('Running');
     await fireEvent.press(card('Op Shared'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
   });
@@ -241,7 +239,7 @@ describe('MissionsScreen: a shared mission that is not running', () => {
   it('Make a copy copies it as its own mission and opens the copy', async () => {
     missionsRun(false);
     const { ids } = await setup();
-    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await within(card('Op Shared')).findByText('Ended');
     await fireEvent.press(card('Op Shared'));
     await fireEvent.press(await screen.findByRole('button', { name: 'Make a copy' }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
@@ -255,34 +253,42 @@ describe('MissionsScreen: a shared mission that is not running', () => {
   it('Cancel closes the popup', async () => {
     missionsRun(false);
     await setup();
-    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await within(card('Op Shared')).findByText('Ended');
     await fireEvent.press(card('Op Shared'));
     await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull());
     expect(useLockedMission.getState().missionId).toBeNull();
   });
 
-  it('started by its host while Missions stays on screen: the card unlocks as soon as sync brings it', async () => {
+  it('started by its host while Missions stays on screen: the card says Running as soon as sync brings it, and opens', async () => {
     missionsRun(false);
     const { ctx, ids } = await setup();
-    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await within(card('Op Shared')).findByText('Ended');
     await act(async () => setRun(ctx.db, ids['Op Shared'], 'running'));
-    await waitFor(() => expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull());
-    expect(within(card('Op Shared')).getByText('Running')).toBeTruthy();
+    expect(await within(card('Op Shared')).findByText('Running')).toBeTruthy();
+    await fireEvent.press(card('Op Shared'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
   });
 
-  it('every card says whether it runs: Running while synced as running, Not started for a phone-only mission', async () => {
+  it('a stopped one shows STOPPED in red', async () => {
     missionsRun(true);
     const { ctx, ids } = await setup();
-    expect(await within(card('Op Shared')).findByText('Running')).toBeTruthy();
-    await act(async () => setRun(ctx.db, ids['Op Local'], 'not_started'));
-    expect(await within(card('Op Local')).findByText('Not started')).toBeTruthy();
+    await act(async () => setRun(ctx.db, ids['Op Shared'], 'stopped'));
+    const tag = await within(card('Op Shared')).findByText('Stopped');
+    expect(tag.props.className).toContain('text-danger');
+  });
+
+  it('a mission only on this phone has no run tag', async () => {
+    missionsRun(true);
+    await setup();
+    await within(card('Op Shared')).findByText('Running');
+    expect(within(card('Op Local')).queryByTestId('mission-card-run')).toBeNull();
   });
 
   it('Open opens it to look at, view only', async () => {
     missionsRun(false);
     const { ids } = await setup();
-    await within(card('Op Shared')).findByText(LOCKED_LINE);
+    await within(card('Op Shared')).findByText('Ended');
     await fireEvent.press(card('Op Shared'));
     await fireEvent.press(await screen.findByRole('button', { name: 'Open' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
@@ -292,40 +298,51 @@ describe('MissionsScreen: a shared mission that is not running', () => {
 
 const listedNames = () => screen.queryAllByLabelText(/^Open /).map((n) => (n.props.accessibilityLabel as string).slice('Open '.length));
 
-describe('MissionsScreen: All, Shared and Personal filters', () => {
+describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local filters', () => {
   beforeEach(() => missionsRun(true));
 
-  it('shows the three with their counts: shared is anyone else in it (or being left), personal the rest', async () => {
+  it('groups the missions: Hosting (yours on the server, shared with anyone or not yet), Joined (someone else\'s, or being left), On this device', async () => {
     await setup();
     expect(screen.getByLabelText('All, 5 missions')).toBeTruthy();
-    expect(screen.getByLabelText('Shared, 3 missions')).toBeTruthy();
-    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Hosting, 2 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Joined, 2 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Local, 1 mission')).toBeTruthy();
     expect(screen.getByLabelText('All, 5 missions').props.accessibilityState).toMatchObject({ selected: true });
+    const groups = within(screen.getByTestId('missions-scroll'));
+    expect(groups.getByText('HOSTING  ·  2')).toBeTruthy();
+    expect(groups.getByText('JOINED  ·  2')).toBeTruthy();
+    expect(groups.getByText('ON THIS DEVICE  ·  1')).toBeTruthy();
+    // In that order, each group's missions under its heading.
+    const names = listedNames();
+    expect(names.indexOf('Op Local')).toBe(4);
+    expect(names.slice(0, 2).sort()).toEqual(['Op Mine', 'Op Solo']);
+    expect(names.slice(2, 4).sort()).toEqual(['Op Gone', 'Op Shared']);
   });
 
-  it('Shared lists only shared missions, Personal only the rest, and the choice is kept', async () => {
+  it('a filter lists only its group, and the choice is kept', async () => {
     await setup();
-    await fireEvent.press(screen.getByLabelText('Shared, 3 missions'));
-    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Gone', 'Op Mine', 'Op Shared']));
-    expect(useSettings.getState().missionFilter).toBe('shared');
-    await fireEvent.press(screen.getByLabelText('Personal, 2 missions'));
-    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Local', 'Op Solo']));
-    expect(useSettings.getState().missionFilter).toBe('personal');
+    await fireEvent.press(screen.getByLabelText('Joined, 2 missions'));
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Gone', 'Op Shared']));
+    expect(useSettings.getState().missionFilter).toBe('joined');
+    expect(screen.queryByText(/^HOSTING/)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Local, 1 mission'));
+    await waitFor(() => expect(listedNames()).toEqual(['Op Local']));
+    expect(useSettings.getState().missionFilter).toBe('local');
     await fireEvent.press(screen.getByLabelText('All, 5 missions'));
     await waitFor(() => expect(listedNames()).toHaveLength(5));
   });
 
-  it('a search looks only within the chosen filter', async () => {
+  it('a search looks only within the chosen filter, which stays on screen', async () => {
     await setup();
-    await fireEvent.press(screen.getByLabelText('Personal, 2 missions'));
+    await fireEvent.press(screen.getByLabelText('Hosting, 2 missions'));
     await fireEvent.press(screen.getByLabelText('Search missions'));
     await fireEvent.changeText(screen.getByLabelText('Search by name'), 'Op');
-    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Local', 'Op Solo']));
-    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op Mine', 'Op Solo']));
+    expect(screen.getByLabelText('Hosting, 2 missions')).toBeTruthy();
   });
 
-  it('with nothing shared there are no filters, and every mission shows even if Shared was chosen before', async () => {
-    useSettings.setState({ missionFilter: 'shared' });
+  it('with one kind only there are no filters, and every mission shows even if another was chosen before', async () => {
+    useSettings.setState({ missionFilter: 'joined' });
     const ctx = makeTestContext({ synced: true });
     for (const name of ['Op One', 'Op Two']) await createMission(ctx, { name });
     await renderWithProviders(<MissionsScreen />, ctx);
@@ -339,10 +356,11 @@ it('a filter with nothing in it says so', async () => {
   missionsRun(true);
   const ctx = makeTestContext({ synced: true });
   const r = await createMission(ctx, { name: 'Op Shared' });
+  await createMission(ctx, { name: 'Op Local' });
   if (!r.ok) throw new Error('setup');
   await member(ctx.db, r.value.id, OWNER, true);
   await member(ctx.db, r.value.id, ME, false);
   await renderWithProviders(<MissionsScreen />, ctx);
-  await fireEvent.press(await screen.findByLabelText('Personal, 0 missions'));
-  expect(await screen.findByText(NO_PERSONAL_MISSIONS)).toBeTruthy();
+  await fireEvent.press(await screen.findByLabelText('Hosting, 0 missions'));
+  expect(await screen.findByText(noMissionsOfKind('hosting'))).toBeTruthy();
 });

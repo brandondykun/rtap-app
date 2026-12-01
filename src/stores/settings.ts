@@ -20,8 +20,9 @@ export type PanelBackground = 'clear' | 'light' | 'heavy' | 'solid';
 export const PANEL_BACKGROUNDS: readonly PanelBackground[] = ['clear', 'light', 'heavy', 'solid'];
 export const MISSION_SORTS: readonly MissionSort[] = ['recent', 'oldest'];
 /** Which missions the Missions list shows: every one, those shared with anyone else, or the user's own personal ones. */
-export type MissionFilter = 'all' | 'shared' | 'personal';
-export const MISSION_FILTERS: readonly MissionFilter[] = ['all', 'shared', 'personal'];
+/** Missions' filter: every mission, or one group (Hosting, Joined, Local). A filter saved before the groups reads as All. */
+export type MissionFilter = 'all' | 'hosting' | 'joined' | 'local';
+export const MISSION_FILTERS: readonly MissionFilter[] = ['all', 'hosting', 'joined', 'local'];
 /** How bold the MGRS grid lines are: wider and less see-through from light to strong. */
 export type GridStrength = 'light' | 'medium' | 'strong';
 export const GRID_STRENGTHS: readonly GridStrength[] = ['light', 'medium', 'strong'];

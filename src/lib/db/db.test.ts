@@ -55,6 +55,9 @@ describe('database', () => {
       started_at: null,
       ended_at: null,
       runs_until: null,
+      plan_seats: null,
+      pass_seats: null,
+      pass_until: null,
     });
   });
 

@@ -201,14 +201,16 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    expect(screen.getByText('ON THIS DEVICE · 3')).toBeTruthy();
+    // Only missions on this device: one group, no filter pills.
+    expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
+    expect(screen.queryByTestId('missions-filter')).toBeNull();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
-    expect(screen.getAllByText('Last opened')).toHaveLength(1);
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. Not started');
+    expect(screen.getAllByText('Last')).toHaveLength(1);
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
     expect(screen.getByText('Never opened')).toBeTruthy();
   });
 
-  it('marks each mission on a synced file: waiting until its changes upload, else synced', async () => {
+  it('marks each mission on a synced file waiting to upload; a synced one has no mark', async () => {
     const ctx = makeTestContext({ synced: true });
     const iron = await createMission(ctx, { name: 'Op Iron' });
     const cobra = await createMission(ctx, { name: 'Op Cobra' });
@@ -217,7 +219,7 @@ describe('MissionsScreen', () => {
     await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
     await renderWithProviders(<MissionsScreen />, ctx);
     await waitFor(() => expect(within(screen.getByLabelText('Open Op Iron')).getByLabelText('Waiting to upload')).toBeTruthy());
-    expect(within(screen.getByLabelText('Open Op Cobra')).getByLabelText('Synced')).toBeTruthy();
+    expect(within(screen.getByLabelText('Open Op Cobra')).queryByLabelText('Synced')).toBeNull();
   });
 
   it('a refused mission shows on Missions with Try again: dimmed, not openable, until it comes back', async () => {
@@ -293,10 +295,10 @@ describe('MissionsScreen', () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByLabelText('Open Op Cobra');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent. Tap for Oldest' }));
     expect(order()).toEqual(['Open Op Iron', 'Open Op Cobra', 'Open Op Zulu']);
     expect(useSettings.getState().missionSort).toBe('oldest');
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. Not started');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
   });
 
   it('searches by name: filters, says when nothing matches, and Cancel brings the list back', async () => {
@@ -316,7 +318,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS DEVICE scrolls with the missions (landscape: %p)', async (landscape) => {
+  it.each([false, true])('the account section and MISSIONS row stay put; the groups scroll with the missions (landscape: %p)', async (landscape) => {
     if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
@@ -327,7 +329,7 @@ describe('MissionsScreen', () => {
     expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(screen.getByTestId('missions-header')).toBeTruthy();
-    expect(scroll.getByText('ON THIS DEVICE · 3')).toBeTruthy();
+    expect(scroll.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
     // A divider under the MISSIONS row once the list has scrolled under it.
     expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });

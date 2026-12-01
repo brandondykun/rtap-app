@@ -491,16 +491,42 @@ export const STOPPED_WHILE_OPEN = "This mission isn't running any more, so you c
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this phone. Tap Make a copy again.";
 
-// Missions' All / Shared / Personal filter, when the chosen one has nothing in it
+// Missions grouped by kind: Hosting (yours, shared), Joined (someone else's) and On this device (not shared yet)
 
-export const NO_SHARED_MISSIONS = 'No shared missions. Tap All to see every mission.';
-export const NO_PERSONAL_MISSIONS = 'No personal missions. Every mission here is shared. Tap All to see them.';
+export type MissionKind = 'hosting' | 'joined' | 'local';
+/** Each group's filter pill, heading and line under it. */
+export const MISSION_KINDS: Record<MissionKind, { pill: string; heading: string; hint: string }> = {
+  hosting: { pill: 'Hosting', heading: 'Hosting', hint: 'You own these and share them with your team.' },
+  joined: { pill: 'Joined', heading: 'Joined', hint: 'Hosted by someone else. You see what they share.' },
+  local: { pill: 'Local', heading: 'On this device', hint: 'Not shared yet. Start one to bring your team in.' },
+};
+/** A filter with nothing in it. */
+export const noMissionsOfKind = (kind: MissionKind) =>
+  ({
+    hosting: "You're not hosting any missions. Start one from its Team screen to share it.",
+    joined: "You haven't joined any missions. Scan a mission's code to ask to join.",
+    local: 'No missions only on this device. Tap All to see every mission.',
+  })[kind];
 
-// The shared mark on mission cards
+// A shared mission's card: who hosts it and its members, and when its run state last changed
 
-export type ShareRole = 'owner' | 'member';
-export const sharedCount = (members: number) => `Shared · ${members}`;
-export const SHARE_ROLE_LABEL: Record<ShareRole, string> = { owner: 'Owner', member: 'Member' };
-/** What a screen reader says for the mark. */
-export const sharedLabel = (role: ShareRole, members: number) =>
-  `Shared mission, ${members} ${members === 1 ? 'member' : 'members'}, you're ${role === 'owner' ? 'the owner' : 'a member'}`;
+/** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
+export const YOU_HOST = 'You host';
+export const HOST = 'Host';
+/** "6/9" and " members", or "2" and " members" with no seats known. */
+export const membersCount = (members: number, seats: number | null) => (seats === null ? `${members}` : `${members}/${seats}`);
+export const membersWord = (members: number, seats: number | null) => ((seats ?? members) === 1 ? 'member' : 'members');
+/** Read out: "You host, 6 of 9 members, full". */
+export function membersLabel(host: string | null, members: number, seats: number | null): string {
+  const who = host === null ? YOU_HOST : `${HOST} ${host}`;
+  const count = seats === null ? `${members} ${members === 1 ? 'member' : 'members'}` : `${members} of ${seats} members`;
+  return `${who}, ${count}${seats !== null && members >= seats ? ', full' : ''}`;
+}
+/** After the run tag: when it started, ended (and by whom) or stopped (and why, when the phone knows). `ago`: "7 h ago". */
+export function runWhen(state: 'running' | 'ended' | 'stopped', ago: string, opts: { host: boolean; passRanOut?: boolean }): string {
+  if (state === 'ended') return `${opts.host ? 'By you' : 'By its host'} · ${ago}`;
+  if (state === 'stopped' && opts.passRanOut) return `Op Pass ran out · ${ago}`;
+  return ago;
+}
+/** A card's last-opened mark. */
+export const LAST_OPENED_TAG = 'Last';

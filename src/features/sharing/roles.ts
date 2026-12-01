@@ -98,7 +98,8 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
 export const isViewOnly = (role: MissionRole, running: boolean): boolean => role === 'member' && !running;
 
 /** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
-export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number };
+/** `host`: its host's callsign in the mission (their mission callsign, else their account's; '' when not synced yet). */
+export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number; host?: string };
 
 /** None: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
 const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
@@ -113,18 +114,22 @@ const roleOf = (r: { is_owner: number; state: string }): Exclude<MissionRole, 'l
 export function observeMySharedMissions(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionShare>> {
   if (myPublicId === null) return of(NO_SHARES);
   return db
-    .watch<{ mission_id: string; is_owner: number; state: string; members: number }>(
+    .watch<{ mission_id: string; is_owner: number; state: string; members: number; host: string | null }>(
       `SELECT me.mission_id, me.is_owner, me.state,
-              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members
+              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members,
+              (SELECT COALESCE(NULLIF(o.mission_callsign, ''), NULLIF(o.callsign, ''), o.public_id) FROM ${Tables.missionMembers} o
+                 WHERE o.mission_id = me.mission_id AND o.is_owner = 1 LIMIT 1) AS host
        FROM ${Tables.missionMembers} me WHERE me.public_id = ? ORDER BY me.mission_id`,
       [myPublicId],
       [MEMBERS_TABLE],
     )
     .pipe(
       map((rows): ReadonlyMap<string, MissionShare> =>
-        rows.length === 0 ? NO_SHARES : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members }])),
+        rows.length === 0 ? NO_SHARES : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members, host: r.host ?? '' }])),
       ),
-      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, s]) => b.get(id)?.role === s.role && b.get(id)?.members === s.members)),
+      distinctUntilChanged(
+        (a, b) => a.size === b.size && [...a].every(([id, s]) => b.get(id)?.role === s.role && b.get(id)?.members === s.members && b.get(id)?.host === s.host),
+      ),
     );
 }
 

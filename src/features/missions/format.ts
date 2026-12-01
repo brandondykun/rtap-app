@@ -3,7 +3,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** "5 min ago", or "{verb} 5 min ago" with a verb; dates older than a week show as YYYY-MM-DD (UTC). */
-function formatAgo(verb: string | null, ts: number, now: number): string {
+export function formatAgo(verb: string | null, ts: number, now: number): string {
   const diff = Math.max(0, now - ts);
   const when =
     diff < MINUTE ? 'just now'

@@ -3,7 +3,7 @@ import { Keyboard, Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
-import { MissionsHeader, MissionsSortRow } from './MissionsHeader';
+import { MissionsFilterRow, MissionsHeader, MissionsSectionHeader } from './MissionsHeader';
 
 const mockRouter = { push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
@@ -80,7 +80,7 @@ describe('MissionsHeader', () => {
     }
   });
 
-  it('MISSIONS, search and New; the count is in the sort row, not by the title', async () => {
+  it('MISSIONS, search and New; no count by the title', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} />);
     expect(screen.getByText('MISSIONS')).toBeTruthy();
@@ -98,37 +98,45 @@ describe('MissionsHeader', () => {
     expect(screen.getByTestId('missions-title-text')).toHaveTextContent(/^MISSIONS$/);
   });
 
-  it('ON THIS DEVICE with how many, and a sort button that toggles Recent and Oldest', async () => {
-    const p = { onSort: jest.fn() };
-    await renderWithProviders(<MissionsSortRow count={5} sort="recent" {...p} />);
-    expect(screen.getByText('ON THIS DEVICE · 5')).toBeTruthy();
-    expect(screen.getByLabelText('On this device, 5 missions')).toBeTruthy();
-    expect(screen.getByText('Recent')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
+  it('the filter row: All, Hosting, Joined and Local with their counts, and the sort at its end', async () => {
+    const p = { onFilter: jest.fn(), onSort: jest.fn() };
+    await renderWithProviders(
+      <MissionsFilterRow counts={{ all: 6, hosting: 2, joined: 2, local: 2 }} filter="all" pills sort="recent" {...p} />,
+    );
+    expect(screen.getByRole('button', { name: 'All, 6 missions' }).props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByRole('button', { name: 'Joined, 2 missions' }));
+    expect(p.onFilter).toHaveBeenCalledWith('joined');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent. Tap for Oldest' }));
     expect(p.onSort).toHaveBeenCalledWith('oldest');
   });
 
-  it('sorted Oldest, the button says so and goes back to Recent', async () => {
-    const p = { onSort: jest.fn() };
-    await renderWithProviders(<MissionsSortRow count={1} sort="oldest" {...p} />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest' }));
+  it('one kind only: no pills, just the sort; sorted Oldest it goes back to Recent', async () => {
+    const p = { onFilter: jest.fn(), onSort: jest.fn() };
+    await renderWithProviders(<MissionsFilterRow counts={{ all: 3, hosting: 0, joined: 0, local: 3 }} filter="all" pills={false} sort="oldest" {...p} />);
+    expect(screen.queryByTestId('missions-filter')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest. Tap for Recent' }));
     expect(p.onSort).toHaveBeenCalledWith('recent');
   });
 
-  it('while searching: the field and Cancel replace the sort row, and search hides', async () => {
+  it('a group heading: its name and count, and what the group is', async () => {
+    await renderWithProviders(<MissionsSectionHeader kind="local" count={2} />);
+    expect(screen.getByText('ON THIS DEVICE  ·  2')).toBeTruthy();
+    expect(screen.getByLabelText('On this device: 2 missions')).toBeTruthy();
+    expect(screen.getByText('Not shared yet. Start one to bring your team in.')).toBeTruthy();
+  });
+
+  it('while searching: the field and Cancel show, and search hides', async () => {
     const p = props();
     await renderWithProviders(<MissionsHeader {...p} query="" />);
     expect(screen.getByLabelText('Search by name')).toBeTruthy();
-    expect(screen.queryByText(/ON THIS DEVICE/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Search missions' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     expect(p.onQuery).toHaveBeenCalledWith(null);
   });
 
-  it('no missions: no count, no controls, no ON THIS DEVICE', async () => {
+  it('no missions: no controls', async () => {
     await renderWithProviders(<MissionsHeader {...props()} showControls={false} />);
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    expect(screen.queryByText(/ON THIS DEVICE/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'New mission' })).toBeNull();
   });
 });

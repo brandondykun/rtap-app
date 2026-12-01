@@ -1,13 +1,12 @@
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, SectionList, Text, useWindowDimensions, View } from 'react-native';
 import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { map, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { Reveal } from '@/components/ui/Reveal';
 import { Backdrop } from '@/components/ui/PageChrome';
 import { Icon } from '@/components/ui/Icon';
 import { Toast } from '@/components/ui/Toast';
@@ -25,8 +24,8 @@ import {
   OPEN_VIEW_ONLY,
   lockedTitle,
   MAKE_A_COPY,
-  NO_PERSONAL_MISSIONS,
-  NO_SHARED_MISSIONS,
+  noMissionsOfKind,
+  type MissionKind,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { openScanner } from '@/features/sharing/open-scanner';
@@ -34,7 +33,7 @@ import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { isViewOnly, missionActions, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
-import { observeMissionRuns, runState, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
+import { observeMissionRuns, runState, seatsAt, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { GAP, isLandscape } from '@/features/map/layout';
@@ -53,12 +52,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { deleteMission } from './commands';
 import { formatCategoryCounts } from './format';
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
-import { MissionCard, RefusedMissionCard } from './list/MissionCard';
+import { MissionCard, RefusedMissionCard, type CardShare } from './list/MissionCard';
 import { NoticeCard } from './list/NoticeCard';
-import { cardShare, isSharedMission } from './list/SharedTag';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
 import { MissionsAccountPanel } from './list/MissionsAccountPanel';
-import { MissionsFilterRow, MissionsHeader, MissionsSortRow } from './list/MissionsHeader';
+import { MissionsFilterRow, MissionsHeader, MissionsSectionHeader } from './list/MissionsHeader';
 import { filterMissions, NO_COUNTS, pinnedMission, sortMissions } from './mission-list';
 import { observeCountsByMission, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
 
@@ -130,7 +128,8 @@ export function MissionsScreen() {
   // Make a copy (to keep working on your own). Whether each runs comes through sync, so a host's Start or End shows at
   // once; one that stops on its own (unused for a day, or the host's plan ending) turns at that moment.
   const runs = useObservable(() => observeMissionRuns(ctx.db), NO_RUNS, [ctx]);
-  const runsNow = useNowAcross([...runs.values()].map((r) => r.runsUntil));
+  // Moves on by itself when a run stops or an Op Pass's seats end.
+  const runsNow = useNowAcross([...runs.values()].flatMap((r) => [r.runsUntil, r.passUntil ?? null]));
   const isLocked = (missionId: string) => {
     const role = shares.get(missionId)?.role ?? 'local';
     return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
@@ -272,25 +271,48 @@ export function MissionsScreen() {
     [landscape, insets.left, accountColumnWidth, width],
   );
   // A refused mission can't be opened, so it's never the one highlighted.
-  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id) && !isLocked(m.id)))?.id ?? null;
+  const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
-  // All / Shared / Personal: shown once any mission is shared; until then (and so for anyone without a subscription)
-  // every mission is listed, whatever was chosen before.
-  const sharedCount = all.filter((m) => isSharedMission(shares.get(m.id))).length;
-  const showFilter = sharedCount > 0;
-  const filter = showFilter ? chosenFilter : 'all';
-  const inFilter = filter === 'all' ? all : all.filter((m) => isSharedMission(shares.get(m.id)) === (filter === 'shared'));
-  const listed = sortMissions(filterMissions(inFilter, query ?? ''), sort);
-  const cardProps = (m: MissionSummary) => {
+  // Three groups: Hosting (yours, shared), Joined (someone else's, or one being left) and On this device (only here, or
+  // refused and kept here). The filter's pills show once there is more than one group; until then every mission is
+  // listed, whatever was chosen before.
+  const kindOf = (m: MissionSummary): MissionKind => {
+    if (refusedById.has(m.id)) return 'local';
+    const role = shares.get(m.id)?.role;
+    return role === 'owner' ? 'hosting' : role === 'member' || role === 'departing' ? 'joined' : 'local';
+  };
+  const byKind: Record<MissionKind, MissionSummary[]> = { hosting: [], joined: [], local: [] };
+  for (const m of all) byKind[kindOf(m)].push(m);
+  const kindsHeld = KINDS.filter((k) => byKind[k].length > 0);
+  const pills = kindsHeld.length > 1;
+  const filter = pills ? chosenFilter : 'all';
+  const sections = (filter === 'all' ? kindsHeld : [filter])
+    .map((kind) => ({ kind, data: sortMissions(filterMissions(byKind[kind], query ?? ''), sort) }))
+    // Searching, a group with no match goes; a chosen group stays, to say it's empty.
+    .filter((section) => section.data.length > 0 || (filter !== 'all' && query === null));
+  const cardShare = (m: MissionSummary, kind: MissionKind): CardShare | null => {
+    const share = shares.get(m.id);
+    if (kind === 'local' || !share) return null;
+    const run = runs.get(m.id) ?? NOT_STARTED_RUN;
+    const state = runState(run, runsNow);
+    return {
+      host: share.role === 'owner' ? null : share.host || null,
+      members: share.members,
+      seats: seatsAt(run, runsNow),
+      run: state,
+      at: state === 'running' ? run.startedAt : state === 'ended' ? run.endedAt : state === 'stopped' ? run.runsUntil : null,
+      passRanOut: state === 'stopped' && run.passUntil != null && run.passUntil === run.runsUntil,
+    };
+  };
+  const cardProps = (m: MissionSummary, kind: MissionKind) => {
     const share = shares.get(m.id);
     const actions = missionActions(share?.role ?? 'local');
     return {
       mission: m,
       counts: countsOf(m.id),
       mark: marks.get(m.id) ?? null,
-      shared: cardShare(share),
-      locked: isLocked(m.id),
-      run: runState(runs.get(m.id) ?? NOT_STARTED_RUN, runsNow),
+      kind,
+      share: cardShare(m, kind),
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),
@@ -360,10 +382,13 @@ export function MissionsScreen() {
           <EmptyState onCreate={openCreate} onScan={openScan} />
         </View>
       ) : (
-        <FlatList
+        <SectionList
           testID="missions-scroll"
-          data={missions === null ? [] : listed}
+          sections={missions === null ? [] : sections}
           keyExtractor={(m) => m.id}
+          stickySectionHeadersEnabled={false}
+          // Group headings and footers count toward the first batch: enough for a typical list in one go.
+          initialNumToRender={24}
           keyboardShouldPersistTaps="handled"
           refreshing={refreshing}
           onRefresh={pullToRefresh}
@@ -375,31 +400,38 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
-                {showFilter ? (
-                  <MissionsFilterRow counts={{ all: all.length, shared: sharedCount, personal: all.length - sharedCount }} filter={filter} onFilter={setFilter} />
-                ) : null}
-                <Reveal testID="missions-sort-reveal" shown={query === null}>
-                  <MissionsSortRow count={all.length} sort={sort} onSort={setSort} />
-                </Reveal>
+                {/* Stays while searching: a search looks within the chosen group. */}
+                <MissionsFilterRow
+                  counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
+                  filter={filter}
+                  onFilter={setFilter}
+                  pills={pills}
+                  sort={sort}
+                  onSort={setSort}
+                />
               </>
             )
           }
           ListEmptyComponent={
-            query?.trim() ? (
-              <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text>
-            ) : missions !== null && filter !== 'all' ? (
-              <Text className="py-8 text-center text-base text-text-muted">{filter === 'shared' ? NO_SHARED_MISSIONS : NO_PERSONAL_MISSIONS}</Text>
+            query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
+          }
+          renderSectionHeader={({ section }) => <MissionsSectionHeader kind={section.kind} count={byKind[section.kind].length} />}
+          renderSectionFooter={({ section }) =>
+            section.data.length === 0 && query === null ? (
+              <Text testID="missions-section-empty" className="py-6 text-center text-base text-text-muted">
+                {noMissionsOfKind(section.kind)}
+              </Text>
             ) : null
           }
           ListFooterComponent={missions === null ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
-          renderItem={({ item }) => {
+          renderItem={({ item, section }) => {
             const r = refusedById.get(item.id);
             return r ? (
               <RefusedMissionCard missionId={r.missionId} name={r.name} counts={r.counts} onTryAgain={() => void retryRestore(ctx.db, r.rowId).catch(logRetryError)} />
             ) : (
-              <MissionCard {...cardProps(item)} />
+              <MissionCard {...cardProps(item, section.kind)} />
             );
           }}
         />
@@ -471,6 +503,9 @@ export function MissionsScreen() {
 }
 
 const logRetryError = (error: unknown) => console.error('[sync] try again failed', error);
+
+/** The groups, in the list's order. */
+const KINDS: readonly MissionKind[] = ['hosting', 'joined', 'local'];
 
 /** None started. The same map every time, so an empty answer never re-renders the list. */
 const NO_RUNS: ReadonlyMap<string, MissionRun> = new Map();

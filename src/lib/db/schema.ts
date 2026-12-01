@@ -45,6 +45,13 @@ const missions: TableDef = {
     started_at: column.text,
     ended_at: column.text,
     runs_until: column.text,
+    /**
+     * Server-owned too: its seats, for "4 / 9 members". Its host's plan's seats, and an Op Pass's on it until
+     * `pass_until` (ISO text); the seats now are the larger of those still applying (`seatsAt`).
+     */
+    plan_seats: column.integer,
+    pass_seats: column.integer,
+    pass_until: column.text,
   },
 };
 
@@ -332,7 +339,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until'],
 };
 
 /**
