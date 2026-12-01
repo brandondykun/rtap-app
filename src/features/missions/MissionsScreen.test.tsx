@@ -201,9 +201,11 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    // Only missions on this device: one group, no filter pills.
+    // Only missions on this device: one group under All, and every pill, the empty ones at 0.
     expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
-    expect(screen.queryByTestId('missions-filter')).toBeNull();
+    expect(screen.queryByText(/^HOSTING/)).toBeNull();
+    expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
+    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last')).toHaveLength(1);
     expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');

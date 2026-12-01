@@ -129,52 +129,45 @@ const KIND_ICON: Record<MissionKind, IconName> = { hosting: 'access-point', join
 const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', hosting: MISSION_KINDS.hosting.pill, joined: MISSION_KINDS.joined.pill, local: MISSION_KINDS.local.pill };
 
 /**
- * All, Hosting, Joined and Local, each with its count (`pills`: only once there is more than one kind to choose from),
- * and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
+ * All, Hosting, Joined and Local, each with its count, and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
  * Layers menu's unit filter.
  */
 export function MissionsFilterRow({
   counts,
   filter,
   onFilter,
-  pills,
   sort,
   onSort,
 }: {
   counts: Record<MissionFilter, number>;
   filter: MissionFilter;
   onFilter: (filter: MissionFilter) => void;
-  pills: boolean;
   sort: MissionSort;
   onSort: (sort: MissionSort) => void;
 }) {
   const { colors } = useTheme();
   return (
     <View testID="missions-filter-row" className="flex-row items-center gap-1.5">
-      {pills ? (
-        <View testID="missions-filter" className="flex-1 flex-row flex-wrap gap-1.5">
-          {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
-            const selected = key === filter;
-            const n = counts[key];
-            return (
-              <Pressable
-                key={key}
-                testID={`missions-filter-${key}`}
-                accessibilityRole="button"
-                accessibilityLabel={`${FILTER_LABEL[key]}, ${n} ${n === 1 ? 'mission' : 'missions'}`}
-                accessibilityState={{ selected }}
-                onPress={() => onFilter(key)}
-                hitSlop={{ top: 4, bottom: 4 }}
-                className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
-                <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
-                <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : (
-        <View className="flex-1" />
-      )}
+      <View testID="missions-filter" className="flex-1 flex-row flex-wrap gap-1.5">
+        {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
+          const selected = key === filter;
+          const n = counts[key];
+          return (
+            <Pressable
+              key={key}
+              testID={`missions-filter-${key}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${FILTER_LABEL[key]}, ${n} ${n === 1 ? 'mission' : 'missions'}`}
+              accessibilityState={{ selected }}
+              onPress={() => onFilter(key)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
+              <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
+              <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <Pressable
         testID="missions-sort"
         accessibilityRole="button"

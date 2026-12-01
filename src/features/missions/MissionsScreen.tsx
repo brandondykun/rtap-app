@@ -274,8 +274,8 @@ export function MissionsScreen() {
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
   // Three groups: Hosting (yours, shared), Joined (someone else's, or one being left) and On this device (only here, or
-  // refused and kept here). The filter's pills show once there is more than one group; until then every mission is
-  // listed, whatever was chosen before.
+  // refused and kept here). All lists the groups that have missions; a group's own filter shows it even when empty, with
+  // what the group is and how to get a mission into it.
   const kindOf = (m: MissionSummary): MissionKind => {
     if (refusedById.has(m.id)) return 'local';
     const role = shares.get(m.id)?.role;
@@ -284,8 +284,7 @@ export function MissionsScreen() {
   const byKind: Record<MissionKind, MissionSummary[]> = { hosting: [], joined: [], local: [] };
   for (const m of all) byKind[kindOf(m)].push(m);
   const kindsHeld = KINDS.filter((k) => byKind[k].length > 0);
-  const pills = kindsHeld.length > 1;
-  const filter = pills ? chosenFilter : 'all';
+  const filter = chosenFilter;
   const sections = (filter === 'all' ? kindsHeld : [filter])
     .map((kind) => ({ kind, data: sortMissions(filterMissions(byKind[kind], query ?? ''), sort) }))
     // Searching, a group with no match goes; a chosen group stays, to say it's empty.
@@ -405,7 +404,6 @@ export function MissionsScreen() {
                   counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
                   filter={filter}
                   onFilter={setFilter}
-                  pills={pills}
                   sort={sort}
                   onSort={setSort}
                 />
@@ -423,7 +421,8 @@ export function MissionsScreen() {
               </Text>
             ) : null
           }
-          ListFooterComponent={missions === null ? null : <SwipeHint />}
+          // The swipe hint only under missions to swipe.
+          ListFooterComponent={missions === null || sections.every((section) => section.data.length === 0) ? null : <SwipeHint />}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
           renderItem={({ item, section }) => {

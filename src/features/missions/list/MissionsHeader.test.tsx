@@ -101,7 +101,7 @@ describe('MissionsHeader', () => {
   it('the filter row: All, Hosting, Joined and Local with their counts, and the sort at its end', async () => {
     const p = { onFilter: jest.fn(), onSort: jest.fn() };
     await renderWithProviders(
-      <MissionsFilterRow counts={{ all: 6, hosting: 2, joined: 2, local: 2 }} filter="all" pills sort="recent" {...p} />,
+      <MissionsFilterRow counts={{ all: 6, hosting: 2, joined: 2, local: 2 }} filter="all" sort="recent" {...p} />,
     );
     expect(screen.getByRole('button', { name: 'All, 6 missions' }).props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByRole('button', { name: 'Joined, 2 missions' }));
@@ -110,10 +110,10 @@ describe('MissionsHeader', () => {
     expect(p.onSort).toHaveBeenCalledWith('oldest');
   });
 
-  it('one kind only: no pills, just the sort; sorted Oldest it goes back to Recent', async () => {
+  it('a group with none still has its pill, at 0; sorted Oldest the sort goes back to Recent', async () => {
     const p = { onFilter: jest.fn(), onSort: jest.fn() };
-    await renderWithProviders(<MissionsFilterRow counts={{ all: 3, hosting: 0, joined: 0, local: 3 }} filter="all" pills={false} sort="oldest" {...p} />);
-    expect(screen.queryByTestId('missions-filter')).toBeNull();
+    await renderWithProviders(<MissionsFilterRow counts={{ all: 3, hosting: 0, joined: 0, local: 3 }} filter="all" sort="oldest" {...p} />);
+    expect(screen.getByRole('button', { name: 'Hosting, 0 missions' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Oldest. Tap for Recent' }));
     expect(p.onSort).toHaveBeenCalledWith('recent');
   });

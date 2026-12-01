@@ -341,14 +341,19 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     expect(screen.getByLabelText('Hosting, 2 missions')).toBeTruthy();
   });
 
-  it('with one kind only there are no filters, and every mission shows even if another was chosen before', async () => {
+  it('an empty group\'s filter: its heading at 0, what to do to get one, and no swipe hint; All lists the rest', async () => {
     useSettings.setState({ missionFilter: 'joined' });
     const ctx = makeTestContext({ synced: true });
     for (const name of ['Op One', 'Op Two']) await createMission(ctx, { name });
     await renderWithProviders(<MissionsScreen />, ctx);
-    await screen.findByLabelText('Open Op One');
-    expect(screen.getByLabelText('Open Op Two')).toBeTruthy();
-    expect(screen.queryByTestId('missions-filter')).toBeNull();
+    expect(await screen.findByText(noMissionsOfKind('joined'))).toBeTruthy();
+    expect(screen.getByText('JOINED  ·  0')).toBeTruthy();
+    expect(screen.getByText('Hosted by someone else. You see what they share.')).toBeTruthy();
+    expect(listedNames()).toEqual([]);
+    expect(screen.queryByText('Swipe a mission for edit & delete')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('All, 2 missions'));
+    await waitFor(() => expect(listedNames().sort()).toEqual(['Op One', 'Op Two']));
+    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
   });
 });
 

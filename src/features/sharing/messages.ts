@@ -500,12 +500,12 @@ export const MISSION_KINDS: Record<MissionKind, { pill: string; heading: string;
   joined: { pill: 'Joined', heading: 'Joined', hint: 'Hosted by someone else. You see what they share.' },
   local: { pill: 'Local', heading: 'On this device', hint: 'Not shared yet. Start one to bring your team in.' },
 };
-/** A filter with nothing in it. */
+/** Under an empty group's heading (which says what the group is): how to get a mission into it. */
 export const noMissionsOfKind = (kind: MissionKind) =>
   ({
-    hosting: "You're not hosting any missions. Start one from its Team screen to share it.",
-    joined: "You haven't joined any missions. Scan a mission's code to ask to join.",
-    local: 'No missions only on this device. Tap All to see every mission.',
+    hosting: 'None yet. To host one, open a mission of yours, go to Team and tap Start mission.',
+    joined: "None yet. To join one, scan its host's mission code, or accept an invite they send you.",
+    local: 'None yet. Tap New to make a mission: it stays on this phone until you start it.',
   })[kind];
 
 // A shared mission's card: who hosts it and its members, and when its run state last changed
