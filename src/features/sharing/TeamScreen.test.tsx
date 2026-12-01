@@ -814,6 +814,15 @@ describe('TeamScreen seats', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
   });
 
+  it('with just one Op Pass and no subscription, Start still opens Start with…: a pass is only used on purpose', async () => {
+    const ctx = await sharedMission('owner');
+    owns([opPass('pp', 'platoon', 30)], false);
+    await openTeam(ctx);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Start mission' }));
+    expect(api.startMissionOnServer).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
+  });
+
   it('with only the subscription, Start starts', async () => {
     const ctx = await sharedMission('owner');
     owns([]);

@@ -109,3 +109,9 @@ describe('sharingMessage: what the server said, in the line', () => {
     );
   });
 });
+
+it('op_pass_needed: a pass is only used when picked, and Start again offers it', () => {
+  expect(sharingMessage({ code: 'op_pass_needed', message: '' }, 'start')).toBe(
+    'Only one of your Op Passes covers this mission, and a pass is only used when you pick it. Tap Start again to pick one: its 72 hours start then.',
+  );
+});

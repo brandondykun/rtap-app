@@ -47,10 +47,16 @@ it('several passes and no subscription: the host chooses among those that fit', 
   expect(plan.kind === 'choose' && plan.options.map((o) => o.plan)).toEqual(['platoon', 'company']);
 });
 
-it('only one thing fits: Start starts', () => {
+it('only the subscription fits: Start starts', () => {
   expect(startPlan(coverOf(user('squad', []), 'm', NOW), 3)).toEqual({ kind: 'direct' });
-  expect(startPlan(coverOf(user('squad', [pass('p', 'platoon')]), 'm', NOW), 12)).toEqual({ kind: 'direct' });
-  expect(startPlan(coverOf(user(null, [pass('s', 'squad')]), 'm', NOW), 3)).toEqual({ kind: 'direct' });
+  expect(startPlan(coverOf(user('platoon', [pass('s', 'squad')]), 'm', NOW), 12)).toEqual({ kind: 'direct' });
+});
+
+it('a pass is never used without asking: even one pass that fits opens Start with…', () => {
+  const only = startPlan(coverOf(user(null, [pass('s', 'squad')]), 'm', NOW), 3);
+  expect(only.kind === 'choose' && only.options.map(optionName)).toEqual(['Squad Op Pass']);
+  const topUp = startPlan(coverOf(user('squad', [pass('p', 'platoon')]), 'm', NOW), 12);
+  expect(topUp.kind === 'choose' && topUp.options.map(optionName)).toEqual(['Platoon Op Pass']);
 });
 
 it('a pass already running on the mission: Start carries on with it', () => {

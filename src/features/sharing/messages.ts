@@ -153,6 +153,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       const counts = typeof players === 'number' && typeof seats === 'number' ? ` It has ${players} players and your plan allows ${seats}.` : '';
       return `This mission has more players than your plan allows, so it didn't start.${counts} Remove someone or upgrade, then ${again}.`;
     }
+    case 'op_pass_needed':
+      return `Only one of your Op Passes covers this mission, and a pass is only used when you pick it. ${again[0].toUpperCase()}${again.slice(1)} to pick one: its 72 hours start then.`;
     case 'op_pass_unavailable':
       return `That Op Pass has already been used, so it can't be used here. Pick another, then ${again}.`;
     case 'op_pass_too_small': {
@@ -286,13 +288,13 @@ export function overSeatsLine(players: number, seats: number): string {
 /** The Start with… sheet. */
 export const START_WITH = {
   title: 'Start with',
-  hint: 'Pick what covers this mission. An Op Pass runs for 72 hours from now, on this mission only.',
+  hint: 'Pick what covers this mission. An Op Pass starts its 72 hours when you tap Start, and stays with this mission.',
   submit: 'Start',
 } as const;
 /** The Use an Op Pass sheet, over a running mission. */
 export const USE_PASS = {
   title: 'Use an Op Pass',
-  hint: 'More players for this mission. The pass runs for 72 hours from now, on this mission only.',
+  hint: 'More players for this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission.',
   submit: 'Use pass',
 } as const;
 /** An option's second line: its players, and what it is. */

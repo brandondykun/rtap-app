@@ -666,10 +666,11 @@ export interface paths {
          * Start sharing a mission
          * @description Owner only (`not_mission_owner`). Starts the mission, or starts it again where it left off; already running changes nothing. A host runs one mission at a time.
          *
-         *     Every active member must fit the host's seats. `op_pass` starts it with that unused Op Pass of the host's. Without one, when the subscription doesn't cover them, the host's smallest unused Op Pass that does is used. A pass used is bound to this mission for good and its clock starts.
+         *     Every active member must fit the host's seats. `op_pass` starts it with that unused Op Pass of the host's: it is bound to this mission for good and its clock starts. A pass is only used when named here; without one, only the subscription (or a pass already on this mission) counts.
          *
          *     - **409 `other_mission_running`:** `data` has the running mission's `mission_id` and `name`.
          *     - **409 `op_pass_unavailable`:** the pass picked is used, refunded or not theirs.
+         *     - **409 `op_pass_needed`:** only an unused pass of theirs would cover it: pick one.
          *     - **403 `no_entitlement`:** no subscription or Op Pass covers the mission.
          *     - **403 `over_seat_cap`:** `data` has `players` and `seats`.
          */

@@ -35,9 +35,10 @@ export function coverOf(user: User | null, missionId: string, now: number): Cove
 }
 
 /**
- * What Start does for `players`:
- * - `direct`: start; what covers it is clear (the pass already on it, the subscription with no pass that fits, or the one pass that does).
- * - `choose`: the host picks, from `options` (each fits): their subscription and passes, or several passes.
+ * What Start does for `players`. An Op Pass is only ever used on purpose, so the host always knows when its 72 hours start:
+ * - `direct`: start with what already covers it (the pass already on it, or the subscription when no pass fits).
+ * - `choose`: Start with… opens, whenever a pass of theirs fits, even just one: `options` (each fits) are their
+ *   subscription, if it fits, and their passes that do.
  * - `over`: nothing they have fits the players; `seats` is the most anything allows (remove players, or get more).
  * - `none`: nothing to start with at all.
  */
@@ -53,7 +54,7 @@ export function startPlan(cover: Cover, players: number): StartPlan {
   // A pass already running on it: Start carries on with it (a bigger one can be added once running).
   if (cover.bound && held >= players) return { kind: 'direct' };
   const options: CoverOption[] = [...(cover.subscription && cover.subscription.seats >= players ? [cover.subscription] : []), ...fittingPasses];
-  if (options.length >= 2) return { kind: 'choose', options };
+  if (fittingPasses.length > 0) return { kind: 'choose', options };
   if (options.length === 1) return { kind: 'direct' };
   const most = Math.max(held, ...cover.passes.map((p) => p.seats));
   if (most > 0) return { kind: 'over', players, seats: most };

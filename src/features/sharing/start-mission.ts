@@ -73,7 +73,8 @@ function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<b
  * the server would refuse is recorded and shown, and nothing is shared until it's fixed), then shared: copied to the
  * synced tables, and uploaded before the server can start it. Already shared (or restarting), it's just started.
  *
- * `opPass`: the unused Op Pass the host picked to start with (Start with…); none, the server picks.
+ * `opPass`: the unused Op Pass the host picked to start with (Start with…); none, only the subscription (or a pass
+ * already on the mission) counts: the server never uses a pass on its own (`op_pass_needed`).
  *
  * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
  * before anything is shared when `/me` (asked again) shows nothing to start with, `needs_fixing` when the check found
@@ -105,8 +106,9 @@ export async function startMission(
   }
   if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
   const started = await deps.start(missionId, opPass);
-  // A pass may have been used: the account's passes (Account, Plans) catch up.
-  if (started.ok) void deps.refreshMe().catch(() => {});
+  // A pass may have been used (Account and Plans catch up), or the server says one must be picked: a pass this phone
+  // hadn't heard of, so the next Start offers it.
+  if (started.ok || started.error.code === 'op_pass_needed') void deps.refreshMe().catch(() => {});
   return started;
 }
 
