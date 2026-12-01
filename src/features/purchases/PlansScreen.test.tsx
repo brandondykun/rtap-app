@@ -152,11 +152,12 @@ it('the pill shows the plan in use, whichever it is, and follows the account', a
   expect(screen.getByLabelText('Free plan')).toBeTruthy();
 });
 
-it('the tier picked is marked with a faint amber, on one card only', async () => {
+it('the tier picked is marked in the selected amber, on one card only', async () => {
   await openPlans();
-  await fireEvent.press(await screen.findByLabelText('Platoon, up to 30 players, $9.99 a month'));
-  expect(screen.getAllByTestId('plans-picked-wash')).toHaveLength(1);
-  expect(within(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month')).getByTestId('plans-picked-wash')).toBeTruthy();
+  const platoon = await screen.findByLabelText('Platoon, up to 30 players, $9.99 a month');
+  await fireEvent.press(platoon);
+  expect(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month').props.className).toContain('border-accent bg-accent-selected');
+  expect(screen.getByLabelText('Squad, up to 9 players, $4.99 a month').props.className).not.toContain('bg-accent-selected');
 });
 
 it('a cancelled purchase changes nothing and says nothing', async () => {

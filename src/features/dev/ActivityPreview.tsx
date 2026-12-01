@@ -39,7 +39,7 @@ export function ActivityPreview() {
               setState(s);
               setDismissed(new Set());
             }}
-            className={`active:opacity-60 rounded-full border px-3 py-1.5 ${s === state ? 'border-accent bg-accent-wash' : 'border-border bg-surface-raised'}`}>
+            className={`active:opacity-60 rounded-full border px-3 py-1.5 ${s === state ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'}`}>
             <Text className={`text-sm font-semibold ${s === state ? 'text-accent' : 'text-text'}`}>{PREVIEW_LABELS[s]}</Text>
           </Pressable>
         ))}

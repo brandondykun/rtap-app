@@ -170,7 +170,7 @@ export function MissionsFilterRow({ counts, filter, onFilter }: { counts: Record
             accessibilityState={{ selected }}
             onPress={() => onFilter(key)}
             hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-wash' : 'border-border'}`}>
+            className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
             <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
             <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
           </Pressable>

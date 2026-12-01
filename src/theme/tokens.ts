@@ -38,7 +38,11 @@ export const palette = {
 } as const;
 
 export type PaletteName = keyof typeof palette;
-type TokenValue = PaletteName | { color: PaletteName; alpha: number };
+/**
+ * A palette color; or one at an alpha, see-through (whatever is behind shows); or one at an alpha laid `over` another,
+ * worked out to the solid color that gives, so it looks the same on any background.
+ */
+type TokenValue = PaletteName | { color: PaletteName; alpha: number } | { color: PaletteName; alpha: number; over: PaletteName };
 
 const dark = {
   surface: 'stone-900',
@@ -64,6 +68,11 @@ const dark = {
   'accent-subtle': 'amber-950',
   /** A faint amber tint over a dark card (the last-opened mission). */
   'accent-wash': { color: 'amber-500', alpha: 0.1 },
+  /**
+   * What is picked or on (a switch's highlight, a selected pill or Plans card, a toggled button), with an accent border:
+   * accent-wash as it looks over `surface`, made solid, so it reads the same over the backdrop, a panel or the map.
+   */
+  'accent-selected': { color: 'amber-500', alpha: 0.1, over: 'stone-900' },
   /** A tag on accent-wash (LAST OPENED): a step stronger, so it shows as a pill. */
   'accent-tag': { color: 'amber-500', alpha: 0.18 },
   /** The quick-plot card's header strip: accent-subtle a shade darker, laid over surface-input (no darker amber in the palette). */
@@ -137,13 +146,15 @@ export type SemanticToken = keyof typeof dark;
 export const themes = { dark } as const satisfies Record<string, Record<SemanticToken, TokenValue>>;
 export type ThemeName = keyof typeof themes;
 
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
 function resolve(value: TokenValue): string {
   if (typeof value === 'string') return palette[value];
-  const hex = palette[value.color];
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgba(${r}, ${g}, ${b}, ${value.alpha})`;
+  const [r, g, b] = channels(palette[value.color]);
+  if (!('over' in value)) return `rgba(${r}, ${g}, ${b}, ${value.alpha})`;
+  const under = channels(palette[value.over]);
+  const mixed = [r, g, b].map((c, i) => Math.round(c * value.alpha + under[i] * (1 - value.alpha)));
+  return `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** `glassAlpha` and `dividerAlpha` replace the theme's alphas for `surface-glass` and `divider` (the Panel background setting). */

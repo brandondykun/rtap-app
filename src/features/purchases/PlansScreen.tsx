@@ -337,11 +337,9 @@ function ChoiceRow({ choice, per, selected, onPick }: { choice: Choice; per: (ty
       accessibilityState={{ checked: selected, disabled: off }}
       disabled={off}
       onPress={onPick}
-      className={`active:opacity-60 min-h-20 flex-row items-center gap-4 overflow-hidden rounded-2xl border bg-surface px-4 py-3 ${
-        selected ? 'border-accent' : 'border-border'
+      className={`active:opacity-60 min-h-20 flex-row items-center gap-4 rounded-2xl border px-4 py-3 ${
+        selected ? 'border-accent bg-accent-selected' : 'border-border bg-surface'
       } ${off ? 'opacity-40' : ''}`}>
-      {/* Picked: a faint amber over the card (as the last-opened mission has), not a solid fill. */}
-      {selected ? <View testID="plans-picked-wash" pointerEvents="none" className="absolute inset-0 bg-accent-wash" /> : null}
       <Radio on={selected} />
       <View className="flex-1 gap-1">
         <View className="flex-row flex-wrap items-center gap-2">

@@ -156,7 +156,7 @@ export function QuickPlotCard({ landscape, panel = null, canSave = true }: { lan
  */
 const LOOKS = {
   filled: 'bg-accent',
-  outline: 'border border-accent bg-accent-wash',
+  outline: 'border border-accent bg-accent-selected',
   plain: 'border border-border bg-surface-raised',
 } as const;
 

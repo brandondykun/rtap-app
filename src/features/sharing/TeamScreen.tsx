@@ -564,7 +564,7 @@ function WideButton({ label, text, icon, onPress, active = false, disabled = fal
       accessibilityState={{ disabled, expanded: active || undefined }}
       disabled={disabled}
       onPress={onPress}
-      className={`h-12 flex-row items-center justify-center gap-3 rounded-xl border px-4 active:opacity-60 ${active ? 'border-accent bg-accent-wash' : 'border-border bg-surface-raised'} ${disabled ? 'opacity-50' : ''}`}>
+      className={`h-12 flex-row items-center justify-center gap-3 rounded-xl border px-4 active:opacity-60 ${active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${disabled ? 'opacity-50' : ''}`}>
       <Icon name={icon} size={22} color={active ? colors.accent : colors.text} />
       <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
         {text}
