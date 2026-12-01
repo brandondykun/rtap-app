@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
+import { isLandscape } from '@/features/map/layout';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { HELP_TITLE, NO_MISSIONS_TEXT, NO_MISSIONS_TITLE } from './steps';
@@ -25,10 +26,14 @@ type Props = {
  */
 export function EmptyMissions({ onCreate, onJoin, onHelp, header, contentStyle }: Props) {
   const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
+  // Portrait: a little above the middle (more room under it than over it), where the eye lands; landscape: centred.
+  const under = isLandscape(width, height) ? 1 : 1.6;
   return (
     <ScrollView testID="missions-empty" contentContainerStyle={[{ flexGrow: 1, paddingTop: 8, paddingBottom: 32 }, contentStyle]}>
       {header}
-      <View className="w-full max-w-[440px] flex-1 justify-center self-center py-6">
+      <View testID="missions-empty-top-space" className="flex-1" />
+      <View className="w-full max-w-[440px] self-center py-6">
         <View className="items-center gap-2">
           <View className="mb-2 h-14 w-14 items-center justify-center rounded-2xl border border-dashed border-border bg-surface-raised">
             <Icon name="map-outline" size={26} color={colors['text-muted']} />
@@ -66,6 +71,7 @@ export function EmptyMissions({ onCreate, onJoin, onHelp, header, contentStyle }
           <Text className="text-base font-semibold text-text-muted">{HELP_TITLE}</Text>
         </Pressable>
       </View>
+      <View testID="missions-empty-bottom-space" style={{ flex: under }} />
     </ScrollView>
   );
 }
