@@ -28,11 +28,11 @@ describe('theme tokens', () => {
     expect(colors['surface-chrome']).toBe('rgba(10, 10, 10, 0.9)');
   });
 
-  it('makes the selected amber solid: 10% amber over the surface, the same on any background', () => {
-    // amber-500 (245, 158, 11) at 0.1 over stone-900 (28, 25, 23) = (50, 38, 22).
-    expect(themeColors('dark')['accent-selected']).toBe('#322616');
-    // A tag on it, a step stronger: 26% amber over stone-900 = (84, 60, 20).
-    expect(themeColors('dark')['accent-selected-tag']).toBe('#543c14');
+  it('makes the selected amber solid: 12% amber over the page, the same on any background', () => {
+    // amber-500 (245, 158, 11) at 0.12 over stone-950 (12, 10, 9) = (40, 28, 9).
+    expect(themeColors('dark')['accent-selected']).toBe('#281c09');
+    // A tag on it, a step stronger: 28% amber over stone-950.
+    expect(themeColors('dark')['accent-selected-tag']).toBe('#4d330a');
   });
 
   it('offers grid shades from white (the grid as it was) to black, with a dark outline on light shades and a light one on dark', () => {
