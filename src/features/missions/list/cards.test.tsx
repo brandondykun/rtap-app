@@ -119,20 +119,42 @@ describe('MissionCard, shared mark', () => {
     expect(within(tag).getByText('Shared · 4')).toBeTruthy();
     expect(within(tag).getByText('Owner')).toBeTruthy();
     expect(tag.props.accessibilityLabel).toBe("Shared mission, 4 members, you're the owner");
-    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Shared mission, 4 members, you're the owner");
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Not started. Shared mission, 4 members, you're the owner");
   });
 
   it('a member: Member; last opened is read first', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} shared={{ role: 'member', members: 2 }} {...handlers()} />);
     expect(within(screen.getByTestId('mission-card-shared')).getByText('Member')).toBeTruthy();
     expect(screen.getByText('Shared · 2')).toBeTruthy();
-    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Last opened. Shared mission, 2 members, you're a member");
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Last opened. Not started. Shared mission, 2 members, you're a member");
   });
 
   it('a mission only on this phone: no mark', async () => {
     await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.queryByTestId('mission-card-shared')).toBeNull();
     expect(screen.queryByText(/^Shared/)).toBeNull();
+  });
+});
+
+describe('MissionCard, run tag', () => {
+  it('a running mission: RUNNING in green, read out after the name', async () => {
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} run="running" shared={{ role: 'owner', members: 3 }} {...handlers()} />);
+    const tag = screen.getByTestId('mission-card-run');
+    expect(within(tag).getByText('Running')).toBeTruthy();
+    expect(tag.props.className).toContain('border-success');
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe("Running. Shared mission, 3 members, you're the owner");
+  });
+
+  it('otherwise why not, muted: Not started (the default, a mission only on this phone), Ended, Stopped', async () => {
+    const view = await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    expect(within(screen.getByTestId('mission-card-run')).getByText('Not started')).toBeTruthy();
+    expect(screen.getByTestId('mission-card-run').props.className).toContain('border-border');
+    await view.unmount();
+    for (const [run, text] of [['ended', 'Ended'], ['stopped', 'Stopped']] as const) {
+      const card = await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} run={run} {...handlers()} />);
+      expect(within(screen.getByTestId('mission-card-run')).getByText(text)).toBeTruthy();
+      await card.unmount();
+    }
   });
 });
 
@@ -146,7 +168,7 @@ describe('MissionCard, last opened', () => {
     expect(card.props.className).toContain('bg-accent-selected');
     expect(card.props.className).not.toMatch(/(^|\s)border(\s|$)/);
     expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-selected-tag');
-    expect(card.props.accessibilityHint).toBe('Last opened');
+    expect(card.props.accessibilityHint).toBe('Last opened. Not started');
   });
 
   it('plain card: no badge', async () => {

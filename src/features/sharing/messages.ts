@@ -420,6 +420,13 @@ export const GO_TO_MISSIONS = 'Go to Missions';
 
 /** Under the name on its Missions card. */
 export const LOCKED_LINE = 'Not running: view only';
+/** A mission card's run tag: whether it's sharing now, or why not (Stopped: unused for a day, or the host's plan ended). */
+export const RUN_TAG: Record<'running' | 'not_started' | 'ended' | 'stopped', string> = {
+  running: 'Running',
+  not_started: 'Not started',
+  ended: 'Ended',
+  stopped: 'Stopped',
+};
 /** The popup when it's tapped: open it to look, or make a copy to keep working on your own. */
 export const lockedTitle = (name: string) => `${name} isn't running`;
 export const LOCKED_MESSAGE =

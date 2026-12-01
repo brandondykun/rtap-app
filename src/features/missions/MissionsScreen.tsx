@@ -290,6 +290,7 @@ export function MissionsScreen() {
       mark: marks.get(m.id) ?? null,
       shared: cardShare(share),
       locked: isLocked(m.id),
+      run: runState(runs.get(m.id) ?? NOT_STARTED_RUN, runsNow),
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),

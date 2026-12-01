@@ -268,6 +268,15 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     await within(card('Op Shared')).findByText(LOCKED_LINE);
     await act(async () => setRun(ctx.db, ids['Op Shared'], 'running'));
     await waitFor(() => expect(within(card('Op Shared')).queryByText(LOCKED_LINE)).toBeNull());
+    expect(within(card('Op Shared')).getByText('Running')).toBeTruthy();
+  });
+
+  it('every card says whether it runs: Running while synced as running, Not started for a phone-only mission', async () => {
+    missionsRun(true);
+    const { ctx, ids } = await setup();
+    expect(await within(card('Op Shared')).findByText('Running')).toBeTruthy();
+    await act(async () => setRun(ctx.db, ids['Op Local'], 'not_started'));
+    expect(await within(card('Op Local')).findByText('Not started')).toBeTruthy();
   });
 
   it('Open opens it to look at, view only', async () => {

@@ -204,7 +204,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByText('ON THIS DEVICE · 3')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last opened')).toHaveLength(1);
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. Not started');
     expect(screen.getByText('Never opened')).toBeTruthy();
   });
 
@@ -296,7 +296,7 @@ describe('MissionsScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
     expect(order()).toEqual(['Open Op Iron', 'Open Op Cobra', 'Open Op Zulu']);
     expect(useSettings.getState().missionSort).toBe('oldest');
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. Not started');
   });
 
   it('searches by name: filters, says when nothing matches, and Cancel brings the list back', async () => {

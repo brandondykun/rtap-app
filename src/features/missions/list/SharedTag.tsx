@@ -1,7 +1,8 @@
 import { Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
-import { LOCKED_LINE, SHARE_ROLE_LABEL, sharedCount, sharedLabel } from '@/features/sharing/messages';
+import type { RunState } from '@/features/sharing/mission-run';
+import { LOCKED_LINE, RUN_TAG, SHARE_ROLE_LABEL, sharedCount, sharedLabel } from '@/features/sharing/messages';
 import type { MissionShare } from '@/features/sharing/roles';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -22,9 +23,11 @@ export const cardShare = (share: MissionShare | undefined): CardShare | null =>
 export const isSharedMission = (share: MissionShare | undefined): boolean =>
   share !== undefined && (share.role === 'departing' || share.role === 'member' || share.members > 1);
 
-/** What a screen reader says after the mission's name: last opened, then shared, then locked. */
-export const cardHint = (lastOpened: boolean, shared: CardShare | null, locked = false): string | undefined =>
-  [lastOpened ? 'Last opened' : null, shared ? sharedLabel(shared.role, shared.members) : null, locked ? LOCKED_LINE : null].filter(Boolean).join('. ') || undefined;
+/** What a screen reader says after the mission's name: last opened, then whether it runs, then shared, then locked. */
+export const cardHint = (lastOpened: boolean, shared: CardShare | null, locked = false, run?: RunState): string | undefined =>
+  [lastOpened ? 'Last opened' : null, run ? RUN_TAG[run] : null, shared ? sharedLabel(shared.role, shared.members) : null, locked ? LOCKED_LINE : null]
+    .filter(Boolean)
+    .join('. ') || undefined;
 
 /**
  * The shared mark on a mission card: a team icon, "Shared · <members>" and the user's role (Owner or Member), so shared

@@ -5,6 +5,7 @@ import { Icon } from '@/components/ui/Icon';
 import type { SyncMark } from '@/features/sync/repository';
 import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
 import { LOCKED_LINE } from '@/features/sharing/messages';
+import type { RunState } from '@/features/sharing/mission-run';
 import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -14,6 +15,7 @@ import type { CategoryCounts, MissionSummary } from '../repository';
 import { CountsRow } from './CategoryCounts';
 import { MissionSwipeRow } from './MissionSwipeRow';
 import { MissionThumb } from './MissionThumb';
+import { RunTag } from './RunTag';
 import { cardHint, SharedTag, type CardShare } from './SharedTag';
 
 export type CardProps = {
@@ -32,6 +34,8 @@ export type CardProps = {
   shared?: CardShare | null;
   /** A member's shared mission that isn't running: dimmed, with a lock and why; a tap asks (Missions' popup). */
   locked?: boolean;
+  /** Whether it runs (shares) now, or why not: the run tag under its name. One only on this phone was never started. */
+  run?: RunState;
 };
 
 /**
@@ -39,7 +43,8 @@ export type CardProps = {
  * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron. A synced file's missions
  * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
  * it uploads. A shared mission carries the shared mark (Shared · members, Owner or Member) under its name. A locked one
- * is dimmed, says why under its name, and ends in a lock instead of the chevron.
+ * is dimmed, says why under its name, and ends in a lock instead of the chevron. Every card has its run tag (RUNNING, or
+ * NOT STARTED, ENDED, STOPPED) under its name, beside the shared mark.
  */
 export function MissionCard({
   mission,
@@ -53,6 +58,7 @@ export function MissionCard({
   mark = null,
   shared = null,
   locked = false,
+  run = 'not_started',
   lastOpened = false,
 }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
@@ -65,7 +71,7 @@ export function MissionCard({
   return (
     <MissionSwipeRow
       name={mission.name}
-      hint={cardHint(lastOpened, shared, locked)}
+      hint={cardHint(lastOpened, shared, locked, run)}
       onPress={onOpen}
       onRename={onRename}
       onDelete={onDelete}
@@ -89,11 +95,10 @@ export function MissionCard({
             </View>
           ) : null}
         </View>
-        {shared ? (
-          <View className={dim}>
-            <SharedTag role={shared.role} members={shared.members} />
-          </View>
-        ) : null}
+        <View className={`flex-row flex-wrap items-center gap-1.5 ${dim}`}>
+          <RunTag state={run} />
+          {shared ? <SharedTag role={shared.role} members={shared.members} /> : null}
+        </View>
         {locked ? (
           <View testID="mission-card-locked" className="flex-row items-center gap-1.5">
             <Icon name="lock" size={14} color={colors.text} />
