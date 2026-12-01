@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import * as KeyboardControllerLib from 'react-native-keyboard-controller';
+import * as SafeArea from 'react-native-safe-area-context';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -68,6 +69,25 @@ describe('AuthScreen', () => {
     expect(screen.getByTestId('auth-top-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
     expect(screen.getByTestId('auth-top-divider').props.className).toContain('bg-border-subtle');
+  });
+
+  it('as a page modal on iOS: no room for the status bar (the modal starts below it), and Close in place of Back', async () => {
+    // The global safe-area mock is itself a jest.fn: restoring a spy would drop its zero insets, so put them back instead.
+    const insets = jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 59, right: 0, bottom: 34, left: 0 });
+    try {
+      const page = await renderWithProviders(<SignIn onBack={jest.fn()} />);
+      expect(screen.getByTestId('auth-top').props.style.paddingTop).toBe(59 + 12);
+      await page.unmount();
+      await renderWithProviders(
+        <AuthScreen modal eyebrow="Account" title="Plans" onBack={jest.fn()}>
+          <Text>The form</Text>
+        </AuthScreen>,
+      );
+      expect(screen.getByTestId('auth-top').props.style.paddingTop).toBe(12);
+      expect(within(screen.getByTestId('auth-top')).getByRole('button', { name: 'Close' })).toBeTruthy();
+    } finally {
+      insets.mockReturnValue({ top: 0, right: 0, bottom: 0, left: 0 });
+    }
   });
 
   it('in landscape: back stays put at the top of the left column', async () => {

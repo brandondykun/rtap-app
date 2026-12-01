@@ -59,7 +59,7 @@ export function PlansScreen() {
   if (!user) {
     const signIn = () => router.replace('/account/sign-in?from=menu');
     return (
-      <AuthScreen eyebrow="Account" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
+      <AuthScreen modal eyebrow="Account" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
         <AuthButton title="Sign in" variant="primary" onPress={signIn} />
       </AuthScreen>
     );
@@ -239,7 +239,7 @@ function SignedIn({ user }: { user: User }) {
   }
 
   return (
-    <AuthScreen eyebrow="Account" title="Plans" subtitle={PLANS_SUBTITLE} onBack={() => router.back()}>
+    <AuthScreen modal eyebrow="Account" title="Plans" subtitle={PLANS_SUBTITLE} onBack={() => router.back()}>
       <View className="gap-3">
         {status}
         {offers}

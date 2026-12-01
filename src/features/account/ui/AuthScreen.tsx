@@ -33,6 +33,11 @@ type Props = {
    * eyebrow over the title instead, as a warning does.
    */
   mark?: boolean;
+  /**
+   * Shown as a page modal (Plans): an iOS modal already starts below the status bar, so the top leaves no room for it
+   * there, as Settings does. Android's modal covers the whole screen and keeps it.
+   */
+  modal?: boolean;
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -58,12 +63,13 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, children, footer }: Props) {
+export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, children, footer }: Props) {
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
   const eyebrowText = <PageEyebrow text={eyebrow} warning={warning} />;
-  const insets = useSafeAreaInsets();
+  const safeArea = useSafeAreaInsets();
+  const insets = modal && Platform.OS === 'ios' ? { ...safeArea, top: 0 } : safeArea;
   const landscape = isLandscape(width, height);
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
   const formScroll = useScrolled();
@@ -82,7 +88,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
             <>
               <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
                 <View className="flex-row items-center justify-between">
-                  <PageBackButton onPress={onBack} />
+                  <PageBackButton onPress={onBack} close={modal} />
                   {topRight}
                 </View>
               </View>
@@ -142,7 +148,13 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
       {/* RTAP centred across the page, the back chevron over it at the left: they stay put while the form scrolls under them. */}
-      <PageTopBar testID="auth-top" onBack={onBack} right={topRight} />
+      <PageTopBar
+        testID="auth-top"
+        onBack={onBack}
+        close={modal}
+        right={topRight}
+        style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}
+      />
       <PageTopDivider testID="auth-top-divider" scrolled={formScroll.scrolled} />
       <FormScroll
         testID="auth-scroll"
