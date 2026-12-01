@@ -20,13 +20,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /**
- * How RTAP works, from the app menu: the same steps as the empty Missions screen (host a mission in three steps, or join
+ * How RTAP works, from the app menu: the same steps as the empty Missions screen (host a mission in four steps, or join
  * one free), then plans and Op Passes, when sharing stops, and missions kept on this device.
  */
 export function HelpScreen() {
   const router = useRouter();
   return (
-    <AuthScreen eyebrow="Help" title={HELP_TITLE} subtitle="Map with your team in three steps. Only the host pays." onBack={() => router.back()}>
+    <AuthScreen topTitle="Help" title={HELP_TITLE} subtitle="Map with your team in four steps. Only the host pays." onBack={() => router.back()}>
       <View testID="help" className="gap-8">
         <Section title={HOST_TITLE}>
           <StepList steps={HOST_STEPS} />

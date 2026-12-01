@@ -76,4 +76,11 @@ describe('HelpScreen', () => {
     expect(help.getByText(JOIN_TEXT)).toBeTruthy();
     for (const section of HELP_SECTIONS) expect(help.getByText(section.text)).toBeTruthy();
   });
+
+  it('names itself in the top bar, in place of RTAP and the eyebrow', async () => {
+    await renderWithProviders(<HelpScreen />);
+    expect(within(screen.getByTestId('auth-top')).getByText('Help')).toBeTruthy();
+    expect(screen.queryByText('RTAP')).toBeNull();
+    expect(screen.queryByText(/◆/)).toBeNull();
+  });
 });
