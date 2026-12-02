@@ -361,7 +361,6 @@ export const MY_CODE_HEADING = 'Your QR code';
 export const MY_CODE_HINT = "A teammate scans it in RTAP to invite you to their mission, or types the ID above. Turn your screen brightness up if it won't scan.";
 /** The mission code sheet. */
 export const MISSION_CODE_HEADING = 'Scan it or type it in RTAP to request to join';
-export const MISSION_CODE_COPIED = 'Mission code copied';
 /** What Share sends: the code, and where to type it. */
 export const missionCodeShareText = (mission: string, code: string) =>
   `Join ${mission ? `"${mission}" ` : 'my mission '}in RTAP: on Missions, tap Join a mission, then Enter code, and type ${code}.`;

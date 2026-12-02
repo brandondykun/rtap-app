@@ -30,6 +30,7 @@ const shown = () => String(screen.getByTestId('qr-value', { includeHiddenElement
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
 });
@@ -51,7 +52,9 @@ describe('MissionCodeScreen', () => {
     expect(await screen.findByTestId('mission-code-code')).toHaveTextContent('K7MQ-4XRT');
     await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
     expect(copy).toHaveBeenCalledWith('K7MQ-4XRT');
-    await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'Mission code copied' }));
+    // The button says Copied itself (no toast: it would only show once the sheet had closed).
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(useToast.getState().toast).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
     expect(share).toHaveBeenCalledWith({
       message: 'Join "Op Northfield" in RTAP: on Missions, tap Join a mission, then Enter code, and type K7MQ-4XRT.',

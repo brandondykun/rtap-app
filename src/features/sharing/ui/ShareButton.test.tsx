@@ -14,7 +14,7 @@ describe('ShareButton', () => {
     const onPress = jest.fn();
     await renderWithProviders(<ShareButton kind="stop" onPress={onPress} />);
     const button = screen.getByRole('button', { name: 'Stop sharing' });
-    expect(button.props.className).toContain('bg-danger');
+    expect(button.props.className).toContain('bg-danger-strong');
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
   });

@@ -4,13 +4,14 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { displayJoinCode } from '../codes';
-import { copyMissionCode, shareMissionCode } from '../mission-code-actions';
+import { shareMissionCode, useCopyMissionCode } from '../mission-code-actions';
 
 /**
  * A shared mission's join code to read out or send (a card's ⋯ sheet): MISSION CODE over the code, with Copy and Share
  * as square buttons beside it, in a group like the sheet's rows.
  */
 export function MissionCodeCard({ mission, code }: { mission: string; code: string }) {
+  const { copied, copy } = useCopyMissionCode(code);
   return (
     <View testID="mission-code-card" className="flex-row items-center gap-3 rounded-2xl border border-border bg-surface-sunken p-4">
       <View className="flex-1 gap-0.5">
@@ -19,13 +20,14 @@ export function MissionCodeCard({ mission, code }: { mission: string; code: stri
           {displayJoinCode(code)}
         </Text>
       </View>
-      <SquareButton label="Copy" icon="content-copy" onPress={() => void copyMissionCode(code)} />
+      {/* Says Copied itself for a moment, with a green check. */}
+      <SquareButton label={copied ? 'Copied' : 'Copy'} icon={copied ? 'check' : 'content-copy'} done={copied} onPress={copy} />
       <SquareButton label="Share" icon="share-variant-outline" onPress={() => void shareMissionCode(mission, code)} />
     </View>
   );
 }
 
-function SquareButton({ label, icon, onPress }: { label: string; icon: IconName; onPress: () => void }) {
+function SquareButton({ label, icon, done = false, onPress }: { label: string; icon: IconName; done?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable
@@ -33,8 +35,8 @@ function SquareButton({ label, icon, onPress }: { label: string; icon: IconName;
       accessibilityLabel={label}
       onPress={onPress}
       hitSlop={4}
-      className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-raised active:opacity-60">
-      <Icon name={icon} size={20} color={colors.text} />
+      className={`h-11 w-11 items-center justify-center rounded-xl border bg-surface-raised active:opacity-60 ${done ? 'border-success' : 'border-border'}`}>
+      <Icon name={icon} size={20} color={done ? colors.success : colors.text} />
     </Pressable>
   );
 }

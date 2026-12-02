@@ -23,8 +23,8 @@ export function LinkGroup({ links, compact = false }: { links: readonly Link[]; 
             accessibilityLabel={link.title}
             accessibilityHint={link.subtitle}
             onPress={link.onPress}
-            className={`flex-row items-center active:opacity-60 ${compact ? 'gap-3 px-3 py-2.5' : 'gap-4 p-4'}`}>
-            <View className={`items-center justify-center rounded-xl border border-border bg-surface-raised ${compact ? 'h-10 w-10' : 'h-12 w-12'}`}>
+            className={`flex-row items-center active:opacity-60 ${compact ? 'gap-4 px-4 py-3.5' : 'gap-4 p-4'}`}>
+            <View className={`items-center justify-center rounded-xl border border-border bg-surface-raised ${compact ? 'h-11 w-11' : 'h-12 w-12'}`}>
               <Icon name={link.icon} size={compact ? 20 : 22} color={link.tone === 'danger' ? colors.danger : colors.accent} />
             </View>
             <View className="flex-1">

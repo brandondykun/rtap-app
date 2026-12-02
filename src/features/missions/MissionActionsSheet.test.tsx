@@ -39,6 +39,7 @@ const OWNER = 'RAVN-2345';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useToast.setState({ toast: null });
   useMissionIntent.setState({ intent: null });
   // The sheet goes, and asks, on the next frames: run them at once.
   jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation((cb) => {
@@ -89,7 +90,9 @@ it('a shared mission shows its code to send, K7MQ-4XRT, with Copy and Share, to 
   expect(await screen.findByTestId('mission-code-card-code')).toHaveTextContent('K7MQ-4XRT');
   await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
   expect(copy).toHaveBeenCalledWith('K7MQ-4XRT');
-  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'Mission code copied' }));
+  // The button says Copied itself (no toast: it would only show once the sheet had closed).
+  expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+  expect(useToast.getState().toast).toBeNull();
   await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
   expect(share).toHaveBeenCalledWith({ message: 'Join "Op Iron" in RTAP: on Missions, tap Join a mission, then Enter code, and type K7MQ-4XRT.' });
   copy.mockRestore();

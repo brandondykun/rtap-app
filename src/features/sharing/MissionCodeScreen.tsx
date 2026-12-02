@@ -9,7 +9,7 @@ import { useAccount } from '@/stores/account';
 
 import { resetJoinCode } from './api';
 import { displayJoinCode, formatMissionCode } from './codes';
-import { copyMissionCode, shareMissionCode } from './mission-code-actions';
+import { shareMissionCode, useCopyMissionCode } from './mission-code-actions';
 import {
   MISSION_CODE_ASKS_APPROVER,
   MISSION_CODE_HEADING,
@@ -56,6 +56,8 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   // new one, shortly, or a later reset made elsewhere).
   const [resetTo, setResetTo] = useState<{ code: string; over: string | null } | null>(null);
   const code = resetTo && resetTo.over === synced ? resetTo.code : synced;
+  // Copy says Copied itself for a moment (a toast would only show once the sheet had closed).
+  const { copied, copy: copyCode } = useCopyMissionCode(code ?? '');
 
   const [confirming, setConfirming] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -86,9 +88,9 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
                 // To send in a message: typed under Join a mission → Enter code, it asks to join as scanning does.
                 <View testID="mission-code-send" className="flex-row gap-3">
                   <SheetButton
-                    label="Copy"
-                    icon="content-copy"
-                    onPress={() => void copyMissionCode(code)}
+                    label={copied ? 'Copied' : 'Copy'}
+                    icon={copied ? 'check' : 'content-copy'}
+                    onPress={copyCode}
                   />
                   <SheetButton label="Share" icon="share-variant-outline" onPress={() => void shareMissionCode(mission?.name ?? '', code)} />
                 </View>

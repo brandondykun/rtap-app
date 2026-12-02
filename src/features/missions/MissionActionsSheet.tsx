@@ -192,7 +192,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
           onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
         },
         ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: startRename }] : []),
-        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => confirm('delete'), tone: 'danger' as const }] : []),
+        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Delete this mission', onPress: () => confirm('delete'), tone: 'danger' as const }] : []),
         ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave'), tone: 'danger' as const }] : []),
       ];
   // The host's main action: Start sharing (with what it means), or Stop sharing while it runs. None for a member.
