@@ -28,6 +28,7 @@ import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
+import { MyRequests } from '@/features/sharing/MyRequests';
 import { isViewOnly, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
 import { canStart } from '@/features/sharing/start-mission';
 import { observeMissionRuns, runState, seatsAt, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
@@ -204,7 +205,8 @@ export function MissionsScreen() {
   const openMenu = (m: MissionSummary) => router.push({ pathname: '/missions/actions/[missionId]', params: { missionId: m.id, name: m.name } });
 
   const all = missions ?? [];
-  const noMissions = missions !== null && missions.length === 0;
+  // A request to join waiting shows under Joined, so the list (not the empty screen) shows once one is sent.
+  const noMissions = missions !== null && missions.length === 0 && requests.length === 0;
   const listScroll = useScrolled();
   const accountColumnWidth = Math.round(width * ACCOUNT_COLUMN);
   // Landscape: the account column folds to a rail, and the backdrop behind it narrows with it.
@@ -404,11 +406,16 @@ export function MissionsScreen() {
             <MissionsSectionHeader
               kind={section.kind}
               count={byKind[section.kind].length}
-              // With missions joined, + Join on the heading; with none, the group's dashed card says it instead.
-              action={section.kind === 'joined' && byKind.joined.length > 0 && query === null ? { label: JOINED_EMPTY.action, onPress: openJoin } : undefined}
+              // With missions joined or asked for, + Join on the heading; with neither, the group's dashed card says it instead.
+              action={section.kind === 'joined' && (byKind.joined.length > 0 || requests.length > 0) && query === null ? { label: JOINED_EMPTY.action, onPress: openJoin } : undefined}
             />
           )}
-          renderSectionFooter={({ section }) => (section.data.length === 0 && query === null ? emptyGroup(section.kind) : null)}
+          renderSectionFooter={({ section }) => {
+            if (query !== null) return null;
+            // Joined ends with the user's own requests to join: where each mission lands once approved.
+            if (section.kind === 'joined' && requests.length > 0) return <MyRequests />;
+            return section.data.length === 0 ? emptyGroup(section.kind) : null;
+          }}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
           renderItem={({ item, section }) => {

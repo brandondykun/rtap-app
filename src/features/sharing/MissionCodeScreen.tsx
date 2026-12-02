@@ -1,20 +1,24 @@
+import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
+import { useToast } from '@/stores/toast';
 
 import { resetJoinCode } from './api';
-import { formatMissionCode } from './codes';
+import { displayJoinCode, formatMissionCode } from './codes';
 import {
   MISSION_CODE_ASKS_APPROVER,
+  MISSION_CODE_COPIED,
   MISSION_CODE_HEADING,
   MISSION_CODE_HINT,
   MISSION_CODE_NOT_SYNCED,
   missionCodeAsks,
+  missionCodeShareText,
   RESET_CODE_CONFIRM,
   RESET_CODE_HINT,
   sharingMessage,
@@ -71,6 +75,7 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
         id="mission-code"
         title="Mission code"
         value={known && code ? formatMissionCode(code) : null}
+        code={known && code ? displayJoinCode(code) : undefined}
         label="Mission code"
         failedLabel="Mission code not on this device yet"
         error={known && !code ? MISSION_CODE_NOT_SYNCED : null}
@@ -78,24 +83,41 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
         heading={MISSION_CODE_HEADING}
         hint={MISSION_CODE_HINT}
         footer={
-          !known ? undefined : owner ? (
-            <View className="flex-row items-center gap-3">
-              <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
-              <SheetButton
-                label="Reset code"
-                icon="refresh"
-                disabled={!code}
-                onPress={() => {
-                  setResetError(null);
-                  setConfirming(true);
-                }}
-              />
+          !known ? undefined : (
+            <View className="gap-4">
+              {code ? (
+                // To send in a message: typed under Join a mission → Enter code, it asks to join as scanning does.
+                <View testID="mission-code-send" className="flex-row gap-3">
+                  <SheetButton
+                    label="Copy"
+                    icon="content-copy"
+                    onPress={() =>
+                      void Clipboard.setStringAsync(displayJoinCode(code)).then(() => useToast.getState().show(MISSION_CODE_COPIED, 'info'))
+                    }
+                  />
+                  <SheetButton label="Share" icon="share-variant-outline" onPress={() => void Share.share({ message: missionCodeShareText(mission?.name ?? '', displayJoinCode(code)) })} />
+                </View>
+              ) : null}
+              {owner ? (
+                <View className="flex-row items-center gap-3">
+                  <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
+                  <SheetButton
+                    label="Reset code"
+                    icon="refresh"
+                    disabled={!code}
+                    onPress={() => {
+                      setResetError(null);
+                      setConfirming(true);
+                    }}
+                  />
+                </View>
+              ) : asks ? (
+                <Text testID="mission-code-asks" className="text-sm text-text-muted">
+                  {asks}
+                </Text>
+              ) : null}
             </View>
-          ) : asks ? (
-            <Text testID="mission-code-asks" className="text-sm text-text-muted">
-              {asks}
-            </Text>
-          ) : undefined
+          )
         }
         onClose={() => router.back()}
       />

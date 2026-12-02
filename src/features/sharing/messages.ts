@@ -13,6 +13,7 @@ export type SharingAction =
   | 'general'
   | 'invite'
   | 'join'
+  | 'joinCode'
   | 'acceptInvite'
   | 'declineInvite'
   | 'cancelRequest'
@@ -34,6 +35,7 @@ const AGAIN: Record<SharingAction, string> = {
   general: 'try again',
   invite: 'send the invite again',
   join: 'scan the code again',
+  joinCode: 'tap Request to join again',
   acceptInvite: 'tap Accept again',
   declineInvite: 'tap Decline again',
   cancelRequest: 'try again',
@@ -102,9 +104,9 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'already_invited':
       return 'They already have an invite to this mission. Ask them to accept it on their Missions list.';
     case 'already_requested':
-      return "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions.";
+      return "You've already asked to join that mission. Wait for an answer; your request shows under Joined on Missions.";
     case 'join_code_invalid':
-      return "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that.";
+      return "That code doesn't work; its host may have reset it. Ask them for the mission's current code.";
     case 'owner_cannot_leave':
       return "You own this mission, so you can't leave it. Delete it from your Missions list instead.";
     case 'already_member':
@@ -114,6 +116,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
         case 'approve':
           return "They're already in this mission, so there's nothing to approve.";
         case 'join':
+        case 'joinCode':
         case 'acceptInvite':
           return "You're already in that mission. It shows on your Missions list once it syncs.";
         default:
@@ -125,6 +128,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
         case 'approve':
           return `This mission is full${count}, so they weren't added. Remove someone, or upgrade the host's plan, then ${again}.`;
         case 'join':
+        case 'joinCode':
         case 'acceptInvite':
           return `That mission is full${count}, so you couldn't join. Ask its host to make room, then ${again}.`;
         default:
@@ -136,6 +140,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
         case 'approve':
           return `This mission isn't being shared, so they weren't added. Its host needs to start sharing it; then ${again}.`;
         case 'join':
+        case 'joinCode':
         case 'acceptInvite':
           return `That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then ${again}.`;
         default:
@@ -329,6 +334,14 @@ export const passAdded = (name: string, seats: number) => `${name} in use: room 
 
 /** Exact: a request to join was sent. */
 export const requestSent = (mission: string) => `Request sent to ${mission}`;
+/** Enter code, over the scanner: a mission's join code typed instead of scanned. */
+export const JOIN_CODE_SHEET = {
+  title: 'Enter mission code',
+  hint: "Ask the host for it: it's under the QR on their Mission code screen.",
+  invalid: "That isn't a mission code. It's 8 letters and numbers, like K7MQ-4XRT.",
+  submit: 'Request to join',
+  button: 'Enter code',
+} as const;
 /** Shown with a spinner while a scanned code's invite or request is sent. */
 export const SCAN_SENDING = {
   person: 'Sending the invite…',
@@ -340,7 +353,11 @@ export const UPDATING_INVITES = 'Updating pending invites…';
 export const MY_CODE_HEADING = 'Your QR code';
 export const MY_CODE_HINT = "A teammate scans it in RTAP to invite you to their mission, or types the ID above. Turn your screen brightness up if it won't scan.";
 /** The mission code sheet. */
-export const MISSION_CODE_HEADING = 'Scan in RTAP to request to join';
+export const MISSION_CODE_HEADING = 'Scan it or type it in RTAP to request to join';
+export const MISSION_CODE_COPIED = 'Mission code copied';
+/** What Share sends: the code, and where to type it. */
+export const missionCodeShareText = (mission: string, code: string) =>
+  `Join ${mission ? `"${mission}" ` : 'my mission '}in RTAP: on Missions, tap Join a mission, then Enter code, and type ${code}.`;
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
 export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this device yet. Connect to the internet; it shows here once it arrives.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
@@ -349,8 +366,8 @@ export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account scre
 /** Under Members can add people, the owner's switch: what it lets members do. */
 export const MEMBERS_CAN_INVITE_HINT = 'Invite people and approve requests to join.';
 /** Under the mission code for a member: scanning only asks; who answers. */
-export const missionCodeAsks = (ownerCallsign: string) => `Anyone who scans this asks to join. ${ownerCallsign} approves requests.`;
-export const MISSION_CODE_ASKS_APPROVER = 'Anyone who scans this asks to join. Requests show on Team, where you can approve them.';
+export const missionCodeAsks = (ownerCallsign: string) => `Anyone who scans or types this code asks to join. ${ownerCallsign} approves requests.`;
+export const MISSION_CODE_ASKS_APPROVER = 'Anyone who scans or types this code asks to join. Requests show on Team, where you can approve them.';
 /** The scanner's title, over the camera (shown in capitals). */
 export const SCAN_TITLE = {
   person: 'Invite a teammate',

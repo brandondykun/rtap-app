@@ -29,7 +29,7 @@ export function signIn(publicId = ME) {
 }
 
 /** Writes rows as the sync service does: straight into the synced tables' storage. */
-export const JOIN_CODE = 'join-code-0123456789ab';
+export const JOIN_CODE = 'K7MQ4XRT';
 export async function serverMission(db: AppDb, membersCanInvite: number, owner: string, joinCode: string | null = JOIN_CODE) {
   const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner, join_code: joinCode };
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);

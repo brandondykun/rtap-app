@@ -51,7 +51,7 @@ export const HOSTING_EMPTY = {
 } as const;
 
 /** An empty Joined group's card, and the Join on its heading once it has missions. */
-export const JOINED_EMPTY = { title: 'Join a mission', text: "Scan your host's mission code. It's free.", action: 'Join' } as const;
+export const JOINED_EMPTY = { title: 'Join a mission', text: "Scan or type your host's mission code. It's free.", action: 'Join' } as const;
 
 /** Join a mission, signed out: joining needs an account. */
 export const JOIN_SIGN_IN = {

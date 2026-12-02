@@ -30,7 +30,7 @@ jest.mock('./api', () => {
   const ok = (value: unknown) => jest.fn(async () => ({ ok: true, value }));
   return {
     ...actual,
-    resetJoinCode: ok('join-code-new-456789ab'),
+    resetJoinCode: ok('P3WD8HNA'),
     listJoinRequests: ok([]),
     listMissionInvites: ok([]),
     approveRequest: ok({}),

@@ -784,7 +784,7 @@ export interface paths {
         put?: never;
         /**
          * Request to join a mission
-         * @description Send the join code from a mission's QR. An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
+         * @description Send a mission's join code, scanned from its QR or typed (8 characters; any case, dashes and spaces ignored). An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_join_requests_create"];
         delete?: never;
@@ -1307,7 +1307,7 @@ export interface components {
             readonly created_at: string;
         };
         JoinRequestCreateRequest: {
-            /** @description The code in a mission's QR. */
+            /** @description The mission's join code, from its QR or typed (any case, dashes and spaces ignored). */
             code: string;
         };
         /**

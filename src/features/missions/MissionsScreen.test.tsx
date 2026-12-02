@@ -363,6 +363,23 @@ describe('MissionsScreen', () => {
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
+  it('my requests to join show under Joined, where the mission lands once approved: the list, not the empty screen', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123', op_passes: [] } as never });
+    const waiting = { id: 'r1', mission_id: 'm-c', mission_name: 'Op Cobra', member_count: 2, state: 'pending' as const, created_at: 'x' };
+    jest.mocked(sharingApi.myRequests).mockResolvedValue({ ok: true, value: [waiting] });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    const card = await screen.findByTestId('request-card');
+    expect(within(card).getByText('Op Cobra')).toBeTruthy();
+    expect(within(card).getByText('Waiting for approval')).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.queryByTestId('missions-empty')).toBeNull();
+    // In place of the dashed Join card, + Join on the heading; not at the top with invitations.
+    expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join' })).toBeTruthy();
+    expect(screen.queryByTestId('invites-section')).toBeNull();
+    jest.mocked(sharingApi.myRequests).mockResolvedValue({ ok: true, value: [] });
+  });
+
   it('a waiting join request goes as soon as its mission arrives on this device, without a pull-down', async () => {
     const ctx = makeTestContext();
     const missionId = '0b8e3c5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
