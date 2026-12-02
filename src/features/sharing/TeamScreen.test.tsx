@@ -688,9 +688,9 @@ describe('TeamScreen sharing', () => {
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
 
-    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
-    expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End sharing' })).toBeTruthy();
   });
 
   it('opening a running mission never shows Start first: a spinner until its state is read, then End', async () => {
@@ -706,7 +706,7 @@ describe('TeamScreen sharing', () => {
     check();
     await waitFor(() => {
       check();
-      expect(screen.getByRole('button', { name: 'Stop sharing' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'End sharing' })).toBeTruthy();
     });
     expect(sawStart).toBe(false);
     view.unmount();
@@ -719,7 +719,7 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
     expect(screen.getByTestId('team-sharing-players').props.className ?? '').not.toContain('text-danger');
   });
 
@@ -731,9 +731,9 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Running · 2 / 2 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 2 players')).toBeTruthy();
     expect(screen.getByTestId('team-sharing-players').props.className).toContain('text-danger');
-    expect(screen.getByLabelText('Running · 2 / 2 players, mission full')).toBeTruthy();
+    expect(screen.getByLabelText('Live · 2 / 2 players, mission full')).toBeTruthy();
   });
 
   it('End asks first, then ends it; everything stays', async () => {
@@ -741,15 +741,15 @@ describe('TeamScreen sharing', () => {
     const ctx = await sharedMission('owner');
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
-    fireEvent.press(await screen.findByRole('button', { name: 'Stop sharing' }));
-    expect(await screen.findByText('Stop sharing this mission?')).toBeTruthy();
+    fireEvent.press(await screen.findByRole('button', { name: 'End sharing' }));
+    expect(await screen.findByText('End sharing?')).toBeTruthy();
     expect(api.endMissionOnServer).not.toHaveBeenCalled();
 
     // The dialog's own End button (the last one) confirms.
-    const ends = screen.getAllByRole('button', { name: 'Stop sharing' });
+    const ends = screen.getAllByRole('button', { name: 'End sharing' });
     fireEvent.press(ends[ends.length - 1]);
 
-    expect(await screen.findByText('Not sharing. Start sharing again to pick up where you left off.')).toBeTruthy();
+    expect(await screen.findByText('Sharing ended. Start sharing again to pick up where you left off.')).toBeTruthy();
     expect(api.endMissionOnServer).toHaveBeenCalledWith(M);
   });
 
@@ -763,7 +763,7 @@ describe('TeamScreen sharing', () => {
     fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
 
     await waitFor(() =>
-      expect(useToast.getState().toast?.message).toBe('"Op Alpha" is already being shared, and you can share one mission at a time. Stop sharing it, then tap Start sharing again.'),
+      expect(useToast.getState().toast?.message).toBe('"Op Alpha" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again.'),
     );
   });
 
@@ -772,13 +772,13 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'ended');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Its host stopped sharing it. You can look but not change it until they start sharing again.')).toBeTruthy();
+    expect(await screen.findByText('Its host ended sharing. You can look but not change it until they start sharing again.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Stop sharing' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'End sharing' })).toBeNull();
     expect(api.missionSharing).not.toHaveBeenCalled();
     // Its host starts it: the line follows as soon as sync brings it.
     await act(async () => setRun(ctx.db, M, 'running'));
-    expect(await screen.findByText('Running · 2 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 players')).toBeTruthy();
   });
 
   it("an Op Pass whose end stops sharing: when, for the host and for members", async () => {
@@ -856,7 +856,7 @@ describe('TeamScreen seats', () => {
     await openTeam(ctx);
     await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useMissionIntent.getState().ask(M, 'start'));
-    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
     expect(useMissionIntent.getState().intent).toBeNull();
   });
@@ -866,7 +866,7 @@ describe('TeamScreen seats', () => {
     owns([]);
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
-    expect(await screen.findByText('Running · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
   });
 
@@ -915,6 +915,6 @@ describe('TeamScreen seats', () => {
     await openTeam(ctx);
     await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useSharingAnswers.getState().publish(M, { ...mockSharing('running'), seats: 30, op_pass_plan: 'platoon' }));
-    expect(await screen.findByText('Running · 2 / 30 players')).toBeTruthy();
+    expect(await screen.findByText('Live · 2 / 30 players')).toBeTruthy();
   });
 });

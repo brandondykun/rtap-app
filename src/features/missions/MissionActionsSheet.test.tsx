@@ -129,12 +129,12 @@ it('Cancel goes back to the rows, and nothing is deleted', async () => {
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
-it('its host while sharing: Stop sharing in place of Start, live for how long, and it asks first', async () => {
+it('its host while sharing: End sharing in place of Start, live for how long, and it asks first', async () => {
   await open('owner', 'running');
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Stop sharing']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'End sharing']);
   // Started an hour ago (setRun): live for that long, and what it means.
   expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Live for 1 h · your team sees updates as they happen');
-  await fireEvent.press(screen.getByRole('button', { name: 'Stop sharing' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'End sharing' }));
   expect(screen.getByText(END_CONFIRM.title)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: END_CONFIRM.confirm }));
   await waitFor(() => expect(sharingApi.endMissionOnServer).toHaveBeenCalled());
@@ -145,7 +145,7 @@ it('the header: its picture, name, run tag and who hosts it with the members', a
   await open('owner', 'running');
   const header = screen.getByTestId('mission-sheet-header');
   expect(header).toHaveTextContent(/Op Iron/);
-  expect(screen.getByLabelText('Running')).toBeTruthy();
+  expect(screen.getByLabelText('Live')).toBeTruthy();
   expect(screen.getByTestId('mission-sheet-members')).toHaveTextContent('You host · 1');
 });
 
@@ -158,7 +158,7 @@ it('a mission only on this device: says so, with Start sharing and what it means
 
 it('its host after it stopped: Start sharing again picks up where it left off', async () => {
   await open('owner', 'ended');
-  expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Sharing stopped. Start again to pick up where you left off.');
+  expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Sharing ended. Start again to pick up where you left off.');
 });
 
 it('Delete and Leave are red', async () => {

@@ -42,8 +42,8 @@ import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShar
 /**
  * A mission's ⋯ on Missions, a form sheet (like the app menu). Its picture, name and state (RUNNING, "You host ·
  * 4/300") at the top; a shared mission's code to send; Team, Rename and Delete (a member: Team and Leave); and its host's
- * main button, Start sharing, or Stop sharing with how long it has been live. Portrait stacks them; landscape puts the
- * button and code on the left, the rows on the right. Rename edits the name in the sheet, and Stop sharing, Delete and
+ * main button, Start sharing, or End sharing with how long it has been live. Portrait stacks them; landscape puts the
+ * button and code on the left, the rows on the right. Rename edits the name in the sheet, and End sharing, Delete and
  * Leave confirm in it; then it slides away. Start sharing goes back for Missions to do; Team opens in the sheet's place.
  */
 /** `name`: the mission's name as the card showed it, for the title until the mission is read (never a stand-in). */
@@ -97,7 +97,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
     useMissionIntent.getState().ask(missionId, 'start');
     router.back();
   };
-  // Stop sharing, Delete and Leave ask first here, in the sheet, then it slides away once done.
+  // End sharing, Delete and Leave ask first here, in the sheet, then it slides away once done.
   const [confirming, setConfirming] = useState<Confirmable | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -195,12 +195,12 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Delete this mission', onPress: () => confirm('delete'), tone: 'danger' as const }] : []),
         ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave'), tone: 'danger' as const }] : []),
       ];
-  // The host's main action: Start sharing (with what it means), or Stop sharing while it runs. None for a member.
+  // The host's main action: Start sharing (with what it means), or End sharing while it runs. None for a member.
   const actionKind: ShareAction['kind'] | null = !ready ? null : role === 'owner' && sharing ? 'stop' : hosts ? 'start' : null;
   const shareAction: ShareAction =
     actionKind === 'stop'
       ? { kind: 'stop', since: runInfo?.run.startedAt ?? null, now: Math.max(clock, runInfo?.now ?? 0), onPress: () => confirm('stop') }
-      : { kind: 'start', caption: run === 'ended' || run === 'stopped' ? SHARE_CAPTION.stopped : SHARE_CAPTION.notStarted, onPress: askStart };
+      : { kind: 'start', caption: run === 'ended' ? SHARE_CAPTION.ended : run === 'stopped' ? SHARE_CAPTION.stopped : SHARE_CAPTION.notStarted, onPress: askStart };
   const sheetShare: SheetShare | null =
     ready && shared
       ? {

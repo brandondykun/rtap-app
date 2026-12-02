@@ -148,7 +148,7 @@ describe('MissionsScreen: a shared mission that is not running', () => {
   it('a member of a running mission opens it as before', async () => {
     missionsRun(true);
     const { ids } = await setup();
-    await within(card('Op Shared')).findByText('Running');
+    await within(card('Op Shared')).findByText('Live');
     await fireEvent.press(card('Op Shared'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
   });
@@ -177,12 +177,12 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(useLockedMission.getState().missionId).toBeNull();
   });
 
-  it('started by its host while Missions stays on screen: the card says Running as soon as sync brings it, and opens', async () => {
+  it('started by its host while Missions stays on screen: the card says Live as soon as sync brings it, and opens', async () => {
     missionsRun(false);
     const { ctx, ids } = await setup();
     await within(card('Op Shared')).findByText('Ended');
     await act(async () => setRun(ctx.db, ids['Op Shared'], 'running'));
-    expect(await within(card('Op Shared')).findByText('Running')).toBeTruthy();
+    expect(await within(card('Op Shared')).findByText('Live')).toBeTruthy();
     await fireEvent.press(card('Op Shared'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
   });
@@ -195,7 +195,7 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(tag.props.className).toContain('text-danger');
   });
 
-  it('loading: a stopped shared mission shows Stopped, in its group, from the first frame it appears (never Running first)', async () => {
+  it('loading: a stopped shared mission shows Stopped, in its group, from the first frame it appears (never Live first)', async () => {
     const ctx = makeTestContext({ synced: true });
     const r = await createMission(ctx, { name: 'Op Shared' });
     if (!r.ok) throw new Error('setup');
@@ -206,14 +206,14 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     // The moment the card is there, everything on it is already right: no waiting for a second query to answer.
     const shown = await screen.findByLabelText('Open Op Shared');
     expect(within(shown).getByText('Stopped')).toBeTruthy();
-    expect(within(shown).queryByText('Running')).toBeNull();
+    expect(within(shown).queryByText('Live')).toBeNull();
     expect(within(shown).getByTestId('mission-card-members')).toBeTruthy();
   });
 
   it('a mission only on this device has no run tag', async () => {
     missionsRun(true);
     await setup();
-    await within(card('Op Shared')).findByText('Running');
+    await within(card('Op Shared')).findByText('Live');
     expect(within(card('Op Local')).queryByTestId('mission-card-run')).toBeNull();
   });
 

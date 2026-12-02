@@ -88,7 +88,7 @@ const dark = {
   danger: 'red-500',
   /** Fill behind a destructive action (Delete), as accent-subtle is to accent. */
   'danger-subtle': 'red-950',
-  /** A red button's fill when red is the main action, not a warning (Stop sharing): darker than danger. */
+  /** A red button's fill when red is the main action, not a warning (End sharing): darker than danger. */
   'danger-strong': 'red-700',
   /** Text on danger-subtle (an error toast): very light red. */
   'on-danger-subtle': 'red-50',

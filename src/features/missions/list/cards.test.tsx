@@ -120,17 +120,17 @@ describe('MissionCard, hosting and joined', () => {
     expect(within(screen.getByTestId('mission-card-members')).getByText(/You host/)).toBeTruthy();
     expect(screen.getByTestId('mission-card-seats').props.children).toBe('6/9');
     expect(screen.getByTestId('mission-card-seats').props.className).not.toContain('text-accent');
-    expect(within(screen.getByTestId('mission-card-run')).getByText('Running')).toBeTruthy();
+    expect(within(screen.getByTestId('mission-card-run')).getByText('Live')).toBeTruthy();
     expect(screen.getByText('39 min ago')).toBeTruthy();
     expect(screen.queryByText(/Opened/)).toBeNull();
-    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('You host, 6 of 9 members. Running, 39 min ago');
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('You host, 6 of 9 members. Live, 39 min ago');
   });
 
   it('joined: the host by callsign; a full mission\'s count in amber', async () => {
     await renderWithProviders(<MissionCard kind="joined" share={share({ host: 'VIPER 1', members: 9 })} mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.getByText('VIPER 1').props.className).toContain('font-mono-bold');
     expect(screen.getByTestId('mission-card-seats').props.className).toContain('text-accent');
-    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('Host VIPER 1, 9 of 9 members, full. Running, 39 min ago');
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('Host VIPER 1, 9 of 9 members, full. Live, 39 min ago');
   });
 
   it('no seats known: just its members', async () => {
@@ -147,12 +147,13 @@ describe('MissionCard, hosting and joined', () => {
     expect(screen.getByText('By its host · 7 h ago')).toBeTruthy();
   });
 
-  it('stopped: in red, undimmed with its chevron; why when its Op Pass ran out', async () => {
+  it('stopped: in red, undimmed with its chevron; by itself, or why when its Op Pass ran out', async () => {
     const view = await renderWithProviders(<MissionCard kind="joined" share={share({ host: 'GHOST', run: 'stopped', at: NOW - 48 * HOUR })} mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     const tag = screen.getByTestId('mission-card-run');
     expect(within(tag).getByText('Stopped')).toBeTruthy();
     expect(tag.props.className).toContain('border-danger');
-    expect(screen.getByText('2 d ago')).toBeTruthy();
+    // Stopped by itself, not ended by anyone (the reason not known to a member).
+    expect(screen.getByText('By itself · 2 d ago')).toBeTruthy();
     expect(screen.getByTestId('mission-card-thumb').props.className).toBeUndefined();
     await view.unmount();
     await renderWithProviders(<MissionCard kind="hosting" share={share({ run: 'stopped', at: NOW - HOUR, passRanOut: true })} mission={mission()} counts={counts} now={NOW} {...handlers()} />);

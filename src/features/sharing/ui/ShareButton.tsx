@@ -3,16 +3,16 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { START_SHARING, STOP_SHARING } from '../messages';
+import { START_SHARING, END_SHARING } from '../messages';
 
 /**
- * Start sharing (amber, a play mark) or Stop sharing (red, a stop mark): the one button for both, on a mission's ⋯
+ * Start sharing (amber, a play mark) or End sharing (red, a stop mark): the one button for both, on a mission's ⋯
  * sheet and on Team. The mark sits in a dark disc. `text` replaces the label while it works (Starting…, Ending…).
  */
 export function ShareButton({ kind, text, busy = false, onPress }: { kind: 'start' | 'stop'; text?: string; busy?: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   const start = kind === 'start';
-  const label = start ? START_SHARING : STOP_SHARING;
+  const label = start ? START_SHARING : END_SHARING;
   return (
     <Pressable
       testID={`share-button-${kind}`}

@@ -46,7 +46,7 @@ export function MissionSheetHeader({ missionId, name, snapshot, share }: { missi
 export type ShareAction = { kind: 'start'; caption: string; onPress: () => void } | { kind: 'stop'; since: number | null; now: number; onPress: () => void };
 
 /**
- * The sheet's main action, with what it means under it: Start sharing, or Stop sharing over "Live for 1 h 12 m" (the
+ * The sheet's main action, with what it means under it: Start sharing, or End sharing over "Live for 1 h 12 m" (the
  * same ShareButton as Team's).
  */
 export function ShareActionButton({ action, short = false }: { action: ShareAction; short?: boolean }) {

@@ -10,10 +10,10 @@ describe('ShareButton', () => {
     expect(screen.getByRole('button', { name: 'Start sharing' }).props.className).toContain('bg-accent');
   });
 
-  it('Stop sharing is red, with a stop mark', async () => {
+  it('End sharing is red, with a stop mark', async () => {
     const onPress = jest.fn();
     await renderWithProviders(<ShareButton kind="stop" onPress={onPress} />);
-    const button = screen.getByRole('button', { name: 'Stop sharing' });
+    const button = screen.getByRole('button', { name: 'End sharing' });
     expect(button.props.className).toContain('bg-danger-strong');
     await fireEvent.press(button);
     expect(onPress).toHaveBeenCalledTimes(1);
@@ -25,7 +25,7 @@ describe('ShareButton', () => {
     const button = screen.getByTestId('share-button-stop');
     // After the stop mark.
     expect(button).toHaveTextContent(/Ending…$/);
-    expect(button.props.accessibilityLabel).toBe('Stop sharing');
+    expect(button.props.accessibilityLabel).toBe('End sharing');
     expect(button).toBeDisabled();
     await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();

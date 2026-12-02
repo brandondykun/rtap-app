@@ -50,7 +50,7 @@ const AGAIN: Record<SharingAction, string> = {
   leave: 'tap Leave again',
   start: 'tap Start sharing again',
   addPass: 'tap Use pass again',
-  end: 'tap Stop sharing again',
+  end: 'tap End sharing again',
 };
 
 /** Exact: `callsign_required`, and the callsign field's hint while signed in. */
@@ -152,7 +152,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       return 'Max shared missions reached. Delete an old mission, then try sharing again.';
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
-      return `${name} is already being shared, and you can share one mission at a time. Stop sharing it, then ${again}.`;
+      return `${name} is already being shared, and you can share one mission at a time. End sharing it, then ${again}.`;
     }
     case 'over_seat_cap': {
       const players = err.data?.players;
@@ -233,20 +233,22 @@ export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their device?`;
 export const inviteSent = (who: string) => `Invite sent to ${who}`;
 
-// Start sharing and Stop sharing (a mission's host)
+// Start sharing and End sharing (a mission's host). The words, everywhere: LIVE while it shares; ENDED when someone
+// ended it (End sharing); STOPPED when it stopped by itself (unused for a day, or the plan or Op Pass ran out); NOT
+// STARTED before it ever shared. "Stop" is only ever for stopping by itself.
 
 export const START_SHARING = 'Start sharing';
-export const STOP_SHARING = 'Stop sharing';
+export const END_SHARING = 'End sharing';
 /** Team's sharing card, for a personal mission: it's on this phone only until its host starts sharing it. */
 export const PERSONAL_MISSION = 'Only on this device. Start sharing to bring your team in.';
 /** Exact. */
 export const END_CONFIRM = {
-  title: 'Stop sharing this mission?',
+  title: 'End sharing?',
   message: "Your team can look at it but not change it, and live locations turn off. Everything is kept; start sharing again to pick up where you left off.",
-  confirm: 'Stop sharing',
+  confirm: 'End sharing',
 };
 export const STARTING = 'Starting…';
-export const ENDING = 'Stopping…';
+export const ENDING = 'Ending…';
 /** A toast when sharing starts from Missions (Team shows it on its card instead). */
 export const sharingStarted = (name: string) => `${name} is shared. Show your team its code to bring them in.`;
 
@@ -260,18 +262,18 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
     case 'stopped':
       // Stopped on its own, the reason not known here: unused for a day, or the host's plan ended.
       return host
-        ? 'Stopped: unused for 24 hours, or your plan ran out. Start sharing again to pick up where you left off.'
-        : 'Stopped. You can look but not change it until its host starts sharing it again.';
+        ? 'Stopped by itself: unused for 24 hours, or your plan ran out. Start sharing again to pick up where you left off.'
+        : 'Stopped by itself. You can look but not change it until its host starts sharing it again.';
     case 'not_started':
       return host ? 'Not shared yet. Start sharing to bring your team in.' : 'Not shared yet. Its host needs to start sharing it.';
     case 'ended':
       return host
-        ? 'Not sharing. Start sharing again to pick up where you left off.'
-        : 'Its host stopped sharing it. You can look but not change it until they start sharing again.';
+        ? 'Sharing ended. Start sharing again to pick up where you left off.'
+        : 'Its host ended sharing. You can look but not change it until they start sharing again.';
     case 'idle':
       return host
-        ? 'Sharing stopped after 24 hours unused. Start sharing again to pick up where you left off.'
-        : 'Sharing stopped after 24 hours unused. Its host can start sharing it again.';
+        ? 'Stopped by itself after 24 hours unused. Start sharing again to pick up where you left off.'
+        : 'Stopped by itself after 24 hours unused. Its host can start sharing it again.';
     case 'lapsed':
       return host
         ? 'Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start sharing again.'
@@ -279,8 +281,8 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
   }
 }
 
-/** A running mission's line, before its players (`playersLine`). */
-export const RUNNING_PREFIX = 'Running · ';
+/** A live mission's line, before its players (`playersLine`). */
+export const RUNNING_PREFIX = 'Live · ';
 /** A running mission's line: its players. */
 export const runningLine = (players: number, seats: number | null): string => `${RUNNING_PREFIX}${playersLine(players, seats)}`;
 /** Read out after a full mission's players (their count is red on screen). */
@@ -516,18 +518,21 @@ export const GO_TO_MISSIONS = 'Go to Missions';
 // A shared mission that isn't running, for a member (not its host): view only
 
 /** Under the name on its Missions card. */
-export const LOCKED_LINE = 'Not running: view only';
-/** A mission card's run tag: whether it's sharing now, or why not (Stopped: unused for a day, or the host's plan ended). */
+export const LOCKED_LINE = 'Not live: view only';
+/**
+ * A mission card's run tag: Live while it shares; Ended when someone ended it; Stopped when it stopped by itself (unused
+ * for a day, or the host's plan or Op Pass ran out); Not started before it ever shared.
+ */
 export const RUN_TAG: Record<'running' | 'not_started' | 'ended' | 'stopped', string> = {
-  running: 'Running',
+  running: 'Live',
   not_started: 'Not started',
   ended: 'Ended',
   stopped: 'Stopped',
 };
 /** The popup when it's tapped: open it to look, or make a copy to keep working on your own. */
-export const lockedTitle = (name: string) => `${name} isn't running`;
+export const lockedTitle = (name: string) => `${name} isn't live`;
 export const LOCKED_MESSAGE =
-  "Its host stopped sharing it, so you can look at it but not change it until they start sharing again. Make a copy to keep working on your own.";
+  "It isn't being shared right now, so you can look at it but not change it until its host starts sharing again. Make a copy to keep working on your own.";
 export const OPEN_VIEW_ONLY = 'Open';
 /** A toast on the map when the mission stops while it's open. */
 export const STOPPED_WHILE_OPEN = "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again.";
@@ -550,10 +555,11 @@ export const NO_LOCAL_MISSIONS = 'None yet. Tap New to make a mission: it stays 
 
 /** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
 export const YOU_HOST = 'You host';
-/** Under a mission's ⋯ sheet's Start / Stop sharing, and its header for a mission only on this device. */
+/** Under a mission's ⋯ sheet's Start / End sharing, and its header for a mission only on this device. */
 export const SHARE_CAPTION = {
   notStarted: 'Your team sees this map live once you start.',
-  stopped: 'Sharing stopped. Start again to pick up where you left off.',
+  ended: 'Sharing ended. Start again to pick up where you left off.',
+  stopped: 'Sharing stopped by itself. Start again to pick up where you left off.',
   live: 'Live',
   liveMore: ' · your team sees updates as they happen',
   local: 'Only on this device',
@@ -571,7 +577,7 @@ export function membersLabel(host: string | null, members: number, seats: number
 /** After the run tag: when it started, ended (and by whom) or stopped (and why, when the phone knows). `ago`: "7 h ago". */
 export function runWhen(state: 'running' | 'ended' | 'stopped', ago: string, opts: { host: boolean; passRanOut?: boolean }): string {
   if (state === 'ended') return `${opts.host ? 'By you' : 'By its host'} · ${ago}`;
-  if (state === 'stopped' && opts.passRanOut) return `Op Pass ran out · ${ago}`;
+  if (state === 'stopped') return `${opts.passRanOut ? 'Op Pass ran out' : 'By itself'} · ${ago}`;
   return ago;
 }
 /** A card's last-opened mark. */

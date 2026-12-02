@@ -67,8 +67,8 @@ export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
     text: 'Only the host pays. A plan shares any of your missions, one at a time, with up to 9, 30, 120 or 300 players. An Op Pass shares one mission for 72 hours, from when you start sharing it.',
   },
   {
-    title: 'When sharing stops',
-    text: "Stop sharing whenever you're done: the map, your team and its history are kept. Sharing also stops after 24 hours unused, or when your plan or pass runs out. Start sharing again to pick up where you left off.",
+    title: 'When sharing ends',
+    text: "End sharing whenever you're done: the map, your team and its history are kept. Sharing also stops by itself after 24 hours unused, or when your plan or pass runs out. Start sharing again to pick up where you left off.",
   },
   {
     title: 'Missions on this device',
