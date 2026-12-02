@@ -72,6 +72,7 @@ export function FormSheet({
   return (
     <View
       testID={testID}
+      collapsable={false}
       className={`gap-4 bg-surface ${top} ${android ? 'rounded-t-[28px]' : ''}`}
       style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: (android ? insets.bottom : 0) + 32 }}>
       {/* Same title style as the map menus' headers. */}
@@ -107,13 +108,17 @@ export function FormSheet({
         </>
       ) : null}
       {scroll ? (
-        <ScrollView
-          testID={testID ? `${testID}-scroll` : undefined}
-          style={{ maxHeight: Math.max(room, 120), marginHorizontal: -4 }}
-          contentContainerStyle={{ gap: GAP, paddingHorizontal: 4 }}
-          keyboardShouldPersistTaps="handled">
-          {children}
-        </ScrollView>
+        // In a View that is never flattened: iOS's sheet (react-native-screens) takes a scroll view among its direct
+        // children for its own and stretches it over the whole sheet, covering the title and losing the side padding.
+        <View collapsable={false} style={{ maxHeight: Math.max(room, 120) }}>
+          <ScrollView
+            testID={testID ? `${testID}-scroll` : undefined}
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ gap: GAP }}
+            keyboardShouldPersistTaps="handled">
+            {children}
+          </ScrollView>
+        </View>
       ) : (
         children
       )}

@@ -81,14 +81,14 @@ describe('FormSheet scroll', () => {
     landscape();
     const scroll = await scrolling();
     // 390 high, less the top padding, the title row, the gap and the bottom padding (no insets in tests).
-    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBe(390 - 40 - 44 - 16 - 32);
+    expect(StyleSheet.flatten(scroll.parent?.props.style).maxHeight).toBe(390 - 40 - 44 - 16 - 32);
     expect(screen.getByText('Rows')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Op Iron' })).toBeTruthy();
   });
 
   it('has more room in portrait', async () => {
     const scroll = await scrolling();
-    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBe(844 - 40 - 44 - 16 - 32);
+    expect(StyleSheet.flatten(scroll.parent?.props.style).maxHeight).toBe(844 - 40 - 44 - 16 - 32);
   });
 
   it('a sheet without scroll has no scroll view', async () => {
