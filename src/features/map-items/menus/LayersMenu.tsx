@@ -12,6 +12,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { tightUnit } from '@/components/ui/unit-gap';
 import { usePanelReady } from '@/components/menu/panel-header-slot';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { notifyError } from '@/features/feedback/feedback';
 import { formatCoordinate } from '@/features/map/interaction/readout';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
@@ -348,7 +349,8 @@ export function LayersMenu({ missionId }: MenuComponentProps<'layers'>) {
     />
   );
 
-  if (!loaded) return null;
+  // Held closed until loaded; if that runs long, it opens on a spinner.
+  if (!loaded) return <LoadingSpinner testID="layers-loading" label="Loading layers" />;
   // Inside the panel (always, in the app) the list is its scroller; drawn alone (a test), it lays out every row.
   return (
     <View style={{ flex: 1 }}>

@@ -8,6 +8,7 @@ import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/comp
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
 import { readActivitySeen } from '@/features/history/seen';
@@ -244,7 +245,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
   const why = localReason({ user, openAccount: phoneAccount, now: clock });
-  if (!ready) return null;
+  // Held closed until ready; if that runs long, it opens on a spinner.
+  if (!ready) return <LoadingSpinner testID="activity-loading" label="Loading activity" />;
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}

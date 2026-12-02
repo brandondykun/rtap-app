@@ -5,6 +5,7 @@ import { Text, useWindowDimensions, View } from 'react-native';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { RANK_MAX } from '@/features/account/NameAndRankScreen';
 import { isLandscape } from '@/features/map/layout';
 import { useRememberedObservable } from '@/hooks/use-observable';
@@ -138,7 +139,9 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
           {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
           <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
         </>
-      ) : null}
+      ) : (
+        <LoadingSpinner testID="mission-identity-loading" label="Loading your callsign and rank" />
+      )}
     </FormSheet>
   );
 }

@@ -2,6 +2,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
 import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
@@ -102,7 +103,14 @@ export function MapScreen({ missionId }: { missionId: string }) {
   }, [viewOnly, known, focused, gone]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
-  if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
+  // Opening the mission (a moment), or leaving one that's gone: a spinner if it takes a while.
+  if (opened === null || opened.status === 'missing') {
+    return (
+      <View className="flex-1 bg-surface">
+        <LoadingSpinner testID="map-loading" label="Opening the mission" fill />
+      </View>
+    );
+  }
   return (
     <>
       <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />

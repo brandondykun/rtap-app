@@ -1,10 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as SafeArea from 'react-native-safe-area-context';
+import { NEVER } from 'rxjs';
 
 import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 
 import { placePoint } from '@/features/map-items/commands';
 import * as sharingApi from '@/features/sharing/api';
+import * as missionsRepository from '@/features/missions/repository';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvitesStore } from '@/stores/invites';
 import { addNotice } from '@/features/sharing/notices';
@@ -362,6 +364,20 @@ describe('MissionsScreen', () => {
     await screen.findByLabelText('Open Op Cobra');
     const [first, second, third] = screen.getAllByTestId(/^(missions-account|missions-divider|missions-header)$/);
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
+  });
+
+  it('while the missions are read: a spinner after a moment, then the list in its place', async () => {
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Iron' });
+    // The list's query held back: what shows while it runs.
+    const spy = jest.spyOn(missionsRepository, 'observeMissionSummaries').mockReturnValue(NEVER);
+    try {
+      await renderWithProviders(<MissionsScreen />, ctx);
+      expect(await screen.findByLabelText('Loading missions')).toBeTruthy();
+      expect(screen.queryByTestId('missions-empty')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('my requests to join show under Joined, where the mission lands once approved: the list, not the empty screen', async () => {

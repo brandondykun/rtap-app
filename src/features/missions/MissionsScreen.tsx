@@ -8,6 +8,7 @@ import { map, NEVER, of } from 'rxjs';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
 import { copyMission } from '@/features/sharing/copy-mission';
 import {
@@ -399,7 +400,12 @@ export function MissionsScreen() {
             )
           }
           ListEmptyComponent={
-            query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
+            // Still reading the missions (and what each is): a spinner, after a moment.
+            missions === null ? (
+              <LoadingSpinner testID="missions-loading" label="Loading missions" />
+            ) : query?.trim() ? (
+              <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text>
+            ) : null
           }
           renderSectionHeader={({ section }) => (
             <MissionsSectionHeader
