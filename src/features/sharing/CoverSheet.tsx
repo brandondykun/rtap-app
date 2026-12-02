@@ -65,7 +65,7 @@ export function CoverSheet({ missionId, mode, players, seats }: { missionId: str
   };
 
   return (
-    <FormSheet testID="cover-sheet" title={copy.title} onClose={close} closeButton>
+    <FormSheet testID="cover-sheet" title={copy.title} onClose={close} closeButton scroll>
       <Text className="text-sm text-text-muted">{copy.hint}</Text>
       <View accessibilityRole="radiogroup" className="gap-3">
         {options.map((option) => {

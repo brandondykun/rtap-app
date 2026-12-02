@@ -207,7 +207,9 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       testID="mission-actions"
       title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? shownName ?? '')}
       onClose={() => router.back()}
-      closeButton={newName === null}>
+      closeButton={newName === null}
+      // The code card and up to five rows run past a landscape screen.
+      scroll>
       {newName !== null ? (
         <MissionNameFields
           name={newName}

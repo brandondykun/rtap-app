@@ -54,7 +54,7 @@ export function AppMenuScreen() {
   ];
   return (
     // ✕ as well as the swipe: iPhone landscape shows the sheet full screen.
-    <FormSheet testID="app-menu" title="Menu" onClose={() => router.back()} closeButton>
+    <FormSheet testID="app-menu" title="Menu" onClose={() => router.back()} closeButton scroll>
       <LinkGroup links={links} />
     </FormSheet>
   );

@@ -64,3 +64,35 @@ describe('FormSheet close button on Android', () => {
     platform.restore();
   });
 });
+
+describe('FormSheet scroll', () => {
+  afterEach(portrait);
+
+  async function scrolling() {
+    await renderWithProviders(
+      <FormSheet testID="sheet" title="Op Iron" onClose={jest.fn()} closeButton scroll>
+        <Text>Rows</Text>
+      </FormSheet>,
+    );
+    return screen.getByTestId('sheet-scroll');
+  }
+
+  it('lets tall rows scroll under the title, held to the room the screen leaves (landscape: little)', async () => {
+    landscape();
+    const scroll = await scrolling();
+    // 390 high, less the top padding, the title row, the gap and the bottom padding (no insets in tests).
+    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBe(390 - 40 - 44 - 16 - 32);
+    expect(screen.getByText('Rows')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Op Iron' })).toBeTruthy();
+  });
+
+  it('has more room in portrait', async () => {
+    const scroll = await scrolling();
+    expect(StyleSheet.flatten(scroll.props.style).maxHeight).toBe(844 - 40 - 44 - 16 - 32);
+  });
+
+  it('a sheet without scroll has no scroll view', async () => {
+    await sheet();
+    expect(screen.queryByTestId('sheet-scroll')).toBeNull();
+  });
+});

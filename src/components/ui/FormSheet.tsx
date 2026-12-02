@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,10 @@ const DISMISS_DISTANCE = 48;
 const DISMISS_VELOCITY = 600;
 // The ✕'s width (h-11 w-11).
 const CLOSE_SIZE = 44;
+// Around the content, inside the sheet: the title row (with its ✕), the gap under it, and the bottom padding.
+const TITLE_ROW = 44;
+const GAP = 16;
+const BOTTOM = 32;
 
 /**
  * The inside of the app's form sheet: a route shown with `presentation: 'formSheet'` and `fitToContents` (see the
@@ -23,6 +27,7 @@ export function FormSheet({
   title,
   onClose,
   closeButton = false,
+  scroll = false,
   children,
 }: {
   testID?: string;
@@ -33,6 +38,11 @@ export function FormSheet({
    * screen, where the swipe down isn't there to close it.
    */
   closeButton?: boolean;
+  /**
+   * Rows that can run taller than the screen (iPhone and Android landscape, a long list): under the title they scroll,
+   * held to the room the screen leaves, so every row can be reached. The title and ✕ stay put.
+   */
+  scroll?: boolean;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -44,6 +54,8 @@ export function FormSheet({
   // The grabber still clears the title.
   const { width, height } = useWindowDimensions();
   const top = android && isLandscape(width, height) ? 'pt-6' : 'pt-10';
+  const topPadding = top === 'pt-6' ? 24 : 40;
+  const room = height - insets.top - insets.bottom - topPadding - TITLE_ROW - GAP - BOTTOM;
   // Android's sheet doesn't follow a drag on its content, so its top strip closes it on a downward swipe instead.
   const dismissSwipe = useMemo(
     () =>
@@ -94,7 +106,17 @@ export function FormSheet({
           </GestureDetector>
         </>
       ) : null}
-      {children}
+      {scroll ? (
+        <ScrollView
+          testID={testID ? `${testID}-scroll` : undefined}
+          style={{ maxHeight: Math.max(room, 120), marginHorizontal: -4 }}
+          contentContainerStyle={{ gap: GAP, paddingHorizontal: 4 }}
+          keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
+      ) : (
+        children
+      )}
     </View>
   );
 }
