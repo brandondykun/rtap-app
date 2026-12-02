@@ -44,22 +44,60 @@ export function Brand() {
 }
 
 // Avatar sizes from the designs (points): the portrait header, the landscape column, the landscape rail, the folded chip.
+// `glyph` is the badge's icon size; the chip's badge is too small for one, so it is a plain dot.
 const AVATAR = {
-  portrait: { box: 'h-[60px] w-[60px] rounded-2xl', text: 'text-[24px]', icon: 28, dot: 'h-[18px] w-[18px] border-[3px] -bottom-1 -right-1' },
-  landscape: { box: 'h-[52px] w-[52px] rounded-2xl', text: 'text-[20px]', icon: 24, dot: 'h-[18px] w-[18px] border-[3px] -bottom-1 -right-1' },
-  rail: { box: 'h-[44px] w-[44px] rounded-xl', text: 'text-[16px]', icon: 20, dot: 'h-[14px] w-[14px] border-[3px] -bottom-1 -right-1' },
-  chip: { box: 'h-[26px] w-[26px] rounded-full', text: 'text-[10px]', icon: 14, dot: 'h-[10px] w-[10px] border-2 -bottom-0.5 -right-0.5' },
+  portrait: { box: 'h-[60px] w-[60px] rounded-2xl', text: 'text-[24px]', icon: 28, badge: 'h-[22px] w-[22px] border-[3px] -bottom-1.5 -right-1.5', glyph: 12 },
+  landscape: { box: 'h-[52px] w-[52px] rounded-2xl', text: 'text-[20px]', icon: 24, badge: 'h-[22px] w-[22px] border-[3px] -bottom-1.5 -right-1.5', glyph: 12 },
+  rail: { box: 'h-[44px] w-[44px] rounded-xl', text: 'text-[16px]', icon: 20, badge: 'h-[18px] w-[18px] border-[3px] -bottom-1 -right-1', glyph: 10 },
+  chip: { box: 'h-[26px] w-[26px] rounded-full', text: 'text-[10px]', icon: 14, badge: 'h-[10px] w-[10px] border-2 -bottom-0.5 -right-0.5', glyph: 0 },
 } as const;
 
-/** Initials (or a person icon) with the email status dot in the corner: green confirmed, amber not yet. */
-export function Avatar({ text, confirmed, size }: { text: string; confirmed: boolean; size: keyof typeof AVATAR }) {
+export type AvatarBadge = 'unconfirmed' | 'subscription' | 'op_pass' | null;
+
+/**
+ * What the avatar's corner badge shows, most pressing first: an email not confirmed yet (nothing can be shared until it
+ * is), then a running subscription, then an Op Pass not used yet or still running; none of these, no badge.
+ */
+export function avatarBadge(user: User, now: number): AvatarBadge {
+  if (!user.email_confirmed) return 'unconfirmed';
+  if (activeSubscription(user, now)) return 'subscription';
+  const pass = (user.op_passes ?? []).some((p) => p.expires_at === null || Date.parse(p.expires_at) > now);
+  return pass ? 'op_pass' : null;
+}
+
+const BADGE = {
+  unconfirmed: { icon: 'exclamation-thick', fill: 'bg-danger', glyph: 'on-danger-subtle' },
+  subscription: { icon: 'star', fill: 'bg-accent', glyph: 'on-accent' },
+  op_pass: { icon: 'ticket', fill: 'bg-accent', glyph: 'on-accent' },
+} as const;
+
+function badgeLabel(badge: AvatarBadge, user: User, now: number): string {
+  switch (badge) {
+    case 'unconfirmed':
+      return 'Email not confirmed';
+    case 'subscription': {
+      const sub = activeSubscription(user, now);
+      return sub ? `${PLAN_NAMES[sub.plan]} subscription` : 'Subscription';
+    }
+    case 'op_pass':
+      return 'Op Pass';
+    default:
+      return 'No plan';
+  }
+}
+
+/**
+ * Initials (or a person icon) with a badge in the corner: a red ! while the email is not confirmed, else an amber star for
+ * a subscription or an amber ticket for an Op Pass; no badge without either. Read against the time it was drawn.
+ */
+export function Avatar({ text, user, size }: { text: string; user: User; size: keyof typeof AVATAR }) {
   const { colors } = useTheme();
+  const [now] = useState(Date.now);
   const s = AVATAR[size];
+  const badge = avatarBadge(user, now);
+  const b = badge ? BADGE[badge] : null;
   return (
-    <View
-      accessible
-      accessibilityLabel={confirmed ? 'Email confirmed' : 'Email not confirmed'}
-      className={`${s.box} items-center justify-center bg-surface-raised`}>
+    <View accessible accessibilityLabel={badgeLabel(badge, user, now)} className={`${s.box} items-center justify-center bg-surface-raised`}>
       {text ? (
         <Text className={`font-mono-bold text-text ${s.text}`}>{text}</Text>
       ) : (
@@ -67,8 +105,14 @@ export function Avatar({ text, confirmed, size }: { text: string; confirmed: boo
           <Icon name="account-outline" size={s.icon} color={colors.text} />
         </View>
       )}
-      {/* The surface ring cuts the dot out of the avatar's corner. */}
-      <View testID="account-status-dot" className={`absolute ${s.dot} rounded-full border-surface-sunken ${confirmed ? 'bg-success' : 'bg-accent'}`} />
+      {/* The surface ring cuts the badge out of the avatar's corner. */}
+      {b ? (
+        <View
+          testID={`account-badge-${badge}`}
+          className={`absolute ${s.badge} items-center justify-center rounded-full border-surface-sunken ${b.fill}`}>
+          {s.glyph > 0 ? <Icon name={b.icon} size={s.glyph} color={colors[b.glyph]} /> : null}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -237,7 +281,7 @@ export function Profile({ user, stacked, onOpen, aside }: { user: User; stacked:
   return (
     <View className={stacked ? 'gap-4' : 'flex-row items-start gap-4'}>
       <Pressable accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onOpen} className="active:opacity-60 self-start">
-        <Avatar text={initials(callsign)} confirmed={user.email_confirmed} size={stacked ? 'landscape' : 'portrait'} />
+        <Avatar text={initials(callsign)} user={user} size={stacked ? 'landscape' : 'portrait'} />
       </Pressable>
       <View className={stacked ? 'gap-1' : 'flex-1 gap-1'}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Account, ${name}`} onPress={onOpen} className="active:opacity-60 gap-1">

@@ -198,7 +198,7 @@ function CallsignChip({ user, onPress }: { user: User; onPress: () => void }) {
       // 36 pt tall around the 26 pt avatar with 4 pt of room inside the 1 pt border, all round: the avatar sits concentric
       // with the pill's rounded end, the same gap left, top and bottom.
       className="active:opacity-60 h-[36px] max-w-full flex-row items-center gap-2 rounded-full border border-border bg-surface pl-[4px] pr-2.5">
-      <Avatar text={initials(callsign)} confirmed={user.email_confirmed} size="chip" />
+      <Avatar text={initials(callsign)} user={user} size="chip" />
       <Text numberOfLines={1} className={`shrink ${callsign ? 'font-mono-bold text-[14px] uppercase tracking-[2px]' : 'text-sm font-bold'} text-text`}>
         {name}
       </Text>

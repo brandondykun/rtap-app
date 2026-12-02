@@ -24,6 +24,9 @@ const USER: User = {
   subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
 };
 
+const SUB = { plan: 'platoon', source: 'dev', expires_at: new Date(Date.now() + 86_400_000).toISOString(), seats: 30, period: null } as NonNullable<User['subscription']>;
+const PASS = { mission: null, expires_at: null } as unknown as User['op_passes'][number];
+
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;
 
 beforeEach(() => {
@@ -51,7 +54,8 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByText('WHITE RABBIT')).toBeTruthy();
     expect(screen.getByText('userone@email.com')).toBeTruthy();
     expect(screen.getByText('UQRT-9HKU')).toBeTruthy();
-    expect(screen.getByTestId('account-status-dot').props.className).toContain('bg-success');
+    // Confirmed, with no plan: no badge.
+    expect(screen.queryByTestId(/^account-badge-/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Account' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Menu' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/menu');
@@ -65,10 +69,32 @@ describe('MissionsAccountPanel (portrait)', () => {
     expect(screen.getByRole('button', { name: 'Copied' })).toBeTruthy();
   });
 
-  it('unconfirmed email: the dot is amber', async () => {
-    useAccount.setState({ user: { ...USER, email_confirmed: false } });
+  it('unconfirmed email: a red badge, ahead of any plan', async () => {
+    useAccount.setState({ user: { ...USER, email_confirmed: false, subscription: SUB } });
     await renderWithProviders(<MissionsAccountPanel />);
-    expect(screen.getByTestId('account-status-dot').props.className).toContain('bg-accent');
+    expect(screen.getByTestId('account-badge-unconfirmed').props.className).toContain('bg-danger');
+    expect(screen.getByLabelText('Email not confirmed')).toBeTruthy();
+  });
+
+  it('a subscription: an amber star badge, named for its tier; it outranks an Op Pass', async () => {
+    useAccount.setState({ user: { ...USER, subscription: SUB, op_passes: [PASS] } });
+    await renderWithProviders(<MissionsAccountPanel />);
+    expect(screen.getByTestId('account-badge-subscription').props.className).toContain('bg-accent');
+    expect(screen.getByLabelText('Platoon subscription')).toBeTruthy();
+  });
+
+  it('an Op Pass and no subscription: an amber ticket badge', async () => {
+    useAccount.setState({ user: { ...USER, op_passes: [PASS] } });
+    await renderWithProviders(<MissionsAccountPanel />);
+    expect(screen.getByTestId('account-badge-op_pass')).toBeTruthy();
+    expect(screen.getByLabelText('Op Pass')).toBeTruthy();
+  });
+
+  it('a subscription or pass that has ended: no badge', async () => {
+    const past = new Date(Date.now() - 60_000).toISOString();
+    useAccount.setState({ user: { ...USER, subscription: { ...SUB, expires_at: past }, op_passes: [{ ...PASS, mission: 'm-1', expires_at: past }] } });
+    await renderWithProviders(<MissionsAccountPanel />);
+    expect(screen.queryByTestId(/^account-badge-/)).toBeNull();
   });
 
   it('no callsign: a person icon, and the email as the name', async () => {
