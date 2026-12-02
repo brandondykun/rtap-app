@@ -136,8 +136,11 @@ it('Sync to cloud and Keep on this device only: what happened, and what to do ne
   expect(sharingMessage({ code: 'email_not_confirmed', message: '' }, 'sync')).toBe(
     "Your email isn't confirmed yet, so you can't sync. Enter the code we emailed you, then tap Sync to cloud again.",
   );
-  expect(sharingMessage({ code: 'mission_shared', message: '' }, 'keepOnDevice')).toBe(
-    "This mission has been shared, so it can't be kept on this device only. Delete it instead.",
+  expect(sharingMessage({ code: 'mission_shared', message: 'server text' }, 'keepOnDevice')).toBe(
+    "It's shared with your team now, so it stays in the cloud. End sharing on Team first if you want it only on this device.",
+  );
+  expect(sharingMessage({ code: 'mission_shared', message: '', data: { name: 'Op Iron' } }, 'keepOnDevice')).toBe(
+    'Op Iron is shared with your team now, so it stays in the cloud. End sharing on Team first if you want it only on this device.',
   );
   expect(sharingMessage({ code: 'offline', message: '' }, 'keepOnDevice')).toBe(
     "You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.",

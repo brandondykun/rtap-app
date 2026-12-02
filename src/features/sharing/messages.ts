@@ -158,8 +158,11 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       return 'Max missions in the cloud reached. Delete an old mission, then try again.';
     case 'no_subscription':
       return `Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then ${again}.`;
-    case 'mission_shared':
-      return "This mission has been shared, so it can't be kept on this device only. Delete it instead.";
+    case 'mission_shared': {
+      // The server's own line is left alone; `data.name`: the mission's name, when the caller knows it.
+      const who = typeof err.data?.name === 'string' && err.data.name ? `${err.data.name} is` : "It's";
+      return `${who} shared with your team now, so it stays in the cloud. End sharing on Team first if you want it only on this device.`;
+    }
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
       return `${name} is already being shared, and you can share one mission at a time. End sharing it, then ${again}.`;
@@ -589,8 +592,14 @@ export const KEEP_ON_DEVICE = {
 } as const;
 /** The Delete confirm for a synced personal mission (`counts`: " and its 3 points", or ''). */
 export const deleteEverywhereMessage = (mission: string, counts: string) => `Delete ${mission}${counts} from all your devices? This can't be undone.`;
-/** A frozen mission (the subscription ended): `until` is when it comes off the server, formatted. */
-export const frozenWarning = (until: string) => `Your subscription ended. Synced until ${until}, then each device keeps its own copy.`;
+/**
+ * A frozen mission (nothing pays for it): `until` is when it comes off the server, formatted; `synced`: the owner's
+ * synced personal mission, else one they host for a team.
+ */
+export const frozenWarning = (until: string, synced: boolean) =>
+  synced
+    ? `Nothing pays for syncing it now. It stays synced until ${until}, then each of your devices keeps its own copy.`
+    : `Nothing pays for this mission now. It stays in the cloud until ${until}, then each device, yours and your team's, keeps its own copy.`;
 export const SEE_PLANS = 'See plans';
 /** Signed out, Sync to cloud first asks to sign in (as Start sharing does). */
 export const SIGN_IN_TO_SYNC = {

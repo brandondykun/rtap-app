@@ -79,9 +79,25 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
 
   // As the app menu does: the sheet goes at once, without its slide down, and the screen opens in its place.
   const leaving = useRef(false);
+  // Closed (✕, swiped away, or done): an answer that comes later (Sync to cloud can wait 30 s) navigates nowhere, as
+  // the screen in front is no longer this sheet.
+  const closed = useRef(false);
+  useEffect(() => {
+    // Mounted again (Strict Mode runs effects twice): open, unless it was closed on purpose.
+    if (!leaving.current) closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
+  const close = () => {
+    if (closed.current) return;
+    closed.current = true;
+    router.back();
+  };
   const open = (to: Href) => {
-    if (leaving.current) return;
+    if (leaving.current || closed.current) return;
     leaving.current = true;
+    closed.current = true;
     navigation.setOptions({ animation: 'none' });
     requestAnimationFrame(() => {
       router.back();
@@ -113,9 +129,18 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const counts = useObservable<CategoryCounts | null>(() => observeMissionCategoryCounts(ctx.db, missionId), null, [ctx, missionId]);
+  // Sync to cloud's failure, under the rows (its own, so a confirm's or Rename's never shows there).
+  const [syncError, setSyncError] = useState<string | null>(null);
   const confirm = (action: Confirmable) => {
     setError(null);
+    setSyncError(null);
     setConfirming(action);
+  };
+  // Back to the rows from a confirm or Rename: its failure goes with it.
+  const backToRows = () => {
+    setError(null);
+    setConfirming(null);
+    setNewName(null);
   };
   const done = () => {
     notifySuccess();
@@ -136,6 +161,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const [newName, setNewName] = useState<string | null>(null);
   const startRename = () => {
     setError(null);
+    setSyncError(null);
     setNewName(mission?.name ?? '');
   };
   const saveName = () =>
@@ -188,6 +214,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const sync = () => {
     if (signedOut) return confirm('signInSync');
     if (!subscribed) return openPlans();
+    setSyncError(null);
     void go(async () => {
       let r: Awaited<ReturnType<typeof syncToCloud>>;
       setSyncing(true);
@@ -200,11 +227,14 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         setSyncing(false);
       }
       if (r.ok) {
+        // Said even when the sheet has closed meanwhile; then nothing navigates (the screen in front isn't this sheet).
         useToast.getState().show(syncingToast(name), 'info');
-        return done();
+        if (closed.current) return;
+        notifySuccess();
+        return close();
       }
       if (r.error.code === 'no_subscription') return openPlans();
-      setError(sharingMessage(r.error, 'sync'));
+      if (!closed.current) setSyncError(sharingMessage(r.error, 'sync'));
     });
   };
   const keepHere = () =>
@@ -214,7 +244,10 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         console.error('[sharing] keep on device', e);
         return null;
       });
-      if (!r?.ok) return setError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'keepOnDevice'));
+      if (!r?.ok) {
+        const err = r?.error ?? { code: 'unknown', message: '' };
+        return setError(sharingMessage({ ...err, data: { ...err.data, name } }, 'keepOnDevice'));
+      }
       done();
     });
 
@@ -310,9 +343,9 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
             }
           : null;
 
-  const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning until={frozenUntil} onPlans={openPlans} /> : null;
+  const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning until={frozenUntil} synced={synced} onPlans={() => openPlans()} /> : null;
   // A row's own failure (Sync to cloud), under the rows: what happened and what to do next.
-  const rowsError = error && !step && newName === null ? <Text className="text-sm text-danger">{error}</Text> : null;
+  const rowsError = syncError && !step && newName === null ? <Text className="text-sm text-danger">{syncError}</Text> : null;
 
   // The sheet's own view: its picture, name and state over the ✕ (the rename and confirm steps keep a plain title).
   const header =
@@ -322,7 +355,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       testID="mission-actions"
       title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? shownName ?? '')}
       header={header}
-      onClose={() => router.back()}
+      onClose={() => close()}
       closeButton={newName === null}
       // The code, the rows and the main button run past a landscape screen.
       scroll>
@@ -332,11 +365,11 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
           onChangeName={setNewName}
           submitLabel="Save"
           onSubmit={() => void saveName()}
-          onCancel={() => setNewName(null)}
+          onCancel={backToRows}
           error={error}
         />
       ) : step ? (
-        <SheetConfirm step={step} error={error} busy={busy} onCancel={() => setConfirming(null)} />
+        <SheetConfirm step={step} error={error} busy={busy} onCancel={backToRows} />
       ) : ready ? (
         landscape && (actionKind !== null || codeCard !== null) ? (
           // Landscape: the main button and the code on the left, the rows on the right.
@@ -375,14 +408,14 @@ type Confirmable = 'signIn' | 'signInSync' | 'keepOnDevice' | 'stop' | 'delete' 
 /** How long a frozen mission stays on the server after nothing pays for it (the server's `uncovered_grace_days`). */
 const FROZEN_DAYS = 30;
 
-/** A frozen mission's warning, above its rows: when it stops syncing, and See plans to keep it. */
-function FrozenWarning({ until, onPlans }: { until: number; onPlans: () => void }) {
+/** A frozen mission's warning, above its rows: when it comes off the server (personal or hosted), and See plans to keep it. */
+function FrozenWarning({ until, synced, onPlans }: { until: number; synced: boolean; onPlans: () => void }) {
   const { colors } = useTheme();
   return (
     <View testID="mission-frozen-warning" className="flex-row items-start gap-3 rounded-xl border border-border bg-surface p-3">
       <Icon name="cloud-alert-outline" size={20} color={colors.accent} />
       <View className="flex-1 gap-2">
-        <Text className="text-sm text-text-body">{frozenWarning(formatDateTime(until))}</Text>
+        <Text className="text-sm text-text-body">{frozenWarning(formatDateTime(until), synced)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={SEE_PLANS} onPress={onPlans} className="self-start active:opacity-60">
           <Text className="text-sm font-bold text-accent">{SEE_PLANS}</Text>
         </Pressable>

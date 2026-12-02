@@ -401,17 +401,100 @@ describe('a synced personal mission', () => {
     expect(screen.getByText(/^Delete Op Iron and its .* from all your devices\? This can't be undone\.$/)).toBeTruthy();
   });
 
-  it('frozen (the subscription ended): a warning with the day it stops syncing, and See plans', async () => {
+  it('frozen (nothing pays for it): a warning with the day it stops syncing, and See plans', async () => {
     const since = '2026-11-20T10:00:00Z';
     await open('synced', 'ended', null, since);
     const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
-    expect(screen.getByText(`Your subscription ended. Synced until ${date}, then each device keeps its own copy.`)).toBeTruthy();
+    expect(screen.getByText(`Nothing pays for syncing it now. It stays synced until ${date}, then each of your devices keeps its own copy.`)).toBeTruthy();
+    expect(screen.queryByText(/subscription ended/)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
   });
 
   it('not frozen: no warning', async () => {
     await open('synced');
-    expect(screen.queryByText(/Your subscription ended/)).toBeNull();
+    expect(screen.queryByTestId('mission-frozen-warning')).toBeNull();
+  });
+
+  it('Keep on device refused as shared now: names the mission and what to do', async () => {
+    jest.mocked(sharingApi.keepOnDevice).mockResolvedValueOnce({ ok: false, error: { code: 'mission_shared', message: 'This mission has been shared. Delete it instead.' } });
+    await open('synced');
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on this device only' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on device' }));
+    expect(
+      await screen.findByText('Op Iron is shared with your team now, so it stays in the cloud. End sharing on Team first if you want it only on this device.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('a hosted mission whose cover ran out', () => {
+  it('warns that it leaves the cloud for the whole team, with See plans', async () => {
+    const since = '2026-11-20T10:00:00Z';
+    await open('owner', 'ended', null, since);
+    const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
+    expect(screen.getByText(`Nothing pays for this mission now. It stays in the cloud until ${date}, then each device, yours and your team's, keeps its own copy.`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+  });
+});
+
+describe('a failure never outlives its step', () => {
+  it('a failed Delete, then Cancel: no error under the rows', async () => {
+    const commands = jest.requireActual<typeof import('./commands')>('./commands');
+    const spy = jest.spyOn(commands, 'deleteMission').mockResolvedValueOnce({ ok: false, error: 'failed' } as never);
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(await screen.findByText('Could not delete the mission. Try again.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
+    expect(screen.queryByText('Could not delete the mission. Try again.')).toBeNull();
+    spy.mockRestore();
+  });
+
+  it('a blank Rename, then Cancel: no error under the rows', async () => {
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
+    await fireEvent.changeText(screen.getByLabelText('Mission name'), '   ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Enter a mission name.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Enter a mission name.')).toBeNull();
+  });
+
+  it("Sync's failure shows under the rows, and goes when a confirm opens", async () => {
+    jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'mission_limit', message: '' } });
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    const line = 'Max missions in the cloud reached. Delete an old mission, then try again.';
+    expect(await screen.findByText(line)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByText(line)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText(line)).toBeNull();
+  });
+});
+
+describe('Sync to cloud answered after the sheet closed', () => {
+  it('navigates nowhere (the toast still says so)', async () => {
+    let finish: (r: { ok: true; value: null }) => void = () => {};
+    jest.mocked(syncToCloud).mockImplementationOnce(() => new Promise((res) => (finish = res)));
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    finish({ ok: true, value: null });
+    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounted (swiped away): navigates nowhere', async () => {
+    let finish: (r: { ok: true; value: null }) => void = () => {};
+    jest.mocked(syncToCloud).mockImplementationOnce(() => new Promise((res) => (finish = res)));
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    await screen.unmount();
+    finish({ ok: true, value: null });
+    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
+    expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });
