@@ -41,7 +41,7 @@ import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShar
 
 /**
  * A mission's ⋯ on Missions, a form sheet (like the app menu). Its picture, name and state (RUNNING, "You host ·
- * 4/300") at the top; a shared mission's code to send; Team, Rename and Delete (a member: Team and Leave); and its host's
+ * 4/300") at the top; a shared mission's code to send; Team (shared missions only), Rename and Delete (a member: Team and Leave); and its host's
  * main button, Start sharing, or End sharing with how long it has been live. Portrait stacks them; landscape puts the
  * button and code on the left, the rows on the right. Rename edits the name in the sheet, and End sharing, Delete and
  * Leave confirm in it; then it slides away. Start sharing goes back for Missions to do; Team opens in the sheet's place.
@@ -185,12 +185,17 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const links: Link[] = !ready
     ? []
     : [
-        {
-          icon: 'account-group-outline',
-          title: 'Team',
-          subtitle: shared ? 'Members, invites and code' : 'Members, invites and sharing',
-          onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
-        },
+        // A mission only on this device has no team yet: Start sharing below is the way in, so no Team row.
+        ...(shared
+          ? [
+              {
+                icon: 'account-group-outline' as const,
+                title: 'Team',
+                subtitle: 'Members, invites and code',
+                onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
+              },
+            ]
+          : []),
         ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: startRename }] : []),
         ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Delete this mission', onPress: () => confirm('delete'), tone: 'danger' as const }] : []),
         ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave'), tone: 'danger' as const }] : []),

@@ -66,20 +66,21 @@ async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended'
     if (joinCode) await ctx.db.execute('UPDATE missions SET join_code = ? WHERE id = ?', [joinCode, r.value.id]);
   }
   await renderWithProviders(<MissionActionsSheet missionId={r.value.id} />, ctx);
-  await screen.findByRole('button', { name: 'Team' });
+  // Its rows are there once read: Delete for its host, Leave for a member.
+  await screen.findByRole('button', { name: role === 'member' ? 'Leave' : 'Delete' });
   return r.value.id;
 }
 
 const rows = () => screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).filter((l) => l !== 'Close');
 
-it("a mission only on this device: Start sharing, Team, Rename, Delete; Start sharing goes back for Missions to do", async () => {
+it("a mission only on this device: Rename, Delete and Start sharing, no Team; Start sharing goes back for Missions to do", async () => {
   const id = await open('local');
   expect(screen.getByText('Op Iron')).toBeTruthy();
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(useMissionIntent.getState().intent).toMatchObject({ missionId: id, action: 'start' });
   expect(mockRouter.back).toHaveBeenCalled();
-  // It slides away as usual: only Team, Rename and the code replace it at once.
+  // It slides away as usual: only Team, Rename and the confirms replace it at once.
   expect(mockNavigation.setOptions).not.toHaveBeenCalled();
 });
 
@@ -134,7 +135,7 @@ it('Cancel goes back to the rows, and nothing is deleted', async () => {
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
@@ -203,7 +204,7 @@ it('a member: Team and Leave; Leave asks in the sheet, with or without a copy', 
 });
 
 it('Team opens in place of the sheet', async () => {
-  const id = await open('local');
+  const id = await open('owner');
   await fireEvent.press(screen.getByRole('button', { name: 'Team' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: id } }));
   expect(mockRouter.back).toHaveBeenCalled();
@@ -216,7 +217,7 @@ it('Rename edits the name in the sheet; Cancel goes back to the rows, Save renam
   const field = screen.getByLabelText('Mission name');
   expect(field.props.value).toBe('Op Iron');
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
   await fireEvent.changeText(screen.getByLabelText('Mission name'), 'Op Steel');
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
@@ -304,7 +305,7 @@ it('Start sharing signed out: the sheet says an account is needed, with Sign in 
   expect(useMissionIntent.getState().intent).toBeNull();
   expect(mockRouter.push).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
