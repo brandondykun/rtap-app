@@ -334,14 +334,24 @@ export function watchDepartures(db: AppDb, myPublicId: string): () => void {
  * upload's write: the departure copy (with the departure's token), made again so it holds this phone's queued edits (it
  * merges with any copy there), a notice (its time comes with the next check of departures) and the original hidden.
  * Force removed by the owner, or left without a copy: no copy (the queued edits go with the mission), and the notice
- * says which. Nothing when the mission is gone from the phone. Throws (the upload stays queued) when a copy is due but
- * the server sent no token.
+ * says which. Nothing when the mission is gone from the phone. A mission taken off the server whose departure was
+ * handled here already: only its copy is made again, and only if the user still has it. Throws (the upload stays
+ * queued) when a copy is due but the server sent no token.
  */
 export async function departingInUpload(tx: AppDbTx, missionId: string, myPublicId: string, now: number, departing: MissionDeparting): Promise<void> {
   const name = await missionName(tx, missionId);
   if (name === null) return;
   const isOwner = await ownsIn(tx, missionId, myPublicId);
   const gone: Gone = { missionId, name, reason: departing.reason ?? '', departedAt: '', token: departing.token, keepCopy: departing.keepCopy, isOwner };
+  if (await handledHereIn(tx, gone)) {
+    // A mission taken off the server, its departure handled here already (copied, noted, hidden): its notice isn't
+    // added again, and the queued edits go into its copy only while the user still has it (a deleted copy stays deleted).
+    const kept = await tx.getOptional<{ copy_id: string | null }>(`SELECT copy_id FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId]);
+    if (kept?.copy_id && (await onPhone(tx, kept.copy_id))) {
+      await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now });
+    }
+    return;
+  }
   const copyId = copies(gone) ? await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now }) : null;
   await noteIn(tx, gone, now);
   await hideIn(tx, missionId, '', now, { copyId, token: departing.token });

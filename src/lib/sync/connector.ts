@@ -15,9 +15,13 @@ import { recordProblemsIn, RESTORE_REFUSED, type SyncProblem } from './problems'
 
 type SyncLimits = components['schemas']['SyncLimits'];
 type OperationRequest = components['schemas']['OperationRequest'];
-export type DepartureReason = components['schemas']['ErrorDataReasonEnum'];
+/**
+ * A departure's reason, as the departures list types it: `mission_departing` sends the departing member row's reason,
+ * which includes a mission taken off the server (`not_covered`, `kept_on_device`).
+ */
+export type DepartureReason = components['schemas']['DepartureReasonEnum'];
 
-const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed'] satisfies DepartureReason[];
+const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed', 'not_covered', 'kept_on_device'] satisfies DepartureReason[];
 
 /**
  * How the account is departing a mission, from a `mission_departing` error's `data`: the reason (null if it sent none

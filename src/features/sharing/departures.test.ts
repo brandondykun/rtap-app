@@ -500,6 +500,44 @@ describe('mission_departing in the connector', () => {
     expect(onDeparted).toHaveBeenCalled();
   });
 
+  describe('a mission taken off the server, its departure handled here first', () => {
+    const MEMBER_NOT_COVERED = 'Op Northfield is no longer shared by its host. Your copy is kept on this device.';
+    const departing = () =>
+      (globalThis.fetch = jest.fn(async () =>
+        json(422, { code: 'mission_departing', detail: 'You are no longer a member.', data: { index: 0, reason: 'not_covered', token: TOKEN, keep_copy: true } }),
+      ) as unknown as typeof fetch);
+
+    /** Handled by a check (copied, noted with its time, the original hidden), then an edit to the original queued. */
+    async function handledThenEdited(deleteCopy: boolean): Promise<AppDb> {
+      const db = await sharedFile('departing', 'not_covered');
+      jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('not_covered', true)]));
+      await checkDepartures(db, ME, { syncing: true });
+      if (deleteCopy) expect(await deleteMission(ctxOf(db), await copyOf())).toEqual({ ok: true, value: undefined });
+      await emptyUploadQueue(db);
+      await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+      departing();
+      await connectorFor().uploadData(sqlTestPowerSync(db));
+      expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
+      return db;
+    }
+
+    it('a copy the user deleted is not made again, and no second notice', async () => {
+      const db = await handledThenEdited(true);
+      expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf()])).toBe(false);
+      expect(await listed(db)).toEqual([]);
+      expect(await notices(db)).toEqual([MEMBER_NOT_COVERED]);
+    });
+
+    it('a copy still here takes the queued edits, and no second notice', async () => {
+      const db = await handledThenEdited(false);
+      const copy = await copyOf();
+      const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
+      expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
+      expect(await listed(db)).toEqual([copy]);
+      expect(await notices(db)).toEqual([MEMBER_NOT_COVERED]);
+    });
+  });
+
   it('left on another device without a copy: no copy, the queued edits dropped with the mission, and no notice shown', async () => {
     const db = await sharedFile();
     await emptyUploadQueue(db);
