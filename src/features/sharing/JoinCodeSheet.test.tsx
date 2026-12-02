@@ -55,8 +55,16 @@ describe('JoinCodeSheet', () => {
   it('something that is not a code sends nothing and says what one looks like', async () => {
     await renderWithProviders(<JoinCodeSheet />);
     await type('K7MQ-4XR0');
-    expect(await screen.findByText("That isn't a mission code. It's 8 letters and numbers, like K7MQ-4XRT.")).toBeTruthy();
+    expect(await screen.findByText('Invalid code. Double check the code and try again.')).toBeTruthy();
     expect(api.requestToJoin).not.toHaveBeenCalled();
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
+  });
+
+  it('a code the server does not know (wrong, or reset) says the same: invalid, check it and try again', async () => {
+    jest.mocked(api.requestToJoin).mockResolvedValueOnce({ ok: false, error: { code: 'join_code_invalid', message: '' } });
+    await renderWithProviders(<JoinCodeSheet />);
+    await type('K7MQ4XRT');
+    expect(await screen.findByText('Invalid code. Double check the code and try again.')).toBeTruthy();
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 

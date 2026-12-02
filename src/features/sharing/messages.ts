@@ -106,6 +106,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'already_requested':
       return "You've already asked to join that mission. Wait for an answer; your request shows under Joined on Missions.";
     case 'join_code_invalid':
+      // Typed: the same as a code that isn't one at all.
+      if (action === 'joinCode') return JOIN_CODE_SHEET.invalid;
       return "That code doesn't work; its host may have reset it. Ask them for the mission's current code.";
     case 'owner_cannot_leave':
       return "You own this mission, so you can't leave it. Delete it from your Missions list instead.";
@@ -346,7 +348,7 @@ export const JOIN_CHOICE = {
 export const JOIN_CODE_SHEET = {
   title: 'Enter mission code',
   hint: "Ask the host for it: it's under the QR on their Mission code screen.",
-  invalid: "That isn't a mission code. It's 8 letters and numbers, like K7MQ-4XRT.",
+  invalid: 'Invalid code. Double check the code and try again.',
   submit: 'Request to join',
   button: 'Enter code',
 } as const;
