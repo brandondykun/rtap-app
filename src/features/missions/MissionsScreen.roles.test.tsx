@@ -13,7 +13,6 @@ import { useLockedMission } from '@/stores/locked-mission';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
-import { useSyncConnection } from '@/stores/sync-connection';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createMission } from './commands';
@@ -53,7 +52,6 @@ const OWNER = 'RAVN-2345';
 type User = components['schemas']['User'];
 
 beforeEach(() => {
-  useSyncConnection.setState({ connected: false, caughtUp: false, waitingSince: Date.now() });
   jest.clearAllMocks();
   useSettings.setState(DEFAULT_SETTINGS);
   useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
@@ -191,7 +189,6 @@ describe('MissionsScreen: a shared mission that is not running', () => {
 
   it('a stopped one shows STOPPED in red', async () => {
     missionsRun(true);
-    useSyncConnection.setState({ connected: true, caughtUp: true });
     const { ctx, ids } = await setup();
     await act(async () => setRun(ctx.db, ids['Op Shared'], 'stopped'));
     const tag = await within(card('Op Shared')).findByText('Stopped');
@@ -368,8 +365,8 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     await member(ctx.db, r.value.id, OWNER, true);
     await member(ctx.db, r.value.id, ME, false);
     await renderWithProviders(<MissionsScreen />, ctx);
-    // Once its members load, the mission is someone else's, not one of yours to share.
-    await waitFor(() => expect(hostingCard().getByText(HOSTING_EMPTY.create.text)).toBeTruthy());
+    await screen.findByTestId('missions-empty-hosting');
+    expect(hostingCard().getByText(HOSTING_EMPTY.create.text)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('missions-empty-hosting'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
   });

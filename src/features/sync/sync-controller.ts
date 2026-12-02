@@ -44,7 +44,7 @@ export function shouldSync(s: SyncState): boolean {
 const appDeps: SyncDeps = {
   state: () => ({ user: useAccount.getState().user, openAccount: openAccount(usePhoneAccounts.getState()), now: Date.now() }),
   // Whether the connection is up, for Activity's line while changes wait.
-  connect: (file, connector, onUploaded) => connectOpenFile(file, connector, onUploaded, (connected, caughtUp) => useSyncConnection.setState({ connected, caughtUp })),
+  connect: (file, connector, onUploaded) => connectOpenFile(file, connector, onUploaded, (connected) => useSyncConnection.setState({ connected })),
   disconnect: disconnectSync,
   refreshMe,
 };

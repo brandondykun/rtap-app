@@ -5,10 +5,8 @@ import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
-import { useSyncConnection } from '@/stores/sync-connection';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { CLOCK_STOP_WAIT_MS } from './mission-run';
 import { setRun } from './team-fixtures';
 import { useMissionAccess } from './use-mission-access';
 
@@ -55,7 +53,6 @@ async function accessOf(publicId: string | null, running: boolean, expiresInMs: 
 }
 
 beforeEach(() => {
-  useSyncConnection.setState({ connected: false, caughtUp: false, waitingSince: Date.now() });
   useAccount.setState(DEFAULT_ACCOUNT);
 });
 
@@ -87,31 +84,10 @@ describe('useMissionAccess', () => {
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
   });
 
-  it('turns view-only by itself when the run passes runs_until, with nothing synced, once sync has caught up', async () => {
-    useSyncConnection.setState({ connected: true, caughtUp: true });
+  it('turns view-only by itself when the run passes runs_until, with nothing synced', async () => {
     const ctx = await accessOf(ME, true);
     const soon = new Date(Date.now() + 300).toISOString();
     await ctx.db.execute('UPDATE missions SET runs_until = ? WHERE id = ?', [soon, M]);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 3000 });
-  });
-
-  it('past runs_until while sync catches up (back from a while away), it stays editable until caught up', async () => {
-    useSyncConnection.setState({ connected: false, caughtUp: false, waitingSince: Date.now() });
-    const ctx = await accessOf(ME, true);
-    const past = new Date(Date.now() - 60_000).toISOString();
-    await ctx.db.execute('UPDATE missions SET runs_until = ? WHERE id = ?', [past, M]);
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
-    // Caught up and still past it: the server's word, so it stopped.
-    await act(async () => useSyncConnection.setState({ connected: true, caughtUp: true }));
-    await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/));
-  });
-
-  it('past runs_until and unable to catch up (offline), it counts after CLOCK_STOP_WAIT_MS', async () => {
-    useSyncConnection.setState({ connected: false, caughtUp: false, waitingSince: Date.now() - CLOCK_STOP_WAIT_MS + 300 });
-    const ctx = await accessOf(ME, true);
-    const past = new Date(Date.now() - 60_000).toISOString();
-    await ctx.db.execute('UPDATE missions SET runs_until = ? WHERE id = ?', [past, M]);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member editable/));
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^member view-only/), { timeout: 3000 });
   });

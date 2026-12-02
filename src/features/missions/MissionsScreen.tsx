@@ -30,7 +30,7 @@ import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
 import { isViewOnly, observeMySharedMissions, type MissionShare } from '@/features/sharing/roles';
 import { canStart } from '@/features/sharing/start-mission';
-import { observeMissionRuns, runState, seatsAt, useClockStopsCount, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
+import { observeMissionRuns, runState, seatsAt, useNowAcross, type MissionRun } from '@/features/sharing/mission-run';
 import { observeMissionMarks, observeRefusedMissions, type RefusedMission, type SyncMark } from '@/features/sync/repository';
 import { GAP, isLandscape } from '@/features/map/layout';
 import { useObservable } from '@/hooks/use-observable';
@@ -126,10 +126,9 @@ export function MissionsScreen() {
   const runs = useObservable(() => observeMissionRuns(ctx.db), NO_RUNS, [ctx]);
   // Moves on by itself when a run stops or an Op Pass's seats end.
   const runsNow = useNowAcross([...runs.values()].flatMap((r) => [r.runsUntil, r.passUntil ?? null]));
-  const clockStopsCount = useClockStopsCount();
   const isLocked = (missionId: string) => {
     const role = shares.get(missionId)?.role ?? 'local';
-    return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow, clockStopsCount) === 'running');
+    return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
   };
   const lockedId = useLockedMission((s) => s.missionId);
   const { refresh: refreshInvites, requests } = useInvites();
@@ -224,7 +223,7 @@ export function MissionsScreen() {
     const share = shares.get(m.id);
     if (kind === 'local' || !share) return null;
     const run = runs.get(m.id) ?? NOT_STARTED_RUN;
-    const state = runState(run, runsNow, clockStopsCount);
+    const state = runState(run, runsNow);
     return {
       host: share.role === 'owner' ? null : share.host || null,
       members: share.members,

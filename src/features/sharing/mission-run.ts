@@ -5,7 +5,6 @@ import { useRememberedObservable } from '@/hooks/use-observable';
 import type { AppDb } from '@/lib/db/app-db';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { Tables } from '@/lib/db/schema';
-import { useSyncConnection } from '@/stores/sync-connection';
 
 /**
  * Whether a shared mission runs, from the fields the server syncs with it: started (`startedAt`), not ended
@@ -42,38 +41,11 @@ export function parseServerTime(text: string | null | undefined): number | null 
   return Number.isNaN(ms) ? null : ms;
 }
 
-/**
- * `clockStopsCount` false (see `useClockStopsCount`): sync may not have brought the latest `runsUntil` yet (a renewal
- * moves it on), so passing it alone doesn't count as stopped. A Stop sharing (`endedAt`) always counts.
- */
-export function runState(run: MissionRun, now: number, clockStopsCount = true): RunState {
+export function runState(run: MissionRun, now: number): RunState {
   if (run.startedAt === null) return 'not_started';
   if (run.endedAt !== null) return 'ended';
-  if (run.runsUntil === null) return 'stopped';
-  if (now >= run.runsUntil) return clockStopsCount ? 'stopped' : 'running';
+  if (run.runsUntil === null || now >= run.runsUntil) return 'stopped';
   return 'running';
-}
-
-/** How long, back in the foreground (or launched), a mission past its `runsUntil` waits for sync to catch up. */
-export const CLOCK_STOP_WAIT_MS = 20_000;
-
-/**
- * Whether a mission passing its `runsUntil` counts as stopped yet: once sync has caught up (a download finished since
- * it connected), or CLOCK_STOP_WAIT_MS after coming to the foreground if it can't (offline). Until then what's synced
- * may be old: after a while away, a `runsUntil` already moved on by a renewal would read as stopped, and a member's map
- * would turn view only and back.
- */
-export function useClockStopsCount(): boolean {
-  const caughtUp = useSyncConnection((s) => s.caughtUp);
-  const waitingSince = useSyncConnection((s) => s.waitingSince);
-  // The `waitingSince` whose wait ran out.
-  const [waited, setWaited] = useState<number | null>(null);
-  useEffect(() => {
-    if (caughtUp) return;
-    const timer = setTimeout(() => setWaited(waitingSince), Math.max(0, waitingSince + CLOCK_STOP_WAIT_MS - Date.now()));
-    return () => clearTimeout(timer);
-  }, [caughtUp, waitingSince]);
-  return caughtUp || waited === waitingSince;
 }
 
 /**
@@ -160,8 +132,7 @@ export function useMissionRunState(missionId: string): RunState | null {
   const ctx = useCommandContext();
   const run = useRememberedObservable<MissionRun | null>(ctx.db, `mission-run:${missionId}`, () => observeMissionRun(ctx.db, missionId), null, [ctx, missionId]);
   const now = useNowAcross([run?.runsUntil ?? null]);
-  const clockStopsCount = useClockStopsCount();
-  return run ? runState(run, now, clockStopsCount) : null;
+  return run ? runState(run, now) : null;
 }
 
 /** Whether a mission runs now (see `useMissionRunState`); null until read. */
