@@ -83,6 +83,13 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
         what: `"${names.mission}" wasn't shared: sharing needs a subscription or an Op Pass.`,
         fix: 'It stays on this device, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
       };
+    case 'mission_limit':
+      // Set aside by the server (shared by a host already keeping as many missions as it allows): the connector made it
+      // personal again, every change kept.
+      return {
+        what: `"${names.mission}" wasn't shared: you're hosting the most missions you can keep shared.`,
+        fix: 'It stays on this device, with all your changes. Delete a shared mission you no longer need, then Start sharing.',
+      };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };
   }

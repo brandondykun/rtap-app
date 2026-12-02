@@ -65,7 +65,7 @@ describe('LandingScreen', () => {
   });
 
   it('Get started goes straight to the missions when already signed in', async () => {
-    useAccount.setState({ user: { id: 'u1', email: 'viper1@ridgeline.team', email_confirmed: true, public_id: 'UQRT-9HKU', preferred_callsign: '', date_joined: '2026-11-20T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false } });
+    useAccount.setState({ user: { id: 'u1', email: 'viper1@ridgeline.team', email_confirmed: true, public_id: 'UQRT-9HKU', preferred_callsign: '', date_joined: '2026-11-20T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100 } });
     await renderWithProviders(<LandingScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Get started' }));
     expect(useProfile.getState().landingSeen).toBe(true);

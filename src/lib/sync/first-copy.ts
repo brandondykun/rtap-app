@@ -49,7 +49,7 @@ export function shareMission(db: AppDb, id: string): Promise<boolean> {
 }
 
 /**
- * Makes a shared mission personal again, as it is now: when the server never took it (`no_entitlement`). Its rows as the
+ * Makes a shared mission personal again, as it is now: when the server never took it (`no_entitlement`, `mission_limit`). Its rows as the
  * phone shows them (every change since it was shared included) replace its originals in the local tables, and it stops
  * being recorded as copied, so it can be shared again later. The shared rows go when sync next downloads (the server
  * has none); until then they're what the app shows. Inside the caller's transaction; false when it isn't shared here.

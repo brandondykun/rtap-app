@@ -25,7 +25,7 @@ const user = (sub: keyof typeof SEATS | null, passes: OpPass[]): User => ({
   subscription: sub && { plan: sub, source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: SEATS[sub], period: 'monthly' },
   subscription_ended_at: null,
   op_passes: passes,
-  live_locations: false,
+  live_locations: false, max_hosted_missions: 100,
 });
 
 it('groups unused passes by tier, smallest first, using the oldest of each', () => {

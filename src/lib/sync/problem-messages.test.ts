@@ -98,6 +98,13 @@ describe('problemMessage', () => {
     );
   });
 
+  it('mission_limit says the mission was not shared, that it stays on this device, and to delete one first', () => {
+    const m = problemMessage(p({ code: 'mission_limit', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      '"Op Northfield" wasn\'t shared: you\'re hosting the most missions you can keep shared. It stays on this device, with all your changes. Delete a shared mission you no longer need, then Start sharing.',
+    );
+  });
+
   it('shows the server detail for any other code', () => {
     expect(problemMessage(p({ code: 'weird', field: null, detail: 'Nope.' }), names)).toEqual({
       what: 'Nope.',

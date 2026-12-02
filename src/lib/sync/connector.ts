@@ -63,8 +63,9 @@ export type ConnectorHooks = {
    */
   beforeEditedWhileLapsed?(): Promise<void>;
   /**
-   * The server set a mission aside as `no_entitlement`: it was shared with nothing to start it with (no subscription or
-   * Op Pass, e.g. one that ended before the upload went), so the server never took it. Runs once per mission inside the
+   * The server set a mission aside as `no_entitlement` or `mission_limit`: it was shared with nothing to start it with
+   * (no subscription or Op Pass, e.g. one that ended before the upload went), or by a host already keeping as many
+   * missions as the server allows, so the server never took it. Runs once per mission inside the
    * upload's write: make it personal again (see `unshareMission`). Its rows aren't restored, and it has one problem, on
    * the mission.
    */
@@ -72,7 +73,7 @@ export type ConnectorHooks = {
 };
 
 /** The server never took the mission: it goes back to being personal (`onNotShared`). */
-const NOT_SHARED = 'no_entitlement';
+const NOT_SHARED: readonly string[] = ['no_entitlement', 'mission_limit'];
 
 /** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
 const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
@@ -220,13 +221,13 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         const notShared = new Map<string, number>();
         if (hooks.onNotShared) {
           for (const { index, reason } of outcome.setAside) {
-            if (reason !== NOT_SHARED) continue;
+            if (!NOT_SHARED.includes(reason)) continue;
             const mission = await missionIdIn(tx, crud[index]);
             if (mission && !notShared.has(mission)) notShared.set(mission, index);
           }
           for (const mission of notShared.keys()) await hooks.onNotShared(tx, mission);
         }
-        const unshared = new Set(outcome.setAside.filter((s) => s.reason === NOT_SHARED && hooks.onNotShared).map((s) => s.index));
+        const unshared = new Set(outcome.setAside.filter((s) => NOT_SHARED.includes(s.reason) && hooks.onNotShared).map((s) => s.index));
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string; onMission?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {

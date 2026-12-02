@@ -823,6 +823,17 @@ describe('uploadData', () => {
       expect(await shareMission(db, MISSION)).toBe(true);
     });
 
+    it('mission_limit (the host keeps as many missions as the server allows) makes it personal again the same way', async () => {
+      const db = await sharedPersonal();
+      answer = (_path, operations) => json(200, { set_aside: operations.map((_, index) => ({ index, reason: 'mission_limit' })) });
+      const h = withHook();
+
+      while ((await queue(db)).length > 0) await upload(db, createConnector(h));
+
+      expect(h.onNotShared).toHaveBeenCalledWith(expect.anything(), MISSION);
+      expect((await problems(db)).map((p) => [p.id, p.code])).toEqual([[MISSION, 'mission_limit']]);
+    });
+
     it('without the hook, only the problems are recorded', async () => {
       const db = await sharedPersonal();
       answer = notShared;

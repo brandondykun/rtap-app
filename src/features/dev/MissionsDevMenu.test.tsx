@@ -137,7 +137,7 @@ function signedInWith(subscription: TestSub | null, devPasses = 0) {
       },
       subscription_ended_at: null,
       op_passes: Array.from({ length: devPasses }, (_, i) => ({ id: `p${i}`, plan: 'squad' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 9, mission: null, expires_at: null })),
-      live_locations: false,
+      live_locations: false, max_hosted_missions: 100,
     },
   });
 }

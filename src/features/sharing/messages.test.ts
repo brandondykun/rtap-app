@@ -104,6 +104,12 @@ describe('sharingMessage: what the server said, in the line', () => {
     expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
       "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
     );
+    expect(sharingMessage({ code: 'mission_limit', message: '', data: { limit: 100 } }, 'start')).toBe(
+      "You're hosting 100 missions, the most you can keep shared. Delete one you no longer need, then tap Start sharing again. This mission still works on this device.",
+    );
+    expect(sharingMessage({ code: 'mission_limit', message: '' }, 'start')).toBe(
+      "You're hosting the most missions you can keep shared. Delete one you no longer need, then tap Start sharing again. This mission still works on this device.",
+    );
     expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
       "That mission is full (9 of 9 players), so you couldn't join. Ask its host to make room, then tap Accept again.",
     );

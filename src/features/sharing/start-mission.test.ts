@@ -27,7 +27,7 @@ const user = (extra: Partial<User> = {}): User => ({
   subscription: { plan: 'squad', source: 'dev', expires_at: new Date(NOW + HOUR).toISOString(), seats: 9, period: null },
   subscription_ended_at: null,
   op_passes: [],
-  live_locations: false,
+  live_locations: false, max_hosted_missions: 100,
   ...extra,
 });
 const pass = (extra: Partial<OpPass> = {}): OpPass => ({ id: 'p1', plan: 'squad', source: 'dev', created_at: '2026-11-01T00:00:00Z', seats: 9, mission: null, expires_at: null, ...extra });
@@ -46,9 +46,10 @@ function deps(who: User | null, extra: Partial<StartDeps> = {}): StartDeps & { s
 }
 
 /** Waits until the mission has been shared (its copy is in the synced tables), however long that takes under load. */
-async function untilShared(ctx: ReturnType<typeof makeTestContext>) {
+async function untilShared(ctx: ReturnType<typeof makeTestContext>, id?: string) {
   const start = Date.now();
-  while ((await ctx.db.getAll('SELECT id FROM synced_missions')).length === 0) {
+  const sql = id ? 'SELECT id FROM synced_missions WHERE id = ?' : 'SELECT id FROM synced_missions';
+  while ((await ctx.db.getAll(sql, id ? [id] : [])).length === 0) {
     if (Date.now() - start > 5000) throw new Error('never shared');
     await new Promise((r) => setTimeout(r, 5));
   }
@@ -85,6 +86,27 @@ describe('startMission', () => {
     expect(d.refreshMe).toHaveBeenCalledTimes(1);
     expect(d.start).not.toHaveBeenCalled();
     expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([]);
+  });
+
+  it('at the hosted missions limit, refuses before sharing anything; missions joined do not count', async () => {
+    const ctx = await personalMission();
+    // Two hosted (as sync brought them), one joined.
+    for (const [id, owner] of [['h1', 'PUB-1'], ['h2', 'PUB-1'], ['j1', 'OTHER']]) {
+      const data = { name: id, created_at: 1, updated_at: 1, owner_public_id: owner };
+      await ctx.db.execute('INSERT INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [id, JSON.stringify(data)]);
+    }
+    const d = deps(user({ max_hosted_missions: 2 }));
+
+    expect(await startMission(ctx, M, d)).toEqual({ ok: false, error: { code: 'mission_limit', message: '', data: { limit: 2 } } });
+    expect(d.start).not.toHaveBeenCalled();
+    expect(await ctx.db.getAll('SELECT id FROM local_missions WHERE id = ?', [M])).toEqual([{ id: M }]);
+    expect(await ctx.db.getAll('SELECT mission_id FROM sync_copied_missions')).toEqual([]);
+
+    // One more allowed: it shares.
+    const shared = startMission(ctx, M, deps(user({ max_hosted_missions: 3 })));
+    await untilShared(ctx, M);
+    await emptyUploadQueue(ctx.db);
+    expect(await shared).toEqual({ ok: true, value: running });
   });
 
   it('a purchase /me only now knows of lets it start', async () => {

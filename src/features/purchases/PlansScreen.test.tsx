@@ -29,7 +29,7 @@ const USER: User = {
   subscription: null,
   subscription_ended_at: null,
   op_passes: [],
-  live_locations: false,
+  live_locations: false, max_hosted_missions: 100,
 };
 const SQUAD = { plan: 'squad', source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: 9, period: 'monthly' } as const;
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

@@ -968,7 +968,7 @@ export interface paths {
          * Upload offline changes
          * @description Apply one batch of the app's local changes (PUT, PATCH and DELETE operations on missions, map items, overlays and their links), all or nothing. Ids are the device's own UUIDs. When two people edit the same field, the later edit wins, field by field.
          *
-         *     No subscription is needed to edit missions the user belongs to; a member's edit to a mission that isn't running is set aside (`mission_not_running`). Putting a new mission on the server needs something to start it with, an active subscription or an unused Op Pass: otherwise its operations (and those of its rows) are set aside as `no_entitlement`, and the app keeps the mission on the phone.
+         *     No subscription is needed to edit missions the user belongs to; a member's edit to a mission that isn't running is set aside (`mission_not_running`). Putting a new mission on the server needs something to start it with, an active subscription or an unused Op Pass: otherwise its operations (and those of its rows) are set aside as `no_entitlement`, and the app keeps the mission on the phone. The same happens, as `mission_limit`, when the user already hosts `max_hosted_missions` missions (on `/me/`).
          *
          *     - **200:** applied. Operations that couldn't apply because of someone else's change (for example the row was deleted) are listed in `set_aside`; they are stored on the server, and the app should tell the user.
          *     - **413 `batch_too_large`:** nothing applied; resend the same operations in smaller batches.
@@ -1932,6 +1932,7 @@ export interface components {
              *     * `edited_while_lapsed` - edited_while_lapsed
              *     * `mission_not_running` - mission_not_running
              *     * `no_entitlement` - no_entitlement
+             *     * `mission_limit` - mission_limit
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1942,9 +1943,10 @@ export interface components {
          *     * `edited_while_lapsed` - edited_while_lapsed
          *     * `mission_not_running` - mission_not_running
          *     * `no_entitlement` - no_entitlement
+         *     * `mission_limit` - mission_limit
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement" | "mission_limit";
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
@@ -2095,6 +2097,8 @@ export interface components {
             readonly op_passes: components["schemas"]["OpPass"][];
             /** @description Whether live locations are switched on for this server. */
             readonly live_locations: boolean;
+            /** @description Missions one host can keep on the server, running or stopped: sharing another needs one deleted first. */
+            readonly max_hosted_missions: number;
         };
     };
     responses: never;

@@ -7,6 +7,7 @@ import { syncLimits } from '@/features/sync/sync-controller';
 import type { components } from '@/lib/api/schema';
 import type { CommandContext } from '@/lib/db/command-context';
 import { isMissionPersonal } from '@/lib/db/shared-views';
+import { SYNCED_TABLE_NAMES } from '@/lib/db/sync-config';
 import { shareMission } from '@/lib/sync/first-copy';
 import { checkRows } from '@/lib/sync/limits';
 import { replaceMissionProblems } from '@/lib/sync/problems';
@@ -49,6 +50,15 @@ export function canStart(user: User | null, missionId: string, now: number): boo
   );
 }
 
+/**
+ * How many missions the account hosts on the server, running or stopped, as sync last brought them: the server keeps at
+ * most `max_hosted_missions` (on `/me`), so sharing one more needs one deleted first.
+ */
+export async function hostedMissionCount(ctx: CommandContext, publicId: string): Promise<number> {
+  const row = await ctx.db.getOptional<{ n: number }>(`SELECT COUNT(*) AS n FROM ${SYNCED_TABLE_NAMES.missions} WHERE owner_public_id = ?`, [publicId]);
+  return row?.n ?? 0;
+}
+
 const refused = (code: string, message = ''): SharingResult<MissionSharing> => ({ ok: false, error: { code, message } });
 
 /** Resolves true once nothing of the mission's own row waits to upload, false if it still does after `ms`. */
@@ -78,7 +88,8 @@ function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<b
  *
  * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
  * before anything is shared when `/me` (asked again) shows nothing to start with, `needs_fixing` when the check found
- * problems, or `not_uploaded` when the mission is still waiting to upload (offline).
+ * problems, `mission_limit` when the account already hosts as many missions as the server keeps, or `not_uploaded`
+ * when the mission is still waiting to upload (offline).
  */
 export async function startMission(
   ctx: CommandContext,
@@ -92,6 +103,10 @@ export async function startMission(
     if (!canStart(deps.user(), missionId, deps.now())) return refused('no_entitlement');
   }
   if (ctx.synced && (await isMissionPersonal(ctx.db, missionId))) {
+    const user = deps.user();
+    if (user && (await hostedMissionCount(ctx, user.public_id)) >= user.max_hosted_missions) {
+      return { ok: false, error: { code: 'mission_limit', message: '', data: { limit: user.max_hosted_missions } } };
+    }
     const limits = syncLimits();
     if (limits) {
       const now = deps.now();

@@ -99,7 +99,7 @@ const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
   subscription_ended_at: null, op_passes: [],
-  live_locations: true,
+  live_locations: true, max_hosted_missions: 100,
   ...over,
 });
 

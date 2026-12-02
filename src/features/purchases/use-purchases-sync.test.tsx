@@ -18,7 +18,7 @@ const USER: components['schemas']['User'] = {
   subscription: null,
   subscription_ended_at: null,
   op_passes: [],
-  live_locations: false,
+  live_locations: false, max_hosted_missions: 100,
 };
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const mocked = Purchases as unknown as { configure: jest.Mock; __store: { listeners: Set<(info: unknown) => void> } };

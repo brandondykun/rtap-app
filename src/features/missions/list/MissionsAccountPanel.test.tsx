@@ -21,7 +21,7 @@ const USER: User = {
   public_id: 'UQRT-9HKU',
   preferred_callsign: 'WHITE RABBIT',
   date_joined: '2026-11-20T00:00:00Z',
-  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
 };
 
 const SUB = { plan: 'platoon', source: 'dev', expires_at: new Date(Date.now() + 86_400_000).toISOString(), seats: 30, period: null } as NonNullable<User['subscription']>;
