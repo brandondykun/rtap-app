@@ -16,8 +16,8 @@ describe('ShareButton', () => {
   it('shows what it is doing while busy, keeps its name, and takes no taps', async () => {
     const onPress = jest.fn();
     await renderWithProviders(<ShareButton kind="stop" text="Ending…" busy onPress={onPress} />);
-    expect(screen.getByText('Ending…')).toBeTruthy();
     const button = screen.getByRole('button', { name: 'Stop sharing' });
+    expect(button).toHaveTextContent('Ending…');
     expect(button).toBeDisabled();
     await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
