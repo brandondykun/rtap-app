@@ -469,7 +469,7 @@ describe('edits set aside as made while lapsed', () => {
   const lapsedCopy = (endedAt: string) => copyId('lapsed', 'PUB-a', MISSION, lapseGeneration(endedAt));
 
   /** Signed in with `/me` last saying the subscription ended at CACHED; an edit to Alpha the server sets aside as lapsed. */
-  async function lapsedUpload(refreshMe: (m: Modules) => Promise<void>) {
+  async function lapsedUpload(refreshMe: (m: Modules) => Promise<void>, reason = 'edited_while_lapsed') {
     const m = load();
     signIn(m, { ...user('a', subscription(NOW + 600_000)), subscription_ended_at: CACHED }, 'a.db');
     const { settle, connectors, deps } = start(m);
@@ -479,10 +479,20 @@ describe('edits set aside as made while lapsed', () => {
     const ps = mockSql.sqlTestPowerSync(mockFiles.get('a.db')!);
     await connectors[0].uploadData(ps);
     await db(m).execute("UPDATE missions SET name = 'Alpha 2' WHERE id = ?", [MISSION]);
-    answers['/api/v1/sync/upload/'] = () => json(200, { set_aside: [{ index: 0, reason: 'edited_while_lapsed' }] });
+    answers['/api/v1/sync/upload/'] = () => json(200, { set_aside: [{ index: 0, reason }] });
     await connectors[0].uploadData(ps);
     return { m, deps };
   }
+
+  it("not_covered (the owner's edit to a frozen mission) is kept the same way: in the lapse's copy", async () => {
+    const { m, deps } = await lapsedUpload(async (mm) => {
+      const current = mm.account.useAccount.getState().user!;
+      mm.account.useAccount.setState({ user: { ...current, subscription_ended_at: FRESH } });
+    }, 'not_covered');
+
+    expect(deps.refreshMe).toHaveBeenCalled();
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(FRESH)}'`)).toBe(1);
+  });
 
   it('/me is asked for first: the copy is for the lapse it says now', async () => {
     const { m, deps } = await lapsedUpload(async (mm) => {

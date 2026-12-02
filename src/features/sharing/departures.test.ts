@@ -308,7 +308,7 @@ describe('watchDepartures', () => {
 });
 
 describe('a mission taken off the server (its departure stays listed and its row syncs for 30 days)', () => {
-  const OWNER_NOT_COVERED = 'Op Northfield is no longer in the cloud: your subscription ended. Each of your devices kept its own copy. See plans to sync again.';
+  const OWNER_NOT_COVERED = 'Op Northfield is no longer in the cloud: nothing pays for it any more. Each of your devices kept its own copy. See plans to sync again.';
 
   /** Op Northfield, this account's own (sync only), taken off the server: the owner's row departing for `reason`. */
   async function ownFile(reason: 'not_covered' | 'kept_on_device'): Promise<AppDb> {

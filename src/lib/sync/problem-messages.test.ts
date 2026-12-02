@@ -105,9 +105,12 @@ describe('problemMessage', () => {
     );
   });
 
-  it('not_covered says the change stayed on this device because the subscription ended, and to see plans', () => {
+  it('not_covered says nothing pays for the mission, that the changes are in its copy on this device, and to see plans', () => {
     const m = problemMessage(p({ code: 'not_covered', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
-    expect(`${m.what} ${m.fix}`).toBe('Not saved to the cloud: your subscription ended. Your change is kept on this device. See plans to sync again.');
+    expect(`${m.what} ${m.fix}`).toBe(
+      'Not saved to the cloud: nothing pays for Op Northfield now. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.',
+    );
+    expect(`${m.what} ${m.fix}`).not.toMatch(/subscription/i);
   });
 
   it('shows the server detail for any other code', () => {

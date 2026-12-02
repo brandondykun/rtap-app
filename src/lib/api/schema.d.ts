@@ -738,7 +738,7 @@ export interface paths {
          * Keep a mission on this device only
          * @description Owner only (`not_mission_owner`). Takes a mission that was only ever synced (never shared) off the server at once, with no grace: every device of the account gets the owner's row as departing (`reason: kept_on_device`), copies the mission locally and keeps it. Acknowledging that departure does not stop the sync, so the account's other devices that come online in the next 30 days copy it too; then it is removed from the server.
          *
-         *     - **409 `mission_shared`:** the mission has been shared; delete it instead.
+         *     - **409 `mission_shared`:** the mission has been shared (or started), so it stays in the cloud.
          */
         post: operations["v1_missions_keep_on_device_create"];
         delete?: never;
@@ -2091,7 +2091,7 @@ export interface components {
             operations: components["schemas"]["OperationRequest"][];
         };
         UploadResponse: {
-            /** @description Operations not applied because another member got there first. */
+            /** @description Operations not applied, each with its reason; the rest of the batch applied. */
             set_aside: components["schemas"]["SetAside"][];
         };
         /**

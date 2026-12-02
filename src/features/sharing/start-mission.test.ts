@@ -181,7 +181,7 @@ describe('uploadPersonal (the personal half of Start, and all of Sync to cloud)'
     await untilShared(ctx, M);
     await emptyUploadQueue(ctx.db);
 
-    expect(await result).toEqual({ ok: true, value: null });
+    expect(await result).toEqual({ ok: true, value: M });
     expect(d.start).not.toHaveBeenCalled();
   });
 });

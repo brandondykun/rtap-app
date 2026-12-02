@@ -52,7 +52,7 @@ import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShar
  * A mission's ⋯ on Missions, a form sheet (like the app menu). Its picture, name and state (RUNNING, "You host ·
  * 4/300") at the top; a shared mission's code to send; Team (shared missions only), Rename and Delete (a member: Team and Leave),
  * with Sync to cloud for a mission only on this device or Keep on this device only for a synced personal one (and,
- * once the subscription ended, a warning of when it stops syncing); and its host's
+ * once nothing pays for it and no subscription holds, a warning of when it stops syncing); and its host's
  * main button, Start sharing, or End sharing with how long it has been live. Portrait stacks them; landscape puts the
  * button and code on the left, the rows on the right. Rename edits the name in the sheet, and End sharing, Delete and
  * Leave confirm in it; then it slides away. Start sharing goes back for Missions to do; Team opens in the sheet's place.
@@ -142,9 +142,10 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
     setConfirming(null);
     setNewName(null);
   };
+  // Done: it slides away, unless it was closed meanwhile (then nothing navigates: the screen in front isn't this sheet).
   const done = () => {
     notifySuccess();
-    router.back();
+    close();
   };
   const go = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -169,7 +170,10 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       if (newName === null) return;
       const r = await renameMission(ctx, missionId, { name: newName });
       if (r.ok) return done();
-      if (r.error === 'not_found') return router.back();
+      if (r.error === 'not_found') {
+        close();
+        return;
+      }
       setError(r.error === 'invalid_name' ? 'Enter a mission name.' : 'Could not rename the mission. Try again.');
     });
   const stopSharing = () =>
@@ -184,7 +188,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       const r = await deleteMission(ctx, missionId);
       if (r.ok) return done();
       if (r.error === 'not_found') {
-        return router.back();
+        close();
+        return;
       }
       setError('Could not delete the mission. Try again.');
     });
@@ -200,20 +205,21 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       // No longer in it (the mission is now hidden): nothing to confirm, so the sheet goes and a toast says so.
       if (!r.ok && r.error.code === 'not_found') {
         useToast.getState().show(r.error.message, 'info');
-        return router.back();
+        close();
+        return;
       }
       if (!r.ok) return setError(r.error.message);
       done();
     });
 
-  // Sync to cloud: needs a subscription (Plans without one); signed out, the sheet first asks to sign in.
+  // Sync to cloud: needs a subscription (syncToCloud asks /me again for one first; Plans without one); signed out, the
+  // sheet first asks to sign in.
   const subscribed = useAccount((s) => activeSubscription(s.user, Date.now()) !== null);
   const openPlans = () => open('/plans');
   // While it uploads (up to UPLOAD_WAIT_MS), its row says so.
   const [syncing, setSyncing] = useState(false);
   const sync = () => {
     if (signedOut) return confirm('signInSync');
-    if (!subscribed) return openPlans();
     setSyncError(null);
     void go(async () => {
       let r: Awaited<ReturnType<typeof syncToCloud>>;
@@ -234,6 +240,13 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         return close();
       }
       if (r.error.code === 'no_subscription') return openPlans();
+      // A departure copy went up under new ids (see syncToCloud): this sheet's mission is gone, so the sheet goes and a
+      // toast says what's left to happen.
+      const renewed = r.error.data?.missionId;
+      if (typeof renewed === 'string' && renewed !== missionId) {
+        useToast.getState().show(sharingMessage(r.error, 'sync'), 'info');
+        return close();
+      }
       if (!closed.current) setSyncError(sharingMessage(r.error, 'sync'));
     });
   };
@@ -260,7 +273,9 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const synced = role === 'owner' && mission?.syncOnly === true;
   const shared = (role === 'owner' && !synced) || role === 'member' || role === 'departing';
   // Frozen: nothing pays for it since then; it comes off the server 30 days after.
-  const frozenUntil = role === 'owner' && mission?.uncoveredSince ? Date.parse(mission.uncoveredSince) + FROZEN_DAYS * 86_400_000 : null;
+  // Not while a subscription holds: it pays for every mission of theirs (the server clears the mark at once too).
+  const frozenUntil =
+    role === 'owner' && !subscribed && mission?.uncoveredSince ? Date.parse(mission.uncoveredSince) + FROZEN_DAYS * 86_400_000 : null;
   // The time shown in "Live for …", moving on each minute while it runs.
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
@@ -307,36 +322,39 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const codeCard = ready && shared && mission.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null;
 
   const countsText = counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : '';
+  // The step's title on its own: the step's actions can close the sheet (they read `closed`), so the render reads only
+  // what `confirming` says, and hands the step on whole (React's rules on refs).
+  const stepTitle = confirming === null ? null : confirmTitle(confirming, name);
   const step: ConfirmStep | null =
     confirming === 'signIn'
       ? {
-          title: SIGN_IN_TO_SHARE.title,
+          title: confirmTitle('signIn', name),
           message: SIGN_IN_TO_SHARE.message(name),
           confirm: { label: SIGN_IN_TO_SHARE.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
         }
       : confirming === 'signInSync'
       ? {
-          title: SIGN_IN_TO_SYNC.title,
+          title: confirmTitle('signInSync', name),
           message: SIGN_IN_TO_SYNC.message(name),
           confirm: { label: SIGN_IN_TO_SYNC.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
         }
       : confirming === 'keepOnDevice'
       ? {
-          title: KEEP_ON_DEVICE.confirmTitle,
+          title: confirmTitle('keepOnDevice', name),
           message: KEEP_ON_DEVICE.message(name),
           confirm: { label: KEEP_ON_DEVICE.confirm, tone: 'accent', onPress: () => void keepHere() },
         }
       : confirming === 'delete'
       ? {
-          title: 'Delete mission?',
+          title: confirmTitle('delete', name),
           message: synced ? deleteEverywhereMessage(name, countsText) : `Delete ${name}${countsText}? This can't be undone.`,
           confirm: { label: 'Delete', tone: 'danger', onPress: () => void remove() },
         }
       : confirming === 'stop'
-        ? { title: END_CONFIRM.title, message: END_CONFIRM.message, confirm: { label: END_CONFIRM.confirm, tone: 'danger', onPress: () => void stopSharing() } }
+        ? { title: confirmTitle('stop', name), message: END_CONFIRM.message, confirm: { label: END_CONFIRM.confirm, tone: 'danger', onPress: () => void stopSharing() } }
         : confirming === 'leave'
           ? {
-              title: leaveTitle(name),
+              title: confirmTitle('leave', name),
               message: LEAVE_MESSAGE,
               confirm: { label: KEEP_A_COPY, tone: 'accent', onPress: () => void leaveIt(true) },
               second: { label: LEAVE_WITHOUT_COPY, onPress: () => void leaveIt(false) },
@@ -345,15 +363,15 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
 
   const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning until={frozenUntil} synced={synced} onPlans={() => openPlans()} /> : null;
   // A row's own failure (Sync to cloud), under the rows: what happened and what to do next.
-  const rowsError = syncError && !step && newName === null ? <Text className="text-sm text-danger">{syncError}</Text> : null;
+  const rowsError = syncError && confirming === null && newName === null ? <Text className="text-sm text-danger">{syncError}</Text> : null;
 
   // The sheet's own view: its picture, name and state over the ✕ (the rename and confirm steps keep a plain title).
   const header =
-    ready && newName === null && !step ? <MissionSheetHeader missionId={missionId} name={mission.name} snapshot={summary?.snapshot ?? null} share={sheetShare} synced={synced} /> : undefined;
+    ready && newName === null && confirming === null ? <MissionSheetHeader missionId={missionId} name={mission.name} snapshot={summary?.snapshot ?? null} share={sheetShare} synced={synced} /> : undefined;
   return (
     <FormSheet
       testID="mission-actions"
-      title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? shownName ?? '')}
+      title={newName !== null ? 'Rename mission' : (stepTitle ?? mission?.name ?? shownName ?? '')}
       header={header}
       onClose={() => close()}
       closeButton={newName === null}
@@ -368,8 +386,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
           onCancel={backToRows}
           error={error}
         />
-      ) : step ? (
-        <SheetConfirm step={step} error={error} busy={busy} onCancel={backToRows} />
+      ) : confirming !== null ? (
+        <SheetConfirm step={step!} error={error} busy={busy} onCancel={backToRows} />
       ) : ready ? (
         landscape && (actionKind !== null || codeCard !== null) ? (
           // Landscape: the main button and the code on the left, the rows on the right.
@@ -404,6 +422,24 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
 }
 
 type Confirmable = 'signIn' | 'signInSync' | 'keepOnDevice' | 'stop' | 'delete' | 'leave';
+
+/** A confirm step's title: the sheet's title while it asks. */
+function confirmTitle(confirming: Confirmable, name: string): string {
+  switch (confirming) {
+    case 'signIn':
+      return SIGN_IN_TO_SHARE.title;
+    case 'signInSync':
+      return SIGN_IN_TO_SYNC.title;
+    case 'keepOnDevice':
+      return KEEP_ON_DEVICE.confirmTitle;
+    case 'delete':
+      return 'Delete mission?';
+    case 'stop':
+      return END_CONFIRM.title;
+    case 'leave':
+      return leaveTitle(name);
+  }
+}
 
 /** How long a frozen mission stays on the server after nothing pays for it (the server's `uncovered_grace_days`). */
 const FROZEN_DAYS = 30;

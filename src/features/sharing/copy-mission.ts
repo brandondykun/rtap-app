@@ -3,7 +3,7 @@ import * as Crypto from 'expo-crypto';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
-import { sharedColumns, Tables } from '@/lib/db/schema';
+import { allColumns, localTable, sharedColumns, Tables } from '@/lib/db/schema';
 import type { SyncedTable } from '@/lib/db/sync-config';
 
 /**
@@ -175,4 +175,50 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
 /** `copyMissionIn` in a write transaction of its own: the copy lands whole or not at all. */
 export function copyMission(db: AppDb, missionId: string, opts: CopyOptions): Promise<string> {
   return db.writeTransaction((tx) => copyMissionIn(tx, missionId, opts));
+}
+
+/**
+ * Gives a personal mission of a synced file (its rows in the local tables) new ids, for the mission and every overlay,
+ * item and link, inside a write the caller holds; returns the mission's new id. Nothing else changes: its name, times
+ * and who made what stay, and so does this device's view of it (camera, hidden items and overlays, Activity) and any
+ * departure that names it as its copy. Used before Sync to cloud uploads a departure copy: every device of the account
+ * made that copy with the same ids (`copyId`), so uploading it under them would hide the other devices' own copies,
+ * and their edits, behind the synced one. Throws when the mission isn't personal here.
+ */
+export async function renewIdsIn(tx: AppDbTx, missionId: string): Promise<string> {
+  const local = (table: SyncedTable) => localTable(table);
+  const read = (table: SyncedTable, where: string) =>
+    tx.getAll<Row>(`SELECT ${allColumns(table).join(', ')} FROM ${local(table)} WHERE ${where} = ? ORDER BY id`, [missionId]);
+  const [mission] = await read(Tables.missions, 'id');
+  if (!mission) throw new Error(`No personal mission ${missionId} to renew`);
+  const fresh = newId();
+  // Every renewed row, old id to new: links name the renewed items and overlays.
+  const ids = new Map<SqlValue, string>([[missionId, fresh]]);
+  await insertRows(tx, local(Tables.missions), [{ ...mission, id: fresh }]);
+  for (const table of CHILDREN) {
+    const rows = await read(table, 'mission_id');
+    const renewed = rows.map((row) => {
+      const id = newId();
+      ids.set(row.id, id);
+      const copy: Row = { ...row, id, mission_id: fresh };
+      if (table === Tables.mapItemOverlays) Object.assign(copy, { map_item_id: ids.get(row.map_item_id) ?? row.map_item_id, overlay_id: ids.get(row.overlay_id) ?? row.overlay_id });
+      return copy;
+    });
+    await insertRows(tx, local(table), renewed);
+  }
+  // This device's own records of it follow the new ids.
+  await tx.execute(`UPDATE ${Tables.missionViewState} SET mission_id = ? WHERE mission_id = ?`, [fresh, missionId]);
+  await tx.execute(`UPDATE ${Tables.activityLog} SET mission_id = ? WHERE mission_id = ?`, [fresh, missionId]);
+  await tx.execute(`UPDATE ${Tables.syncProblems} SET mission_id = ? WHERE mission_id = ?`, [fresh, missionId]);
+  await tx.execute(`UPDATE ${Tables.departedMissions} SET copy_id = ? WHERE copy_id = ?`, [fresh, missionId]);
+  await tx.execute(`UPDATE ${Tables.sharingNotices} SET copy_id = ? WHERE copy_id = ?`, [fresh, missionId]);
+  for (const [from, to] of ids) {
+    await tx.execute(`UPDATE ${Tables.itemViewState} SET map_item_id = ? WHERE map_item_id = ?`, [to, from]);
+    await tx.execute(`UPDATE ${Tables.overlayViewState} SET overlay_id = ? WHERE overlay_id = ?`, [to, from]);
+    await tx.execute(`UPDATE ${Tables.activityLog} SET subject_id = ? WHERE subject_id = ?`, [to, from]);
+  }
+  // Links first, then items and overlays, then the mission: nothing is left naming a row that's gone.
+  for (const table of [...CHILDREN].reverse()) await tx.execute(`DELETE FROM ${local(table)} WHERE mission_id = ?`, [missionId]);
+  await tx.execute(`DELETE FROM ${local(Tables.missions)} WHERE id = ?`, [missionId]);
+  return fresh;
 }

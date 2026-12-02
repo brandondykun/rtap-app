@@ -55,7 +55,9 @@ export type ConnectorHooks = {
   onDeparted?(): void;
   /**
    * The server set operations on `missionId` aside because the edits can't count: `mission_not_running` (a member's
-   * edit to a mission that wasn't running) or the older `edited_while_lapsed`. Runs once per mission and reason inside
+   * edit to a mission that wasn't running), `not_covered` (the owner's edit to their mission nothing pays for: frozen on
+   * the server, so the next sync would put the original back) or the older `edited_while_lapsed`. Runs once per mission
+   * and reason inside
    * the upload's write, before anything is recorded or the transaction completes: keep the edits (in a copy). Without
    * it, only the problems are recorded.
    */
@@ -80,7 +82,7 @@ export type ConnectorHooks = {
 const NOT_SHARED: readonly string[] = ['no_entitlement', 'mission_limit'];
 
 /** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
-const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
+const KEPT_IN_COPY = ['mission_not_running', 'not_covered', 'edited_while_lapsed'] as const;
 export type KeptInCopy = (typeof KEPT_IN_COPY)[number];
 const keptInCopy = (reason: string): reason is KeptInCopy => (KEPT_IN_COPY as readonly string[]).includes(reason);
 

@@ -448,6 +448,22 @@ describe('MissionsScreen: Personal, each card SYNCED or ON DEVICE', () => {
     expect(listedNames()[0]).toBe('Op Started');
   });
 
+  it("taken off the server (the owner's row departing): a synced one stays in Personal with SYNCED, a hosted one in Hosting, never under Joined", async () => {
+    const { ctx, ids } = await personalSetup(false);
+    await member(ctx.db, ids['Op Synced'], ME, true, 'departing');
+    await member(ctx.db, ids['Op Started'], ME, true, 'departing');
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('Open Op Synced');
+    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+    expect(screen.getByLabelText('Hosting, 1 mission')).toBeTruthy();
+    expect(screen.queryByLabelText(/^Joined, [1-9]/)).toBeNull();
+    expect(within(place('Op Synced')!).getByText('Synced')).toBeTruthy();
+    // No host line naming the user: theirs, so You host.
+    const members = within(card('Op Started')).getByTestId('mission-card-members');
+    expect(within(members).getByText(/You host/)).toBeTruthy();
+    expect(within(members).queryByText(/^Host /)).toBeNull();
+  });
+
   it('never a flash: no tag before the role is read', async () => {
     const roles = jest.requireActual('@/features/sharing/roles') as typeof import('@/features/sharing/roles');
     const { Subject } = jest.requireActual('rxjs') as typeof import('rxjs');

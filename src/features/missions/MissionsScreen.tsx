@@ -227,7 +227,8 @@ export function MissionsScreen() {
     if (refusedById.has(m.id)) return 'local';
     const share = shares.get(m.id);
     const role = share?.role;
-    if (role === 'owner') return share?.syncOnly ? 'local' : 'hosting';
+    // The user's own mission, departing too (taken off the server, until its copy replaces it): their group, not Joined.
+    if (role === 'owner' || (role === 'departing' && share?.isOwner)) return share?.syncOnly ? 'local' : 'hosting';
     return role === 'member' || role === 'departing' ? 'joined' : 'local';
   };
   const byKind: Record<MissionKind, MissionSummary[]> = { hosting: [], joined: [], local: [] };
@@ -245,7 +246,7 @@ export function MissionsScreen() {
     const run = runs.get(m.id) ?? NOT_STARTED_RUN;
     const state = runState(run, runsNow);
     return {
-      host: share.role === 'owner' ? null : share.host || null,
+      host: share.role === 'owner' || share.isOwner ? null : share.host || null,
       members: share.members,
       seats: seatsAt(run, runsNow),
       run: state,
@@ -253,7 +254,10 @@ export function MissionsScreen() {
       passRanOut: state === 'stopped' && run.passUntil != null && run.passUntil === run.runsUntil,
     };
   };
-  const placeOf = (m: MissionSummary): MissionPlace => (shares.get(m.id)?.role === 'owner' ? 'synced' : 'device');
+  const placeOf = (m: MissionSummary): MissionPlace => {
+    const share = shares.get(m.id);
+    return share?.role === 'owner' || (share?.role === 'departing' && share.isOwner) ? 'synced' : 'device';
+  };
   const cardProps = (m: MissionSummary, kind: MissionKind) => {
     return {
       mission: m,

@@ -4,8 +4,9 @@ import { Tables } from '@/lib/db/schema';
 import { copyMissionIn, lapseGeneration } from './copy-mission';
 
 /**
- * Keeps edits the server set aside as `edited_while_lapsed` (a shared mission the account doesn't own, changed while its
- * subscription had ended, e.g. offline with a stale `/me`): copies the mission as the phone shows it, those edits
+ * Keeps edits the server set aside as `not_covered` (the account's own mission nothing pays for: frozen on the server,
+ * so the next sync puts the original back) or `edited_while_lapsed` (a shared mission the account doesn't own, changed
+ * while its subscription had ended, e.g. offline with a stale `/me`): copies the mission as the phone shows it, those edits
  * included, into "<name> (copy)" owned by the user, inside the upload's write. Lapsed copies have deterministic ids per
  * lapse (`endedAt`: `/me`'s `subscription_ended_at`, asked for just before when online, see `lapseGeneration`), so the
  * same edits sent again (or from the account's other phone) land in the same copy, and a later lapse gets a fresh copy

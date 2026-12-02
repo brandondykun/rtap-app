@@ -91,11 +91,12 @@ export function problemMessage(p: SyncProblem, names: ProblemNames): ProblemMess
         fix: 'Delete an old mission, then try sharing again.',
       };
     case 'not_covered':
-      // Set aside by the server: the owner's edit to their own mission nothing pays for (frozen on the server). The
-      // change stays in the device's rows.
+      // Set aside by the server: the owner's edit to their own mission nothing pays for (frozen on the server, so sync
+      // puts the original back). The connector copied the mission first: the changes are in "<name> (copy)", on this
+      // device only. A subscription or an Op Pass may have paid for it, so neither is named.
       return {
-        what: 'Not saved to the cloud: your subscription ended.',
-        fix: 'Your change is kept on this device. See plans to sync again.',
+        what: `Not saved to the cloud: nothing pays for ${names.mission} now.`,
+        fix: `Your changes are in ${names.mission} (copy), on this device only. See plans to sync again.`,
       };
     case 'linked_row_deleted':
       return { what: `"${item}" wasn't added to the overlay: the overlay or item was deleted.`, fix: 'Add it to another overlay.' };

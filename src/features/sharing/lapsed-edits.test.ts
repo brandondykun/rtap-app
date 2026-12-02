@@ -124,3 +124,57 @@ describe('edited_while_lapsed in the connector', () => {
     expect(copy).toBe(await copyId('lapsed', ME, M, 'none'));
   });
 });
+
+describe('not_covered in the connector: the owner of a frozen mission', () => {
+  const onProblems = jest.fn();
+  /** As the sync controller wires it: not_covered goes to the lapsed copy, like edited_while_lapsed. */
+  const connector = () =>
+    createConnector({
+      ownsFile: () => true,
+      onUnavailable: jest.fn(),
+      onProblems,
+      onLimits: jest.fn(),
+      onEditedWhileLapsed: async (tx, missionId, reason) => {
+        expect(reason).toBe('not_covered');
+        await keepLapsedEditsIn(tx, missionId, ME, ENDED, NOW);
+      },
+    });
+
+  /** Op Northfield, this account's own (its only member), with one point. */
+  async function ownFile(): Promise<AppDb> {
+    const db = createSqlTestDb({ synced: true });
+    await server(db, 'missions', M, { name: 'Op Northfield', created_at: 1, updated_at: 1, created_by: ME, owner_public_id: ME, members_can_invite: 0, sync_only: 1 });
+    await server(db, 'map_items', ITEM, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'HOS-1', created_at: 1, updated_at: 1 });
+    await server(db, 'mission_members', `r-${ME}`, { mission_id: M, public_id: ME, callsign: ME, is_owner: 1, state: 'active', departure_reason: '', joined_at: '2026-11-01T00:00:00Z' });
+    await emptyUploadQueue(db);
+    return db;
+  }
+
+  beforeEach(() => onProblems.mockClear());
+
+  it('keeps the edit in "<name> (copy)", which survives the sync that puts the original back', async () => {
+    const db = await ownFile();
+    await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
+    globalThis.fetch = jest.fn(async () => json(200, { set_aside: [{ index: 0, reason: 'not_covered' }] })) as unknown as typeof fetch;
+
+    await connector().uploadData(sqlTestPowerSync(db));
+
+    const copy = await copyId('lapsed', ME, M, lapseGeneration(ENDED));
+    expect(await db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)' });
+    expect(await db.getAll('SELECT id FROM local_missions WHERE id = ?', [copy])).toEqual([{ id: copy }]);
+    expect(await db.getAll('SELECT data FROM ps_crud')).toEqual([]);
+
+    // The next checkpoint: the server still has the original as it was, and sync writes it back.
+    await server(db, 'map_items', ITEM, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'HOS-1', created_at: 1, updated_at: 1 });
+    expect(await db.getOptional('SELECT name FROM map_items WHERE id = ?', [ITEM])).toEqual({ name: 'HOS-1' });
+    const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
+    expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
+
+    const [problem] = onProblems.mock.calls[0][0] as SyncProblem[];
+    expect(problem).toMatchObject({ rowId: ITEM, missionId: M, code: 'not_covered' });
+    const m = problemMessage(problem, await problemNames(db, problem, null));
+    expect(`${m.what} ${m.fix}`).toBe(
+      'Not saved to the cloud: nothing pays for Op Northfield now. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.',
+    );
+  });
+});

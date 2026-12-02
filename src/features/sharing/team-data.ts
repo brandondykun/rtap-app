@@ -10,11 +10,13 @@ import { teamLoadFailed } from './messages';
 /** How often the Team screen asks again for requests and pending invites while it is open. */
 export const TEAM_REFRESH_MS = 15_000;
 
-/** The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync). */
-/** `joinCode`: what the mission's QR shows; null until it has synced to this device. */
 /**
- * `syncOnly`: on the server only to sync across its owner's devices (never shared); `uncoveredSince`: when the server
- * found nothing paying for it (ISO), null while covered: it comes off the server 30 days after.
+ * The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync).
+ *
+ * - `joinCode`: what the mission's QR shows; null until it has synced to this device.
+ * - `syncOnly`: on the server only to sync across its owner's devices (never shared).
+ * - `uncoveredSince`: when the server found nothing paying for it (ISO), null while covered: it comes off the server 30
+ *   days after.
  */
 export type TeamMission = { name: string; membersCanInvite: boolean; joinCode: string | null; syncOnly: boolean; uncoveredSince: string | null };
 

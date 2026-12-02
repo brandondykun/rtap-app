@@ -139,7 +139,9 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
     onNotShared: async (tx: AppDbTx, missionId: string) => {
       await unshareMission(tx, missionId);
     },
-    // Edits to a shared mission made while the subscription had ended: kept in "<name> (copy)".
+    // Edits that can't count on the server, kept in "<name> (copy)": a member's to a mission that wasn't running (one copy
+    // per mission), or made while nothing paid for it (one copy per lapse): the owner's to their frozen mission
+    // (`not_covered`), or the older `edited_while_lapsed`.
     onEditedWhileLapsed: async (tx: AppDbTx, missionId: string, reason: KeptInCopy) => {
       const user = d.state().user;
       if (!user?.public_id) throw new Error('Upload kept: signed out');
@@ -147,7 +149,8 @@ function hooks(d: SyncDeps, file: string, db: AppDb) {
         await keepNotRunningEditsIn(tx, missionId, user.public_id, Date.now());
         return;
       }
-      // The lapse as /me last said (just asked for): a later lapse gets a fresh copy.
+      // The lapse as /me last said (just asked for): a later lapse gets a fresh copy. A mission is either the account's
+      // own (`not_covered`) or someone else's (`edited_while_lapsed`), so the two never share a copy.
       await keepLapsedEditsIn(tx, missionId, user.public_id, user.subscription_ended_at, Date.now());
     },
   };

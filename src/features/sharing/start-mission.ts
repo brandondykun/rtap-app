@@ -7,12 +7,14 @@ import { syncLimits } from '@/features/sync/sync-controller';
 import type { components } from '@/lib/api/schema';
 import type { CommandContext } from '@/lib/db/command-context';
 import { isMissionPersonal } from '@/lib/db/shared-views';
+import { Tables } from '@/lib/db/schema';
 import { SYNCED_TABLE_NAMES } from '@/lib/db/sync-config';
 import { shareMission } from '@/lib/sync/first-copy';
 import { checkRows } from '@/lib/sync/limits';
 import { replaceMissionProblems } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 
+import { renewIdsIn } from './copy-mission';
 import { endMissionOnServer, startMissionOnServer, type MissionSharing, type SharingError, type SharingResult } from './api';
 
 type User = components['schemas']['User'];
@@ -52,10 +54,17 @@ export function canStart(user: User | null, missionId: string, now: number): boo
 
 /**
  * How many missions the account hosts on the server, running or stopped, as sync last brought them: the server keeps at
- * most `max_hosted_missions` (on `/me`), so sharing one more needs one deleted first.
+ * most `max_hosted_missions` (on `/me`), so sharing one more needs one deleted first. One taken off the server (its
+ * own member row departing, or hidden after its departure) still syncs for its copy window, but no longer counts.
  */
 export async function hostedMissionCount(ctx: CommandContext, publicId: string): Promise<number> {
-  const row = await ctx.db.getOptional<{ n: number }>(`SELECT COUNT(*) AS n FROM ${SYNCED_TABLE_NAMES.missions} WHERE owner_public_id = ?`, [publicId]);
+  const row = await ctx.db.getOptional<{ n: number }>(
+    `SELECT COUNT(*) AS n FROM ${SYNCED_TABLE_NAMES.missions} m
+     WHERE m.owner_public_id = ?
+       AND NOT EXISTS (SELECT 1 FROM ${Tables.missionMembers} me WHERE me.mission_id = m.id AND me.public_id = ? AND me.state != 'active')
+       AND m.id NOT IN (SELECT mission_id FROM ${Tables.departedMissions})`,
+    [publicId, publicId],
+  );
   return row?.n ?? 0;
 }
 
@@ -87,8 +96,17 @@ export type UploadDeps = Pick<StartDeps, 'user' | 'now' | 'uploadWaitMs'>;
  * until it's fixed: `needs_fixing`), then shared (copied to the synced tables), then waited on until it has uploaded
  * (`not_uploaded` when it still hasn't, e.g. offline: it stays shared and uploads once online). Already shared, it's
  * only waited on. Never asks the server to start it.
+ *
+ * `freshIds`: shared under new ids (`renewIdsIn`), once it has passed the checks. Resolves with the mission's id as
+ * shared (new with `freshIds`); `not_uploaded` then carries it as `data.missionId`.
  */
-export async function uploadPersonal(ctx: CommandContext, missionId: string, deps: UploadDeps): Promise<SharingResult<null>> {
+export async function uploadPersonal(
+  ctx: CommandContext,
+  missionId: string,
+  deps: UploadDeps,
+  { freshIds = false }: { freshIds?: boolean } = {},
+): Promise<SharingResult<string>> {
+  let id = missionId;
   if (ctx.synced && (await isMissionPersonal(ctx.db, missionId))) {
     const user = deps.user();
     if (user && (await hostedMissionCount(ctx, user.public_id)) >= user.max_hosted_missions) {
@@ -104,10 +122,13 @@ export async function uploadPersonal(ctx: CommandContext, missionId: string, dep
         return refused('needs_fixing');
       }
     }
-    await shareMission(ctx.db, missionId);
+    if (freshIds) id = await ctx.db.writeTransaction((tx) => renewIdsIn(tx, missionId));
+    await shareMission(ctx.db, id);
   }
-  if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
-  return { ok: true, value: null };
+  if (!(await uploaded(ctx, id, deps.uploadWaitMs))) {
+    return id === missionId ? refused('not_uploaded') : { ok: false, error: { code: 'not_uploaded', message: '', data: { missionId: id } } };
+  }
+  return { ok: true, value: id };
 }
 
 /**

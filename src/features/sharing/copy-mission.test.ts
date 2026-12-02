@@ -6,7 +6,7 @@ import { insertRows } from '@/lib/db/insert-rows';
 import { createTestDatabase } from '@/lib/db/test-database';
 import { emptyUploadQueue, fixtureRows, seedFixtures } from '@/lib/sync/test-fixtures';
 
-import { copyId, copyMission, lapseGeneration } from './copy-mission';
+import { copyId, copyMission, lapseGeneration, renewIdsIn } from './copy-mission';
 
 type Row = Record<string, unknown>;
 
@@ -255,5 +255,37 @@ describe('copyMission', () => {
     const missions = await count(db, 'missions');
     await expect(copyMission(db, 'no-such-mission', { purpose: 'manual', userPublicId: USER, now: NOW })).rejects.toThrow('no-such-mission');
     expect(await count(db, 'missions')).toBe(missions);
+  });
+});
+
+describe('renewIdsIn', () => {
+  it('gives a personal mission new ids, its overlays, items and links too, with everything else as it was', async () => {
+    const db = await seeded({ synced: true });
+    const { id } = richestMission();
+    const before = await missionRows(db, id);
+    expect(before.links.length).toBeGreaterThan(0);
+
+    const fresh = await db.writeTransaction((tx) => renewIdsIn(tx, id));
+    const after = await missionRows(db, fresh);
+
+    expect(fresh).not.toBe(id);
+    expect(await missionRows(db, id)).toEqual({ mission: [], overlays: [], items: [], links: [] });
+    const strip = (rows: Row[]) => rows.map(({ id: _id, mission_id: _m, map_item_id: _i, overlay_id: _o, ...rest }) => rest);
+    expect(strip(after.mission)).toEqual(strip(before.mission));
+    const sorted = (rows: Row[]) => strip(rows).map((r) => JSON.stringify(r)).sort();
+    expect(sorted(after.overlays)).toEqual(sorted(before.overlays));
+    expect(sorted(after.items)).toEqual(sorted(before.items));
+    expect(after.links).toHaveLength(before.links.length);
+    const oldIds = new Set([...before.overlays, ...before.items, ...before.links].map((r) => r.id));
+    for (const row of [...after.overlays, ...after.items, ...after.links]) expect(oldIds.has(row.id)).toBe(false);
+    // Every link names a renewed item and overlay of the mission.
+    const items = new Set(after.items.map((r) => r.id));
+    const overlays = new Set(after.overlays.map((r) => r.id));
+    for (const link of after.links) {
+      expect(items.has(link.map_item_id)).toBe(true);
+      expect(overlays.has(link.overlay_id)).toBe(true);
+    }
+    // Still personal: nothing queued.
+    expect(await count(db, 'ps_crud')).toBe(0);
   });
 });

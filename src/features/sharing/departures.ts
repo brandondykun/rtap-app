@@ -346,15 +346,29 @@ export async function departingInUpload(tx: AppDbTx, missionId: string, myPublic
   if (await handledHereIn(tx, gone)) {
     // A mission taken off the server, its departure handled here already (copied, noted, hidden): its notice isn't
     // added again, and the queued edits go into its copy only while the user still has it (a deleted copy stays deleted).
+    // A copy synced to the cloud since has new ids (`renewIdsIn`): it isn't made again under the old ones.
     const kept = await tx.getOptional<{ copy_id: string | null }>(`SELECT copy_id FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId]);
-    if (kept?.copy_id && (await onPhone(tx, kept.copy_id))) {
+    const sameCopy = departing.token !== null && kept?.copy_id === (await copyId('departure', myPublicId, missionId, departing.token));
+    if (kept?.copy_id && sameCopy && (await onPhone(tx, kept.copy_id))) {
       await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now });
     }
     return;
   }
-  const copyId = copies(gone) ? await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now }) : null;
+  const copy = copies(gone) ? await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now }) : null;
   await noteIn(tx, gone, now);
-  await hideIn(tx, missionId, '', now, { copyId, token: departing.token });
+  await hideIn(tx, missionId, '', now, { copyId: copy, token: departing.token });
+}
+
+/**
+ * Whether the mission is a departure copy made on this device: one a departure names as its copy, or one a Leave not
+ * confirmed yet copied with its token. Every device of the account makes such a copy with the same ids (`copyId`), so
+ * Sync to cloud uploads it under new ones (`renewIdsIn`).
+ */
+export async function isDepartureCopy(db: AppDb, missionId: string, myPublicId: string): Promise<boolean> {
+  if (await db.getOptional(`SELECT 1 FROM ${Tables.departedMissions} WHERE copy_id = ?`, [missionId])) return true;
+  const leaves = await db.getAll<{ mission_id: string; token: string }>(`SELECT mission_id, token FROM ${Tables.pendingLeaves} WHERE copied = 1`);
+  for (const { mission_id: original, token } of leaves) if ((await copyId('departure', myPublicId, original, token)) === missionId) return true;
+  return false;
 }
 
 /** Answers to the server check that mean the session is no longer accepted: signed out, in effect. */

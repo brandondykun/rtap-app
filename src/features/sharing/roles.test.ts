@@ -175,21 +175,21 @@ describe('observeMySharedMissions', () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 0);
     await serverMembers(db, [owner(), me(), other(), { ...other(), id: 'r-gone', public_id: 'GONE-2345', state: 'departing' }]);
-    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'member', members: 3, host: 'RAVEN', syncOnly: false }]]));
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'member', members: 3, host: 'RAVEN', syncOnly: false, isOwner: false }]]));
   });
 
   it('the owner of a shared mission', async () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 0, ME);
     await serverMembers(db, [{ ...me(), is_owner: 1 }, other()]);
-    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2, host: 'K9-BRAVO', syncOnly: false }]]));
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2, host: 'K9-BRAVO', syncOnly: false, isOwner: true }]]));
   });
 
   it('a mission of yours the server keeps only to sync (never started): syncOnly, and it follows the start', async () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 0, ME, 1);
     await serverMembers(db, [{ ...me(), is_owner: 1 }]);
-    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 1, host: 'K9-BRAVO', syncOnly: true }]]));
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 1, host: 'K9-BRAVO', syncOnly: true, isOwner: true }]]));
     await serverMission(db, 0, ME, 0);
     expect((await shared(db)).get(MISSION)?.syncOnly).toBe(false);
   });

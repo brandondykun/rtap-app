@@ -99,13 +99,16 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
  */
 export const isViewOnly = (role: MissionRole, running: boolean): boolean => role === 'member' && !running;
 
-/** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
-/** `host`: its host's callsign in the mission (their mission callsign, else their account's; '' when not synced yet). */
 /**
- * `syncOnly`: the server keeps it only to sync it across the owner's devices (never started): a personal mission, not a
- * hosted one. False once started, and when the mission's row hasn't come down (no server mark).
+ * A mission shared with the user, as its card shows it: their role and how many active members it has (them included).
+ *
+ * - `host`: its host's callsign in the mission (their mission callsign, else their account's; '' when not synced yet).
+ * - `syncOnly`: the server keeps it only to sync it across the owner's devices (never started): a personal mission, not
+ *   a hosted one. False once started, and when the mission's row hasn't come down (no server mark).
+ * - `isOwner`: the user owns it, departing or not: their own mission taken off the server (`not_covered`,
+ *   `kept_on_device`) stays in its owner's group until its copy replaces it.
  */
-export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number; host?: string; syncOnly?: boolean };
+export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number; host?: string; syncOnly?: boolean; isOwner?: boolean };
 
 /** None: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
 const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
@@ -134,14 +137,16 @@ export function observeMySharedMissions(db: AppDb, myPublicId: string | null): O
       map((rows): ReadonlyMap<string, MissionShare> =>
         rows.length === 0
           ? NO_SHARES
-          : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members, host: r.host ?? '', syncOnly: r.sync_only === 1 }])),
+          : new Map(
+              rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members, host: r.host ?? '', syncOnly: r.sync_only === 1, isOwner: r.is_owner === 1 }]),
+            ),
       ),
       distinctUntilChanged(
         (a, b) =>
           a.size === b.size &&
           [...a].every(([id, s]) => {
             const o = b.get(id);
-            return o?.role === s.role && o.members === s.members && o.host === s.host && o.syncOnly === s.syncOnly;
+            return o?.role === s.role && o.members === s.members && o.host === s.host && o.syncOnly === s.syncOnly && o.isOwner === s.isOwner;
           }),
       ),
     );

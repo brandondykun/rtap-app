@@ -6,6 +6,8 @@ import { makeTestContext } from '@/lib/db/test-database';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
 import * as api from './api';
+import { copyMissionIn } from './copy-mission';
+import { hostedMissionCount } from './start-mission';
 import { syncToCloud, type SyncDeps } from './sync-to-cloud';
 
 jest.mock('@/features/sync/sync-controller', () => ({ syncLimits: jest.fn(() => mockLimits) }));
@@ -82,7 +84,7 @@ describe('syncToCloud', () => {
     const result = syncToCloud(ctx, M, d);
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
-    expect(await result).toEqual({ ok: true, value: null });
+    expect(await result).toEqual({ ok: true, value: M });
   });
 
   it('shares the mission and waits for it to upload, and never starts it', async () => {
@@ -92,7 +94,7 @@ describe('syncToCloud', () => {
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
 
-    expect(await result).toEqual({ ok: true, value: null });
+    expect(await result).toEqual({ ok: true, value: M });
     expect(d.refreshMe).not.toHaveBeenCalled();
     expect(api.startMissionOnServer).not.toHaveBeenCalled();
   });
@@ -118,5 +120,99 @@ describe('syncToCloud', () => {
     const ctx = makeTestContext({ synced: false });
     await ctx.db.execute('INSERT INTO missions (id, name, created_by, created_at, updated_at) VALUES (?, ?, ?, 1, 1)', [M, 'Op Iron', 'device']);
     expect(await syncToCloud(ctx, M, deps(user()))).toEqual({ ok: false, error: { code: 'email_not_confirmed', message: '' } });
+  });
+});
+
+describe('hostedMissionCount', () => {
+  const hosted = async (ctx: ReturnType<typeof makeTestContext>, id: string, state = 'active') => {
+    await ctx.db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [id, JSON.stringify({ name: id, created_at: 1, updated_at: 1, owner_public_id: 'PUB-1' })]);
+    const row = { mission_id: id, public_id: 'PUB-1', callsign: 'ME', is_owner: 1, state, departure_reason: state === 'active' ? '' : 'kept_on_device', joined_at: '2026-11-01T00:00:00Z' };
+    await ctx.db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`${id}-me`, JSON.stringify(row)]);
+  };
+
+  it('counts the missions hosted on the server; one taken off (Keep on this device only) no longer counts', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await hosted(ctx, 'h1');
+    await hosted(ctx, 'h2');
+    expect(await hostedMissionCount(ctx, 'PUB-1')).toBe(2);
+
+    // Kept on this device only: the owner's row turns departing, and the mission still syncs for its copy window.
+    await hosted(ctx, 'h2', 'departing');
+    expect(await hostedMissionCount(ctx, 'PUB-1')).toBe(1);
+
+    // Hidden after its departure, its copy made.
+    await ctx.db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', ['h1', 'h1', '', 1]);
+    expect(await hostedMissionCount(ctx, 'PUB-1')).toBe(0);
+  });
+});
+
+describe('Sync to cloud of a departure copy', () => {
+  const ORIGINAL = '0aaaaaaa-1111-4111-8111-111111111111';
+  const ITEM = '0bbbbbbb-1111-4111-8111-111111111111';
+  const TOKEN = '0ccccccc-1111-4111-8111-111111111111';
+  const server = (ctx: ReturnType<typeof makeTestContext>, table: string, id: string, data: Record<string, unknown>) =>
+    ctx.db.execute(`INSERT OR REPLACE INTO ps_data__synced_${table} (id, data) VALUES (?, ?)`, [id, JSON.stringify(data)]);
+
+  /** A device of the account that copied Op Gone (taken off the server) as its departure copy, then edited the copy. */
+  async function deviceWithCopy(edit: string) {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await server(ctx, 'missions', ORIGINAL, { name: 'Op Gone', created_at: 1, updated_at: 1, created_by: 'PUB-1', owner_public_id: 'PUB-1' });
+    await server(ctx, 'map_items', ITEM, { mission_id: ORIGINAL, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'OP-1', created_at: 1, updated_at: 1 });
+    const copy = await ctx.db.writeTransaction(async (tx) => {
+      const id = await copyMissionIn(tx, ORIGINAL, { purpose: 'departure', token: TOKEN, userPublicId: 'PUB-1', now: 10 });
+      await tx.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at, copy_id, token) VALUES (?, ?, ?, ?, ?, ?)', [ORIGINAL, ORIGINAL, '', 10, id, TOKEN]);
+      return id;
+    });
+    // Sync took the original away; the copy (personal, on this device only) stays.
+    await ctx.db.execute('DELETE FROM ps_data__synced_map_items WHERE id = ?', [ITEM]);
+    await ctx.db.execute('DELETE FROM ps_data__synced_missions WHERE id = ?', [ORIGINAL]);
+    await ctx.db.execute('UPDATE map_items SET name = ?, updated_at = 20 WHERE mission_id = ?', [edit, copy]);
+    await ctx.db.execute('INSERT INTO mission_view_state (id, mission_id, last_opened_at, updated_at) VALUES (?, ?, ?, ?)', ['vs', copy, 30, 30]);
+    await emptyUploadQueue(ctx.db);
+    return { ctx, copy };
+  }
+
+  it("goes up under new ids, so the account's other devices keep their own copy and its edits", async () => {
+    const a = await deviceWithCopy('OP-1 on A');
+    const b = await deviceWithCopy('OP-1 on B');
+    expect(a.copy).toBe(b.copy);
+
+    const result = syncToCloud(a.ctx, a.copy, deps(user()));
+    let synced: { id: string }[] = [];
+    while (synced.length === 0) {
+      synced = await a.ctx.db.getAll<{ id: string }>('SELECT id FROM synced_missions');
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    const queued = (await a.ctx.db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { id: string; data?: Record<string, unknown> });
+    await emptyUploadQueue(a.ctx.db);
+    const r = await result;
+    if (!r.ok) throw new Error(r.error.code);
+    const fresh = r.value;
+
+    // A: the mission (and its point) synced under new ids, as it was: its name, its edit, this device's view of it.
+    expect(fresh).not.toBe(a.copy);
+    expect(synced).toEqual([{ id: fresh }]);
+    expect(queued.map((q) => q.id)).not.toContain(a.copy);
+    const [point] = await a.ctx.db.getAll<{ id: string; name: string }>('SELECT id, name FROM map_items WHERE mission_id = ?', [fresh]);
+    expect(point.name).toBe('OP-1 on A');
+    expect(queued.map((q) => q.id)).toContain(point.id);
+    expect(await a.ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [fresh])).toEqual({ name: 'Op Gone' });
+    expect(await a.ctx.db.getAll('SELECT id FROM missions WHERE id = ?', [a.copy])).toEqual([]);
+    expect(await a.ctx.db.getOptional('SELECT mission_id FROM mission_view_state WHERE id = ?', ['vs'])).toEqual({ mission_id: fresh });
+    expect(await a.ctx.db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [ORIGINAL])).toEqual({ copy_id: fresh });
+
+    // B: sync brings A's synced mission down; B's own copy, and its edit, still show.
+    await server(b.ctx, 'missions', fresh, { name: 'Op Gone', created_at: 10, updated_at: 1, created_by: 'PUB-1', owner_public_id: 'PUB-1', sync_only: 1 });
+    await server(b.ctx, 'map_items', point.id, { mission_id: fresh, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'OP-1 on A', created_at: 1, updated_at: 20 });
+    expect(await b.ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [b.copy])).toEqual({ name: 'Op Gone' });
+    expect(await b.ctx.db.getAll('SELECT name FROM map_items WHERE mission_id = ?', [b.copy])).toEqual([{ name: 'OP-1 on B' }]);
+  });
+
+  it('a mission that is no departure copy keeps its id', async () => {
+    const ctx = await personalMission();
+    const result = syncToCloud(ctx, M, deps(user()));
+    await untilShared(ctx);
+    await emptyUploadQueue(ctx.db);
+    expect(await result).toEqual({ ok: true, value: M });
   });
 });

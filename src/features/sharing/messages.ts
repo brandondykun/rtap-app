@@ -160,8 +160,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       return `Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then ${again}.`;
     case 'mission_shared': {
       // The server's own line is left alone; `data.name`: the mission's name, when the caller knows it.
-      const who = typeof err.data?.name === 'string' && err.data.name ? `${err.data.name} is` : "It's";
-      return `${who} shared with your team now, so it stays in the cloud. End sharing on Team first if you want it only on this device.`;
+      const who = typeof err.data?.name === 'string' && err.data.name ? err.data.name : 'It';
+      return `${who} was shared with your team, so it stays in the cloud as a hosted mission. Nothing changed on this device.`;
     }
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
@@ -502,7 +502,7 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
     case 'force_removed':
       return `${name} was removed from this device by its owner.`;
     case 'not_covered':
-      return `${name} is no longer in the cloud: your subscription ended. Each of your devices kept its own copy. See plans to sync again.`;
+      return `${name} is no longer in the cloud: nothing pays for it any more. Each of your devices kept its own copy. See plans to sync again.`;
     case 'not_covered_member':
       return `${name} is no longer shared by its host. Your copy is kept on this device.`;
     case 'kept_on_device':
@@ -579,7 +579,6 @@ export type MissionPlace = keyof typeof PLACE_TAG;
 
 /** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
 export const YOU_HOST = 'You host';
-/** Under a mission's ⋯ sheet's Start / End sharing, and its header for a mission only on this device. */
 /** Sync to cloud and Keep on this device only (a personal mission's ⋯ sheet), and the warning while one is frozen. */
 export const SYNC_TO_CLOUD = { title: 'Sync to cloud', subtitle: 'Use it on your other devices', busy: 'Uploading…' } as const;
 export const syncingToast = (mission: string) => `${mission} is syncing to your other devices.`;
@@ -609,6 +608,7 @@ export const SIGN_IN_TO_SYNC = {
   confirm: 'Sign in',
 };
 
+/** Under a mission's ⋯ sheet's Start / End sharing, and its header for a mission only on this device. */
 export const SHARE_CAPTION = {
   notStarted: 'Your team sees this map live once you start.',
   ended: 'Sharing ended. Start again to pick up where you left off.',
