@@ -1,4 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
@@ -51,7 +53,7 @@ async function member(db: AppDb, missionId: string, publicId: string, isOwner: b
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`${missionId}-${publicId}`, JSON.stringify(data)]);
 }
 
-async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended' = 'ended') {
+async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended' = 'ended', joinCode: string | null = null) {
   const ctx = makeTestContext({ synced: true });
   mockCtx = ctx;
   const r = await createMission(ctx, { name: 'Op Iron' });
@@ -60,6 +62,7 @@ async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended'
     await member(ctx.db, r.value.id, role === 'owner' ? ME : OWNER, true);
     if (role === 'member') await member(ctx.db, r.value.id, ME, false);
     await setRun(ctx.db, r.value.id, run);
+    if (joinCode) await ctx.db.execute('UPDATE missions SET join_code = ? WHERE id = ?', [joinCode, r.value.id]);
   }
   await renderWithProviders(<MissionActionsSheet missionId={r.value.id} />, ctx);
   await screen.findByRole('button', { name: 'Team' });
@@ -77,6 +80,30 @@ it("a mission only on this device: Start sharing, Team, Rename, Delete; Start sh
   expect(mockRouter.back).toHaveBeenCalled();
   // It slides away as usual: only Team, Rename and the code replace it at once.
   expect(mockNavigation.setOptions).not.toHaveBeenCalled();
+});
+
+it('a shared mission shows its code to send, K7MQ-4XRT, with Copy and Share, to host and member alike', async () => {
+  const copy = jest.spyOn(Clipboard, 'setStringAsync').mockResolvedValue(true);
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+  await open('member', 'running', 'K7MQ4XRT');
+  expect(await screen.findByTestId('mission-code-card-code')).toHaveTextContent('K7MQ-4XRT');
+  await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
+  expect(copy).toHaveBeenCalledWith('K7MQ-4XRT');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ message: 'Mission code copied' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+  expect(share).toHaveBeenCalledWith({ message: 'Join "Op Iron" in RTAP: on Missions, tap Join a mission, then Enter code, and type K7MQ-4XRT.' });
+  copy.mockRestore();
+  share.mockRestore();
+});
+
+it('the host sees it too', async () => {
+  await open('owner', 'ended', 'K7MQ4XRT');
+  expect(await screen.findByTestId('mission-code-card')).toBeTruthy();
+});
+
+it('a mission only on this device has no code', async () => {
+  await open('local');
+  expect(screen.queryByTestId('mission-code-card')).toBeNull();
 });
 
 it('Delete asks in the sheet, then deletes and the sheet goes', async () => {

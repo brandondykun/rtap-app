@@ -27,6 +27,7 @@ import { missionActions, observeMissionAccess, type MissionAccess } from '@/feat
 import { useSharingAnswers } from '@/features/sharing/sharing-answers';
 import { endMission } from '@/features/sharing/start-mission';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
+import { MissionCodeCard } from '@/features/sharing/ui/MissionCodeCard';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -219,7 +220,11 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       ) : step ? (
         <SheetConfirm step={step} error={error} busy={busy} onCancel={() => setConfirming(null)} />
       ) : ready ? (
-        <LinkGroup links={links} />
+        <View className="gap-4">
+          {/* Shared (hosted or joined): its code, to send to someone who wants to join. */}
+          {(role === 'owner' || role === 'member') && mission?.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null}
+          <LinkGroup links={links} />
+        </View>
       ) : (
         <View className="items-center py-6">
           <ActivityIndicator color={colors['text-muted']} />

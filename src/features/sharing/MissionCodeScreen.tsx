@@ -1,24 +1,21 @@
-import * as Clipboard from 'expo-clipboard';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
-import { useToast } from '@/stores/toast';
 
 import { resetJoinCode } from './api';
 import { displayJoinCode, formatMissionCode } from './codes';
+import { copyMissionCode, shareMissionCode } from './mission-code-actions';
 import {
   MISSION_CODE_ASKS_APPROVER,
-  MISSION_CODE_COPIED,
   MISSION_CODE_HEADING,
   MISSION_CODE_HINT,
   MISSION_CODE_NOT_SYNCED,
   missionCodeAsks,
-  missionCodeShareText,
   RESET_CODE_CONFIRM,
   RESET_CODE_HINT,
   sharingMessage,
@@ -91,11 +88,9 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
                   <SheetButton
                     label="Copy"
                     icon="content-copy"
-                    onPress={() =>
-                      void Clipboard.setStringAsync(displayJoinCode(code)).then(() => useToast.getState().show(MISSION_CODE_COPIED, 'info'))
-                    }
+                    onPress={() => void copyMissionCode(code)}
                   />
-                  <SheetButton label="Share" icon="share-variant-outline" onPress={() => void Share.share({ message: missionCodeShareText(mission?.name ?? '', displayJoinCode(code)) })} />
+                  <SheetButton label="Share" icon="share-variant-outline" onPress={() => void shareMissionCode(mission?.name ?? '', code)} />
                 </View>
               ) : null}
               {owner ? (
