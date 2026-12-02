@@ -1,9 +1,8 @@
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { Icon } from '@/components/ui/Icon';
-import { HOST, membersCount, SHARE_CAPTION, START_SHARING, STOP_SHARING, YOU_HOST } from '@/features/sharing/messages';
+import { HOST, membersCount, SHARE_CAPTION, YOU_HOST } from '@/features/sharing/messages';
 import type { RunState } from '@/features/sharing/mission-run';
-import { useTheme } from '@/theme/ThemeProvider';
+import { ShareButton } from '@/features/sharing/ui/ShareButton';
 
 import { formatDuration } from '../format';
 import { MissionThumb } from '../list/MissionThumb';
@@ -47,25 +46,16 @@ export function MissionSheetHeader({ missionId, name, snapshot, share }: { missi
 export type ShareAction = { kind: 'start'; caption: string; onPress: () => void } | { kind: 'stop'; since: number | null; now: number; onPress: () => void };
 
 /**
- * The sheet's main action, with what it means under it: Start sharing (the amber button, a play mark in a dark disc),
- * or Stop sharing (a raised button with a stop mark in a red disc) over "Live for 1 h 12 m".
+ * The sheet's main action, with what it means under it: Start sharing, or Stop sharing over "Live for 1 h 12 m" (the
+ * same ShareButton as Team's).
  */
 export function ShareActionButton({ action, short = false }: { action: ShareAction; short?: boolean }) {
-  const { colors } = useTheme();
   const start = action.kind === 'start';
   return (
     <View className="gap-2">
-      <Pressable
-        testID="mission-sheet-share"
-        accessibilityRole="button"
-        accessibilityLabel={start ? START_SHARING : STOP_SHARING}
-        onPress={action.onPress}
-        className={`h-14 flex-row items-center justify-center gap-3 rounded-xl px-5 active:opacity-60 ${start ? 'bg-accent' : 'border border-border bg-surface-raised'}`}>
-        <View className={`h-8 w-8 items-center justify-center rounded-full ${start ? 'bg-on-accent' : 'bg-danger-subtle'}`}>
-          <Icon name={start ? 'play' : 'stop'} size={18} color={start ? colors.accent : colors.danger} />
-        </View>
-        <Text className={`text-lg font-bold ${start ? 'text-on-accent' : 'text-text'}`}>{start ? START_SHARING : STOP_SHARING}</Text>
-      </Pressable>
+      <View testID="mission-sheet-share">
+        <ShareButton kind={action.kind} onPress={action.onPress} />
+      </View>
       {start ? (
         <Text testID="mission-sheet-caption" className={`text-sm text-text-muted ${short ? '' : 'text-center'}`}>
           {action.caption}

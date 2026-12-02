@@ -26,15 +26,14 @@ import {
   RUNNING_PREFIX,
   runningLine,
   sharingMessage,
-  START_SHARING,
   STARTING,
-  STOP_SHARING,
 } from '../messages';
 import { useMissionIntent } from '../mission-intent';
 import { useSharingAnswers } from '../sharing-answers';
 import { canStart, endMission, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
+import { ShareButton } from './ShareButton';
 import { TeamCard, TeamSection } from './team-parts';
 
 type Props = {
@@ -192,9 +191,9 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           ) : null}
           {canAct ? (
             running ? (
-              <SharingButton label={STOP_SHARING} text={busy === 'end' ? ENDING : STOP_SHARING} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
+              <ShareButton kind="stop" text={busy === 'end' ? ENDING : undefined} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
             ) : over ? null : (
-              <SharingButton label={START_SHARING} text={busy === 'start' ? STARTING : START_SHARING} accent busy={busy !== null} onPress={start} />
+              <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />
             )
           ) : null}
           {canAct && full ? (
@@ -227,7 +226,8 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
 }
 
 /** Start (amber) or End (bordered): full width, like Team's other buttons. */
-function SharingButton({ label, text, accent = false, busy, onPress }: { label: string; text: string; accent?: boolean; busy: boolean; onPress: () => void }) {
+/** Team's other buttons under the sharing card (Use an Op Pass, See plans); Start and Stop are the ShareButton. */
+function SharingButton({ label, text, busy, onPress }: { label: string; text: string; busy: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -235,8 +235,8 @@ function SharingButton({ label, text, accent = false, busy, onPress }: { label: 
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
-      className={`h-12 items-center justify-center rounded-xl px-4 active:opacity-60 ${accent ? 'bg-accent' : 'border border-border bg-surface-raised'} ${busy ? 'opacity-50' : ''}`}>
-      <Text className={`text-lg font-bold ${accent ? 'text-on-accent' : 'text-text'}`}>{text}</Text>
+      className={`h-12 items-center justify-center rounded-xl border border-border bg-surface-raised px-4 active:opacity-60 ${busy ? 'opacity-50' : ''}`}>
+      <Text className="text-lg font-bold text-text">{text}</Text>
     </Pressable>
   );
 }
