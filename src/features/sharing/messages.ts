@@ -462,7 +462,8 @@ export function refusalNextStep(error: SharingError): string {
 
 /**
  * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
- * `left_here_no_copy` (left on this phone, with or without a copy, its answer not heard), or '' when unknown.
+ * `left_here_no_copy` (left on this phone, with or without a copy, its answer not heard), `not_covered` (the owner's
+ * mission taken off the server: nothing paid for it) / `not_covered_member` (the same, to a member), or '' when unknown.
  */
 export function noticeLine(reason: string, name: string, callsign = '', accountCallsign = ''): string {
   switch (reason) {
@@ -488,6 +489,12 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
       return `You left ${name}.`;
     case 'force_removed':
       return `${name} was removed from this device by its owner.`;
+    case 'not_covered':
+      return `${name} is no longer in the cloud: your subscription ended. Each of your devices kept its own copy. See plans to sync again.`;
+    case 'not_covered_member':
+      return `${name} is no longer shared by its host. Your copy is kept on this device.`;
+    case 'kept_on_device':
+      return `${name} is no longer synced. This device kept its own copy.`;
     default:
       return `${name} is no longer on this device.`;
   }

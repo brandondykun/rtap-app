@@ -307,6 +307,120 @@ describe('watchDepartures', () => {
   });
 });
 
+describe('a mission taken off the server (its departure stays listed and its row syncs for 30 days)', () => {
+  const OWNER_NOT_COVERED = 'Op Northfield is no longer in the cloud: your subscription ended. Each of your devices kept its own copy. See plans to sync again.';
+
+  /** Op Northfield, this account's own (sync only), taken off the server: the owner's row departing for `reason`. */
+  async function ownFile(reason: 'not_covered' | 'kept_on_device'): Promise<AppDb> {
+    const db = createSqlTestDb({ synced: true });
+    await server(db, 'missions', M, { name: 'Op Northfield', created_at: 1, updated_at: 1, created_by: ME, owner_public_id: ME, members_can_invite: 0, sync_only: 1 });
+    await server(db, 'map_items', ITEM, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'HOS-1', created_at: 1, updated_at: 1 });
+    await server(db, 'mission_members', `r-${ME}`, {
+      mission_id: M,
+      public_id: ME,
+      callsign: ME,
+      is_owner: 1,
+      state: 'departing',
+      departure_reason: reason,
+      departure_token: TOKEN,
+      joined_at: '2026-11-01T00:00:00Z',
+    });
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure(reason, true)]));
+    return db;
+  }
+
+  /** Starts a watch on a fresh app start, and waits for its first pass over the rows (its last step drops a stale record). */
+  async function restartWatch(db: AppDb) {
+    await db.execute(`INSERT INTO ${Tables.departedMissions} (id, mission_id, departed_at, created_at) VALUES ('stale', 'gone', '', 0)`);
+    watch(db);
+    await until(async () => !(await has(db, `SELECT 1 FROM ${Tables.departedMissions} WHERE id = 'stale'`)));
+  }
+
+  it('copies a not_covered departure as the owner and hides the original', async () => {
+    const db = await ownFile('not_covered');
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+
+    const copy = await copyOf();
+    expect(await has(db, 'SELECT 1 FROM map_items WHERE mission_id = ?', [copy])).toBe(true);
+    expect(await listed(db)).toEqual([copy]);
+    expect(await notices(db)).toEqual([OWNER_NOT_COVERED]);
+  });
+
+  it('a check of departures (no watch) tells the owner apart too', async () => {
+    const db = await ownFile('not_covered');
+    await checkDepartures(db, ME);
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await notices(db)).toEqual([OWNER_NOT_COVERED]);
+  });
+
+  it("a member's not_covered departure: its host no longer shares it, the copy kept here", async () => {
+    const db = await sharedFile('departing', 'not_covered');
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('not_covered', true)]));
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await notices(db)).toEqual(['Op Northfield is no longer shared by its host. Your copy is kept on this device.']);
+  });
+
+  it('kept_on_device: this device kept its own copy', async () => {
+    const db = await ownFile('kept_on_device');
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await notices(db)).toEqual(['Op Northfield is no longer synced. This device kept its own copy.']);
+  });
+
+  it('noted once, across checks and app restarts, and a dismissed notice stays dismissed', async () => {
+    const db = await ownFile('not_covered');
+    const stop = watchDepartures(db, ME);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 1);
+    stop();
+
+    await checkDepartures(db, ME, { syncing: true });
+    await checkDepartures(db, ME, { syncing: true });
+    await restartWatch(db);
+    expect(await noted(db)).toEqual(['not_covered']);
+
+    await db.execute('UPDATE sharing_notices SET dismissed_at = 1');
+    stops.splice(0).forEach((s) => s());
+    await restartWatch(db);
+    await checkDepartures(db, ME, { syncing: true });
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['not_covered (dismissed)']);
+    expect(api.ackDeparture).toHaveBeenCalledTimes(1);
+  });
+
+  it('a copy the user deleted is not made again, and the original stays hidden', async () => {
+    const db = await ownFile('not_covered');
+    const stop = watchDepartures(db, ME);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length === 1);
+    stop();
+    const copy = await copyOf();
+    expect(await deleteMission(ctxOf(db), copy)).toEqual({ ok: true, value: undefined });
+
+    await checkDepartures(db, ME, { syncing: true });
+    await restartWatch(db);
+    await checkDepartures(db, ME);
+
+    expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [copy])).toBe(false);
+    expect(await listed(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['not_covered']);
+  });
+
+  it('first handled by a check, then by the watch after a restart: still one copy and one notice', async () => {
+    const db = await sharedFile('departing', 'not_covered');
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('not_covered', true)]));
+    await checkDepartures(db, ME, { syncing: true });
+    await restartWatch(db);
+
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await noted(db)).toEqual(['not_covered_member']);
+  });
+});
+
 describe('mission_departing in the connector', () => {
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 

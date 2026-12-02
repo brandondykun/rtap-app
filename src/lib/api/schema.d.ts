@@ -725,6 +725,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/missions/{mission_id}/keep-on-device/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a mission on this device only
+         * @description Owner only (`not_mission_owner`). Takes a mission that was only ever synced (never shared) off the server at once, with no grace: every device of the account gets the owner's row as departing (`reason: kept_on_device`), copies the mission locally and keeps it. Acknowledging that departure does not stop the sync, so the account's other devices that come online in the next 30 days copy it too; then it is removed from the server.
+         *
+         *     - **409 `mission_shared`:** the mission has been shared; delete it instead.
+         */
+        post: operations["v1_missions_keep_on_device_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/dev/sweep/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take my uncovered missions off the server now (development only)
+         * @description Runs the daily sweep of missions nobody pays for on the signed-in user's own missions with no grace: each one their cover doesn't pay for comes off the server now (`reason: not_covered`), and covered ones lose their `uncovered_since`. 404 when test grants are switched off.
+         */
+        post: operations["v1_missions_dev_sweep_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/missions/{mission_id}/dev/idle/": {
         parameters: {
             query?: never;
@@ -902,7 +944,7 @@ export interface paths {
         };
         /**
          * My departures
-         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it (`pending: true`). Also lists memberships that ended in the last 30 days and are already acknowledged or were left (`pending: false`): another phone of the same account may not have copied that mission yet, so copy it if it isn't on this phone.
+         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it (`pending: true`). A mission taken off the server for its whole account (`reason: not_covered`, nobody paid for it; `kept_on_device`, its owner kept it on their device only) stays pending and keeps syncing for 30 days even after the acknowledgement, so every device copies it; the owner's own mission arrives this way too. Also lists memberships that ended in the last 30 days and are already acknowledged or were left (`pending: false`): another phone of the same account may not have copied that mission yet, so copy it if it isn't on this phone.
          */
         get: operations["v1_departures_list"];
         put?: never;
@@ -1142,9 +1184,11 @@ export interface components {
          *     * `mission_deleted` - Mission Deleted
          *     * `left` - Left
          *     * `force_removed` - Force Removed
+         *     * `not_covered` - Not Covered
+         *     * `kept_on_device` - Kept On Device
          * @enum {string}
          */
-        DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
+        DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed" | "not_covered" | "kept_on_device";
         DevFillSeatsRequest: {
             /** @description Active members to end up with, the host included. */
             players: number;
@@ -1924,7 +1968,7 @@ export interface components {
             /** @description The operation's position in the batch. */
             index: number;
             /**
-             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone), edited_while_lapsed (a mission you don't own was edited while your subscription had ended).
+             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone), edited_while_lapsed (a mission you don't own was edited while your subscription had ended; no longer given), mission_not_running (a mission you don't own wasn't running, and the edit wasn't made during its latest run), no_entitlement (a new mission from someone with no subscription or unused Op Pass), mission_limit (a new mission from a host already at the site's limit), not_covered (your own mission isn't covered by a subscription or an Op Pass, so it is frozen on the server).
              *
              *     * `row_deleted` - row_deleted
              *     * `mission_deleted` - mission_deleted
@@ -1933,6 +1977,7 @@ export interface components {
              *     * `mission_not_running` - mission_not_running
              *     * `no_entitlement` - no_entitlement
              *     * `mission_limit` - mission_limit
+             *     * `not_covered` - not_covered
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1944,9 +1989,10 @@ export interface components {
          *     * `mission_not_running` - mission_not_running
          *     * `no_entitlement` - no_entitlement
          *     * `mission_limit` - mission_limit
+         *     * `not_covered` - not_covered
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement" | "mission_limit";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement" | "mission_limit" | "not_covered";
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
@@ -3795,6 +3841,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MissionSharing"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_keep_on_device_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_dev_sweep_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {

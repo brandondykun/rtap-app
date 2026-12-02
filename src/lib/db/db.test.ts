@@ -58,6 +58,8 @@ describe('database', () => {
       plan_seats: null,
       pass_seats: null,
       pass_until: null,
+      sync_only: null,
+      uncovered_since: null,
     });
   });
 

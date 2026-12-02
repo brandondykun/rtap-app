@@ -105,6 +105,11 @@ describe('problemMessage', () => {
     );
   });
 
+  it('not_covered says the change stayed on this device because the subscription ended, and to see plans', () => {
+    const m = problemMessage(p({ code: 'not_covered', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe('Not saved to the cloud: your subscription ended. Your change is kept on this device. See plans to sync again.');
+  });
+
   it('shows the server detail for any other code', () => {
     expect(problemMessage(p({ code: 'weird', field: null, detail: 'Nope.' }), names)).toEqual({
       what: 'Nope.',

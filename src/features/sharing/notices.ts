@@ -16,8 +16,9 @@ import { noticeLine } from './messages';
 /**
  * Why a mission went: a departure reason, `left_no_copy` (left on another phone, no copy kept), `left_here` /
  * `left_here_no_copy` (left on this phone, the answer never heard: it went through), `removed_not_here` /
- * `mission_deleted_not_here` (the mission had already gone from this phone, so no copy was made here), or '' when the
- * phone can't tell.
+ * `mission_deleted_not_here` (the mission had already gone from this phone, so no copy was made here), `not_covered`
+ * (the owner's mission taken off the server, nothing paying for it) / `not_covered_member` (the same mission, to a
+ * member), `kept_on_device` (its owner kept it on one device only), or '' when the phone can't tell.
  */
 export type NoticeReason =
   | Departure['reason']
@@ -26,13 +27,19 @@ export type NoticeReason =
   | 'left_here_no_copy'
   | 'removed_not_here'
   | 'mission_deleted_not_here'
+  | 'not_covered'
+  | 'not_covered_member'
+  | 'kept_on_device'
   | 'callsign_numbered'
   | 'callsign_kept'
   | '';
 
-/** A departure's notice reason: a leave without a copy says so. */
-export const noticeReason = (reason: Departure['reason'] | null, keepCopy: boolean): NoticeReason =>
-  reason === 'left' && !keepCopy ? 'left_no_copy' : (reason ?? '');
+/** A departure's notice reason: a leave without a copy says so, and a mission nobody paid for says whose it was (`isOwner`). */
+export function noticeReason(reason: Departure['reason'] | null, keepCopy: boolean, isOwner = false): NoticeReason {
+  if (reason === 'left' && !keepCopy) return 'left_no_copy';
+  if (reason === 'not_covered' && !isOwner) return 'not_covered_member';
+  return reason ?? '';
+}
 
 export type Notice = { id: string; missionId: string; missionName: string; reason: NoticeReason; departedAt: string; text: string };
 

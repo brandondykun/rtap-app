@@ -52,6 +52,12 @@ const missions: TableDef = {
     plan_seats: column.integer,
     pass_seats: column.integer,
     pass_until: column.text,
+    /**
+     * Server-owned too: 1 for the owner's mission synced to the cloud but never shared (sync only), and since when
+     * (ISO text) nothing pays for it (null while covered); after 30 days uncovered the server takes it off.
+     */
+    sync_only: column.integer,
+    uncovered_since: column.text,
   },
 };
 
@@ -289,6 +295,12 @@ const departedMissions: TableDef = {
     created_at: column.integer,
     /** The departure copy's mission id when one was made, so the map left open on the mission can offer it. Null before it was kept. */
     copy_id: column.text,
+    /**
+     * The departure's token once handled here (null in rows from before it). A mission taken off the server keeps its
+     * departure listed and its row syncing for 30 days: with this token it is handled once per device, so its notice
+     * isn't added again and a copy the user deleted isn't made again.
+     */
+    token: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };
@@ -339,7 +351,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until', 'sync_only', 'uncovered_since'],
 };
 
 /**

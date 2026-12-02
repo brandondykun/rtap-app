@@ -8,7 +8,9 @@ import {
   cancelRequest,
   declineInvite,
   declineRequest,
+  devSweep,
   inviteUser,
+  keepOnDevice,
   leaveMission,
   reachServer,
   listJoinRequests,
@@ -63,6 +65,8 @@ describe('sharing API calls', () => {
     ['removeMember', () => removeMember(M, 'ABCD-EF23', true), 'POST', `/api/v1/missions/${M}/members/ABCD-EF23/remove/`, { force: true }],
     ['myDepartures', () => myDepartures(), 'GET', '/api/v1/departures/', undefined],
     ['ackDeparture', () => ackDeparture(M), 'POST', `/api/v1/departures/${M}/ack/`, undefined],
+    ['keepOnDevice', () => keepOnDevice(M), 'POST', `/api/v1/missions/${M}/keep-on-device/`, undefined],
+    ['devSweep', () => devSweep(), 'POST', '/api/v1/missions/dev/sweep/', undefined],
   ])('%s sends its request', async (_name, call, method, path, body) => {
     reply = () => json(200, { code: 'c', mission_id: M });
     const result = await call();
