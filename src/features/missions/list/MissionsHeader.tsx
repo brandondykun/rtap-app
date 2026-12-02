@@ -114,11 +114,11 @@ export function MissionsHeader({ showControls, query, onQuery, onNew, extra, lan
   );
 }
 
-const KIND_ICON: Record<MissionKind, IconName> = { hosting: 'access-point', joined: 'account-multiple-outline', local: 'cellphone' };
+const KIND_ICON: Record<MissionKind, IconName> = { hosting: 'access-point', joined: 'account-multiple-outline', local: 'account-outline' };
 const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', hosting: MISSION_KINDS.hosting.pill, joined: MISSION_KINDS.joined.pill, local: MISSION_KINDS.local.pill };
 
 /**
- * All, Hosting, Joined and Local, each with its count, and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
+ * All, Hosting, Joined and Personal, each with its count, and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
  * Layers menu's unit filter.
  */
 export function MissionsFilterRow({

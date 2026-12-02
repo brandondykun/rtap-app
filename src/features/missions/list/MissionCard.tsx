@@ -3,7 +3,19 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon } from '@/components/ui/Icon';
 import type { SyncMark } from '@/features/sync/repository';
 import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
-import { HOST, LAST_OPENED_TAG, membersCount, membersLabel, membersWord, RUN_TAG, runWhen, YOU_HOST, type MissionKind } from '@/features/sharing/messages';
+import {
+  HOST,
+  LAST_OPENED_TAG,
+  membersCount,
+  membersLabel,
+  membersWord,
+  PLACE_TAG,
+  RUN_TAG,
+  runWhen,
+  YOU_HOST,
+  type MissionKind,
+  type MissionPlace,
+} from '@/features/sharing/messages';
 import type { RunState } from '@/features/sharing/mission-run';
 import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,7 +26,7 @@ import type { CategoryCounts, MissionSummary } from '../repository';
 import { CountsRow } from './CategoryCounts';
 import { MissionPressRow } from './MissionPressRow';
 import { MissionThumb } from './MissionThumb';
-import { RunTag } from './RunTag';
+import { PlaceTag, RunTag } from './RunTag';
 
 /**
  * A shared mission as its card shows it: who hosts it (null: you) and its members and seats (null when none are known),
@@ -31,18 +43,24 @@ export type CardProps = {
   onMenu?: () => void;
   /** Its sync mark; null (or left out) on a file that doesn't sync. Only shown when it isn't synced. */
   mark?: SyncMark | null;
-  /** Hosting or Joined (with `share`), or only on this device. */
+  /** Hosting or Joined (with `share`), or Personal. */
   kind?: MissionKind;
   share?: CardShare | null;
+  /** A Personal card's tag: synced to the cloud or only on this device (null or left out: none). */
+  place?: MissionPlace | null;
 };
 
-/** What a screen reader says after the mission's name: last opened, who hosts it and its members, whether it runs. */
-export function cardHint(lastOpened: boolean, share: CardShare | null, when: string | null): string | undefined {
+/**
+ * What a screen reader says after the mission's name: last opened, who hosts it and its members, whether it runs; or
+ * where a personal one is.
+ */
+export function cardHint(lastOpened: boolean, share: CardShare | null, when: string | null, place: MissionPlace | null = null): string | undefined {
   return (
     [
       lastOpened ? 'Last opened' : null,
       share ? membersLabel(share.host, share.members, share.seats) : null,
       share ? [RUN_TAG[share.run], when].filter(Boolean).join(', ') : null,
+      place ? PLACE_TAG[place] : null,
     ]
       .filter(Boolean)
       .join('. ') || undefined
@@ -52,9 +70,9 @@ export function cardHint(lastOpened: boolean, share: CardShare | null, when: str
 /**
  * A mission in the list: thumbnail, name, and its counts. A shared one (Hosting or Joined) says who hosts it with its
  * members and seats ("You host · 6/9 members", the count amber when full), then its run tag (RUNNING, ENDED, STOPPED in
- * red, NOT STARTED) and when that happened; one only on this device says when it was last opened. The last-opened
- * mission stands out: amber edge, warm fill, a LAST mark and an amber chevron. The sync mark shows after the counts only
- * when the mission isn't synced (Waiting to upload, pulsing while it uploads; Needs fixing).
+ * red, NOT STARTED) and when that happened; a personal one its SYNCED or ON DEVICE tag and when it was last opened.
+ * The last-opened mission stands out: amber edge, warm fill, a LAST mark and an amber chevron. The sync mark shows after
+ * the counts only when the mission isn't synced (Waiting to upload, pulsing while it uploads; Needs fixing).
  */
 export function MissionCard({
   mission,
@@ -65,12 +83,14 @@ export function MissionCard({
   mark = null,
   kind = 'local',
   share = null,
+  place = null,
   lastOpened = false,
 }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
   // Connected, a mission's waiting changes are uploading now: its mark pulses, as in Activity.
   const connected = useSyncConnection((s) => s.connected);
   const shared = kind !== 'local' && share !== null ? share : null;
+  const tag = shared === null ? place : null;
   const full = shared !== null && shared.seats !== null && shared.members >= shared.seats;
   const ago = shared?.at != null ? formatAgo(null, shared.at, now) : null;
   const when =
@@ -81,7 +101,7 @@ export function MissionCard({
   return (
     <MissionPressRow
       name={mission.name}
-      hint={cardHint(lastOpened, shared, when ?? opened)}
+      hint={cardHint(lastOpened, shared, when ?? opened, tag)}
       onPress={onOpen}
       onMenu={onMenu}
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
@@ -133,7 +153,7 @@ export function MissionCard({
           </View>
         ) : (
           <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-            {shared ? <RunTag state="not_started" /> : null}
+            {shared ? <RunTag state="not_started" /> : tag ? <PlaceTag place={tag} /> : null}
             <Text numberOfLines={1} className="shrink text-sm text-text-muted">
               {opened}
             </Text>

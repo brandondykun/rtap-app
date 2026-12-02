@@ -547,17 +547,21 @@ export const STOPPED_WHILE_OPEN = "This mission isn't being shared any more, so 
 export const MAKE_A_COPY = 'Make a copy';
 export const COPY_FAILED = "Couldn't make a copy on this device. Tap Make a copy again.";
 
-// Missions grouped by kind: Hosting (yours, shared), Joined (someone else's) and On this device (not shared yet)
+// Missions grouped by kind: Hosting (yours, started), Joined (someone else's) and Personal (only yours: on this device, or
+// synced to the cloud, never started)
 
 export type MissionKind = 'hosting' | 'joined' | 'local';
 /** Each group's filter pill, heading and line under it. */
 export const MISSION_KINDS: Record<MissionKind, { pill: string; heading: string; hint: string }> = {
   hosting: { pill: 'Hosting', heading: 'Hosting', hint: 'You own these and share them with your team.' },
   joined: { pill: 'Joined', heading: 'Joined', hint: 'Hosted by someone else. You see what they share.' },
-  local: { pill: 'Local', heading: 'On this device', hint: 'Not shared yet. Start one to bring your team in.' },
+  local: { pill: 'Personal', heading: 'Personal', hint: 'Just for you, not shared yet. Start one to bring your team in.' },
 };
-/** Under On this device's heading when its filter shows it empty (Hosting's and Joined's have a dashed card instead). */
-export const NO_LOCAL_MISSIONS = 'None yet. Tap New to make a mission: it stays on this device until you start sharing it.';
+/** Under Personal's heading when its filter shows it empty (Hosting's and Joined's have a dashed card instead). */
+export const NO_LOCAL_MISSIONS = 'None yet. Tap New to make a mission: it stays on this device unless you sync it or start sharing it.';
+/** A Personal card's tag: Synced (kept on the server, on all your devices) or On device (only on this one). */
+export const PLACE_TAG = { synced: 'Synced', device: 'On device' } as const;
+export type MissionPlace = keyof typeof PLACE_TAG;
 
 // A shared mission's card: who hosts it and its members, and when its run state last changed
 

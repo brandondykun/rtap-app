@@ -98,7 +98,7 @@ describe('MissionsHeader', () => {
     expect(screen.getByTestId('missions-title-text')).toHaveTextContent(/^MISSIONS$/);
   });
 
-  it('the filter row: All, Hosting, Joined and Local with their counts, and the sort at its end', async () => {
+  it('the filter row: All, Hosting, Joined and Personal with their counts, and the sort at its end', async () => {
     const p = { onFilter: jest.fn(), onSort: jest.fn() };
     await renderWithProviders(
       <MissionsFilterRow counts={{ all: 6, hosting: 2, joined: 2, local: 2 }} filter="all" sort="recent" {...p} />,
@@ -120,9 +120,9 @@ describe('MissionsHeader', () => {
 
   it('a group heading: its name and count, and what the group is', async () => {
     await renderWithProviders(<MissionsSectionHeader kind="local" count={2} />);
-    expect(screen.getByText('ON THIS DEVICE  ·  2')).toBeTruthy();
-    expect(screen.getByLabelText('On this device: 2 missions')).toBeTruthy();
-    expect(screen.getByText('Not shared yet. Start one to bring your team in.')).toBeTruthy();
+    expect(screen.getByText('PERSONAL  ·  2')).toBeTruthy();
+    expect(screen.getByLabelText('Personal: 2 missions')).toBeTruthy();
+    expect(screen.getByText('Just for you, not shared yet. Start one to bring your team in.')).toBeTruthy();
   });
 
   it('while searching: the field and Cancel show, and search hides', async () => {

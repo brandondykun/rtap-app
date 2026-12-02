@@ -168,6 +168,29 @@ describe('MissionCard, hosting and joined', () => {
   });
 });
 
+describe('MissionCard, personal', () => {
+  it('synced: a muted SYNCED tag and when it was opened, read out after the name', async () => {
+    await renderWithProviders(<MissionCard place="synced" mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    const tag = screen.getByTestId('mission-card-place');
+    expect(within(tag).getByText('Synced')).toBeTruthy();
+    expect(tag.props.className).toContain('border-border');
+    expect(screen.getByText('Opened 13 h ago')).toBeTruthy();
+    expect(screen.queryByTestId('mission-card-run')).toBeNull();
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('Synced');
+  });
+
+  it('device only: ON DEVICE', async () => {
+    await renderWithProviders(<MissionCard place="device" lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    expect(within(screen.getByTestId('mission-card-place')).getByText('On device')).toBeTruthy();
+    expect(screen.getByLabelText('Open FTIG').props.accessibilityHint).toBe('Last opened. On device');
+  });
+
+  it('a shared card has no place tag', async () => {
+    await renderWithProviders(<MissionCard kind="hosting" share={share()} place="synced" mission={mission()} counts={counts} now={NOW} {...handlers()} />);
+    expect(screen.queryByTestId('mission-card-place')).toBeNull();
+  });
+});
+
 describe('MissionCard, last opened', () => {
   it('last opened: amber border, warm fill, LAST badge and amber chevron', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);

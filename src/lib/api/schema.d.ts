@@ -1259,21 +1259,15 @@ export interface components {
             /**
              * @description With mission_departing: why the user is departing. With force_removed the device keeps no copy.
              *
-             *     * `removed` - removed
-             *     * `mission_deleted` - mission_deleted
-             *     * `left` - left
-             *     * `force_removed` - force_removed
+             *     * `removed` - Removed
+             *     * `mission_deleted` - Mission Deleted
+             *     * `left` - Left
+             *     * `force_removed` - Force Removed
+             *     * `not_covered` - Not Covered
+             *     * `kept_on_device` - Kept On Device
              */
-            reason?: components["schemas"]["ErrorDataReasonEnum"];
+            reason?: components["schemas"]["DepartureReasonEnum"];
         };
-        /**
-         * @description * `removed` - removed
-         *     * `mission_deleted` - mission_deleted
-         *     * `left` - left
-         *     * `force_removed` - force_removed
-         * @enum {string}
-         */
-        ErrorDataReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
         Event: {
             readonly id: number;
             readonly actor_public_id: string;

@@ -220,15 +220,15 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    // Only missions on this device: that group first under All, then empty Hosting and Joined, saying how to fill them;
+    // Only personal missions: that group first under All, then empty Hosting and Joined, saying how to fill them;
     // every pill, the empty ones at 0.
-    expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
+    expect(screen.getByText('PERSONAL  ·  3')).toBeTruthy();
     expect(screen.getByText('HOSTING  ·  0')).toBeTruthy();
     expect(screen.getByTestId('missions-empty-hosting')).toBeTruthy();
     expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last')).toHaveLength(1);
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. On device');
     expect(screen.getByText('Never opened')).toBeTruthy();
   });
 
@@ -320,7 +320,7 @@ describe('MissionsScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent. Tap for Oldest' }));
     expect(order()).toEqual(['Open Op Iron', 'Open Op Cobra', 'Open Op Zulu']);
     expect(useSettings.getState().missionSort).toBe('oldest');
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. On device');
   });
 
   it('searches by name: filters, says when nothing matches, and Cancel brings the list back', async () => {
@@ -351,7 +351,7 @@ describe('MissionsScreen', () => {
     expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(screen.getByTestId('missions-header')).toBeTruthy();
-    expect(scroll.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
+    expect(scroll.getByText('PERSONAL  ·  3')).toBeTruthy();
     // A divider under the MISSIONS row once the list has scrolled under it.
     expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });

@@ -230,20 +230,20 @@ describe('MissionsScreen: a shared mission that is not running', () => {
 
 const listedNames = () => screen.queryAllByLabelText(/^Open /).map((n) => (n.props.accessibilityLabel as string).slice('Open '.length));
 
-describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local filters', () => {
+describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Personal filters', () => {
   beforeEach(() => missionsRun(true));
 
-  it('groups the missions: Hosting (yours on the server, shared with anyone or not yet), Joined (someone else\'s, or being left), On this device', async () => {
+  it('groups the missions: Hosting (yours on the server, shared with anyone or not yet), Joined (someone else\'s, or being left), Personal', async () => {
     await setup();
     expect(screen.getByLabelText('All, 5 missions')).toBeTruthy();
     expect(screen.getByLabelText('Hosting, 2 missions')).toBeTruthy();
     expect(screen.getByLabelText('Joined, 2 missions')).toBeTruthy();
-    expect(screen.getByLabelText('Local, 1 mission')).toBeTruthy();
+    expect(screen.getByLabelText('Personal, 1 mission')).toBeTruthy();
     expect(screen.getByLabelText('All, 5 missions').props.accessibilityState).toMatchObject({ selected: true });
     const groups = within(screen.getByTestId('missions-scroll'));
     expect(groups.getByText('HOSTING  ·  2')).toBeTruthy();
     expect(groups.getByText('JOINED  ·  2')).toBeTruthy();
-    expect(groups.getByText('ON THIS DEVICE  ·  1')).toBeTruthy();
+    expect(groups.getByText('PERSONAL  ·  1')).toBeTruthy();
     // In that order, each group's missions under its heading.
     const names = listedNames();
     expect(names.indexOf('Op Local')).toBe(4);
@@ -257,7 +257,7 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     await waitFor(() => expect(listedNames().sort()).toEqual(['Op Gone', 'Op Shared']));
     expect(useSettings.getState().missionFilter).toBe('joined');
     expect(screen.queryByText(/^HOSTING/)).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Local, 1 mission'));
+    await fireEvent.press(screen.getByLabelText('Personal, 1 mission'));
     await waitFor(() => expect(listedNames()).toEqual(['Op Local']));
     expect(useSettings.getState().missionFilter).toBe('local');
     await fireEvent.press(screen.getByLabelText('All, 5 missions'));
@@ -330,7 +330,7 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByTestId('missions-empty-hosting');
     const headings = screen.getAllByRole('header').map((h) => h.props.accessibilityLabel).filter((l) => /missions?$/.test(l ?? ''));
-    expect(headings).toEqual(['On this device: 1 mission', 'Hosting: 0 missions', 'Joined: 0 missions']);
+    expect(headings).toEqual(['Personal: 1 mission', 'Hosting: 0 missions', 'Joined: 0 missions']);
     expect(screen.getByTestId('missions-empty-joined')).toBeTruthy();
     // No + Join on the heading while the card says it.
     expect(screen.queryByRole('button', { name: JOINED_EMPTY.action })).toBeNull();
@@ -391,5 +391,80 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     expect(screen.queryByTestId('missions-empty-hosting')).toBeNull();
     expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
     expect(screen.getByRole('button', { name: JOINED_EMPTY.action })).toBeTruthy();
+  });
+});
+
+describe('MissionsScreen: Personal, each card SYNCED or ON DEVICE', () => {
+  beforeEach(() => missionsRun(true));
+
+  /** As the server sends it: 1 for a mission kept on the server but never started, 0 once started. */
+  const syncOnly = (db: AppDb, missionId: string, value: 0 | 1) => db.execute('UPDATE missions SET sync_only = ? WHERE id = ?', [value, missionId]);
+  const place = (name: string) => within(card(name)).queryByTestId('mission-card-place');
+
+  /** Op Synced (yours on the server, never started), Op Device (only here) and Op Started (yours, started). */
+  async function personalSetup(render = true) {
+    const ctx = makeTestContext({ synced: true });
+    const ids: Record<string, string> = {};
+    for (const name of ['Op Synced', 'Op Device', 'Op Started']) {
+      const r = await createMission(ctx, { name });
+      if (!r.ok) throw new Error('setup');
+      ids[name] = r.value.id;
+    }
+    await member(ctx.db, ids['Op Synced'], ME, true);
+    await syncOnly(ctx.db, ids['Op Synced'], 1);
+    await member(ctx.db, ids['Op Started'], ME, true);
+    await syncOnly(ctx.db, ids['Op Started'], 0);
+    await setRun(ctx.db, ids['Op Started'], 'ended');
+    if (render) {
+      await renderWithProviders(<MissionsScreen />, ctx);
+      await screen.findByLabelText('Open Op Synced');
+    }
+    return { ctx, ids };
+  }
+
+  it('a synced personal mission sits in Personal with SYNCED', async () => {
+    await personalSetup();
+    expect(screen.getByLabelText('Personal, 2 missions')).toBeTruthy();
+    expect(screen.getByText('PERSONAL  ·  2')).toBeTruthy();
+    expect(within(place('Op Synced')!).getByText('Synced')).toBeTruthy();
+    // Personal: no members line and no run tag.
+    expect(within(card('Op Synced')).queryByTestId('mission-card-members')).toBeNull();
+    expect(within(card('Op Synced')).queryByTestId('mission-card-run')).toBeNull();
+    expect(listedNames().indexOf('Op Synced')).toBeGreaterThan(listedNames().indexOf('Op Started'));
+  });
+
+  it('a device-only one shows ON DEVICE', async () => {
+    await personalSetup();
+    expect(within(place('Op Device')!).getByText('On device')).toBeTruthy();
+    expect(card('Op Device').props.accessibilityHint).toMatch(/On device/);
+    expect(card('Op Synced').props.accessibilityHint).toMatch(/Synced/);
+  });
+
+  it('once started it is in Hosting', async () => {
+    await personalSetup();
+    expect(screen.getByLabelText('Hosting, 1 mission')).toBeTruthy();
+    expect(place('Op Started')).toBeNull();
+    expect(within(card('Op Started')).getByTestId('mission-card-run')).toBeTruthy();
+    expect(listedNames()[0]).toBe('Op Started');
+  });
+
+  it('never a flash: no tag before the role is read', async () => {
+    const roles = jest.requireActual('@/features/sharing/roles') as typeof import('@/features/sharing/roles');
+    const { Subject } = jest.requireActual('rxjs') as typeof import('rxjs');
+    const answer = new Subject<ReadonlyMap<string, import('@/features/sharing/roles').MissionShare>>();
+    const spy = jest.spyOn(roles, 'observeMySharedMissions').mockReturnValue(answer);
+    try {
+      const { ctx, ids } = await personalSetup(false);
+      await renderWithProviders(<MissionsScreen />, ctx);
+      await screen.findByTestId('missions-loading');
+      expect(screen.queryByLabelText('Open Op Synced')).toBeNull();
+      expect(screen.queryByTestId('mission-card-place')).toBeNull();
+      await act(async () => answer.next(new Map([[ids['Op Synced'], { role: 'owner', members: 1, host: ME, syncOnly: true }]])));
+      // The first frame with the card already has its right tag.
+      await screen.findByLabelText('Open Op Synced');
+      expect(within(place('Op Synced')!).getByText('Synced')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

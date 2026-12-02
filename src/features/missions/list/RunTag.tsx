@@ -2,7 +2,7 @@ import { Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
 import type { RunState } from '@/features/sharing/mission-run';
-import { RUN_TAG } from '@/features/sharing/messages';
+import { PLACE_TAG, RUN_TAG, type MissionPlace } from '@/features/sharing/messages';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const LOOK: Record<RunState, { box: string; text: string }> = {
@@ -32,6 +32,24 @@ export function RunTag({ state }: { state: RunState }) {
       {state === 'not_started' ? <View className="h-1.5 w-1.5 rounded-full border border-text-muted" /> : null}
       <Text numberOfLines={1} className={`font-mono-bold text-[11px] uppercase tracking-[1.5px] ${look.text}`}>
         {RUN_TAG[state]}
+      </Text>
+    </View>
+  );
+}
+
+/** A personal mission card's tag, muted like NOT STARTED: SYNCED with a cloud (on all your devices) or ON DEVICE. */
+export function PlaceTag({ place }: { place: MissionPlace }) {
+  const { colors } = useTheme();
+  const look = LOOK.not_started;
+  return (
+    <View
+      testID="mission-card-place"
+      accessible
+      accessibilityLabel={PLACE_TAG[place]}
+      className={`flex-row items-center gap-1 self-start rounded-md border px-2 py-0.5 ${look.box}`}>
+      <Icon name={place === 'synced' ? 'cloud-check-outline' : 'cellphone'} size={12} color={colors['text-muted']} />
+      <Text numberOfLines={1} className={`font-mono-bold text-[11px] uppercase tracking-[1.5px] ${look.text}`}>
+        {PLACE_TAG[place]}
       </Text>
     </View>
   );

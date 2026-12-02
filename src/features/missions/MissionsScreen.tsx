@@ -19,6 +19,7 @@ import {
   MAKE_A_COPY,
   NO_LOCAL_MISSIONS,
   type MissionKind,
+  type MissionPlace,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
@@ -218,13 +219,16 @@ export function MissionsScreen() {
   // A refused mission can't be opened, so it's never the one highlighted.
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
-  // Three groups: Hosting (yours, shared), Joined (someone else's, or one being left) and On this device (only here, or
-  // refused and kept here). All lists the groups that have missions, then an empty Hosting and Joined last, each with a
-  // dashed card saying how to get a mission into it; a group's own filter shows it even when empty, the same way.
+  // Three groups: Hosting (yours, started at least once), Joined (someone else's, or one being left) and Personal (only
+  // here, refused and kept here, or yours synced to the cloud and never started). All lists the groups that have
+  // missions, then an empty Hosting and Joined last, each with a dashed card saying how to get a mission into it; a
+  // group's own filter shows it even when empty, the same way.
   const kindOf = (m: MissionSummary): MissionKind => {
     if (refusedById.has(m.id)) return 'local';
-    const role = shares.get(m.id)?.role;
-    return role === 'owner' ? 'hosting' : role === 'member' || role === 'departing' ? 'joined' : 'local';
+    const share = shares.get(m.id);
+    const role = share?.role;
+    if (role === 'owner') return share?.syncOnly ? 'local' : 'hosting';
+    return role === 'member' || role === 'departing' ? 'joined' : 'local';
   };
   const byKind: Record<MissionKind, MissionSummary[]> = { hosting: [], joined: [], local: [] };
   for (const m of all) byKind[kindOf(m)].push(m);
@@ -249,6 +253,7 @@ export function MissionsScreen() {
       passRanOut: state === 'stopped' && run.passUntil != null && run.passUntil === run.runsUntil,
     };
   };
+  const placeOf = (m: MissionSummary): MissionPlace => (shares.get(m.id)?.role === 'owner' ? 'synced' : 'device');
   const cardProps = (m: MissionSummary, kind: MissionKind) => {
     return {
       mission: m,
@@ -256,6 +261,8 @@ export function MissionsScreen() {
       mark: marks.get(m.id) ?? null,
       kind,
       share: cardShare(m, kind),
+      // Personal: on the server (yours, synced) or only here. Read with the roles, so it's right from the first frame.
+      place: kind === 'local' ? placeOf(m) : null,
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),

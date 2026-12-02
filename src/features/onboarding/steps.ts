@@ -71,8 +71,8 @@ export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
     text: "End sharing whenever you're done: the map, your team and its history are kept. Sharing also stops by itself after 24 hours unused, or when your plan or pass runs out. Start sharing again to pick up where you left off.",
   },
   {
-    title: 'Missions on this device',
-    text: "Missions you haven't shared stay on this device only, and work with no signal. Nothing leaves the device until you start sharing.",
+    title: 'Personal missions',
+    text: "Missions you haven't shared are just for you. They stay on this device and work with no signal, unless you sync them to the cloud with a subscription to use them on all your devices.",
   },
 ];
 
