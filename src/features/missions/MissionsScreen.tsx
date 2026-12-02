@@ -24,7 +24,6 @@ import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { useStartSharing } from '@/features/sharing/use-start-sharing';
 import { EmptyMissions } from '@/features/onboarding/EmptyMissions';
 import { HOSTING_EMPTY, JOINED_EMPTY } from '@/features/onboarding/steps';
-import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
 import { dismissNotice, observeNotices, type Notice } from '@/features/sharing/notices';
@@ -107,7 +106,6 @@ export function MissionsScreen() {
   );
   const marks = marksQ ?? NO_MARKS;
   const user = useAccount((s) => s.user);
-  const signedIn = user !== null;
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
   // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
   // or deletes; a member leaves.
@@ -170,7 +168,8 @@ export function MissionsScreen() {
     return watchCallsignNotes(ctx.db, myPublicId, () => useAccount.getState().user?.preferred_callsign ?? '');
   }, [ctx, myPublicId]);
   // Signed out, joining first says an account is needed (a sheet), with Sign in.
-  const openJoin = signedIn ? () => openScanner('mission') : () => router.push('/missions/join');
+  // Scan or type the code (signed out, the sheet says joining needs an account).
+  const openJoin = () => router.push('/missions/join');
   const openSignIn = () => router.push({ pathname: '/account/sign-in', params: { from: 'menu' } });
 
   const openCreate = () => router.push('/missions/new');

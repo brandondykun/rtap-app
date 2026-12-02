@@ -7,7 +7,8 @@ import * as api from './api';
 import { JoinCodeSheet } from './JoinCodeSheet';
 
 const mockRouter = { back: jest.fn(), dismiss: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+const mockParams: { from?: string } = {};
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 jest.mock('./api', () => ({
   ...jest.requireActual('./api'),
   requestToJoin: jest.fn(async () => ({ ok: true, value: { mission_name: 'Op Iron' } })),
@@ -22,6 +23,7 @@ const type = async (text: string) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  delete mockParams.from;
   useToast.setState({ toast: null });
 });
 
@@ -40,6 +42,14 @@ describe('JoinCodeSheet', () => {
     await waitFor(() => expect(api.requestToJoin).toHaveBeenCalledWith('K7MQ4XRT'));
     await waitFor(() => expect(mockRouter.dismiss).toHaveBeenCalledWith(2));
     expect(useToast.getState().toast).toMatchObject({ message: 'Request sent to Op Iron' });
+  });
+
+  it("opened from Join a mission's choice (in its place), sent, it closes alone", async () => {
+    mockParams.from = 'choice';
+    await renderWithProviders(<JoinCodeSheet />);
+    await type('K7MQ4XRT');
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 
   it('something that is not a code sends nothing and says what one looks like', async () => {

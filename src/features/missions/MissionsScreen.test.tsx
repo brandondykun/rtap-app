@@ -190,11 +190,12 @@ describe('MissionsScreen', () => {
     expect(openScanner).not.toHaveBeenCalled();
   });
 
-  it('signed in, Join a mission opens the scanner', async () => {
+  it('signed in, Join a mission opens the sheet to scan or type the code, not the camera straight away', async () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', subscription: null, op_passes: [] } as never });
     await renderWithProviders(<MissionsScreen />, makeTestContext());
     await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
-    expect(openScanner).toHaveBeenCalledWith('mission');
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
+    expect(openScanner).not.toHaveBeenCalled();
   });
 
   // Three missions: Op Iron opened first, then Op Cobra (the last opened); Op Zulu never opened.
@@ -590,6 +591,6 @@ describe('MissionsScreen invites', () => {
     expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Scan to join' })).toBeNull();
     await fireEvent.press(screen.getByTestId('missions-empty-joined'));
-    expect(openScanner).toHaveBeenCalledWith('mission');
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
   });
 });

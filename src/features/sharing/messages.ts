@@ -334,6 +334,13 @@ export const passAdded = (name: string, seats: number) => `${name} in use: room 
 
 /** Exact: a request to join was sent. */
 export const requestSent = (mission: string) => `Request sent to ${mission}`;
+/** Join a mission, signed in: the two ways to give the host's code. */
+export const JOIN_CHOICE = {
+  title: 'Join a mission',
+  message: "Your host's mission code asks to join; they approve it. Joining is free.",
+  scan: { title: 'Scan QR code', text: "Point your camera at the code on your host's device." },
+  type: { title: 'Enter code', text: 'Type the 8-character code your host sent you.' },
+} as const;
 /** Enter code, over the scanner: a mission's join code typed instead of scanned. */
 export const JOIN_CODE_SHEET = {
   title: 'Enter mission code',
