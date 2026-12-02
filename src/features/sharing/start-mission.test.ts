@@ -5,7 +5,7 @@ import type { components } from '@/lib/api/schema';
 import { makeTestContext } from '@/lib/db/test-database';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
-import { canStart, startMission, type StartDeps } from './start-mission';
+import { canStart, startMission, uploadPersonal, type StartDeps } from './start-mission';
 
 jest.mock('@/features/sync/sync-controller', () => ({ syncLimits: jest.fn(() => mockLimits) }));
 jest.mock('@/features/sync/problem-toast', () => ({ toastProblems: jest.fn(async () => {}) }));
@@ -170,5 +170,18 @@ describe('startMission', () => {
     const d = deps(user(), { start: jest.fn(async () => refusal) });
 
     expect(await startMission(ctx, M, d)).toEqual(refusal);
+  });
+});
+
+describe('uploadPersonal (the personal half of Start, and all of Sync to cloud)', () => {
+  it('shares a personal mission and waits for it to upload, without asking the server to start it', async () => {
+    const ctx = await personalMission();
+    const d = deps(user());
+    const result = uploadPersonal(ctx, M, d);
+    await untilShared(ctx, M);
+    await emptyUploadQueue(ctx.db);
+
+    expect(await result).toEqual({ ok: true, value: null });
+    expect(d.start).not.toHaveBeenCalled();
   });
 });

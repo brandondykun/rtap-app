@@ -236,3 +236,22 @@ it('Test subscription says why when the server refuses', async () => {
   await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error' }));
   expect(refreshMe).not.toHaveBeenCalled();
 });
+
+it('Remove unpaid missions now runs the sweep and says so', async () => {
+  const fetchMock = answer(204);
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  signedInWith(null);
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Remove unpaid missions now');
+  await waitFor(() => expect(useToast.getState().toast?.message).toBe('Removed unpaid missions from the server. Each device keeps its own copy once it syncs.'));
+  expect(sent(fetchMock).method).toBe('POST');
+  expect(sent(fetchMock).url).toBe('http://api.test/api/v1/missions/dev/sweep/');
+});
+
+it('Remove unpaid missions now says why when the server refuses', async () => {
+  globalThis.fetch = answer(404, { detail: 'Not found.' }) as unknown as typeof fetch;
+  signedInWith(null);
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Remove unpaid missions now');
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'error' }));
+});

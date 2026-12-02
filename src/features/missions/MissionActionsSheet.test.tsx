@@ -5,7 +5,9 @@ import { Share } from 'react-native';
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { useToast } from '@/stores/toast';
-import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE } from '@/features/sharing/messages';
+import { formatDateTime } from '@/features/account/subscription';
+import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE, SIGN_IN_TO_SYNC } from '@/features/sharing/messages';
+import { syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { AppDb } from '@/lib/db/app-db';
@@ -25,17 +27,22 @@ jest.mock('@/features/sharing/api', () => ({
   ...jest.requireActual('@/features/sharing/api'),
   leaveMission: jest.fn(async () => ({ ok: true, value: undefined })),
   reachServer: jest.fn(async () => ({ ok: true, value: undefined })),
+  keepOnDevice: jest.fn(async () => ({ ok: true, value: null })),
+  myDepartures: jest.fn(async () => ({ ok: true, value: [] })),
+  ackDeparture: jest.fn(async () => ({ ok: true, value: undefined })),
   endMissionOnServer: jest.fn(async () => ({
     ok: true,
     value: { state: 'ended', running: false, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false },
   })),
 }));
+jest.mock('@/features/sharing/sync-to-cloud', () => ({ syncToCloud: jest.fn(async () => ({ ok: true, value: null })) }));
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
 const ME = 'MEME-2345';
 let mockCtx: ReturnType<typeof makeTestContext> | null = null;
 const OWNER = 'RAVN-2345';
+const SUBSCRIBED = { plan: 'squad', source: 'dev', expires_at: null, seats: 9, period: null };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -46,7 +53,7 @@ beforeEach(() => {
     cb(0);
     return 0;
   });
-  useAccount.setState({ user: { id: 'u', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null, op_passes: [] } as unknown as components['schemas']['User'] });
+  useAccount.setState({ user: { id: 'u', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: SUBSCRIBED, op_passes: [] } as unknown as components['schemas']['User'] });
 });
 
 async function member(db: AppDb, missionId: string, publicId: string, isOwner: boolean) {
@@ -54,15 +61,18 @@ async function member(db: AppDb, missionId: string, publicId: string, isOwner: b
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_mission_members (id, data) VALUES (?, ?)', [`${missionId}-${publicId}`, JSON.stringify(data)]);
 }
 
-async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended' = 'ended', joinCode: string | null = null) {
+/** `synced`: the user's own mission, only synced to their devices (never shared); `uncoveredSince`: frozen since then. */
+async function open(role: 'local' | 'owner' | 'member' | 'synced', run: 'running' | 'ended' = 'ended', joinCode: string | null = null, uncoveredSince: string | null = null) {
   const ctx = makeTestContext({ synced: true });
   mockCtx = ctx;
   const r = await createMission(ctx, { name: 'Op Iron' });
   if (!r.ok) throw new Error('setup');
   if (role !== 'local') {
-    await member(ctx.db, r.value.id, role === 'owner' ? ME : OWNER, true);
+    await member(ctx.db, r.value.id, role === 'member' ? OWNER : ME, true);
     if (role === 'member') await member(ctx.db, r.value.id, ME, false);
-    await setRun(ctx.db, r.value.id, run);
+    if (role === 'synced') await ctx.db.execute('UPDATE missions SET sync_only = 1 WHERE id = ?', [r.value.id]);
+    else await setRun(ctx.db, r.value.id, run);
+    if (uncoveredSince) await ctx.db.execute('UPDATE missions SET uncovered_since = ? WHERE id = ?', [uncoveredSince, r.value.id]);
     if (joinCode) await ctx.db.execute('UPDATE missions SET join_code = ? WHERE id = ?', [joinCode, r.value.id]);
   }
   await renderWithProviders(<MissionActionsSheet missionId={r.value.id} />, ctx);
@@ -73,10 +83,10 @@ async function open(role: 'local' | 'owner' | 'member', run: 'running' | 'ended'
 
 const rows = () => screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).filter((l) => l !== 'Close');
 
-it("a mission only on this device: Rename, Delete and Start sharing, no Team; Start sharing goes back for Missions to do", async () => {
+it("a mission only on this device: Sync to cloud, Rename, Delete and Start sharing, no Team; Start sharing goes back for Missions to do", async () => {
   const id = await open('local');
   expect(screen.getByText('Op Iron')).toBeTruthy();
-  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(useMissionIntent.getState().intent).toMatchObject({ missionId: id, action: 'start' });
   expect(mockRouter.back).toHaveBeenCalled();
@@ -135,7 +145,7 @@ it('Cancel goes back to the rows, and nothing is deleted', async () => {
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
@@ -217,7 +227,7 @@ it('Rename edits the name in the sheet; Cancel goes back to the rows, Save renam
   const field = screen.getByLabelText('Mission name');
   expect(field.props.value).toBe('Op Iron');
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
   await fireEvent.changeText(screen.getByLabelText('Mission name'), 'Op Steel');
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
@@ -305,9 +315,103 @@ it('Start sharing signed out: the sheet says an account is needed, with Sign in 
   expect(useMissionIntent.getState().intent).toBeNull();
   expect(mockRouter.push).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Rename', 'Delete', 'Start sharing']);
+  expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
   expect(mockRouter.back).toHaveBeenCalled();
+});
+
+describe('Sync to cloud (a mission only on this device)', () => {
+  it('syncs it, says so, and the sheet goes', async () => {
+    const id = await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(syncToCloud).toHaveBeenCalledWith(mockCtx, id);
+    expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.');
+  });
+
+  it('with no subscription: opens Plans, syncing nothing', async () => {
+    useAccount.setState((st) => ({ user: { ...st.user!, subscription: null } }));
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
+    expect(syncToCloud).not.toHaveBeenCalled();
+  });
+
+  it('refused no_subscription after asking /me again: opens Plans too', async () => {
+    jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'no_subscription', message: '' } });
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
+  });
+
+  it('at the cap: says so in the sheet, and stays', async () => {
+    jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'mission_limit', message: '', data: { limit: 2 } } });
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    expect(await screen.findByText('Max missions in the cloud reached. Delete an old mission, then try again.')).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('signed out: the sheet asks to sign in first, in its place', async () => {
+    useAccount.setState({ user: null });
+    await open('local');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
+    expect(screen.getByText(SIGN_IN_TO_SYNC.title)).toBeTruthy();
+    expect(screen.getByText(SIGN_IN_TO_SYNC.message('Op Iron'))).toBeTruthy();
+    expect(syncToCloud).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
+  });
+});
+
+describe('a synced personal mission', () => {
+  it('Keep on this device only, Rename, Delete and Start sharing; no Team and no code', async () => {
+    await open('synced', 'ended', 'K7MQ4XRT');
+    expect(rows()).toEqual(['Keep on this device only', 'Rename', 'Delete', 'Start sharing']);
+    expect(screen.queryByTestId('mission-code-card')).toBeNull();
+    expect(screen.getByTestId('mission-sheet-header')).toHaveTextContent(/Synced to your devices/);
+  });
+
+  it('Keep on this device only asks first, then keeps it here and the sheet goes', async () => {
+    const id = await open('synced');
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on this device only' }));
+    expect(screen.getByText('Keep on this device only?')).toBeTruthy();
+    expect(screen.getByText('Op Iron stops syncing. Each of your devices keeps its own copy, and changes on one no longer reach the others.')).toBeTruthy();
+    expect(rows()).toEqual(['Cancel', 'Keep on device']);
+    expect(screen.getByRole('button', { name: 'Keep on device' }).props.className).toContain('bg-accent');
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on device' }));
+    await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+    expect(sharingApi.keepOnDevice).toHaveBeenCalledWith(id);
+  });
+
+  it('Keep on device refused: why, and what to do, in the sheet', async () => {
+    jest.mocked(sharingApi.keepOnDevice).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: '' } });
+    await open('synced');
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on this device only' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep on device' }));
+    expect(await screen.findByText("You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.")).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+  });
+
+  it('Delete says it goes from all your devices', async () => {
+    await open('synced');
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByText(/^Delete Op Iron and its .* from all your devices\? This can't be undone\.$/)).toBeTruthy();
+  });
+
+  it('frozen (the subscription ended): a warning with the day it stops syncing, and See plans', async () => {
+    const since = '2026-11-20T10:00:00Z';
+    await open('synced', 'ended', null, since);
+    const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
+    expect(screen.getByText(`Your subscription ended. Synced until ${date}, then each device keeps its own copy.`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
+  });
+
+  it('not frozen: no warning', async () => {
+    await open('synced');
+    expect(screen.queryByText(/Your subscription ended/)).toBeNull();
+  });
 });

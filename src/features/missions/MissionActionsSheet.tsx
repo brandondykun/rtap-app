@@ -8,25 +8,34 @@ import { FormSheet } from '@/components/ui/FormSheet';
 import { Icon } from '@/components/ui/Icon';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
+import { activeSubscription, formatDateTime } from '@/features/account/subscription';
 import { notifySuccess } from '@/features/feedback/feedback';
-import { leave } from '@/features/sharing/departures';
+import { keepOnThisDevice, leave } from '@/features/sharing/departures';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { isLandscape } from '@/features/map/layout';
 import { seatsAt, useMissionRun } from '@/features/sharing/mission-run';
 import {
+  deleteEverywhereMessage,
   END_CONFIRM,
+  frozenWarning,
   KEEP_A_COPY,
+  KEEP_ON_DEVICE,
   LEAVE_MESSAGE,
   leaveMessages,
   LEAVE_WITHOUT_COPY,
   leaveTitle,
+  SEE_PLANS,
   SHARE_CAPTION,
   SIGN_IN_TO_SHARE,
+  SIGN_IN_TO_SYNC,
   sharingMessage,
+  SYNC_TO_CLOUD,
+  syncingToast,
 } from '@/features/sharing/messages';
 import { missionActions, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useSharingAnswers } from '@/features/sharing/sharing-answers';
 import { endMission } from '@/features/sharing/start-mission';
+import { syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
 import { MissionCodeCard } from '@/features/sharing/ui/MissionCodeCard';
 import { useAccount } from '@/stores/account';
@@ -41,7 +50,9 @@ import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShar
 
 /**
  * A mission's ⋯ on Missions, a form sheet (like the app menu). Its picture, name and state (RUNNING, "You host ·
- * 4/300") at the top; a shared mission's code to send; Team (shared missions only), Rename and Delete (a member: Team and Leave); and its host's
+ * 4/300") at the top; a shared mission's code to send; Team (shared missions only), Rename and Delete (a member: Team and Leave),
+ * with Sync to cloud for a mission only on this device or Keep on this device only for a synced personal one (and,
+ * once the subscription ended, a warning of when it stops syncing); and its host's
  * main button, Start sharing, or End sharing with how long it has been live. Portrait stacks them; landscape puts the
  * button and code on the left, the rows on the right. Rename edits the name in the sheet, and End sharing, Delete and
  * Leave confirm in it; then it slides away. Start sharing goes back for Missions to do; Team opens in the sheet's place.
@@ -169,12 +180,54 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       done();
     });
 
+  // Sync to cloud: needs a subscription (Plans without one); signed out, the sheet first asks to sign in.
+  const subscribed = useAccount((s) => activeSubscription(s.user, Date.now()) !== null);
+  const openPlans = () => open('/plans');
+  // While it uploads (up to UPLOAD_WAIT_MS), its row says so.
+  const [syncing, setSyncing] = useState(false);
+  const sync = () => {
+    if (signedOut) return confirm('signInSync');
+    if (!subscribed) return openPlans();
+    void go(async () => {
+      let r: Awaited<ReturnType<typeof syncToCloud>>;
+      setSyncing(true);
+      try {
+        r = await syncToCloud(ctx, missionId);
+      } catch (e) {
+        console.error('[sharing] sync to cloud', e);
+        r = { ok: false, error: { code: 'unknown', message: '' } };
+      } finally {
+        setSyncing(false);
+      }
+      if (r.ok) {
+        useToast.getState().show(syncingToast(name), 'info');
+        return done();
+      }
+      if (r.error.code === 'no_subscription') return openPlans();
+      setError(sharingMessage(r.error, 'sync'));
+    });
+  };
+  const keepHere = () =>
+    go(async () => {
+      if (!myPublicId) return setError(sharingMessage({ code: 'not_authenticated', message: '' }, 'keepOnDevice'));
+      const r = await keepOnThisDevice(ctx.db, missionId, myPublicId).catch((e: unknown) => {
+        console.error('[sharing] keep on device', e);
+        return null;
+      });
+      if (!r?.ok) return setError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'keepOnDevice'));
+      done();
+    });
+
   const role = access?.role ?? null;
   const ready = mission !== null && role !== null && runInfo !== null && summary !== undefined;
   const actions = missionActions(role ?? 'local');
   const hosts = role === 'owner' || role === 'local';
   const sharing = run === 'running';
-  const shared = role === 'owner' || role === 'member' || role === 'departing';
+  // The user's own mission on the server only to sync across their devices (never shared): personal, like one only here.
+  const synced = role === 'owner' && mission?.syncOnly === true;
+  const shared = (role === 'owner' && !synced) || role === 'member' || role === 'departing';
+  // Frozen: nothing pays for it since then; it comes off the server 30 days after.
+  const frozenUntil = role === 'owner' && mission?.uncoveredSince ? Date.parse(mission.uncoveredSince) + FROZEN_DAYS * 86_400_000 : null;
   // The time shown in "Live for …", moving on each minute while it runs.
   const [clock, setClock] = useState(Date.now);
   useEffect(() => {
@@ -185,7 +238,10 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const links: Link[] = !ready
     ? []
     : [
-        // A mission only on this device has no team yet: Start sharing below is the way in, so no Team row.
+        ...(role === 'local' ? [{ icon: 'cloud-upload-outline' as const, title: SYNC_TO_CLOUD.title, subtitle: syncing ? SYNC_TO_CLOUD.busy : SYNC_TO_CLOUD.subtitle, onPress: sync }] : []),
+        ...(synced ? [{ icon: 'cellphone-arrow-down' as const, title: KEEP_ON_DEVICE.title, subtitle: KEEP_ON_DEVICE.subtitle, onPress: () => confirm('keepOnDevice') }] : []),
+        // A personal mission (only on this device, or synced to the user's own) has no team yet: Start sharing below
+        // is the way in, so no Team row.
         ...(shared
           ? [
               {
@@ -217,6 +273,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       : null;
   const codeCard = ready && shared && mission.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null;
 
+  const countsText = counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : '';
   const step: ConfirmStep | null =
     confirming === 'signIn'
       ? {
@@ -224,10 +281,22 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
           message: SIGN_IN_TO_SHARE.message(name),
           confirm: { label: SIGN_IN_TO_SHARE.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
         }
+      : confirming === 'signInSync'
+      ? {
+          title: SIGN_IN_TO_SYNC.title,
+          message: SIGN_IN_TO_SYNC.message(name),
+          confirm: { label: SIGN_IN_TO_SYNC.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
+        }
+      : confirming === 'keepOnDevice'
+      ? {
+          title: KEEP_ON_DEVICE.confirmTitle,
+          message: KEEP_ON_DEVICE.message(name),
+          confirm: { label: KEEP_ON_DEVICE.confirm, tone: 'accent', onPress: () => void keepHere() },
+        }
       : confirming === 'delete'
       ? {
           title: 'Delete mission?',
-          message: `Delete ${name}${counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : ''}? This can't be undone.`,
+          message: synced ? deleteEverywhereMessage(name, countsText) : `Delete ${name}${countsText}? This can't be undone.`,
           confirm: { label: 'Delete', tone: 'danger', onPress: () => void remove() },
         }
       : confirming === 'stop'
@@ -241,9 +310,13 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
             }
           : null;
 
+  const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning until={frozenUntil} onPlans={openPlans} /> : null;
+  // A row's own failure (Sync to cloud), under the rows: what happened and what to do next.
+  const rowsError = error && !step && newName === null ? <Text className="text-sm text-danger">{error}</Text> : null;
+
   // The sheet's own view: its picture, name and state over the ✕ (the rename and confirm steps keep a plain title).
   const header =
-    ready && newName === null && !step ? <MissionSheetHeader missionId={missionId} name={mission.name} snapshot={summary?.snapshot ?? null} share={sheetShare} /> : undefined;
+    ready && newName === null && !step ? <MissionSheetHeader missionId={missionId} name={mission.name} snapshot={summary?.snapshot ?? null} share={sheetShare} synced={synced} /> : undefined;
   return (
     <FormSheet
       testID="mission-actions"
@@ -272,15 +345,19 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
               {actionKind !== null ? <ShareActionButton action={shareAction} short /> : null}
               {codeCard}
             </View>
-            <View className="flex-1">
+            <View className="flex-1 gap-4">
+              {warning}
               <LinkGroup links={links} compact />
+              {rowsError}
             </View>
           </View>
         ) : (
           // Portrait: the code to send, the rows, then the main button with what it means.
           <View className="gap-4">
             {codeCard}
+            {warning}
             <LinkGroup links={links} compact />
+            {rowsError}
             {actionKind !== null ? <ShareActionButton action={shareAction} /> : null}
           </View>
         )
@@ -293,7 +370,26 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   );
 }
 
-type Confirmable = 'signIn' | 'stop' | 'delete' | 'leave';
+type Confirmable = 'signIn' | 'signInSync' | 'keepOnDevice' | 'stop' | 'delete' | 'leave';
+
+/** How long a frozen mission stays on the server after nothing pays for it (the server's `uncovered_grace_days`). */
+const FROZEN_DAYS = 30;
+
+/** A frozen mission's warning, above its rows: when it stops syncing, and See plans to keep it. */
+function FrozenWarning({ until, onPlans }: { until: number; onPlans: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <View testID="mission-frozen-warning" className="flex-row items-start gap-3 rounded-xl border border-border bg-surface p-3">
+      <Icon name="cloud-alert-outline" size={20} color={colors.accent} />
+      <View className="flex-1 gap-2">
+        <Text className="text-sm text-text-body">{frozenWarning(formatDateTime(until))}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={SEE_PLANS} onPress={onPlans} className="self-start active:opacity-60">
+          <Text className="text-sm font-bold text-accent">{SEE_PLANS}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 type ConfirmStep = {
   title: string;
   message: string;

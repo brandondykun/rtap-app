@@ -15,13 +15,13 @@ import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
 import * as api from './api';
 import { copyId, copyMission } from './copy-mission';
-import { checkDepartures, departingInUpload, leave, watchDepartures } from './departures';
+import { checkDepartures, departingInUpload, keepOnThisDevice, leave, watchDepartures } from './departures';
 import { observeMissionGone, type MissionGone } from './mission-gone';
 import { addNotice, observeNotices } from './notices';
 
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
-  return { ...actual, myDepartures: jest.fn(), ackDeparture: jest.fn(), leaveMission: jest.fn(), reachServer: jest.fn() };
+  return { ...actual, myDepartures: jest.fn(), ackDeparture: jest.fn(), leaveMission: jest.fn(), reachServer: jest.fn(), keepOnDevice: jest.fn() };
 });
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -418,6 +418,73 @@ describe('a mission taken off the server (its departure stays listed and its row
 
     expect(await listed(db)).toEqual([await copyOf()]);
     expect(await noted(db)).toEqual(['not_covered_member']);
+  });
+});
+
+describe('Keep on this device only, tapped on this device', () => {
+  /** Op Northfield, this account's own and only synced (sync only), its owner row as sync last sent it. */
+  async function syncedOwn(state: 'active' | 'departing'): Promise<AppDb> {
+    const db = createSqlTestDb({ synced: true });
+    await server(db, 'missions', M, { name: 'Op Northfield', created_at: 1, updated_at: 1, created_by: ME, owner_public_id: ME, members_can_invite: 0, sync_only: 1 });
+    await server(db, 'map_items', ITEM, { mission_id: M, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'HOS-1', created_at: 1, updated_at: 1 });
+    await ownRow(db, state);
+    return db;
+  }
+  const ownRow = (db: AppDb, state: 'active' | 'departing') =>
+    server(db, 'mission_members', `r-${ME}`, {
+      mission_id: M,
+      public_id: ME,
+      callsign: ME,
+      is_owner: 1,
+      state,
+      departure_reason: state === 'departing' ? 'kept_on_device' : '',
+      departure_token: state === 'departing' ? TOKEN : null,
+      joined_at: '2026-11-01T00:00:00Z',
+    });
+
+  it('copies it here at once, with no notice: the user just did it', async () => {
+    const db = await syncedOwn('active');
+    jest.mocked(api.keepOnDevice).mockResolvedValue(ok(null));
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('kept_on_device', true)]));
+
+    expect(await keepOnThisDevice(db, M, ME)).toEqual(ok(null));
+
+    expect(api.keepOnDevice).toHaveBeenCalledWith(M);
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['kept_on_device (dismissed)']);
+  });
+
+  it('the check of departures failed (offline): the departing row, once synced, brings no notice either', async () => {
+    const db = await syncedOwn('active');
+    jest.mocked(api.keepOnDevice).mockResolvedValue(ok(null));
+    jest.mocked(api.myDepartures).mockResolvedValue(offline);
+    expect(await keepOnThisDevice(db, M, ME)).toEqual(ok(null));
+    // Not copied yet: the mission is there as before.
+    expect(await listed(db)).toEqual([M]);
+
+    watch(db);
+    await ownRow(db, 'departing');
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+
+    expect(await listed(db)).toEqual([await copyOf()]);
+    expect(await notices(db)).toEqual([]);
+    // A later check, with the departure's time: still the one dismissed notice.
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('kept_on_device', true)]));
+    await checkDepartures(db, ME, { syncing: true });
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['kept_on_device (dismissed)']);
+  });
+
+  it('refused: nothing changes here, and the refusal is passed on', async () => {
+    const db = await syncedOwn('active');
+    const refusal = { ok: false as const, error: { code: 'mission_shared', message: 'This mission has been shared. Delete it instead.' } };
+    jest.mocked(api.keepOnDevice).mockResolvedValue(refusal);
+
+    expect(await keepOnThisDevice(db, M, ME)).toEqual(refusal);
+    expect(await noted(db)).toEqual([]);
+    expect(api.myDepartures).not.toHaveBeenCalled();
+    expect(await listed(db)).toEqual([M]);
   });
 });
 

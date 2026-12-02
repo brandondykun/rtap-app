@@ -13,7 +13,7 @@ import { checkRows } from '@/lib/sync/limits';
 import { replaceMissionProblems } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 
-import { endMissionOnServer, startMissionOnServer, type MissionSharing, type SharingResult } from './api';
+import { endMissionOnServer, startMissionOnServer, type MissionSharing, type SharingError, type SharingResult } from './api';
 
 type User = components['schemas']['User'];
 
@@ -59,7 +59,7 @@ export async function hostedMissionCount(ctx: CommandContext, publicId: string):
   return row?.n ?? 0;
 }
 
-const refused = (code: string, message = ''): SharingResult<MissionSharing> => ({ ok: false, error: { code, message } });
+const refused = (code: string, message = ''): { ok: false; error: SharingError } => ({ ok: false, error: { code, message } });
 
 /** Resolves true once nothing of the mission's own row waits to upload, false if it still does after `ms`. */
 function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<boolean> {
@@ -78,30 +78,17 @@ function uploaded(ctx: CommandContext, missionId: string, ms: number): Promise<b
   );
 }
 
+/** What the personal half of Start (and Sync to cloud) needs besides the database: replaced in tests. */
+export type UploadDeps = Pick<StartDeps, 'user' | 'now' | 'uploadWaitMs'>;
+
 /**
- * Start: shares the mission with its team and asks the server to start it. A personal mission is checked first (a row
- * the server would refuse is recorded and shown, and nothing is shared until it's fixed), then shared: copied to the
- * synced tables, and uploaded before the server can start it. Already shared (or restarting), it's just started.
- *
- * `opPass`: the unused Op Pass the host picked to start with (Start with…); none, only the subscription (or a pass
- * already on the mission) counts: the server never uses a pass on its own (`op_pass_needed`).
- *
- * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
- * before anything is shared when `/me` (asked again) shows nothing to start with, `needs_fixing` when the check found
- * problems, `mission_limit` when the account already hosts as many missions as the server keeps, or `not_uploaded`
- * when the mission is still waiting to upload (offline).
+ * The personal half of Start, and all of Sync to cloud: a personal mission is checked (as many missions in the cloud
+ * as the server keeps: `mission_limit`; a row the server would refuse is recorded and shown, and nothing is shared
+ * until it's fixed: `needs_fixing`), then shared (copied to the synced tables), then waited on until it has uploaded
+ * (`not_uploaded` when it still hasn't, e.g. offline: it stays shared and uploads once online). Already shared, it's
+ * only waited on. Never asks the server to start it.
  */
-export async function startMission(
-  ctx: CommandContext,
-  missionId: string,
-  deps: StartDeps = appDeps,
-  opPass: string | null = null,
-): Promise<SharingResult<MissionSharing>> {
-  if (!canStart(deps.user(), missionId, deps.now())) {
-    // A purchase or grant this phone hasn't heard of yet.
-    await deps.refreshMe().catch(() => {});
-    if (!canStart(deps.user(), missionId, deps.now())) return refused('no_entitlement');
-  }
+export async function uploadPersonal(ctx: CommandContext, missionId: string, deps: UploadDeps): Promise<SharingResult<null>> {
   if (ctx.synced && (await isMissionPersonal(ctx.db, missionId))) {
     const user = deps.user();
     if (user && (await hostedMissionCount(ctx, user.public_id)) >= user.max_hosted_missions) {
@@ -120,8 +107,35 @@ export async function startMission(
     await shareMission(ctx.db, missionId);
   }
   if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
+  return { ok: true, value: null };
+}
+
+/**
+ * Start: shares the mission with its team and asks the server to start it. A personal mission is shared first
+ * (`uploadPersonal`); already shared (or restarting), it's just started.
+ *
+ * `opPass`: the unused Op Pass the host picked to start with (Start with…); none, only the subscription (or a pass
+ * already on the mission) counts: the server never uses a pass on its own (`op_pass_needed`).
+ *
+ * Fails with the server's code (`no_entitlement`, `other_mission_running`, `over_seat_cap`, ...), or `no_entitlement`
+ * before anything is shared when `/me` (asked again) shows nothing to start with, or `uploadPersonal`'s
+ * (`needs_fixing`, `mission_limit`, `not_uploaded`).
+ */
+export async function startMission(
+  ctx: CommandContext,
+  missionId: string,
+  deps: StartDeps = appDeps,
+  opPass: string | null = null,
+): Promise<SharingResult<MissionSharing>> {
+  if (!canStart(deps.user(), missionId, deps.now())) {
+    // A purchase or grant this device hasn't heard of yet.
+    await deps.refreshMe().catch(() => {});
+    if (!canStart(deps.user(), missionId, deps.now())) return refused('no_entitlement');
+  }
+  const uploadedHere = await uploadPersonal(ctx, missionId, deps);
+  if (!uploadedHere.ok) return uploadedHere;
   const started = await deps.start(missionId, opPass);
-  // A pass may have been used (Account and Plans catch up), or the server says one must be picked: a pass this phone
+  // A pass may have been used (Account and Plans catch up), or the server says one must be picked: a pass this device
   // hadn't heard of, so the next Start offers it.
   if (started.ok || started.error.code === 'op_pass_needed') void deps.refreshMe().catch(() => {});
   return started;

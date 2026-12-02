@@ -5,12 +5,12 @@ import { newId } from '@/lib/db/new-id';
 import { Tables } from '@/lib/db/schema';
 import type { MissionDeparting } from '@/lib/sync/connector';
 
-import { ackDeparture, type Departure, leaveMission, myDepartures, reachServer, type SharingResult } from './api';
+import { ackDeparture, type Departure, keepOnDevice, leaveMission, myDepartures, reachServer, type SharingResult } from './api';
 import { copyId, copyMissionIn } from './copy-mission';
 import { leaveMessages, refusalNextStep } from './messages';
 import type { NoticeReason } from './notices';
 import { onPhoneSince } from './account-on-phone';
-import { addNoticeIn, noticeReason, settleUnknownNoticeIn } from './notices';
+import { addNotice, addNoticeIn, noticeReason, settleUnknownNoticeIn } from './notices';
 
 /**
  * Departures: a shared mission this account no longer has keeps a copy on every phone (copy, notice, then acknowledge),
@@ -470,4 +470,20 @@ export async function leave(db: AppDb, missionId: string, myPublicId: string | n
     await hideIn(tx, missionId, '', now, { copyId: copy });
   });
   return { ok: true, value: copy };
+}
+
+/**
+ * Keep on this device only, tapped here: the server takes the account's sync-only mission off at once, making the
+ * owner's row departing (`kept_on_device`), so every device copies it. The user did it here, so this device's notice is
+ * added already dismissed (kept with an unknown time; the departure, whenever handled here, takes it over and it stays
+ * dismissed), then departures are checked at once so the copy replaces the original now, not at the next sync (offline
+ * then: the departing row does it once it syncs). Refused: nothing changes here, and the refusal is passed on.
+ */
+export async function keepOnThisDevice(db: AppDb, missionId: string, myPublicId: string): Promise<SharingResult<null>> {
+  const name = (await missionName(db, missionId)) ?? '';
+  const r = await keepOnDevice(missionId);
+  if (!r.ok) return r;
+  await addNotice(db, { missionId, missionName: name, reason: 'kept_on_device', departedAt: '', now: Date.now(), dismissed: true });
+  await checkDepartures(db, myPublicId, { syncing: true }).catch((error) => console.warn('[sharing] keep on device: departures not checked', error));
+  return r;
 }

@@ -7,6 +7,7 @@ import { refreshMe } from '@/features/account/refresh-me';
 import { type Plan, PLAN_NAMES } from '@/features/account/subscription';
 import { request } from '@/features/account/request';
 import { notifyInfo } from '@/features/feedback/feedback';
+import { devSweep, sharingMessage } from '@/features/sharing/api';
 import { AVERAGE_START_MESSAGE, AVERAGE_START_TITLE } from '@/features/location/average-actions';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
@@ -126,6 +127,13 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     notifyInfo('Removed the test Op Passes.');
   };
 
+  /** Runs the server's daily sweep now on this account's missions: those nothing pays for come off the server. */
+  const sweep = async () => {
+    const result = await devSweep();
+    if (!result.ok) return toast(sharingMessage(result.error), 'error');
+    notifyInfo('Removed unpaid missions from the server. Each device keeps its own copy once it syncs.');
+  };
+
   const testPlanLabel = (plan: Plan | null) => `Test subscription: ${plan ? PLAN_NAMES[plan] : 'Off'}${plan === testPlan ? ' (on)' : ''}`;
   const testPlanIcon = (plan: Plan | null) => (plan === testPlan ? ('star' as const) : ('star-outline' as const));
 
@@ -164,6 +172,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           ...(testPasses > 0
             ? [{ label: `Remove test Op Passes (${testPasses})`, icon: 'ticket-confirmation-outline' as const, onPress: () => void once(removeTestPasses) }]
             : []),
+          { label: 'Remove unpaid missions now', icon: 'cloud-remove-outline', onPress: () => void once(sweep) },
           { label: 'Copy fixtures', icon: 'content-copy', onPress: () => void copyFixtures() },
           {
             label: 'Reset to fixtures',

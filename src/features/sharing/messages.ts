@@ -28,7 +28,9 @@ export type SharingAction =
   | 'leave'
   | 'start'
   | 'addPass'
-  | 'end';
+  | 'end'
+  | 'sync'
+  | 'keepOnDevice';
 
 /** How to try the action again, after "then …". */
 const AGAIN: Record<SharingAction, string> = {
@@ -51,6 +53,8 @@ const AGAIN: Record<SharingAction, string> = {
   start: 'tap Start sharing again',
   addPass: 'tap Use pass again',
   end: 'tap End sharing again',
+  sync: 'tap Sync to cloud again',
+  keepOnDevice: 'tap Keep on device again',
 };
 
 /** Exact: `callsign_required`, and the callsign field's hint while signed in. */
@@ -88,7 +92,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'account_pending_deletion':
       return `This account is set to be deleted, so it can't share. Sign in again and keep the account, then ${again}.`;
     case 'email_not_confirmed':
-      return `Your email isn't confirmed yet, so you can't share. Enter the code we emailed you, then ${again}.`;
+      return `Your email isn't confirmed yet, so you can't ${action === 'sync' ? 'sync' : 'share'}. Enter the code we emailed you, then ${again}.`;
     case 'callsign_required':
       return CALLSIGN_REQUIRED;
     case 'not_allowed_to_invite':
@@ -151,7 +155,11 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'no_entitlement':
       return `Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then ${again}. Your missions still work on this device.`;
     case 'mission_limit':
-      return 'Max shared missions reached. Delete an old mission, then try sharing again.';
+      return 'Max missions in the cloud reached. Delete an old mission, then try again.';
+    case 'no_subscription':
+      return `Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then ${again}.`;
+    case 'mission_shared':
+      return "This mission has been shared, so it can't be kept on this device only. Delete it instead.";
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
       return `${name} is already being shared, and you can share one mission at a time. End sharing it, then ${again}.`;
@@ -173,6 +181,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'needs_fixing':
       return `Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then ${again}.`;
     case 'not_uploaded':
+      if (action === 'sync') return "This mission is still uploading. Stay connected: it's on your other devices once it has uploaded.";
       return `This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then ${again}.`;
     case 'not_found':
       switch (action) {
@@ -568,6 +577,29 @@ export type MissionPlace = keyof typeof PLACE_TAG;
 /** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
 export const YOU_HOST = 'You host';
 /** Under a mission's ⋯ sheet's Start / End sharing, and its header for a mission only on this device. */
+/** Sync to cloud and Keep on this device only (a personal mission's ⋯ sheet), and the warning while one is frozen. */
+export const SYNC_TO_CLOUD = { title: 'Sync to cloud', subtitle: 'Use it on your other devices', busy: 'Uploading…' } as const;
+export const syncingToast = (mission: string) => `${mission} is syncing to your other devices.`;
+export const KEEP_ON_DEVICE = {
+  title: 'Keep on this device only',
+  subtitle: 'Stop syncing it',
+  confirmTitle: 'Keep on this device only?',
+  message: (mission: string) => `${mission} stops syncing. Each of your devices keeps its own copy, and changes on one no longer reach the others.`,
+  confirm: 'Keep on device',
+} as const;
+/** The Delete confirm for a synced personal mission (`counts`: " and its 3 points", or ''). */
+export const deleteEverywhereMessage = (mission: string, counts: string) => `Delete ${mission}${counts} from all your devices? This can't be undone.`;
+/** A frozen mission (the subscription ended): `until` is when it comes off the server, formatted. */
+export const frozenWarning = (until: string) => `Your subscription ended. Synced until ${until}, then each device keeps its own copy.`;
+export const SEE_PLANS = 'See plans';
+/** Signed out, Sync to cloud first asks to sign in (as Start sharing does). */
+export const SIGN_IN_TO_SYNC = {
+  title: 'Sign in to sync',
+  message: (mission: string) =>
+    `You need to sign in to sync ${mission} to your other devices. No account yet? You can create one, free, from Sign in. Syncing then needs a subscription.`,
+  confirm: 'Sign in',
+};
+
 export const SHARE_CAPTION = {
   notStarted: 'Your team sees this map live once you start.',
   ended: 'Sharing ended. Start again to pick up where you left off.',
@@ -575,6 +607,7 @@ export const SHARE_CAPTION = {
   live: 'Live',
   liveMore: ' · your team sees updates as they happen',
   local: 'Only on this device',
+  synced: 'Synced to your devices',
 } as const;
 export const HOST = 'Host';
 /** "6/9" and " members", or "2" and " members" with no seats known. */

@@ -116,11 +116,32 @@ describe('sharingMessage: what the server said, in the line', () => {
     expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
       "This mission has more members than your plan allows, so it didn't start. It has 10 members and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
     );
-    expect(sharingMessage({ code: 'mission_limit', message: '', data: { limit: 100 } }, 'start')).toBe('Max shared missions reached. Delete an old mission, then try sharing again.');
+    // The same cap for Start sharing and Sync to cloud.
+    for (const action of ['start', 'sync'] as const) {
+      expect(sharingMessage({ code: 'mission_limit', message: '', data: { limit: 100 } }, action)).toBe('Max missions in the cloud reached. Delete an old mission, then try again.');
+    }
     expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
       "That mission is full (9 of 9 members), so you couldn't join. Ask its host to make room, then tap Accept again.",
     );
   });
+});
+
+it('Sync to cloud and Keep on this device only: what happened, and what to do next', () => {
+  expect(sharingMessage({ code: 'no_subscription', message: '' }, 'sync')).toBe(
+    "Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then tap Sync to cloud again.",
+  );
+  expect(sharingMessage({ code: 'not_uploaded', message: '' }, 'sync')).toBe(
+    "This mission is still uploading. Stay connected: it's on your other devices once it has uploaded.",
+  );
+  expect(sharingMessage({ code: 'email_not_confirmed', message: '' }, 'sync')).toBe(
+    "Your email isn't confirmed yet, so you can't sync. Enter the code we emailed you, then tap Sync to cloud again.",
+  );
+  expect(sharingMessage({ code: 'mission_shared', message: '' }, 'keepOnDevice')).toBe(
+    "This mission has been shared, so it can't be kept on this device only. Delete it instead.",
+  );
+  expect(sharingMessage({ code: 'offline', message: '' }, 'keepOnDevice')).toBe(
+    "You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.",
+  );
 });
 
 it('op_pass_needed: a pass is only used when picked, and Start again offers it', () => {

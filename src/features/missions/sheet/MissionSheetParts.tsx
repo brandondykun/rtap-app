@@ -14,9 +14,21 @@ export type SheetShare = { run: RunState; host: string | null; members: number; 
 
 /**
  * The top of a mission's ⋯ sheet, beside its ✕: its map picture and name, then (shared) its run tag and "You host ·
- * 4/300", or that it is only on this device.
+ * 4/300", or (personal) that it is only on this device, or synced to the user's devices (`synced`).
  */
-export function MissionSheetHeader({ missionId, name, snapshot, share }: { missionId: string; name: string; snapshot: MissionSnapshot | null; share: SheetShare | null }) {
+export function MissionSheetHeader({
+  missionId,
+  name,
+  snapshot,
+  share,
+  synced = false,
+}: {
+  missionId: string;
+  name: string;
+  snapshot: MissionSnapshot | null;
+  share: SheetShare | null;
+  synced?: boolean;
+}) {
   const full = share !== null && share.seats !== null && share.members >= share.seats;
   return (
     <View testID="mission-sheet-header" className="flex-row items-center gap-3">
@@ -35,7 +47,7 @@ export function MissionSheetHeader({ missionId, name, snapshot, share }: { missi
             </Text>
           </View>
         ) : (
-          <Text className="text-sm text-text-muted">{SHARE_CAPTION.local}</Text>
+          <Text className="text-sm text-text-muted">{synced ? SHARE_CAPTION.synced : SHARE_CAPTION.local}</Text>
         )}
       </View>
     </View>
