@@ -1,6 +1,7 @@
 import { useNavigation, useRouter, type Href } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { map } from 'rxjs';
 
 import { LinkGroup, type Link } from '@/components/menu/LinkGroup';
 import { FormSheet } from '@/components/ui/FormSheet';
@@ -10,7 +11,8 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { notifySuccess } from '@/features/feedback/feedback';
 import { leave } from '@/features/sharing/departures';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
-import { useMissionRunState } from '@/features/sharing/mission-run';
+import { isLandscape } from '@/features/map/layout';
+import { seatsAt, useMissionRun } from '@/features/sharing/mission-run';
 import {
   END_CONFIRM,
   KEEP_A_COPY,
@@ -18,10 +20,9 @@ import {
   leaveMessages,
   LEAVE_WITHOUT_COPY,
   leaveTitle,
+  SHARE_CAPTION,
   SIGN_IN_TO_SHARE,
   sharingMessage,
-  START_SHARING,
-  STOP_SHARING,
 } from '@/features/sharing/messages';
 import { missionActions, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useSharingAnswers } from '@/features/sharing/sharing-answers';
@@ -35,13 +36,15 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { deleteMission, renameMission } from './commands';
 import { MissionNameFields } from './MissionNameForm';
 import { formatCategoryCounts } from './format';
-import { observeMissionCategoryCounts, type CategoryCounts } from './repository';
+import { observeMissionCategoryCounts, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
+import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShare } from './sheet/MissionSheetParts';
 
 /**
- * A mission's ⋯ on Missions, a form sheet (like the app menu): what can be done with it. Its host (or a mission only on
- * this phone): Start sharing, or Stop sharing and Show mission code while it's shared; then Team, Rename and Delete. A
- * member: Team and Leave. Rename edits the name in the sheet, and Stop sharing, Delete and Leave confirm in it; then it
- * slides away. Start sharing goes back for Missions to do; Team and the code open in the sheet's place.
+ * A mission's ⋯ on Missions, a form sheet (like the app menu). Its picture, name and state (RUNNING, "You host ·
+ * 4/300") at the top; a shared mission's code to send; Team, Rename and Delete (a member: Team and Leave); and its host's
+ * main button, Start sharing, or Stop sharing with how long it has been live. Portrait stacks them; landscape puts the
+ * button and code on the left, the rows on the right. Rename edits the name in the sheet, and Stop sharing, Delete and
+ * Leave confirm in it; then it slides away. Start sharing goes back for Missions to do; Team opens in the sheet's place.
  */
 /** `name`: the mission's name as the card showed it, for the title until the mission is read (never a stand-in). */
 export function MissionActionsSheet({ missionId, name: shownName }: { missionId: string; name?: string }) {
@@ -52,7 +55,16 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
   const mission = useObservable<TeamMission | null>(() => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
   const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
-  const run = useMissionRunState(missionId);
+  const runInfo = useMissionRun(missionId);
+  const run = runInfo?.state ?? null;
+  // Its map picture, for the header (undefined until read).
+  const summary = useObservable<MissionSummary | null | undefined>(
+    () => observeMissionSummaries(ctx.db).pipe(map((list) => list.find((m) => m.id === missionId) ?? null)),
+    undefined,
+    [ctx, missionId],
+  );
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
 
   // As the app menu does: the sheet goes at once, without its slide down, and the screen opens in its place.
   const leaving = useRef(false);
@@ -158,25 +170,47 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
     });
 
   const role = access?.role ?? null;
-  const ready = mission !== null && role !== null && run !== null;
+  const ready = mission !== null && role !== null && runInfo !== null && summary !== undefined;
   const actions = missionActions(role ?? 'local');
   const hosts = role === 'owner' || role === 'local';
   const sharing = run === 'running';
+  const shared = role === 'owner' || role === 'member' || role === 'departing';
+  // The time shown in "Live for …", moving on each minute while it runs.
+  const [clock, setClock] = useState(Date.now);
+  useEffect(() => {
+    if (!sharing) return;
+    const timer = setInterval(() => setClock(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [sharing]);
   const links: Link[] = !ready
     ? []
     : [
-        ...(hosts && !sharing ? [{ icon: 'broadcast' as const, title: START_SHARING, subtitle: 'Share it with your team', onPress: askStart }] : []),
-        ...(role === 'owner' && sharing
-          ? [
-              { icon: 'qrcode' as const, title: 'Show mission code', subtitle: 'For your team to scan and join', onPress: () => open({ pathname: '/team/code/[missionId]', params: { missionId } }) },
-              { icon: 'broadcast-off' as const, title: STOP_SHARING, subtitle: 'Everything is kept; start again any time', onPress: () => confirm('stop') },
-            ]
-          : []),
-        { icon: 'account-group-outline', title: 'Team', subtitle: 'Members, invites and sharing', onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }) },
+        {
+          icon: 'account-group-outline',
+          title: 'Team',
+          subtitle: shared ? 'Members, invites and code' : 'Members, invites and sharing',
+          onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
+        },
         ...(actions.rename ? [{ icon: 'pencil-outline' as const, title: 'Rename', subtitle: 'Give it a new name', onPress: startRename }] : []),
-        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => confirm('delete') }] : []),
-        ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave') }] : []),
+        ...(actions.remove === 'delete' ? [{ icon: 'trash-can-outline' as const, title: 'Delete', subtitle: 'Asks first; it can’t be undone', onPress: () => confirm('delete'), tone: 'danger' as const }] : []),
+        ...(actions.remove === 'leave' ? [{ icon: 'logout' as const, title: 'Leave', subtitle: 'Asks first; you can keep a copy', onPress: () => confirm('leave'), tone: 'danger' as const }] : []),
       ];
+  // The host's main action: Start sharing (with what it means), or Stop sharing while it runs. None for a member.
+  const actionKind: ShareAction['kind'] | null = !ready ? null : role === 'owner' && sharing ? 'stop' : hosts ? 'start' : null;
+  const shareAction: ShareAction =
+    actionKind === 'stop'
+      ? { kind: 'stop', since: runInfo?.run.startedAt ?? null, now: Math.max(clock, runInfo?.now ?? 0), onPress: () => confirm('stop') }
+      : { kind: 'start', caption: run === 'ended' || run === 'stopped' ? SHARE_CAPTION.stopped : SHARE_CAPTION.notStarted, onPress: askStart };
+  const sheetShare: SheetShare | null =
+    ready && shared
+      ? {
+          run: runInfo.state,
+          host: role === 'owner' ? null : (access?.members.find((m) => m.isOwner)?.callsign ?? '') || null,
+          members: access?.members.length ?? 0,
+          seats: seatsAt(runInfo.run, runInfo.now),
+        }
+      : null;
+  const codeCard = ready && shared && mission.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null;
 
   const step: ConfirmStep | null =
     confirming === 'signIn'
@@ -202,13 +236,17 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
             }
           : null;
 
+  // The sheet's own view: its picture, name and state over the ✕ (the rename and confirm steps keep a plain title).
+  const header =
+    ready && newName === null && !step ? <MissionSheetHeader missionId={missionId} name={mission.name} snapshot={summary?.snapshot ?? null} share={sheetShare} /> : undefined;
   return (
     <FormSheet
       testID="mission-actions"
       title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? shownName ?? '')}
+      header={header}
       onClose={() => router.back()}
       closeButton={newName === null}
-      // The code card and up to five rows run past a landscape screen.
+      // The code, the rows and the main button run past a landscape screen.
       scroll>
       {newName !== null ? (
         <MissionNameFields
@@ -222,11 +260,25 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       ) : step ? (
         <SheetConfirm step={step} error={error} busy={busy} onCancel={() => setConfirming(null)} />
       ) : ready ? (
-        <View className="gap-4">
-          {/* Shared (hosted or joined): its code, to send to someone who wants to join. */}
-          {(role === 'owner' || role === 'member') && mission?.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null}
-          <LinkGroup links={links} />
-        </View>
+        landscape && (actionKind !== null || codeCard !== null) ? (
+          // Landscape: the main button and the code on the left, the rows on the right.
+          <View testID="mission-sheet-columns" className="flex-row items-start gap-4">
+            <View className="flex-1 gap-4">
+              {actionKind !== null ? <ShareActionButton action={shareAction} short /> : null}
+              {codeCard}
+            </View>
+            <View className="flex-1">
+              <LinkGroup links={links} compact />
+            </View>
+          </View>
+        ) : (
+          // Portrait: the code to send, the rows, then the main button with what it means.
+          <View className="gap-4">
+            {codeCard}
+            <LinkGroup links={links} compact />
+            {actionKind !== null ? <ShareActionButton action={shareAction} /> : null}
+          </View>
+        )
       ) : (
         <View className="items-center py-6">
           <ActivityIndicator color={colors['text-muted']} />

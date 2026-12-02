@@ -551,6 +551,14 @@ export const NO_LOCAL_MISSIONS = 'None yet. Tap New to make a mission: it stays 
 
 /** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
 export const YOU_HOST = 'You host';
+/** Under a mission's ⋯ sheet's Start / Stop sharing, and its header for a mission only on this device. */
+export const SHARE_CAPTION = {
+  notStarted: 'Your team sees this map live once you start.',
+  stopped: 'Sharing stopped. Start again to pick up where you left off.',
+  live: 'Live',
+  liveMore: ' · your team sees updates as they happen',
+  local: 'Only on this device',
+} as const;
 export const HOST = 'Host';
 /** "6/9" and " members", or "2" and " members" with no seats known. */
 export const membersCount = (members: number, seats: number | null) => (seats === null ? `${members}` : `${members}/${seats}`);

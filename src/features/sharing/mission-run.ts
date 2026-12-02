@@ -129,10 +129,18 @@ export function useNowAcross(boundaries: readonly (number | null)[]): number {
  * been read (never a guess that changes a moment later); opened again, it starts from the last state read.
  */
 export function useMissionRunState(missionId: string): RunState | null {
+  return useMissionRun(missionId)?.state ?? null;
+}
+
+/**
+ * A mission's run fields and state, live, with the time they were read at (it moves on when `runsUntil` or the Op
+ * Pass's seats end): for when it started, and its seats (`seatsAt`). Null until read.
+ */
+export function useMissionRun(missionId: string): { run: MissionRun; state: RunState; now: number } | null {
   const ctx = useCommandContext();
   const run = useRememberedObservable<MissionRun | null>(ctx.db, `mission-run:${missionId}`, () => observeMissionRun(ctx.db, missionId), null, [ctx, missionId]);
-  const now = useNowAcross([run?.runsUntil ?? null]);
-  return run ? runState(run, now) : null;
+  const now = useNowAcross([run?.runsUntil ?? null, run?.passUntil ?? null]);
+  return run ? { run, state: runState(run, now), now } : null;
 }
 
 /** Whether a mission runs now (see `useMissionRunState`); null until read. */

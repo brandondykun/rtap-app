@@ -28,6 +28,7 @@ export function FormSheet({
   onClose,
   closeButton = false,
   scroll = false,
+  header,
   children,
 }: {
   testID?: string;
@@ -43,6 +44,8 @@ export function FormSheet({
    * held to the room the screen leaves, so every row can be reached. The title and ✕ stay put.
    */
   scroll?: boolean;
+  /** In place of the title's text, beside the ✕ (a mission's picture, name and state); it names itself as the header. */
+  header?: ReactNode;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
@@ -82,9 +85,13 @@ export function FormSheet({
       style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPadding }}>
       {/* Same title style as the map menus' headers. */}
       <View className={`flex-row items-center gap-3 ${closeButton ? 'min-h-11' : ''}`}>
-        <Text accessibilityRole="header" className="flex-1 text-base font-bold uppercase tracking-widest text-text">
-          {title}
-        </Text>
+        {header ? (
+          <View className="flex-1">{header}</View>
+        ) : (
+          <Text accessibilityRole="header" className="flex-1 text-base font-bold uppercase tracking-widest text-text">
+            {title}
+          </Text>
+        )}
         {closeButton ? (
           <Pressable
             accessibilityRole="button"

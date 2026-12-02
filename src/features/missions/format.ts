@@ -14,6 +14,19 @@ export function formatAgo(verb: string | null, ts: number, now: number): string 
   return verb ? `${verb} ${when}` : when;
 }
 
+/** How long something has gone on: "under a minute", "12 m", "1 h 12 m", "2 d 3 h". */
+export function formatDuration(ms: number): string {
+  const d = Math.max(0, ms);
+  if (d < MINUTE) return 'under a minute';
+  if (d < HOUR) return `${Math.floor(d / MINUTE)} m`;
+  if (d < DAY) {
+    const m = Math.floor((d % HOUR) / MINUTE);
+    return m === 0 ? `${Math.floor(d / HOUR)} h` : `${Math.floor(d / HOUR)} h ${m} m`;
+  }
+  const h = Math.floor((d % DAY) / HOUR);
+  return h === 0 ? `${Math.floor(d / DAY)} d` : `${Math.floor(d / DAY)} d ${h} h`;
+}
+
 /** When a mission was last opened, for its card: "22 min ago" (or "Never opened"). */
 export function formatLastOpened(ts: number | null, now: number): string {
   return ts === null ? 'Never opened' : formatAgo(null, ts, now);

@@ -74,7 +74,7 @@ const rows = () => screen.getAllByRole('button').map((b) => b.props.accessibilit
 it("a mission only on this device: Start sharing, Team, Rename, Delete; Start sharing goes back for Missions to do", async () => {
   const id = await open('local');
   expect(screen.getByText('Op Iron')).toBeTruthy();
-  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(useMissionIntent.getState().intent).toMatchObject({ missionId: id, action: 'start' });
   expect(mockRouter.back).toHaveBeenCalled();
@@ -122,18 +122,63 @@ it('Cancel goes back to the rows, and nothing is deleted', async () => {
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
   expect(mockRouter.back).not.toHaveBeenCalled();
 });
 
-it('its host while sharing: Show mission code and Stop sharing instead of Start', async () => {
+it('its host while sharing: Stop sharing in place of Start, live for how long, and it asks first', async () => {
   await open('owner', 'running');
-  expect(rows()).toEqual(['Show mission code', 'Stop sharing', 'Team', 'Rename', 'Delete']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Stop sharing']);
+  // Started an hour ago (setRun): live for that long, and what it means.
+  expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Live for 1 h · your team sees updates as they happen');
   await fireEvent.press(screen.getByRole('button', { name: 'Stop sharing' }));
   expect(screen.getByText(END_CONFIRM.title)).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: END_CONFIRM.confirm }));
   await waitFor(() => expect(sharingApi.endMissionOnServer).toHaveBeenCalled());
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
+});
+
+it('the header: its picture, name, run tag and who hosts it with the members', async () => {
+  await open('owner', 'running');
+  const header = screen.getByTestId('mission-sheet-header');
+  expect(header).toHaveTextContent(/Op Iron/);
+  expect(screen.getByLabelText('Running')).toBeTruthy();
+  expect(screen.getByTestId('mission-sheet-members')).toHaveTextContent('You host · 1');
+});
+
+it('a mission only on this device: says so, with Start sharing and what it means; no run tag or code', async () => {
+  await open('local');
+  expect(screen.getByTestId('mission-sheet-header')).toHaveTextContent(/Only on this device/);
+  expect(screen.queryByTestId('mission-card-run')).toBeNull();
+  expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Your team sees this map live once you start.');
+});
+
+it('its host after it stopped: Start sharing again picks up where it left off', async () => {
+  await open('owner', 'ended');
+  expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Sharing stopped. Start again to pick up where you left off.');
+});
+
+it('Delete and Leave are red', async () => {
+  await open('local');
+  expect(screen.getByText('Delete').props.className).toContain('text-danger');
+});
+
+it('landscape: the main button and code on the left, the rows on the right', async () => {
+  Object.assign(mockDims, { width: 844, height: 390 });
+  try {
+    await open('owner', 'running', 'K7MQ4XRT');
+    const columns = screen.getByTestId('mission-sheet-columns');
+    expect(columns).toBeTruthy();
+    expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Live for 1 h');
+    expect(screen.getByTestId('mission-sheet-caption')).not.toHaveTextContent(/your team sees updates/);
+  } finally {
+    Object.assign(mockDims, { width: 390, height: 844 });
+  }
+});
+
+it('a member has no Start or Stop: Team and Leave only', async () => {
+  await open('member', 'running');
+  expect(screen.queryByTestId('mission-sheet-share')).toBeNull();
 });
 
 it('a member: Team and Leave; Leave asks in the sheet, with or without a copy', async () => {
@@ -159,7 +204,7 @@ it('Rename edits the name in the sheet; Cancel goes back to the rows, Save renam
   const field = screen.getByLabelText('Mission name');
   expect(field.props.value).toBe('Op Iron');
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Rename' }));
   await fireEvent.changeText(screen.getByLabelText('Mission name'), 'Op Steel');
   await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
@@ -247,7 +292,7 @@ it('Start sharing signed out: the sheet says an account is needed, with Sign in 
   expect(useMissionIntent.getState().intent).toBeNull();
   expect(mockRouter.push).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-  expect(rows()).toEqual(['Start sharing', 'Team', 'Rename', 'Delete']);
+  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
