@@ -177,13 +177,13 @@ describe('MissionsScreen', () => {
     // The side padding is inside the scroll, so its scroll bar runs at the screen's edge.
     expect(screen.getByTestId('missions-empty').props.contentContainerStyle).toContainEqual({ paddingHorizontal: 16 });
     await fireEvent.press(screen.getByText('Create mission'));
-    // It stays on Missions once made, for the share box to show the next step.
+    // It stays on Missions once made, where the empty Hosting group says the next step.
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
     await fireEvent.press(screen.getByRole('link', { name: 'How RTAP works' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/help');
   });
 
-  it('signed out, Join a mission (and Scan to join) open the sheet that says joining needs an account', async () => {
+  it('signed out, Join a mission opens the sheet that says joining needs an account', async () => {
     await renderWithProviders(<MissionsScreen />);
     await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
@@ -217,9 +217,11 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    // Only missions on this device: one group under All, and every pill, the empty ones at 0.
+    // Only missions on this device: that group first under All, then empty Hosting and Joined, saying how to fill them;
+    // every pill, the empty ones at 0.
     expect(screen.getByText('ON THIS DEVICE  ·  3')).toBeTruthy();
-    expect(screen.queryByText(/^HOSTING/)).toBeNull();
+    expect(screen.getByText('HOSTING  ·  0')).toBeTruthy();
+    expect(screen.getByTestId('missions-empty-hosting')).toBeTruthy();
     expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
     expect(screen.getAllByText('Last')).toHaveLength(1);
@@ -563,10 +565,14 @@ describe('MissionsScreen invites', () => {
     }
   });
 
-  it('Scan to join opens the scanner for a mission code, when signed in', async () => {
+  it('no Scan to join in the header: joining is in the Joined group', async () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
-    await renderWithProviders(<MissionsScreen />, makeTestContext());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Scan to join' }));
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Iron' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Scan to join' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('missions-empty-joined'));
     expect(openScanner).toHaveBeenCalledWith('mission');
   });
 });

@@ -22,8 +22,6 @@ type Props = {
   query: string | null;
   onQuery: (query: string | null) => void;
   onNew: () => void;
-  /** Scan to join: opens the scanner for a mission's code. Left out while signed out. */
-  onScan?: () => void;
   /** Dev-only buttons. */
   extra?: ReactNode;
   /**
@@ -33,8 +31,8 @@ type Props = {
   landscape?: boolean;
 };
 
-/** MISSIONS, search, Scan to join, New and (landscape) ☰, and the search field while searching: the pinned top of the missions. */
-export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
+/** MISSIONS, search, New and (landscape) ☰, and the search field while searching: the pinned top of the missions. */
+export function MissionsHeader({ showControls, query, onQuery, onNew, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
   // The last search, shown in the field while it closes.
@@ -71,15 +69,6 @@ export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, ex
               <Icon name="magnify" size={24} color={colors.text} />
             </Pressable>
           </Animated.View>
-        ) : null}
-        {onScan && !searching ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Scan to join"
-            onPress={onScan}
-            className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-raised active:opacity-60">
-            <Icon name="qrcode-scan" size={22} color={colors.text} />
-          </Pressable>
         ) : null}
         {showControls ? (
           <Pressable
@@ -182,16 +171,28 @@ export function MissionsFilterRow({
 }
 
 /** A group's heading in the list: its icon, HOSTING · 2, and what the group is. */
-export function MissionsSectionHeader({ kind, count }: { kind: MissionKind; count: number }) {
+/** A group's heading: its icon, name and count, what it is, and at the right an `action` (Joined's + Join). */
+export function MissionsSectionHeader({ kind, count, action }: { kind: MissionKind; count: number; action?: { label: string; onPress: () => void } }) {
   const { colors } = useTheme();
   const k = MISSION_KINDS[kind];
   return (
     <View testID={`missions-section-${kind}`} className="gap-1 pb-1 pt-3">
-      <View className="flex-row items-center gap-2">
+      <View className="min-h-8 flex-row items-center gap-2">
         <Icon name={KIND_ICON[kind]} size={16} color={colors['text-muted']} />
-        <Text accessibilityRole="header" accessibilityLabel={`${k.heading}: ${count} ${count === 1 ? 'mission' : 'missions'}`} className="font-mono-bold text-[11px] tracking-[3px] text-text">
+        <Text accessibilityRole="header" accessibilityLabel={`${k.heading}: ${count} ${count === 1 ? 'mission' : 'missions'}`} className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text">
           {`${k.heading.toUpperCase()}  ·  ${count}`}
         </Text>
+        {action ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={action.label}
+            onPress={action.onPress}
+            hitSlop={8}
+            className="h-8 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 active:opacity-60">
+            <Icon name="plus" size={16} color={colors.text} />
+            <Text className="text-sm font-bold text-text">{action.label}</Text>
+          </Pressable>
+        ) : null}
       </View>
       <Text className="text-sm text-text-muted">{k.hint}</Text>
     </View>

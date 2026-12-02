@@ -38,11 +38,20 @@ export const WAYS: readonly Way[] = [
 export const JOIN_TITLE = 'Join a mission';
 export const JOIN_TEXT = 'Scan the code your host shows you. Joining is always free.';
 
-/** Over the missions, for someone who hasn't shared one yet: the one thing that comes next, until it's done or closed. */
-export const SHARE_NUDGE = {
-  signIn: { text: (mission: string) => `Sign in to share ${mission} with your team.`, action: 'Sign in' },
-  plan: { text: (mission: string) => `Choose a plan or an Op Pass to share ${mission} with your team.`, action: 'See plans' },
+/**
+ * An empty Hosting group's card: the next step to host a mission, whichever it is (sign in, a plan, start sharing one,
+ * or make one first).
+ */
+export const HOSTING_EMPTY = {
+  title: 'Host a mission',
+  signIn: { text: "Share a mission with your team. Sign in first; it's free.", action: 'Sign in' },
+  plan: { text: 'Sharing needs a plan or an Op Pass. Only the host pays.', action: 'See plans' },
+  start: { text: (mission: string) => `Share ${mission} with your team.`, action: 'Start sharing' },
+  create: { text: 'Create a mission, then share it with your team.', action: 'Create' },
 } as const;
+
+/** An empty Joined group's card, and the Join on its heading once it has missions. */
+export const JOINED_EMPTY = { title: 'Join a mission', text: "Scan your host's mission code. It's free.", action: 'Join' } as const;
 
 /** Join a mission, signed out: joining needs an account. */
 export const JOIN_SIGN_IN = {

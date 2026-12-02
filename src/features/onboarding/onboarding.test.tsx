@@ -5,7 +5,6 @@ import { renderWithProviders } from '@/test-utils/render';
 import { EmptyMissions } from './EmptyMissions';
 import { HelpScreen } from './HelpScreen';
 import { JoinSignInSheet } from './JoinSignInSheet';
-import { ShareNudge } from './ShareNudge';
 import { HELP_SECTIONS, HOST_STEPS, JOIN_SIGN_IN, JOIN_TEXT, plainText, WAYS } from './steps';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
@@ -36,18 +35,6 @@ describe('EmptyMissions', () => {
     expect(p.onJoin).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('link', { name: 'How RTAP works' }));
     expect(p.onHelp).toHaveBeenCalled();
-  });
-});
-
-describe('ShareNudge', () => {
-  it('says the next step, with its button and a ✕', async () => {
-    const p = { text: 'Sign in to share Op Iron with your team.', action: 'Sign in', onPress: jest.fn(), onDismiss: jest.fn() };
-    await renderWithProviders(<ShareNudge {...p} />);
-    expect(screen.getByText(p.text)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
-    expect(p.onPress).toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
-    expect(p.onDismiss).toHaveBeenCalled();
   });
 });
 

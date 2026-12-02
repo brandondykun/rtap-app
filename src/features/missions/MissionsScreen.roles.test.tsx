@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import { LOCKED_MESSAGE, lockedTitle, noMissionsOfKind } from '@/features/sharing/messages';
+import { LOCKED_MESSAGE, lockedTitle } from '@/features/sharing/messages';
+import { HOSTING_EMPTY, JOINED_EMPTY } from '@/features/onboarding/steps';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { components } from '@/lib/api/schema';
@@ -262,7 +263,7 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
     const ctx = makeTestContext({ synced: true });
     for (const name of ['Op One', 'Op Two']) await createMission(ctx, { name });
     await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByText(noMissionsOfKind('joined'))).toBeTruthy();
+    expect(await screen.findByTestId('missions-empty-joined')).toBeTruthy();
     expect(screen.getByText('JOINED  ·  0')).toBeTruthy();
     expect(screen.getByText('Hosted by someone else. You see what they share.')).toBeTruthy();
     expect(listedNames()).toEqual([]);
@@ -271,7 +272,7 @@ describe('MissionsScreen: grouped by kind, with All, Hosting, Joined and Local f
   });
 });
 
-it('a filter with nothing in it says so', async () => {
+it('a filter with nothing in it shows how to fill it', async () => {
   missionsRun(true);
   const ctx = makeTestContext({ synced: true });
   const r = await createMission(ctx, { name: 'Op Shared' });
@@ -281,11 +282,11 @@ it('a filter with nothing in it says so', async () => {
   await member(ctx.db, r.value.id, ME, false);
   await renderWithProviders(<MissionsScreen />, ctx);
   await fireEvent.press(await screen.findByLabelText('Hosting, 0 missions'));
-  expect(await screen.findByText(noMissionsOfKind('hosting'))).toBeTruthy();
+  expect(await screen.findByTestId('missions-empty-hosting')).toBeTruthy();
 });
 
 
-describe('MissionsScreen: a mission\'s ⋯ and the share box', () => {
+describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () => {
   beforeEach(() => {
     missionsRun(true);
     useMissionIntent.setState({ intent: null });
@@ -305,43 +306,75 @@ describe('MissionsScreen: a mission\'s ⋯ and the share box', () => {
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: ids['Op Local'] } }));
   });
 
-  it('the share box, signed out: a first mission asks to sign in to share it', async () => {
+  const hostingCard = () => within(screen.getByTestId('missions-empty-hosting'));
+
+  it('All, nothing hosted or joined: the groups with missions first, then an empty Hosting and Joined, each with its dashed card', async () => {
     useAccount.setState({ user: null });
     const ctx = makeTestContext({ synced: true });
     await createMission(ctx, { name: 'Op One' });
     await renderWithProviders(<MissionsScreen />, ctx);
-    const box = await screen.findByTestId('share-nudge');
-    expect(within(box).getByText('Sign in to share Op One with your team.')).toBeTruthy();
-    await fireEvent.press(within(box).getByRole('button', { name: 'Sign in' }));
+    await screen.findByTestId('missions-empty-hosting');
+    const headings = screen.getAllByRole('header').map((h) => h.props.accessibilityLabel).filter((l) => /missions?$/.test(l ?? ''));
+    expect(headings).toEqual(['On this device: 1 mission', 'Hosting: 0 missions', 'Joined: 0 missions']);
+    expect(screen.getByTestId('missions-empty-joined')).toBeTruthy();
+    // No + Join on the heading while the card says it.
+    expect(screen.queryByRole('button', { name: JOINED_EMPTY.action })).toBeNull();
+  });
+
+  it('empty Hosting, signed out: Sign in', async () => {
+    useAccount.setState({ user: null });
+    const ctx = makeTestContext({ synced: true });
+    await createMission(ctx, { name: 'Op One' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByTestId('missions-empty-hosting');
+    expect(hostingCard().getByText(HOSTING_EMPTY.signIn.text)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('missions-empty-hosting'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } });
   });
 
-  it('the share box, signed in with nothing to share with: See plans, for that mission (it starts once bought); closing it is remembered', async () => {
+  it('empty Hosting, signed in with nothing to share with: See plans, for the latest mission on this device (it starts once bought)', async () => {
     const ctx = makeTestContext({ synced: true });
     const r = await createMission(ctx, { name: 'Op One' });
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MissionsScreen />, ctx);
-    const box = await screen.findByTestId('share-nudge');
-    expect(within(box).getByText('Choose a plan or an Op Pass to share Op One with your team.')).toBeTruthy();
-    await fireEvent.press(within(box).getByRole('button', { name: 'See plans' }));
+    await screen.findByTestId('missions-empty-hosting');
+    expect(hostingCard().getByText(HOSTING_EMPTY.plan.text)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('missions-empty-hosting'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: r.value.id } });
-    await fireEvent.press(within(box).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByTestId('share-nudge')).toBeNull());
-    expect(useSettings.getState().shareNudgeDismissed).toBe(true);
   });
 
-  it('no share box once they can share (an unused Op Pass)', async () => {
+  it('empty Hosting, able to share (an unused Op Pass): Start sharing the latest mission on this device', async () => {
     const user = useAccount.getState().user as User;
     useAccount.setState({ user: { ...user, op_passes: [{ mission: null, expires_at: null }] } as unknown as User });
     const ctx = makeTestContext({ synced: true });
     await createMission(ctx, { name: 'Op One' });
     await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByLabelText('Open Op One')).toBeTruthy();
-    expect(screen.queryByTestId('share-nudge')).toBeNull();
+    await screen.findByTestId('missions-empty-hosting');
+    expect(hostingCard().getByText(HOSTING_EMPTY.start.text('Op One'))).toBeTruthy();
+    expect(hostingCard().getByText(HOSTING_EMPTY.start.action)).toBeTruthy();
   });
 
-  it('no share box once a mission of yours is shared', async () => {
+  it('empty Hosting, able to share but no mission of your own: Create', async () => {
+    const user = useAccount.getState().user as User;
+    useAccount.setState({ user: { ...user, op_passes: [{ mission: null, expires_at: null }] } as unknown as User });
+    useSettings.setState({ missionFilter: 'hosting' });
+    // Only a mission someone else hosts.
+    const ctx = makeTestContext({ synced: true });
+    const r = await createMission(ctx, { name: 'Op Theirs' });
+    if (!r.ok) throw new Error('setup');
+    await member(ctx.db, r.value.id, OWNER, true);
+    await member(ctx.db, r.value.id, ME, false);
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByTestId('missions-empty-hosting');
+    expect(hostingCard().getByText(HOSTING_EMPTY.create.text)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('missions-empty-hosting'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
+  });
+
+  it('with missions joined and hosted: no dashed cards, and + Join on the Joined heading', async () => {
     await setup();
-    expect(screen.queryByTestId('share-nudge')).toBeNull();
+    expect(screen.queryByTestId('missions-empty-hosting')).toBeNull();
+    expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
+    expect(screen.getByRole('button', { name: JOINED_EMPTY.action })).toBeTruthy();
   });
 });

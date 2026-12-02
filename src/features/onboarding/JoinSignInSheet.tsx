@@ -9,8 +9,9 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { HELP_TITLE, JOIN_SIGN_IN } from './steps';
 
 /**
- * Join a mission while signed out (the empty Missions screen, or Scan to join): joining needs an account, free, with
- * Sign in → (where one can be made too) and How RTAP works. Either opens in the sheet's place, as the ⋯ sheet's do.
+ * Join a mission while signed out (the empty Missions screen, the Joined group's dashed card or its + Join): joining
+ * needs an account, free, with Sign in → (where one can be made too) and How RTAP works. Either opens in the sheet's
+ * place, as the ⋯ sheet's do.
  */
 export function JoinSignInSheet() {
   const router = useRouter();

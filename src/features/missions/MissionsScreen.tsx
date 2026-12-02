@@ -16,15 +16,14 @@ import {
   OPEN_VIEW_ONLY,
   lockedTitle,
   MAKE_A_COPY,
-  noMissionsOfKind,
+  NO_LOCAL_MISSIONS,
   type MissionKind,
 } from '@/features/sharing/messages';
 import { InvitesSection } from '@/features/sharing/InvitesSection';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { useStartSharing } from '@/features/sharing/use-start-sharing';
 import { EmptyMissions } from '@/features/onboarding/EmptyMissions';
-import { ShareNudge } from '@/features/onboarding/ShareNudge';
-import { SHARE_NUDGE } from '@/features/onboarding/steps';
+import { HOSTING_EMPTY, JOINED_EMPTY } from '@/features/onboarding/steps';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvites } from '@/features/sharing/use-invites';
 import { watchCallsignNotes } from '@/features/sharing/callsign-notices';
@@ -45,6 +44,7 @@ import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 
 import { useAccountFolded, useCollapseProgress } from './list/account-collapse';
+import { EmptyGroupCard } from './list/EmptyGroupCard';
 import { MissionCard, RefusedMissionCard, type CardShare } from './list/MissionCard';
 import { NoticeCard } from './list/NoticeCard';
 import { columnWidth, MissionsAccountColumn } from './list/MissionsAccountColumn';
@@ -203,8 +203,8 @@ export function MissionsScreen() {
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
   const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
   // Three groups: Hosting (yours, shared), Joined (someone else's, or one being left) and On this device (only here, or
-  // refused and kept here). All lists the groups that have missions; a group's own filter shows it even when empty, with
-  // what the group is and how to get a mission into it.
+  // refused and kept here). All lists the groups that have missions, then an empty Hosting and Joined last, each with a
+  // dashed card saying how to get a mission into it; a group's own filter shows it even when empty, the same way.
   const kindOf = (m: MissionSummary): MissionKind => {
     if (refusedById.has(m.id)) return 'local';
     const role = shares.get(m.id)?.role;
@@ -214,10 +214,11 @@ export function MissionsScreen() {
   for (const m of all) byKind[kindOf(m)].push(m);
   const kindsHeld = KINDS.filter((k) => byKind[k].length > 0);
   const filter = chosenFilter;
-  const sections = (filter === 'all' ? kindsHeld : [filter])
+  const emptyToShow = query === null ? EMPTY_PROMPTED.filter((k) => byKind[k].length === 0) : [];
+  const sections = (filter === 'all' ? [...kindsHeld, ...emptyToShow] : [filter])
     .map((kind) => ({ kind, data: sortMissions(filterMissions(byKind[kind], query ?? ''), sort) }))
-    // Searching, a group with no match goes; a chosen group stays, to say it's empty.
-    .filter((section) => section.data.length > 0 || (filter !== 'all' && query === null));
+    // Searching, a group with no match goes; a chosen group, or an empty Hosting or Joined, stays to say how to fill it.
+    .filter((section) => section.data.length > 0 || (query === null && (filter !== 'all' || emptyToShow.includes(section.kind))));
   const cardShare = (m: MissionSummary, kind: MissionKind): CardShare | null => {
     const share = shares.get(m.id);
     if (kind === 'local' || !share) return null;
@@ -246,28 +247,36 @@ export function MissionsScreen() {
     };
   };
 
-  // The share box, for someone who hasn't shared a mission yet: the one next step to share their latest mission on this
-  // device (Sign in, then See plans, which starts sharing it once bought). Once they can share, or have, or closed it, none.
+  // An empty Hosting group says the one next step to host: sign in, then a plan or an Op Pass (See plans, which starts
+  // sharing the latest mission on this device once bought), then Start sharing it; with none of your own, make one first.
   const startSharing = useStartSharing();
-  const nudgeDismissed = useSettings((st) => st.shareNudgeDismissed);
   const startFor = (m: MissionSummary) => {
     const run = runs.get(m.id) ?? NOT_STARTED_RUN;
     void startSharing.start(m.id, { name: m.name, players: shares.get(m.id)?.members ?? 1, seats: seatsAt(run, runsNow) });
   };
-  const toShare = byKind.hosting.length > 0 ? null : (sortMissions(byKind.local.filter((m) => !refusedById.has(m.id)), 'recent')[0] ?? null);
-  const nudge =
-    nudgeDismissed || !toShare
-      ? null
-      : !user
-        ? { text: SHARE_NUDGE.signIn.text(toShare.name), action: SHARE_NUDGE.signIn.action, onPress: openSignIn }
-        : !canStart(user, toShare.id, now)
-          ? {
-              text: SHARE_NUDGE.plan.text(toShare.name),
-              action: SHARE_NUDGE.plan.action,
-              onPress: () => router.push({ pathname: '/plans', params: { start: toShare.id } }),
-            }
-          : null;
-  const shareNudge = nudge ? <ShareNudge {...nudge} onDismiss={() => useSettings.getState().setShareNudgeDismissed(true)} /> : null;
+  const createStaying = () => router.push({ pathname: '/missions/new', params: { stay: '1' } });
+  const toShare = sortMissions(byKind.local.filter((m) => !refusedById.has(m.id)), 'recent')[0] ?? null;
+  const hostStep = !user
+    ? { text: HOSTING_EMPTY.signIn.text, action: HOSTING_EMPTY.signIn.action, onPress: openSignIn }
+    : !canStart(user, toShare?.id ?? '', now)
+      ? {
+          text: HOSTING_EMPTY.plan.text,
+          action: HOSTING_EMPTY.plan.action,
+          onPress: () => router.push(toShare ? { pathname: '/plans', params: { start: toShare.id } } : '/plans'),
+        }
+      : toShare
+        ? { text: HOSTING_EMPTY.start.text(toShare.name), action: HOSTING_EMPTY.start.action, onPress: () => startFor(toShare) }
+        : { text: HOSTING_EMPTY.create.text, action: HOSTING_EMPTY.create.action, onPress: createStaying };
+  const emptyGroup = (kind: MissionKind) =>
+    kind === 'hosting' ? (
+      <EmptyGroupCard testID="missions-empty-hosting" icon="access-point" title={HOSTING_EMPTY.title} {...hostStep} />
+    ) : kind === 'joined' ? (
+      <EmptyGroupCard testID="missions-empty-joined" icon="account-multiple-plus-outline" title={JOINED_EMPTY.title} text={JOINED_EMPTY.text} action={JOINED_EMPTY.action} onPress={openJoin} />
+    ) : (
+      <Text testID="missions-section-empty" className="py-6 text-center text-base text-text-muted">
+        {NO_LOCAL_MISSIONS}
+      </Text>
+    );
 
   // Start sharing asked on a mission's ⋯ sheet, or by Plans after buying to start sharing: done here once Missions is
   // on top again.
@@ -289,7 +298,6 @@ export function MissionsScreen() {
       query={query}
       onQuery={setQuery}
       onNew={openCreate}
-      onScan={openJoin}
       landscape={landscape}
       extra={
         __DEV__ ? <MissionsDevMenu onOpenMission={openMission} /> : null
@@ -341,7 +349,7 @@ export function MissionsScreen() {
         <EmptyMissions
           header={noticeCards}
           contentStyle={sidePadding}
-          onCreate={() => router.push({ pathname: '/missions/new', params: { stay: '1' } })}
+          onCreate={createStaying}
           onJoin={openJoin}
           onHelp={() => router.push('/help')}
         />
@@ -364,7 +372,6 @@ export function MissionsScreen() {
             missions === null ? null : (
               <>
                 {query === null ? noticeCards : null}
-                {query === null ? shareNudge : null}
                 {/* Stays while searching: a search looks within the chosen group. */}
                 <MissionsFilterRow
                   counts={{ all: all.length, hosting: byKind.hosting.length, joined: byKind.joined.length, local: byKind.local.length }}
@@ -379,14 +386,15 @@ export function MissionsScreen() {
           ListEmptyComponent={
             query?.trim() ? <Text className="py-8 text-center text-base text-text-muted">{`No missions match “${query.trim()}”`}</Text> : null
           }
-          renderSectionHeader={({ section }) => <MissionsSectionHeader kind={section.kind} count={byKind[section.kind].length} />}
-          renderSectionFooter={({ section }) =>
-            section.data.length === 0 && query === null ? (
-              <Text testID="missions-section-empty" className="py-6 text-center text-base text-text-muted">
-                {noMissionsOfKind(section.kind)}
-              </Text>
-            ) : null
-          }
+          renderSectionHeader={({ section }) => (
+            <MissionsSectionHeader
+              kind={section.kind}
+              count={byKind[section.kind].length}
+              // With missions joined, + Join on the heading; with none, the group's dashed card says it instead.
+              action={section.kind === 'joined' && byKind.joined.length > 0 && query === null ? { label: JOINED_EMPTY.action, onPress: openJoin } : undefined}
+            />
+          )}
+          renderSectionFooter={({ section }) => (section.data.length === 0 && query === null ? emptyGroup(section.kind) : null)}
           // In landscape the side padding is inside the list, so its scrollbar runs in the right gutter, clear of the cards.
           contentContainerStyle={{ ...sidePadding, paddingBottom: insets.bottom + 16, gap: 10 }}
           renderItem={({ item, section }) => {
@@ -448,6 +456,8 @@ const logRetryError = (error: unknown) => console.error('[sync] try again failed
 
 /** The groups, in the list's order. */
 const KINDS: readonly MissionKind[] = ['hosting', 'joined', 'local'];
+/** The groups All still shows when empty (last), each with its dashed card: how to host one, how to join one. */
+const EMPTY_PROMPTED: readonly MissionKind[] = ['hosting', 'joined'];
 
 /** None started. The same map every time, so an empty answer never re-renders the list. */
 const NO_RUNS: ReadonlyMap<string, MissionRun> = new Map();
