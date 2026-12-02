@@ -41,7 +41,8 @@ async function openEditor() {
   if (!r.ok) throw new Error('setup');
   await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
   await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-  await screen.findByLabelText('Edit');
+  // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
   return { ctx, id: r.value.id };
 }
 
@@ -117,7 +118,8 @@ describe('EditUnitMenu', () => {
     try {
       await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
       await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-      expect(screen.getByTestId('item-title')).toHaveAccessibleName(/^FRD-2, /);
+      // Opens once its hidden, ring, overlay and sync states are read (held closed until then), straight onto the details.
+      expect(await screen.findByTestId('item-title')).toHaveAccessibleName(/^FRD-2, /);
       expect(screen.queryByTestId('item-loading')).toBeNull();
     } finally {
       map.unsubscribe();
@@ -164,7 +166,8 @@ describe('EditUnitMenu', () => {
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('layers', {}));
     await act(async () => useMenu.getState().pushMenu('unit.edit', { itemId: r.value.id }));
-    await screen.findByLabelText('Edit');
+    // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
     expect(screen.getByLabelText('Back')).toBeTruthy();
     expect(screen.queryByLabelText('Close')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Back'));
@@ -192,7 +195,9 @@ describe('EditUnitMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     expect(screen.getByLabelText('Echelon: Battalion')).toBeTruthy();
   });
 
@@ -224,7 +229,8 @@ describe('EditUnitMenu', () => {
     setElevationSource(query);
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await screen.findByLabelText('Edit');
+    // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
     expect(screen.getByText('88 m')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit'));
     await fireEvent.changeText(screen.getByLabelText('Name'), 'OBJ IRON');
@@ -296,7 +302,9 @@ describe('EditUnitMenu', () => {
       </PanelScrollContext.Provider>,
       ctx,
     );
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     expect(scrollToTop).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByText('Cancel'));
     expect(scrollToTop).toHaveBeenCalledTimes(1);
@@ -348,7 +356,9 @@ describe('EditUnitMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     const toggle = await within(screen.getByTestId('ring-box')).findByLabelText('Show on map');
     await fireEvent(toggle, 'valueChange', true);
     await waitFor(async () => expect(await firstValueFrom(observeRingItemIds(ctx.db))).toEqual([r.value.id]));
@@ -360,7 +370,8 @@ describe('EditUnitMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await screen.findByLabelText('Edit');
+    // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
     expect(screen.queryByLabelText('Ring')).toBeNull();
     expect(screen.queryByTestId('ring-row')).toBeNull();
   });
@@ -371,7 +382,9 @@ describe('EditUnitMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     await fireEvent.changeText(screen.getByLabelText('Threat range'), '12,6');
     await fireEvent.press(screen.getByLabelText('Save'));
     await waitFor(() => expect(screen.getByTestId('ring-row')).toHaveTextContent(/13 m/));
@@ -394,7 +407,9 @@ describe('EditUnitMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     await screen.findByLabelText('Show on map');
     await fireEvent.press(screen.getByLabelText('Unit type: Artillery'));
     await fireEvent.press(screen.getByText('Infantry'));

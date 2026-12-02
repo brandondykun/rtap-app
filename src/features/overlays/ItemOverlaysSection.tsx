@@ -10,7 +10,6 @@ import { OverlayChips } from './OverlayChips';
 import { BASE_OVERLAY_ID, baseOverlay, observeItemOverlayIds, type Overlay } from './repository';
 import { useBaseHidden, useMissionOverlays } from './use-mission-overlays';
 
-const NO_IDS: string[] = [];
 
 /** "Phase 1", "Phase 1 and Phase 2", "Phase 1, Phase 2 and Fires". */
 function listNames(names: readonly string[]): string {
@@ -88,10 +87,15 @@ function OverlayPicker({
   );
 }
 
-/** An item's overlays, in its view: each tap is saved at once. `disabled` (a view-only mission): shown, not changeable. */
-export function ItemOverlaysSection({ missionId, itemId, disabled = false }: { missionId: string; itemId: string; disabled?: boolean }) {
+/** The overlays an item is in; null until read (the item's menu waits for it). */
+export function useItemOverlayIds(itemId: string): string[] | null {
   const ctx = useCommandContext();
-  const inIds = useObservable(() => observeItemOverlayIds(ctx.db, itemId), NO_IDS, [ctx, itemId]);
+  return useObservable<string[] | null>(() => observeItemOverlayIds(ctx.db, itemId), null, [ctx, itemId]);
+}
+
+/** An item's overlays, in its view: each tap is saved at once. `disabled` (a view-only mission): shown, not changeable. */
+export function ItemOverlaysSection({ missionId, itemId, inIds, disabled = false }: { missionId: string; itemId: string; inIds: readonly string[]; disabled?: boolean }) {
+  const ctx = useCommandContext();
   const done = (r: { ok: boolean }) => {
     if (!r.ok) notifyError('Could not change the overlay.');
   };

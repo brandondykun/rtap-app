@@ -42,7 +42,8 @@ import { observeMissionCategoryCounts, type CategoryCounts } from './repository'
  * member: Team and Leave. Rename edits the name in the sheet, and Stop sharing, Delete and Leave confirm in it; then it
  * slides away. Start sharing goes back for Missions to do; Team and the code open in the sheet's place.
  */
-export function MissionActionsSheet({ missionId }: { missionId: string }) {
+/** `name`: the mission's name as the card showed it, for the title until the mission is read (never a stand-in). */
+export function MissionActionsSheet({ missionId, name: shownName }: { missionId: string; name?: string }) {
   const ctx = useCommandContext();
   const router = useRouter();
   const navigation = useNavigation();
@@ -203,7 +204,7 @@ export function MissionActionsSheet({ missionId }: { missionId: string }) {
   return (
     <FormSheet
       testID="mission-actions"
-      title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? 'Mission')}
+      title={newName !== null ? 'Rename mission' : step ? step.title : (mission?.name ?? shownName ?? '')}
       onClose={() => router.back()}
       closeButton={newName === null}>
       {newName !== null ? (

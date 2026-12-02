@@ -30,9 +30,12 @@ export function PolygonsLayer({ missionId, excludeId = null, onItemPress }: Prop
   const { colors } = useTheme();
   const showLabels = useSettings((s) => s.showMapLabels);
   const labelSize = useLabelTextSize();
-  const items = useObservable(() => observeMissionItems(ctx.db, missionId), NO_ITEMS, [ctx, missionId]);
+  const allItems = useObservable(() => observeMissionItems(ctx.db, missionId), NO_ITEMS, [ctx, missionId]);
   // Hidden one by one, or by their overlays.
-  const hiddenIds = useObservable(() => observeMapHiddenItemIds(ctx.db, missionId), NO_IDS, [ctx, missionId]);
+  const hiddenQ = useObservable<string[] | null>(() => observeMapHiddenItemIds(ctx.db, missionId), null, [ctx, missionId]);
+  const hiddenIds = hiddenQ ?? NO_IDS;
+  // Nothing drawn until what's hidden is known, so a hidden item never shows for a moment first.
+  const items = hiddenQ === null ? NO_ITEMS : allItems;
   const select = useMemo(() => createPolygonFeatureSelector(), []);
   const { fills, shapes } = useMemo(() => select(items), [select, items]);
   const visible = useMemo(() => hiddenFilter(excludeId ? [...hiddenIds, excludeId] : hiddenIds), [hiddenIds, excludeId]);

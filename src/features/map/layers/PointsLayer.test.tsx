@@ -1,6 +1,9 @@
 import { act, waitFor } from '@testing-library/react-native';
 
+import { NEVER } from 'rxjs';
+
 import { placePoint, toggleItemVisibility } from '@/features/map-items/commands';
+import * as overlaysRepository from '@/features/overlays/repository';
 import { hiddenFilter } from '@/features/map-items/selectors';
 import { makeTestContext } from '@/lib/db/test-database';
 import { mapboxMock } from '@/test-utils/mapbox-mock';
@@ -41,6 +44,23 @@ describe('PointsLayer', () => {
     expect(props.SymbolLayer['points-labels'].filter).toEqual(hiddenFilter([a.value.id]));
     // Hiding never rebuilds the source.
     expect((props.ShapeSource.points.shape as Shape).features).toHaveLength(2);
+  });
+
+  it('draws nothing until it knows what is hidden: a hidden point never shows for a moment first', async () => {
+    const ctx = makeTestContext();
+    const a = await placePoint(ctx, { missionId: 'm1', coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    if (!a.ok) throw new Error('setup');
+    await toggleItemVisibility(ctx, a.value.id);
+    // What's hidden not read yet (its query never answers here): the items alone draw nothing.
+    const spy = jest.spyOn(overlaysRepository, 'observeMapHiddenItemIds').mockReturnValue(NEVER);
+    try {
+      await renderWithProviders(<PointsLayer missionId="m1" />, ctx);
+      const props = mapboxMock().__props;
+      await act(async () => new Promise((r) => setTimeout(r, 50)));
+      expect((props.ShapeSource.points.shape as Shape).features).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('shows point labels only from zoom 13 in; symbols show at every zoom', async () => {

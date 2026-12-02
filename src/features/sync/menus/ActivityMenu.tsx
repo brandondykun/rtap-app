@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { from, map, switchMap } from 'rxjs';
+import { from, map, NEVER, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
@@ -139,10 +139,12 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const drilled = useMenu((s) => s.stack.length > 1);
   const panelListProps = usePanelListProps<HistoryListItem>();
   // A personal mission of a synced file syncs with no one: it reads as one of a file that doesn't sync.
-  const shared = useObservable(() => observeMissionShared(ctx.db, missionId, ctx.synced), ctx.synced, [ctx, missionId]);
+  // null: not read yet (the panel waits, rather than guessing and redrawing).
+  const sharedQ = useObservable<boolean | null>(() => observeMissionShared(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
+  const shared = sharedQ ?? false;
   const activity = useObservable<Activity>(
     () =>
-      observeMissionActivity(ctx.db, missionId, shared).pipe(
+      (sharedQ === null ? NEVER : observeMissionActivity(ctx.db, missionId, sharedQ)).pipe(
         // The newest activity only: a slower name lookup for an older one is dropped.
         switchMap((a) =>
           from(Promise.all(a.fixing.map(async (row) => ({ ...row, message: problemMessage(row.problem!, await problemNames(ctx.db, row.problem!, syncLimits())) })))).pipe(
@@ -151,7 +153,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         ),
       ),
     NOT_LOADED,
-    [ctx, missionId, shared],
+    [ctx, missionId, sharedQ],
   );
 
   // The open account's own changes read "You", signed in or not.
@@ -161,12 +163,12 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const connected = useSyncConnection((s) => s.connected);
   // Your callsign in this mission (the phone's when it doesn't sync, or you're not a member): the initials on your own rows.
   const phoneCallsign = useProfile((s) => s.callsign) ?? '';
-  const missionCallsign = useObservable(
+  const missionCallsign = useObservable<string | null>(
     () =>
       observeMissionAccess(ctx.db, missionId, selfPublicId).pipe(
         map((a) => (selfPublicId === null ? '' : (a.members.find((m) => m.publicId === selfPublicId)?.callsign ?? ''))),
       ),
-    '',
+    null,
     [ctx, missionId, selfPublicId],
   );
   const selfInitials = initials(missionCallsign || phoneCallsign);
@@ -201,13 +203,17 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 
   // What had been seen when Activity opened: the rows past it are new. Read once, so their marks stay while it's open
   // (the map records everything as seen when it closes).
-  const [seen, setSeen] = useState<number | null>(null);
+  // undefined: not read yet; null: nothing to compare (none are new).
+  const [seen, setSeen] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (!shared) return;
     let live = true;
     readActivitySeen(ctx.db, missionId)
       .then((n) => live && setSeen(n))
-      .catch((error: unknown) => console.error('[history] seen marker read failed', error));
+      .catch((error: unknown) => {
+        console.error('[history] seen marker read failed', error);
+        if (live) setSeen(null);
+      });
     return () => {
       live = false;
     };
@@ -232,7 +238,8 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 
   // The panel opens once the first page of changes and the status are loaded and drawn (`holdUntilReady`): built while
   // it moves, the rows would drop its frames.
-  const ready = recent.loaded && activity.loaded;
+  // Everything a row shows known too (your initials, which rows are new), so nothing on it changes once it's drawn.
+  const ready = recent.loaded && activity.loaded && missionCallsign !== null && (!shared || seen !== undefined);
   usePanelReady(ready);
 
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
@@ -250,7 +257,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
-      seen={seen}
+      seen={seen ?? null}
       clock={clock}
       selfInitials={selfInitials}
       onEndReached={loadMore}

@@ -11,10 +11,10 @@ import { useDraft, type DraftMode } from '@/stores/draft';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { setItemShowRing } from '../../commands';
-import { observeItem, observeRingItemIds, type MapItemSnapshot } from '../../repository';
+import { observeItem, type MapItemSnapshot } from '../../repository';
+import { useRingItemIds } from '../../use-item-view-state';
 import { rangeFieldsFor, rangeFieldsForSidc, ringRadiusM, type RangeField } from '../../unit-ranges';
 
-const NO_IDS: string[] = [];
 const LABELS: Record<RangeField, string> = { threatRangeM: 'Threat range', horizontalRangeM: 'Horizontal', verticalRangeFt: 'Vertical (ceiling)' };
 const UNITS: Record<RangeField, string> = { threatRangeM: 'm', horizontalRangeM: 'm', verticalRangeFt: 'ft' };
 
@@ -85,8 +85,8 @@ function RingSwitch({ fields }: { fields: readonly RangeField[] }) {
   const ctx = useCommandContext();
   const itemId = useDraft((s) => s.itemId);
   const item = useObservable<MapItemSnapshot | null>(() => observeItem(ctx.db, itemId ?? ''), null, [ctx, itemId]);
-  const ringIds = useObservable(() => observeRingItemIds(ctx.db), NO_IDS, [ctx]);
-  if (!itemId || !item || ringRadiusM(item) === null) return null;
+  const ringIds = useRingItemIds();
+  if (!itemId || !item || ringIds === null || ringRadiusM(item) === null) return null;
   // The draft's unit type may no longer have the field that gives the saved item its ring.
   const savedField = rangeFieldsForSidc(item.sidc).find((f) => f !== 'verticalRangeFt');
   if (!savedField || !fields.includes(savedField)) return null;

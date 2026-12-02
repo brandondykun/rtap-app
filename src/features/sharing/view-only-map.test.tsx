@@ -132,8 +132,9 @@ describe('a shared mission that is not running', () => {
         point: {},
       }),
     );
-    expect(await screen.findByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    // Once the item's menu has read what it shows (it waits, so nothing on it changes after).
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     // The notes can't be opened for editing.
     expect(screen.queryByRole('button', { name: 'Add notes' })).toBeNull();
     // Hiding it on this phone is still fine.

@@ -64,7 +64,8 @@ describe('AppRootMenu', () => {
   it('a Team row: Share this mission until it has teammates; it opens the Team screen for this mission at once, leaving the menu for the screen to close', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const team = screen.getByRole('button', { name: 'Team' });
-    expect(screen.getByText('Share this mission')).toBeTruthy();
+    // Once the members are read (never a guessed line first).
+    expect(await screen.findByText('Share this mission')).toBeTruthy();
     await fireEvent.press(team);
     // Closing it here would re-lay the map out in the same update and hold the slide up (useCloseMenuOnceShown).
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);

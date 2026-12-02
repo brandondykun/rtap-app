@@ -35,9 +35,12 @@ export function LinesLayer({ missionId, excludeId = null, onItemPress }: Props) 
   const labelSize = useLabelTextSize();
   // End labels flip to stay upright as the map turns; a coarse bearing restyles them only now and then.
   const mapBearing = useInteraction((s) => (Math.round(s.cameraBearing / LABEL_BEARING_STEP) * LABEL_BEARING_STEP) % 360);
-  const items = useObservable(() => observeMissionItems(ctx.db, missionId), NO_ITEMS, [ctx, missionId]);
+  const allItems = useObservable(() => observeMissionItems(ctx.db, missionId), NO_ITEMS, [ctx, missionId]);
   // Hidden one by one, or by their overlays.
-  const hiddenIds = useObservable(() => observeMapHiddenItemIds(ctx.db, missionId), NO_IDS, [ctx, missionId]);
+  const hiddenQ = useObservable<string[] | null>(() => observeMapHiddenItemIds(ctx.db, missionId), null, [ctx, missionId]);
+  const hiddenIds = hiddenQ ?? NO_IDS;
+  // Nothing drawn until what's hidden is known, so a hidden item never shows for a moment first.
+  const items = hiddenQ === null ? NO_ITEMS : allItems;
   const select = useMemo(() => createLineFeatureSelector(), []);
   const { lines, ends } = useMemo(() => select(items), [select, items]);
   const visible = useMemo(() => hiddenFilter(excludeId ? [...hiddenIds, excludeId] : hiddenIds), [hiddenIds, excludeId]);

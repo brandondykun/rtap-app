@@ -1,13 +1,12 @@
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
-import { map } from 'rxjs';
 
 import { LinkGroup } from '@/components/menu/LinkGroup';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { AccountsNoteCard } from '@/features/account/AccountsNoteCard';
 import { BackToMissionsRow } from '@/features/missions/list/BackToMissionsRow';
-import { observeMissionAccess } from '@/features/sharing/roles';
-import { useObservable } from '@/hooks/use-observable';
+import { observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
@@ -56,12 +55,23 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
   );
 }
 
-/** The Team row's line: how many are in the mission once it has teammates, else the invitation to share it. */
+/**
+ * The Team row's line: how many are in the mission once it has teammates, else the invitation to share it. Read from the
+ * mission's access as the map already remembers it (the same key as useMissionAccess), so it's right when the menu
+ * opens; not known yet, an empty line rather than a guess.
+ */
 function useTeamSubtitle(missionId: string): string {
   const ctx = useCommandContext();
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  const count = useObservable(() => observeMissionAccess(ctx.db, missionId, myPublicId).pipe(map((a) => a.members.length)), 0, [ctx, missionId, myPublicId]);
-  return count > 1 ? `${count} members` : 'Share this mission';
+  const access = useRememberedObservable<MissionAccess | null>(
+    ctx.db,
+    `mission-access:${missionId}:${myPublicId ?? ''}`,
+    () => observeMissionAccess(ctx.db, missionId, myPublicId),
+    null,
+    [ctx, missionId, myPublicId],
+  );
+  if (access === null) return '';
+  return access.members.length > 1 ? `${access.members.length} members` : 'Share this mission';
 }
 
 export const appRootMenu = defineMenu({ id: 'app.root', family: 'app', title: 'Menu', icon: 'menu', component: AppRootMenu });

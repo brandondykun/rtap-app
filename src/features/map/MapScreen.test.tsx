@@ -908,7 +908,9 @@ describe('MapScreen', () => {
 
     // Editing: a blank tap must not throw away the changes.
     await tapItem();
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await screen.findByTestId('item-title');
+    await fireEvent.press(screen.getByLabelText('Edit'));
     jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
     await tapBlank();
     expect(topMenu(useMenu.getState())?.id).toBe('unit.edit');

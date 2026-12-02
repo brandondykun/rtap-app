@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { useObservable } from '@/hooks/use-observable';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 
@@ -33,9 +33,18 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
   const router = useRouter();
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
+  // Remembered as the map and Team read them, so it usually opens complete; until both are read it shows only its loading
+  // state, never the code without who you are (an owner's Reset, or a member's note arriving after).
+  const access = useRememberedObservable<MissionAccess | null>(
+    ctx.db,
+    `mission-access:${missionId}:${myPublicId ?? ''}`,
+    () => observeMissionAccess(ctx.db, missionId, myPublicId),
+    null,
+    [ctx, missionId, myPublicId],
+  );
   // undefined: not read from the phone yet.
-  const mission = useObservable<TeamMission | null | undefined>(() => observeTeamMission(ctx.db, missionId), undefined, [ctx, missionId]);
+  const mission = useRememberedObservable<TeamMission | null | undefined>(ctx.db, `mission-code:${missionId}`, () => observeTeamMission(ctx.db, missionId), undefined, [ctx, missionId]);
+  const known = access !== null && mission !== undefined;
   const owner = access?.role === 'owner';
   // A member is told that scanning only asks to join, and who answers: the owner, or (while members can add people) them.
   const ownerCallsign = access?.members.find((m) => m.isOwner)?.callsign;
@@ -61,15 +70,15 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
       <QrSheet
         id="mission-code"
         title="Mission code"
-        value={code ? formatMissionCode(code) : null}
+        value={known && code ? formatMissionCode(code) : null}
         label="Mission code"
         failedLabel="Mission code not on this device yet"
-        error={mission !== undefined && !code ? MISSION_CODE_NOT_SYNCED : null}
-        owner={mission?.name}
+        error={known && !code ? MISSION_CODE_NOT_SYNCED : null}
+        owner={known ? mission?.name : undefined}
         heading={MISSION_CODE_HEADING}
         hint={MISSION_CODE_HINT}
         footer={
-          owner ? (
+          !known ? undefined : owner ? (
             <View className="flex-row items-center gap-3">
               <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
               <SheetButton

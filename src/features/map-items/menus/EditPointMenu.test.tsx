@@ -35,7 +35,8 @@ async function openEditor() {
   if (!r.ok) throw new Error('setup');
   await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
   await act(async () => useMenu.getState().openMenu('point.edit', { itemId: r.value.id }));
-  await screen.findByLabelText('Edit');
+  // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
   return { ctx, id: r.value.id };
 }
 
@@ -64,7 +65,8 @@ describe('EditPointMenu', () => {
     setElevationSource(query);
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('point.edit', { itemId: r.value.id }));
-    await screen.findByLabelText('Edit');
+    // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
     expect(screen.getByText('88 m')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Edit'));
     await fireEvent.changeText(screen.getByLabelText('Name'), 'OP RIDGE');
@@ -119,7 +121,8 @@ describe('EditPointMenu, sync', () => {
   async function open(ctx: ReturnType<typeof makeTestContext>, missionId: string, id: string) {
     await renderWithProviders(<MenuHost landscape={false} missionId={missionId} />, ctx);
     await act(async () => useMenu.getState().openMenu('point.edit', { itemId: id }));
-    await screen.findByLabelText('Edit');
+    // Open once it has read what it shows.
+  await screen.findByTestId('item-title');
   }
 
   it('shows Waiting to upload until its change uploads, then Synced', async () => {

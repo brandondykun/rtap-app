@@ -310,9 +310,9 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
   it('⋯ (or a long press) opens the mission\'s sheet', async () => {
     const { ids } = await setup();
     await fireEvent.press(screen.getByRole('button', { name: 'More for Op Local' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Local'] } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Local'], name: 'Op Local' } });
     await fireEvent(card('Op Mine'), 'longPress');
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Mine'] } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Mine'], name: 'Op Mine' } });
   });
 
   it('Start sharing with nothing to share it with opens Plans for that mission', async () => {

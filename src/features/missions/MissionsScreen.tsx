@@ -200,7 +200,8 @@ export function MissionsScreen() {
   };
 
   // A card's ⋯ (or long press): its sheet, with what can be done with it (Start sharing, Team, Rename, Delete or Leave).
-  const openMenu = (missionId: string) => router.push({ pathname: '/missions/actions/[missionId]', params: { missionId } });
+  // With its name, so the sheet's title is right from its first frame.
+  const openMenu = (m: MissionSummary) => router.push({ pathname: '/missions/actions/[missionId]', params: { missionId: m.id, name: m.name } });
 
   const all = missions ?? [];
   const noMissions = missions !== null && missions.length === 0;
@@ -256,7 +257,7 @@ export function MissionsScreen() {
       now,
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),
-      onMenu: () => openMenu(m.id),
+      onMenu: () => openMenu(m),
     };
   };
 

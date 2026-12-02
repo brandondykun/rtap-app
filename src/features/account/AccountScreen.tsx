@@ -188,10 +188,14 @@ function SignedIn({ user }: { user: User }) {
   // Op Passes in use (with when they expire) and not used yet; the missions they're on named as this phone has them.
   const passes = currentPasses(user.op_passes, now);
   const passMissions = passes.flatMap((p) => (p.mission === null ? [] : [p.mission]));
-  const missionNames = useRememberedObservable(ctx.db, `pass-missions:${passMissions.join(',')}`, () => observeMissionNames(ctx.db, passMissions), new Map<string, string>(), [
-    ctx,
-    passMissions.join(','),
-  ]);
+  // null until read: the Op Passes row waits for the names rather than showing a pass without its mission, then with it.
+  const missionNames = useRememberedObservable<ReadonlyMap<string, string> | null>(
+    ctx.db,
+    `pass-missions:${passMissions.join(',')}`,
+    () => observeMissionNames(ctx.db, passMissions),
+    null,
+    [ctx, passMissions.join(',')],
+  );
   const nameLine = nameAndRank(user);
   const copyLabel = copied ? 'Copied' : 'Copy public ID';
   const details = (
@@ -223,7 +227,7 @@ function SignedIn({ user }: { user: User }) {
           <Text className="font-mono text-base text-text">{subscription.title}</Text>
           {subscription.detail ? <Text className="font-mono text-sm text-text-muted">{subscription.detail}</Text> : null}
         </Detail>,
-        ...(passes.length > 0
+        ...(passes.length > 0 && missionNames !== null
           ? [
               <Detail key="passes" label={<Label>Op Passes</Label>}>
                 <View testID="account-passes" className="gap-3">

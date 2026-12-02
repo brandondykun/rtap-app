@@ -506,7 +506,7 @@ describe('MissionsScreen', () => {
     expect(screen.queryByLabelText('Edit Op Iron')).toBeNull();
     expect(screen.queryByLabelText('Delete Op Iron')).toBeNull();
     await fireEvent.press(screen.getByLabelText('More for Op Iron'));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: iron.value.id } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: iron.value.id, name: 'Op Iron' } });
   });
 });
 
