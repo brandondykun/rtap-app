@@ -172,7 +172,7 @@ type FrameProps = {
   refresh: { refreshing: boolean; onRefresh: () => void } | null;
   /** The mission code button at the top bar's right; null when there's no code to show (not in the mission). */
   onShowCode: (() => void) | null;
-  /** Under the mission's name: inviting, the owner's switch, requests and pending invites. */
+  /** Under the mission's name: sharing, inviting, the owner's switch and pending invites. */
   top: ReactNode;
   /** The members, last and alone: a long list pushes nothing out of reach. */
   members: ReactNode;
@@ -439,9 +439,11 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamCard>
     </TeamSection>
   );
+  // Your callsign and rank, then requests to join (waiting for an answer), then the members.
   const members = (
     <View className="gap-6">
       {you}
+      {requests}
       {list}
     </View>
   );
@@ -497,7 +499,6 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       {error}
       {invite}
       {membersCanInviteCard}
-      {requests}
       {invites}
       {dialog}
     </View>,

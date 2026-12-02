@@ -129,10 +129,10 @@ describe('TeamScreen', () => {
     expect(screen.getByTestId('team-top-divider').props.className).toContain('bg-border-subtle');
   });
 
-  it('portrait: the members come last, after inviting, the switch, requests and pending invites', async () => {
+  it('portrait: inviting, the switch, pending invites, your callsign and rank, then requests, then the members', async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-invites');
-    const order = ['Invite by ID', 'Members can add people', 'Approve K9-ALPHA', 'Cancel invite to HAWK', 'More for K9-BRAVO'];
+    const order = ['Invite by ID', 'Members can add people', 'Cancel invite to HAWK', 'Edit your callsign and rank in this mission', 'Approve K9-ALPHA', 'More for K9-BRAVO'];
     const all = screen.getAllByLabelText(new RegExp(`^(${order.join('|')})$`)).map((n) => n.props.accessibilityLabel);
     expect(all).toEqual(order);
   });
@@ -151,7 +151,7 @@ describe('TeamScreen', () => {
     platform.restore();
   });
 
-  it('landscape: the bar (Close, TEAM, code) pinned on the left over the name and inviting; the members alone on the right', async () => {
+  it('landscape: the bar (Close, TEAM, code) pinned on the left over the name and inviting; requests and the members on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await openTeam(await sharedMission('owner'));
 
@@ -162,9 +162,9 @@ describe('TeamScreen', () => {
     const side = within(screen.getByTestId('team-side-scroll'));
     expect(side.getByTestId('team-mission-name')).toBeTruthy();
     expect(side.getByLabelText('Invite by ID')).toBeTruthy();
-    expect(await side.findByTestId('team-requests')).toBeTruthy();
     expect(side.queryByTestId('team-members')).toBeNull();
     const people = within(screen.getByTestId('team-scroll'));
+    expect(await people.findByTestId('team-requests')).toBeTruthy();
     expect(people.getByTestId('team-members')).toBeTruthy();
     expect(people.queryByLabelText('Invite by ID')).toBeNull();
   });
