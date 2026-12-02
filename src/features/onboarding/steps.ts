@@ -23,7 +23,7 @@ export const HOST_STEPS: readonly Step[] = [
   MAKE,
   SIGN_IN,
   SHARE,
-  { title: 'Bring your team in', text: ['They scan your code or you invite by ID. ', { bold: 'They join free' }, ' with a free account.'] },
+  { title: 'Bring your team in', text: ['They scan or type your mission code, or you invite by ID. ', { bold: 'They join free' }, ' with a free account.'] },
 ];
 
 /** The ways to use RTAP, each with what it needs: on your own, joining a team, hosting one. */
@@ -31,12 +31,12 @@ export const WAYS_TITLE = 'Ways to use RTAP';
 export type Way = { key: 'solo' | 'join' | 'host'; title: string; text: string; needs: string };
 export const WAYS: readonly Way[] = [
   { key: 'solo', title: 'On your own', text: 'Missions on this device, offline', needs: 'Free' },
-  { key: 'join', title: 'Join a team', text: 'Scan their code', needs: 'Free account' },
+  { key: 'join', title: 'Join a team', text: 'Scan or type their code', needs: 'Free account' },
   { key: 'host', title: 'Host a team', text: 'Share your mission', needs: 'Plan' },
 ];
 
 export const JOIN_TITLE = 'Join a mission';
-export const JOIN_TEXT = 'Scan the code your host shows you. Joining is always free.';
+export const JOIN_TEXT = 'Scan or type the mission code your host shares. Joining is always free.';
 
 /**
  * An empty Hosting group's card: the next step to host a mission, whichever it is (sign in, a plan, start sharing one,

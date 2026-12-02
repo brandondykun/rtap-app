@@ -63,7 +63,7 @@ describe('HelpScreen', () => {
     // The ways to use RTAP, each with what it needs: on your own nothing, joining a free account, hosting a plan.
     expect(WAYS.map((w) => help.getByTestId(`way-${w.key}`).props.accessibilityLabel)).toEqual([
       'On your own: Missions on this device, offline. Needs: Free',
-      'Join a team: Scan their code. Needs: Free account',
+      'Join a team: Scan or type their code. Needs: Free account',
       'Host a team: Share your mission. Needs: Plan',
     ]);
     expect(HOST_STEPS.map((step) => step.title)).toEqual(['Create a mission', 'Sign in or create an account', 'Start sharing', 'Bring your team in']);
