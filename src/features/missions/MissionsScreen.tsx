@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SectionList, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { map, of } from 'rxjs';
+import { map, NEVER, of } from 'rxjs';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/components/ui/PageChrome';
@@ -79,23 +79,46 @@ export function MissionsScreen() {
   useEffect(() => {
     if (!useProfile.getState().callsignPrompted) router.push('/callsign');
   }, [router]);
+  // Each query below starts as null (not answered yet). The list draws only once every one has answered, so a card never
+  // shows a stand-in first (a shared mission as only on this device, a stopped one as running, no counts) and then flips.
   const visible = useObservable<MissionSummary[] | null>(() => observeMissionSummaries(ctx.db), null, [ctx]);
   // Missions refused even restored: kept on this phone, hidden, and listed where they were until Try again succeeds.
-  const refused = useObservable<RefusedMission[]>(() => (ctx.synced ? observeRefusedMissions(ctx.db) : of(NO_REFUSED)), NO_REFUSED, [ctx]);
+  const refusedQ = useObservable<RefusedMission[] | null>(() => (ctx.synced ? observeRefusedMissions(ctx.db) : of(NO_REFUSED)), null, [ctx]);
+  const refused = refusedQ ?? NO_REFUSED;
   // Shared missions this phone no longer has, and why, until dismissed. Departed missions themselves are left off the list.
   const notices = useObservable<Notice[]>(() => observeNotices(ctx.db), NO_NOTICES, [ctx]);
   const refusedById = useMemo(() => new Map(refused.map((r) => [r.rowId, r])), [refused]);
-  const missions = useMemo(() => (visible === null ? null : withRefused(visible, refused)), [visible, refused]);
-  const idsKey = (missions ?? []).map((m) => m.id).join(',');
-  const counts = useObservable(() => observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : []), NO_COUNT_MAP, [ctx, idsKey]);
+  const listed = useMemo(() => (visible === null || refusedQ === null ? null : withRefused(visible, refusedQ)), [visible, refusedQ]);
+  const idsKey = listed === null ? null : listed.map((m) => m.id).join(',');
+  const countsQ = useObservable<ReadonlyMap<string, CategoryCounts> | null>(
+    () => (idsKey === null ? NEVER : observeCountsByMission(ctx.db, idsKey ? idsKey.split(',') : [])),
+    null,
+    [ctx, idsKey],
+  );
+  const counts = countsQ ?? NO_COUNT_MAP;
   const countsOf = (id: string) => counts.get(id) ?? NO_COUNTS;
   // Every mission's sync mark from one subscription (never one per card); none on a file that doesn't sync.
-  const marks = useObservable<ReadonlyMap<string, SyncMark>>(
-    // No marks is the same NO_MARKS as the start, so a file that doesn't sync never re-renders the list for them.
+  const marksQ = useObservable<ReadonlyMap<string, SyncMark> | null>(
+    // No marks is always the same NO_MARKS, so a file that doesn't sync never re-renders the list for them.
     () => observeMissionMarks(ctx.db, ctx.synced).pipe(map((m) => (m.size === 0 ? NO_MARKS : m))),
-    NO_MARKS,
+    null,
     [ctx],
   );
+  const marks = marksQ ?? NO_MARKS;
+  const user = useAccount((s) => s.user);
+  const signedIn = user !== null;
+  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
+  // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
+  // or deletes; a member leaves.
+  const sharesQ = useObservable<ReadonlyMap<string, MissionShare> | null>(() => observeMySharedMissions(ctx.db, myPublicId), null, [ctx, myPublicId]);
+  const shares = sharesQ ?? NO_SHARES;
+  // A member's shared mission that isn't running (its host stopped it) is view only: a tap asks first, Open (to look) or
+  // Make a copy (to keep working on your own). Whether each runs comes through sync, so a host's Start or End shows at
+  // once; one that stops on its own (unused for a day, or the host's plan ending) turns at that moment.
+  const runsQ = useObservable<ReadonlyMap<string, MissionRun> | null>(() => observeMissionRuns(ctx.db), null, [ctx]);
+  const runs = runsQ ?? NO_RUNS;
+  // Every query answered: the list as it really is.
+  const missions = listed !== null && countsQ !== null && marksQ !== null && sharesQ !== null && runsQ !== null ? listed : null;
   const sort = useSettings((s) => s.missionSort);
   const setSort = useSettings((s) => s.setMissionSort);
   const chosenFilter = useSettings((s) => s.missionFilter);
@@ -112,18 +135,6 @@ export function MissionsScreen() {
     }, []),
   );
 
-  // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground), every 15 s while
-  // it is on screen, and on pull-down.
-  const user = useAccount((s) => s.user);
-  const signedIn = user !== null;
-  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  // Every shared mission's role and member count, from one query: the shared mark on its card, and only the owner renames
-  // or deletes; a member leaves.
-  const shares = useObservable(() => observeMySharedMissions(ctx.db, myPublicId), NO_SHARES, [ctx, myPublicId]);
-  // A member's shared mission that isn't running (its host stopped it) is view only: a tap asks first, Open (to look) or
-  // Make a copy (to keep working on your own). Whether each runs comes through sync, so a host's Start or End shows at
-  // once; one that stops on its own (unused for a day, or the host's plan ending) turns at that moment.
-  const runs = useObservable(() => observeMissionRuns(ctx.db), NO_RUNS, [ctx]);
   // Moves on by itself when a run stops or an Op Pass's seats end.
   const runsNow = useNowAcross([...runs.values()].flatMap((r) => [r.runsUntil, r.passUntil ?? null]));
   const isLocked = (missionId: string) => {
@@ -131,6 +142,8 @@ export function MissionsScreen() {
     return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
   };
   const lockedId = useLockedMission((s) => s.missionId);
+  // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground), every 15 s while
+  // it is on screen, and on pull-down.
   const { refresh: refreshInvites, requests } = useInvites();
   // Approved while Missions is open: the mission arrives through sync, and its waiting request goes with it.
   useEffect(() => {

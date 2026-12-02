@@ -195,6 +195,21 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(tag.props.className).toContain('text-danger');
   });
 
+  it('loading: a stopped shared mission shows Stopped, in its group, from the first frame it appears (never Running first)', async () => {
+    const ctx = makeTestContext({ synced: true });
+    const r = await createMission(ctx, { name: 'Op Shared' });
+    if (!r.ok) throw new Error('setup');
+    await member(ctx.db, r.value.id, OWNER, true);
+    await member(ctx.db, r.value.id, ME, false);
+    await setRun(ctx.db, r.value.id, 'stopped');
+    await renderWithProviders(<MissionsScreen />, ctx);
+    // The moment the card is there, everything on it is already right: no waiting for a second query to answer.
+    const shown = await screen.findByLabelText('Open Op Shared');
+    expect(within(shown).getByText('Stopped')).toBeTruthy();
+    expect(within(shown).queryByText('Running')).toBeNull();
+    expect(within(shown).getByTestId('mission-card-members')).toBeTruthy();
+  });
+
   it('a mission only on this device has no run tag', async () => {
     missionsRun(true);
     await setup();

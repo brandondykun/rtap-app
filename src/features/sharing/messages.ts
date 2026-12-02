@@ -144,7 +144,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'no_entitlement':
       return `Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then ${again}. Your missions still work on this device.`;
     case 'mission_limit':
-      return `${typeof err.data?.limit === 'number' ? `You're hosting ${err.data.limit} missions, the most` : "You're hosting the most missions"} you can keep shared. Delete one you no longer need, then ${again}. This mission still works on this device.`;
+      return 'Max shared missions reached. Delete an old mission, then try sharing again.';
     case 'other_mission_running': {
       const name = typeof err.data?.name === 'string' ? `"${err.data.name}"` : 'Another of your missions';
       return `${name} is already being shared, and you can share one mission at a time. Stop sharing it, then ${again}.`;
