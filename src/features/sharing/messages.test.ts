@@ -24,7 +24,7 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['mission_not_running', "This mission isn't being shared. Its host needs to start sharing it; then try again."],
     ['no_entitlement', 'Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then try again. Your missions still work on this device.'],
     ['other_mission_running', 'Another of your missions is already being shared, and you can share one mission at a time. End sharing it, then try again.'],
-    ['over_seat_cap', "This mission has more players than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
+    ['over_seat_cap', "This mission has more members than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
     ['needs_fixing', "Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then try again."],
     ['not_uploaded', "This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then try again."],
     ['join_code_invalid', "That code doesn't work; its host may have reset it. Ask them for the mission's current code."],
@@ -114,11 +114,11 @@ describe('sharingMessage: what the server said, in the line', () => {
       '"Op Alpha" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again.',
     );
     expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
-      "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
+      "This mission has more members than your plan allows, so it didn't start. It has 10 members and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
     );
     expect(sharingMessage({ code: 'mission_limit', message: '', data: { limit: 100 } }, 'start')).toBe('Max shared missions reached. Delete an old mission, then try sharing again.');
     expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
-      "That mission is full (9 of 9 players), so you couldn't join. Ask its host to make room, then tap Accept again.",
+      "That mission is full (9 of 9 members), so you couldn't join. Ask its host to make room, then tap Accept again.",
     );
   });
 });

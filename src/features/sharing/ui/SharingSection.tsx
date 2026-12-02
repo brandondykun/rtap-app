@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
+import { RunTag } from '@/features/missions/list/RunTag';
 import { formatDateTime, PLAN_NAMES } from '@/features/account/subscription';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -22,8 +23,8 @@ import {
   overSeatsLine,
   passLine,
   PERSONAL_MISSION,
-  playersLine,
-  RUNNING_PREFIX,
+  membersCount,
+  membersWord,
   runningLine,
   sharingMessage,
   STARTING,
@@ -166,12 +167,18 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
             {loading ? null : <Icon name={running ? 'broadcast' : 'broadcast-off'} size={22} color={running ? colors.accent : colors['text-muted']} />}
             {line ? (
               running ? (
-                <Text testID="team-sharing-line" className="flex-1 text-base text-text" accessibilityLabel={full ? `${line}, ${MISSION_AT_CAPACITY}` : line}>
-                  {RUNNING_PREFIX}
-                  <Text testID="team-sharing-players" className={full ? 'font-semibold text-danger' : undefined}>
-                    {playersLine(playerCount, seats)}
+                // The LIVE tag as on the mission card, then its members against its seats ("2/9 members").
+                <View
+                  testID="team-sharing-line"
+                  accessible
+                  accessibilityLabel={full ? `${line}, ${MISSION_AT_CAPACITY}` : line}
+                  className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
+                  <RunTag state="running" />
+                  <Text testID="team-sharing-players" className="text-base text-text-body">
+                    <Text className={`font-mono-bold ${full ? 'text-danger' : 'text-text'}`}>{membersCount(playerCount, seats)}</Text>
+                    {` ${membersWord(playerCount, seats)}`}
                   </Text>
-                </Text>
+                </View>
               ) : (
                 <Text testID="team-sharing-line" className="flex-1 text-base text-text">
                   {over ? overSeatsLine(over.players, over.seats) : line}

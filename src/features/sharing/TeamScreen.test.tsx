@@ -48,7 +48,7 @@ jest.mock('./api', () => {
   };
 });
 
-/** A mission's sharing state as the server sends it: 2 of Squad's 9 players. */
+/** A mission's sharing state as the server sends it: 2 of Squad's 9 members. */
 function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'lapsed') {
   return {
     state,
@@ -688,7 +688,7 @@ describe('TeamScreen sharing', () => {
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
 
-    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2/9 members')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
     expect(screen.getByRole('button', { name: 'End sharing' })).toBeTruthy();
   });
@@ -719,8 +719,8 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
-    expect(screen.getByTestId('team-sharing-players').props.className ?? '').not.toContain('text-danger');
+    expect(await screen.findByLabelText('Live · 2/9 members')).toBeTruthy();
+    expect(within(screen.getByTestId('team-sharing-players')).getByText('2/9').props.className).not.toContain('text-danger');
   });
 
   it('every seat taken: the player count shows red, and is read out as full', async () => {
@@ -731,9 +731,9 @@ describe('TeamScreen sharing', () => {
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
 
-    expect(await screen.findByText('Live · 2 / 2 players')).toBeTruthy();
-    expect(screen.getByTestId('team-sharing-players').props.className).toContain('text-danger');
-    expect(screen.getByLabelText('Live · 2 / 2 players, mission full')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2/2 members, mission full')).toBeTruthy();
+    expect(within(screen.getByTestId('team-sharing-players')).getByText('2/2').props.className).toContain('text-danger');
+    expect(screen.getByLabelText('Live · 2/2 members, mission full')).toBeTruthy();
   });
 
   it('End asks first, then ends it; everything stays', async () => {
@@ -778,7 +778,7 @@ describe('TeamScreen sharing', () => {
     expect(api.missionSharing).not.toHaveBeenCalled();
     // Its host starts it: the line follows as soon as sync brings it.
     await act(async () => setRun(ctx.db, M, 'running'));
-    expect(await screen.findByText('Live · 2 players')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2 members')).toBeTruthy();
   });
 
   it("an Op Pass whose end stops sharing: when, for the host and for members", async () => {
@@ -856,7 +856,7 @@ describe('TeamScreen seats', () => {
     await openTeam(ctx);
     await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useMissionIntent.getState().ask(M, 'start'));
-    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2/9 members')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
     expect(useMissionIntent.getState().intent).toBeNull();
   });
@@ -866,7 +866,7 @@ describe('TeamScreen seats', () => {
     owns([]);
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'Start sharing' }));
-    expect(await screen.findByText('Live · 2 / 9 players')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2/9 members')).toBeTruthy();
     expect(api.startMissionOnServer).toHaveBeenCalledWith(M, null);
   });
 
@@ -891,20 +891,20 @@ describe('TeamScreen seats', () => {
     owns([]);
     await setRun(ctx.db, M, 'running');
     await openTeam(ctx);
-    expect(await screen.findByText('No seats left. To add more players, upgrade your subscription or get a larger Op Pass in Plans.')).toBeTruthy();
+    expect(await screen.findByText('No seats left. To add more members, upgrade your subscription or get a larger Op Pass in Plans.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Use an Op Pass' })).toBeNull();
     expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
   });
 
-  it('stopped with more players than anything allows: how many to remove, See plans, and no Start', async () => {
+  it('stopped with more members than anything allows: how many to remove, See plans, and no Start', async () => {
     const ctx = await sharedMission('owner');
     owns([], false);
-    // A spent Squad pass and a Squad pass not used: 9 seats at most, for 10 players.
+    // A spent Squad pass and a Squad pass not used: 9 seats at most, for 10 members.
     useAccount.setState((st) => ({ user: st.user && { ...st.user, op_passes: [opPass('s', 'squad', 9)] } }));
     for (let i = 0; i < 8; i++) await serverMember(ctx.db, `X${i}AA-2345`, `X${i}`, false, '2026-11-22T00:00:00Z');
     await setRun(ctx.db, M, 'stopped');
     await openTeam(ctx);
-    expect(await screen.findByText(/^Too many players to share it: 10, and your plan allows 9\. Remove 1 player below/)).toBeTruthy();
+    expect(await screen.findByText(/^Too many members to share it: 10, and your plan allows 9\. Remove 1 member below/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
     expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
   });
@@ -915,6 +915,6 @@ describe('TeamScreen seats', () => {
     await openTeam(ctx);
     await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useSharingAnswers.getState().publish(M, { ...mockSharing('running'), seats: 30, op_pass_plan: 'platoon' }));
-    expect(await screen.findByText('Live · 2 / 30 players')).toBeTruthy();
+    expect(await screen.findByLabelText('Live · 2/30 members')).toBeTruthy();
   });
 });

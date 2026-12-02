@@ -64,7 +64,7 @@ export const JOIN_SIGN_IN = {
 export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
   {
     title: 'Plans and Op Passes',
-    text: 'Only the host pays. A plan shares any of your missions, one at a time, with up to 9, 30, 120 or 300 players. An Op Pass shares one mission for 72 hours, from when you start sharing it.',
+    text: 'Only the host pays. A plan shares any of your missions, one at a time, with up to 9, 30, 120 or 300 members. An Op Pass shares one mission for 72 hours, from when you start sharing it.',
   },
   {
     title: 'When sharing ends',

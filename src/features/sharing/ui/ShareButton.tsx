@@ -6,7 +6,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { START_SHARING, END_SHARING } from '../messages';
 
 /**
- * Start sharing (amber, a play mark) or End sharing (red, a stop mark): the one button for both, on a mission's ⋯
+ * Start sharing (amber, a play mark) or End sharing (red, a white stop mark): the one button for both, on a mission's ⋯
  * sheet and on Team. The mark sits in a dark disc. `text` replaces the label while it works (Starting…, Ending…).
  */
 export function ShareButton({ kind, text, busy = false, onPress }: { kind: 'start' | 'stop'; text?: string; busy?: boolean; onPress: () => void }) {
@@ -23,7 +23,7 @@ export function ShareButton({ kind, text, busy = false, onPress }: { kind: 'star
       onPress={onPress}
       className={`h-14 flex-row items-center justify-center gap-3 rounded-xl px-5 active:opacity-60 ${start ? 'bg-accent' : 'bg-danger-strong'} ${busy ? 'opacity-50' : ''}`}>
       <View className="h-8 w-8 items-center justify-center rounded-full bg-on-accent">
-        <Icon name={start ? 'play' : 'stop'} size={18} color={start ? colors.accent : colors.danger} />
+        <Icon name={start ? 'play' : 'stop'} size={18} color={start ? colors.accent : colors.text} />
       </View>
       <Text className={`text-lg font-bold ${start ? 'text-on-accent' : 'text-text'}`}>{text ?? label}</Text>
     </Pressable>

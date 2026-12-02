@@ -388,7 +388,7 @@ function ChoiceRow({ choice, per, selected, onPick }: { choice: Choice; per: (ty
           <Text className="shrink font-mono text-sm text-text-muted">
             {'Up to '}
             <Text className="font-mono-bold text-text">{TIER_SEATS[plan]}</Text>
-            {' players'}
+            {' members'}
           </Text>
         </View>
       </View>

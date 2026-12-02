@@ -25,5 +25,5 @@ it('a plan: its tier and players, and any passes not used yet', async () => {
   await renderWithProviders(<PlanChip user={user({ subscription: sub, op_passes: [pass('a'), pass('b')] })} />);
   expect(screen.getByText('Squad · 9')).toBeTruthy();
   expect(screen.getByText('2 passes')).toBeTruthy();
-  expect(screen.getByLabelText('Plan: Squad, 9 players, 2 passes not used yet. Opens Plans')).toBeTruthy();
+  expect(screen.getByLabelText('Plan: Squad, 9 members, 2 passes not used yet. Opens Plans')).toBeTruthy();
 });

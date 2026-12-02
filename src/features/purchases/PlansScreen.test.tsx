@@ -92,16 +92,16 @@ const buyButton = () => within(screen.getByTestId('plans-buy')).getByRole('butto
 
 it("lists the tiers with the store's prices, monthly or annual, and picks the first on offer", async () => {
   await openPlans();
-  expect(await screen.findByLabelText('Squad, up to 9 players, $4.99 a month')).toBeTruthy();
-  expect(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month')).toBeTruthy();
-  expect(screen.getByLabelText('Company, up to 120 players, not on offer')).toBeTruthy();
-  expect(screen.getByLabelText('Squad, up to 9 players, $4.99 a month').props.accessibilityState).toMatchObject({ checked: true });
+  expect(await screen.findByLabelText('Squad, up to 9 members, $4.99 a month')).toBeTruthy();
+  expect(screen.getByLabelText('Platoon, up to 30 members, $9.99 a month')).toBeTruthy();
+  expect(screen.getByLabelText('Company, up to 120 members, not on offer')).toBeTruthy();
+  expect(screen.getByLabelText('Squad, up to 9 members, $4.99 a month').props.accessibilityState).toMatchObject({ checked: true });
   expect(buyButton().props.accessibilityLabel).toBe('Subscribe to Squad, $4.99 a month');
   expect(within(buyButton()).getByText('SUBSCRIBE')).toBeTruthy();
   expect(screen.getByText('Renews monthly until you cancel. Cancel at least 24 hours before renewal in your Apple Account settings.')).toBeTruthy();
   expect(screen.getByLabelText('Free plan')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Annual'));
-  expect(await screen.findByLabelText('Squad, up to 9 players, $49.99 a year')).toBeTruthy();
+  expect(await screen.findByLabelText('Squad, up to 9 members, $49.99 a year')).toBeTruthy();
   expect(buyButton().props.accessibilityLabel).toBe('Subscribe to Squad, $49.99 a year');
   expect(screen.getByText(/^Renews yearly/)).toBeTruthy();
 });
@@ -119,7 +119,7 @@ it('shows Op Passes with how long one lasts, and buys the one picked', async () 
 
 it('buys the tier picked: the server confirms, the account updates, and Plans stays open to say so', async () => {
   await openPlans();
-  await fireEvent.press(await screen.findByLabelText('Platoon, up to 30 players, $9.99 a month'));
+  await fireEvent.press(await screen.findByLabelText('Platoon, up to 30 members, $9.99 a month'));
   expect(buyButton().props.accessibilityLabel).toBe('Subscribe to Platoon, $9.99 a month');
   serverUser = { ...USER, subscription: { ...SQUAD, plan: 'platoon', seats: 30 } };
   await press(buyButton());
@@ -153,7 +153,7 @@ it('marks the plan in use, which it starts on and cannot buy again; another tier
   expect(screen.getByLabelText('Squad plan')).toBeTruthy();
   expect(buyButton().props.accessibilityLabel).toBe(CURRENT_PLAN);
   expect(buyButton().props.accessibilityState).toMatchObject({ disabled: true });
-  await fireEvent.press(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month'));
+  await fireEvent.press(screen.getByLabelText('Platoon, up to 30 members, $9.99 a month'));
   expect(buyButton().props.accessibilityLabel).toBe('Switch to Platoon, $9.99 a month');
   expect(within(buyButton()).getByText('SWITCH')).toBeTruthy();
 });
@@ -162,10 +162,10 @@ it("marks the plan in use only on its own period: monthly Squad isn't annual Squ
   serverUser = { ...USER, subscription: { ...SQUAD, period: 'annual' } };
   useAccount.setState({ user: serverUser });
   await openPlans();
-  expect(await screen.findByLabelText('Squad, up to 9 players, $49.99 a year')).toBeTruthy();
+  expect(await screen.findByLabelText('Squad, up to 9 members, $49.99 a year')).toBeTruthy();
   expect(screen.getByText('CURRENT')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Monthly'));
-  expect(await screen.findByLabelText('Squad, up to 9 players, $4.99 a month')).toBeTruthy();
+  expect(await screen.findByLabelText('Squad, up to 9 members, $4.99 a month')).toBeTruthy();
   expect(screen.queryByText('CURRENT')).toBeNull();
   expect(buyButton().props.accessibilityLabel).toBe('Switch to Squad, $4.99 a month');
 });
@@ -176,7 +176,7 @@ it('a free grant (no period) is current on both periods', async () => {
   await openPlans();
   expect(await screen.findByText('CURRENT')).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Annual'));
-  expect(await screen.findByLabelText('Squad, up to 9 players, $49.99 a year')).toBeTruthy();
+  expect(await screen.findByLabelText('Squad, up to 9 members, $49.99 a year')).toBeTruthy();
   expect(screen.getByText('CURRENT')).toBeTruthy();
 });
 
@@ -194,10 +194,10 @@ it('the pill shows the plan in use, whichever it is, and follows the account', a
 
 it('the tier picked is marked in the selected amber, on one card only', async () => {
   await openPlans();
-  const platoon = await screen.findByLabelText('Platoon, up to 30 players, $9.99 a month');
+  const platoon = await screen.findByLabelText('Platoon, up to 30 members, $9.99 a month');
   await fireEvent.press(platoon);
-  expect(screen.getByLabelText('Platoon, up to 30 players, $9.99 a month').props.className).toContain('border-accent bg-accent-selected');
-  expect(screen.getByLabelText('Squad, up to 9 players, $4.99 a month').props.className).not.toContain('bg-accent-selected');
+  expect(screen.getByLabelText('Platoon, up to 30 members, $9.99 a month').props.className).toContain('border-accent bg-accent-selected');
+  expect(screen.getByLabelText('Squad, up to 9 members, $4.99 a month').props.className).not.toContain('bg-accent-selected');
 });
 
 it('a cancelled purchase changes nothing and says nothing', async () => {
@@ -249,7 +249,7 @@ it('offers to try again when the store cannot be reached', async () => {
   expect(await screen.findByText(LOAD_FAILED)).toBeTruthy();
   expect(screen.queryByTestId('plans-buy')).toBeNull();
   await press(screen.getByLabelText('Try again'));
-  expect(await screen.findByLabelText('Squad, up to 9 players, $4.99 a month')).toBeTruthy();
+  expect(await screen.findByLabelText('Squad, up to 9 members, $4.99 a month')).toBeTruthy();
 });
 
 it('says so in a build without purchases', async () => {

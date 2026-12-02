@@ -64,7 +64,7 @@ describe('JoinCodeSheet', () => {
     jest.mocked(api.requestToJoin).mockResolvedValueOnce({ ok: false, error: { code: 'mission_full', message: '', data: { players: 9, seats: 9 } } });
     await renderWithProviders(<JoinCodeSheet />);
     await type('K7MQ4XRT');
-    expect(await screen.findByText(/That mission is full \(9 of 9 players\), so you couldn't join\. Ask its host to make room, then tap Request to join again\./)).toBeTruthy();
+    expect(await screen.findByText(/That mission is full \(9 of 9 members\), so you couldn't join\. Ask its host to make room, then tap Request to join again\./)).toBeTruthy();
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 });

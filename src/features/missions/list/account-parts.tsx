@@ -159,7 +159,7 @@ export function PlanChip({ user }: { user: User }) {
   const passes = (user.op_passes ?? []).filter((p) => p.mission === null && p.expires_at === null).length;
   const plan = sub ? `${PLAN_NAMES[sub.plan]} · ${sub.seats}` : 'Free';
   const passText = passes > 0 ? `${passes} ${passes === 1 ? 'pass' : 'passes'}` : null;
-  const label = `Plan: ${sub ? `${PLAN_NAMES[sub.plan]}, ${sub.seats} players` : 'free'}${passText ? `, ${passText} not used yet` : ''}. Opens Plans`;
+  const label = `Plan: ${sub ? `${PLAN_NAMES[sub.plan]}, ${sub.seats} members` : 'free'}${passText ? `, ${passText} not used yet` : ''}. Opens Plans`;
   return (
     <Pressable
       testID="plan-chip"

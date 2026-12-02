@@ -39,7 +39,7 @@ export function formatDateTime(ts: number): string {
 export function subscriptionText(sub: Subscription | null, now: number): { title: string; detail: string | null } {
   if (!sub || !running(sub, now)) return { title: 'No subscription', detail: null };
   const name = sub.period ? `${PLAN_NAMES[sub.plan]} ${PERIOD_NAMES[sub.period]}` : PLAN_NAMES[sub.plan];
-  const title = `${name} · ${sub.seats} players`;
+  const title = `${name} · ${sub.seats} members`;
   const ends = sub.expires_at === null ? null : Date.parse(sub.expires_at);
   if (sub.source === 'dev') {
     // A test grant with minutes (to try a lapse) ends soon; one without stays on.

@@ -52,8 +52,8 @@ describe('Start with…', () => {
     const ctx = makeTestContext();
     await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />, ctx);
     expect(screen.getByText('Start with')).toBeTruthy();
-    expect(screen.getByLabelText('Squad Monthly, Up to 9 players · your subscription').props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByLabelText('Platoon Op Pass, Up to 30 players · 72 hours · 2 unused')).toBeTruthy();
+    expect(screen.getByLabelText('Squad Monthly, Up to 9 members · your subscription').props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByLabelText('Platoon Op Pass, Up to 30 members · 72 hours · 2 unused')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(startMission).toHaveBeenCalledWith(ctx, M, undefined, null);
@@ -63,7 +63,7 @@ describe('Start with…', () => {
   it('starts with the pass picked', async () => {
     const ctx = makeTestContext();
     await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />, ctx);
-    await fireEvent.press(screen.getByLabelText('Platoon Op Pass, Up to 30 players · 72 hours · 2 unused'));
+    await fireEvent.press(screen.getByLabelText('Platoon Op Pass, Up to 30 members · 72 hours · 2 unused'));
     await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
     await waitFor(() => expect(startMission).toHaveBeenCalledWith(ctx, M, undefined, 'p1'));
   });
@@ -88,10 +88,10 @@ describe('Use an Op Pass', () => {
     await renderWithProviders(<CoverSheet missionId={M} mode="add" players={9} seats={9} />);
     expect(screen.getByText('Use an Op Pass')).toBeTruthy();
     const radios = screen.getAllByRole('radio');
-    expect(radios.map((r) => r.props.accessibilityLabel)).toEqual(['Platoon Op Pass, Up to 30 players · 72 hours · 2 unused', 'Company Op Pass, Up to 120 players · 72 hours']);
+    expect(radios.map((r) => r.props.accessibilityLabel)).toEqual(['Platoon Op Pass, Up to 30 members · 72 hours · 2 unused', 'Company Op Pass, Up to 120 members · 72 hours']);
     await fireEvent.press(screen.getByRole('button', { name: 'Use pass' }));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(api.addOpPassOnServer).toHaveBeenCalledWith(M, 'p1');
-    expect(useToast.getState().toast?.message).toBe('Platoon Op Pass in use: room for 30 players for the next 72 hours.');
+    expect(useToast.getState().toast?.message).toBe('Platoon Op Pass in use: room for 30 members for the next 72 hours.');
   });
 });

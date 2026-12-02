@@ -23,7 +23,7 @@ export const CONFIRM_EMAIL_FIRST = 'Confirm your email first (on Account), then 
 export const passName = (plan: Plan) => `${PLAN_NAMES[plan]} Op Pass`;
 /** The tier rows' accessible name, which reads what the row shows. */
 export const tierLabel = (plan: Plan, price: string | null, suffix: string) =>
-  `${PLAN_NAMES[plan]}, up to ${TIER_SEATS[plan]} players, ${price === null ? 'not on offer' : `${price}${suffix}`}`;
+  `${PLAN_NAMES[plan]}, up to ${TIER_SEATS[plan]} members, ${price === null ? 'not on offer' : `${price}${suffix}`}`;
 /** The plan pill at the top: the plan in use, or none. */
 export const planPill = (plan: Plan | null) => (plan === null ? 'Free plan' : `${PLAN_NAMES[plan]} plan`);
 export const CURRENT_PLAN = 'Your current plan';

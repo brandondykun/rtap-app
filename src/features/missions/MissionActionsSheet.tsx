@@ -305,6 +305,8 @@ type ConfirmStep = {
  */
 function SheetConfirm({ step, error, busy, onCancel }: { step: ConfirmStep; error: string | null; busy: boolean; onCancel: () => void }) {
   const { colors } = useTheme();
+  // Two choices sit side by side, Cancel then the confirm (as ConfirmDialog); with a second way to go ahead, they stack.
+  const side = !step.second;
   const button = (label: string, onPress: () => void, look: string, text: string, arrow?: string) => (
     <Pressable
       key={label}
@@ -313,27 +315,35 @@ function SheetConfirm({ step, error, busy, onCancel }: { step: ConfirmStep; erro
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
-      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-60 ${look} ${busy ? 'opacity-50' : ''}`}>
+      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-60 ${side ? 'flex-1' : ''} ${look} ${busy ? 'opacity-50' : ''}`}>
       <Text className={`font-bold ${text}`}>{label}</Text>
       {arrow ? <Icon name="arrow-right" size={18} color={arrow} /> : null}
     </Pressable>
   );
   const accent = step.confirm.tone === 'accent';
+  const confirmButton = button(
+    step.confirm.label,
+    step.confirm.onPress,
+    accent ? 'bg-accent' : 'bg-danger-strong',
+    accent ? 'text-on-accent' : 'text-text',
+    step.confirm.arrow ? (accent ? colors['on-accent'] : colors.text) : undefined,
+  );
   return (
     <View testID="mission-actions-confirm" className="gap-3 pb-2">
       <Text className="text-base text-text-muted">{step.message}</Text>
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      <View className="mt-2 gap-3">
-        {button(
-          step.confirm.label,
-          step.confirm.onPress,
-          accent ? 'bg-accent' : 'bg-danger',
-          accent ? 'text-on-accent' : 'text-text',
-          step.confirm.arrow ? (accent ? colors['on-accent'] : colors.text) : undefined,
-        )}
-        {step.second ? button(step.second.label, step.second.onPress, 'bg-danger', 'text-text') : null}
-        {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
-      </View>
+      {side ? (
+        <View className="mt-2 flex-row gap-3">
+          {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
+          {confirmButton}
+        </View>
+      ) : (
+        <View className="mt-2 gap-3">
+          {confirmButton}
+          {step.second ? button(step.second.label, step.second.onPress, 'bg-danger-strong', 'text-text') : null}
+          {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
+        </View>
+      )}
     </View>
   );
 }

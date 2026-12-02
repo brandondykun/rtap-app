@@ -157,8 +157,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'over_seat_cap': {
       const players = err.data?.players;
       const seats = err.data?.seats;
-      const counts = typeof players === 'number' && typeof seats === 'number' ? ` It has ${players} players and your plan allows ${seats}.` : '';
-      return `This mission has more players than your plan allows, so it didn't start.${counts} Remove someone or upgrade, then ${again}.`;
+      const counts = typeof players === 'number' && typeof seats === 'number' ? ` It has ${players} members and your plan allows ${seats}.` : '';
+      return `This mission has more members than your plan allows, so it didn't start.${counts} Remove someone or upgrade, then ${again}.`;
     }
     case 'op_pass_needed':
       return `Only one of your Op Passes covers this mission, and a pass is only used when you pick it. ${again[0].toUpperCase()}${again.slice(1)} to pick one: its 72 hours start then.`;
@@ -166,7 +166,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
       return `That Op Pass has already been used, so it can't be used here. Pick another, then ${again}.`;
     case 'op_pass_too_small': {
       const seats = typeof err.data?.seats === 'number' ? ` (${err.data.seats})` : '';
-      return `That Op Pass doesn't add players: the mission already has room for as many${seats}. Pick a bigger one, then ${again}.`;
+      return `That Op Pass doesn't add room: the mission already has room for as many members${seats}. Pick a bigger one, then ${again}.`;
     }
     case 'needs_fixing':
       return `Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then ${again}.`;
@@ -193,11 +193,11 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
   return null;
 }
 
-/** " (9 of 9 players)" when the server said, else nothing. */
+/** " (9 of 9 members)" when the server said, else nothing. */
 function seatCount(err: SharingError): string {
   const players = err.data?.players;
   const seats = err.data?.seats;
-  return typeof players === 'number' && typeof seats === 'number' ? ` (${players} of ${seats} players)` : '';
+  return typeof players === 'number' && typeof seats === 'number' ? ` (${players} of ${seats} members)` : '';
 }
 
 /** Whether the app has its own copy for a code (else the general line is shown). */
@@ -252,9 +252,8 @@ export const ENDING = 'Ending…';
 /** A toast when sharing starts from Missions (Team shows it on its card instead). */
 export const sharingStarted = (name: string) => `${name} is shared. Show your team its code to bring them in.`;
 
-/** "7 / 9 players", or "7 players" when no plan covers the mission. */
-export const playersLine = (players: number, seats: number | null): string =>
-  seats === null ? `${players} ${players === 1 ? 'player' : 'players'}` : `${players} / ${seats} players`;
+/** "7/9 members", or "7 members" when no plan covers the mission (as the mission card says it). */
+export const playersLine = (players: number, seats: number | null): string => `${membersCount(players, seats)} ${membersWord(players, seats)}`;
 
 /** Why a shared mission isn't running, for its sharing card; `host`: the one who can start it is reading it. */
 export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed' | 'stopped', host: boolean): string {
@@ -293,13 +292,13 @@ export const MISSION_AT_CAPACITY = 'mission full';
 /** Under a full running mission, for its host: how to make room for more, with See plans (and Use an Op Pass when they have a bigger one). */
 export const fullMissionHint = (hasBiggerPass: boolean) =>
   hasBiggerPass
-    ? 'No seats left. Use one of your Op Passes for more players, or upgrade your subscription or get a larger Op Pass in Plans.'
-    : 'No seats left. To add more players, upgrade your subscription or get a larger Op Pass in Plans.';
+    ? 'No seats left. Use one of your Op Passes for more members, or upgrade your subscription or get a larger Op Pass in Plans.'
+    : 'No seats left. To add more members, upgrade your subscription or get a larger Op Pass in Plans.';
 
 /** A stopped mission with more players than anything the host has allows: remove players, or get a bigger plan or pass. */
 export function overSeatsLine(players: number, seats: number): string {
   const extra = players - seats;
-  return `Too many players to share it: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'player' : 'players'} below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing.`;
+  return `Too many members to share it: ${players}, and your plan allows ${seats}. Remove ${extra} ${extra === 1 ? 'member' : 'members'} below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing.`;
 }
 
 /** The Start with… sheet. */
@@ -311,14 +310,14 @@ export const START_WITH = {
 /** The Use an Op Pass sheet, over a running mission. */
 export const USE_PASS = {
   title: 'Use an Op Pass',
-  hint: 'More players for this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission.',
+  hint: 'Room for more members on this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission.',
   submit: 'Use pass',
 } as const;
 /** An option's second line: its players, and what it is. */
 export function coverDetail(option: { kind: 'subscription' | 'pass'; seats: number; count?: number }): string {
-  if (option.kind === 'subscription') return `Up to ${option.seats} players · your subscription`;
+  if (option.kind === 'subscription') return `Up to ${option.seats} members · your subscription`;
   const more = option.count && option.count > 1 ? ` · ${option.count} unused` : '';
-  return `Up to ${option.seats} players · 72 hours${more}`;
+  return `Up to ${option.seats} members · 72 hours${more}`;
 }
 /**
  * Under a running mission's line, while an Op Pass is on it: when its end stops sharing (for everyone), or, for the
@@ -330,7 +329,7 @@ export function passLine(pass: string, when: string, endsSharing: boolean, host:
 }
 
 /** Toasts once it's done. */
-export const passAdded = (name: string, seats: number) => `${name} in use: room for ${seats} players for the next 72 hours.`;
+export const passAdded = (name: string, seats: number) => `${name} in use: room for ${seats} members for the next 72 hours.`;
 
 // The scanner
 

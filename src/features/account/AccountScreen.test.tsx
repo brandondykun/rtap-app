@@ -118,7 +118,7 @@ describe('AccountScreen', () => {
     fetchMock.mockImplementation(async () => json(200, withSub));
     await renderWithProviders(<AccountScreen />);
     const details = screen.getByTestId('account-details');
-    expect(within(details).getByText('Battalion · 300 players')).toBeTruthy();
+    expect(within(details).getByText('Battalion · 300 members')).toBeTruthy();
     expect(within(details).getByText('Active until 7 Dec 2099, 14:05')).toBeTruthy();
     await waitFor(() => expect(calls()).toHaveLength(1));
   });

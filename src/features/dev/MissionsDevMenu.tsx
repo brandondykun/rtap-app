@@ -100,7 +100,7 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
     const result = await request(() => api.POST('/api/v1/subscriptions/test/', { body: { plan: next } }));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
     await refreshMe();
-    notifyInfo(`Test subscription on: ${PLAN_NAMES[result.data.plan]}, ${result.data.seats} players.`);
+    notifyInfo(`Test subscription on: ${PLAN_NAMES[result.data.plan]}, ${result.data.seats} members.`);
   };
 
   /** A test subscription on the same tier (Squad when none) that ends in a minute: to watch a lapse happen. */

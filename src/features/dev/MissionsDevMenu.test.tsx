@@ -159,7 +159,7 @@ it('a tier row turns that tier on straight away, refreshes the account and says 
   signedInWith({ source: 'dev', plan: 'battalion' });
   await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
   await choose('Test subscription: Company');
-  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription on: Company, 120 players.' }));
+  await waitFor(() => expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: 'Test subscription on: Company, 120 members.' }));
   const req = sent(fetchMock);
   expect(req.method).toBe('POST');
   expect(req.url).toBe('http://api.test/api/v1/subscriptions/test/');

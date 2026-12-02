@@ -54,7 +54,7 @@ export function AuthButton({ title, onPress, variant, disabled = false, busy = f
         {...a11y}
         onPress={onPress}
         disabled={inactive}
-        className={`active:opacity-60 min-h-14 flex-row items-center justify-center gap-3 rounded-2xl bg-danger px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
+        className={`active:opacity-60 min-h-14 flex-row items-center justify-center gap-3 rounded-2xl bg-danger-strong px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
         {busy ? (
           <ActivityIndicator testID="auth-button-busy" color={colors.text} />
         ) : icon ? (

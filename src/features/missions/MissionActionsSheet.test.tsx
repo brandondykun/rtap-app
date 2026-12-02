@@ -121,6 +121,15 @@ it('Delete asks in the sheet, then deletes and the sheet goes', async () => {
   expect(await findMission(ctx.db, id)).toBeNull();
 });
 
+it('the Delete confirm: Cancel and Delete side by side, Cancel first, Delete in the darker red', async () => {
+  await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+  expect(rows()).toEqual(['Cancel', 'Delete']);
+  const del = screen.getByRole('button', { name: 'Delete' });
+  expect(del.props.className).toContain('flex-1');
+  expect(del.props.className).toContain('bg-danger-strong');
+});
+
 it('Cancel goes back to the rows, and nothing is deleted', async () => {
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
