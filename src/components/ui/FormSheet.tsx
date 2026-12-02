@@ -55,7 +55,12 @@ export function FormSheet({
   const { width, height } = useWindowDimensions();
   const top = android && isLandscape(width, height) ? 'pt-6' : 'pt-10';
   const topPadding = top === 'pt-6' ? 24 : 40;
-  const room = height - insets.top - insets.bottom - topPadding - TITLE_ROW - GAP - BOTTOM;
+  // Scrolling, the rows run to the bottom of the screen: the bottom padding (and the home bar's room) is inside the
+  // scroll, after the last row, not under it where it would cut the rows off short of the edge.
+  const room = height - insets.top - topPadding - TITLE_ROW - GAP;
+  // The home bar's room: Android's sheet runs under it; iOS's does too in landscape, where it shows full screen.
+  const homeBar = android || isLandscape(width, height) ? insets.bottom : 0;
+  const bottomPadding = scroll ? 0 : (android ? insets.bottom : 0) + BOTTOM;
   // Android's sheet doesn't follow a drag on its content, so its top strip closes it on a downward swipe instead.
   const dismissSwipe = useMemo(
     () =>
@@ -74,7 +79,7 @@ export function FormSheet({
       testID={testID}
       collapsable={false}
       className={`gap-4 bg-surface ${top} ${android ? 'rounded-t-[28px]' : ''}`}
-      style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: (android ? insets.bottom : 0) + 32 }}>
+      style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPadding }}>
       {/* Same title style as the map menus' headers. */}
       <View className={`flex-row items-center gap-3 ${closeButton ? 'min-h-11' : ''}`}>
         <Text accessibilityRole="header" className="flex-1 text-base font-bold uppercase tracking-widest text-text">
@@ -114,7 +119,7 @@ export function FormSheet({
           <ScrollView
             testID={testID ? `${testID}-scroll` : undefined}
             style={{ flexGrow: 0 }}
-            contentContainerStyle={{ gap: GAP }}
+            contentContainerStyle={{ gap: GAP, paddingBottom: homeBar + BOTTOM }}
             keyboardShouldPersistTaps="handled">
             {children}
           </ScrollView>
