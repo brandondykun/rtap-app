@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
-import { TextField } from '@/components/ui/TextField';
+import { CodeInput } from '@/components/ui/CodeInput';
 import { useInvitesStore } from '@/stores/invites';
 import { useToast } from '@/stores/toast';
 
@@ -46,24 +46,21 @@ export function JoinCodeSheet() {
 
   return (
     <FormSheet testID="join-code-form" title={JOIN_CODE_SHEET.title} onClose={() => router.back()}>
-      <TextField
-        mono
-        autoFocus
-        accessibilityLabel="Mission code"
-        placeholder="K7MQ-4XRT"
+      {/* Eight boxes, the dash drawn between the fours: it's never typed, and a pasted code fills them all. */}
+      <CodeInput
+        kind="letters"
+        length={8}
+        group={4}
+        label="Mission code"
         value={text}
-        onChangeText={(t) => {
+        onChange={(t) => {
           setText(t);
           setError(null);
         }}
-        onSubmitEditing={() => void send()}
-        invalid={error !== null}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        returnKeyType="send"
+        onSubmit={() => void send()}
+        error={error}
       />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : <Text className="text-sm text-text-muted">{JOIN_CODE_SHEET.hint}</Text>}
+      {error ? null : <Text className="text-sm text-text-muted">{JOIN_CODE_SHEET.hint}</Text>}
       <SheetButtons submitLabel={JOIN_CODE_SHEET.submit} busy={sending} onSubmit={() => void send()} onCancel={() => router.back()} />
     </FormSheet>
   );

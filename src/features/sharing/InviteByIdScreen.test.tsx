@@ -60,7 +60,8 @@ describe('InviteByIdScreen', () => {
     await renderWithProviders(<InviteByIdScreen missionId={M} />);
     await type('HAWK-2345');
     expect(await screen.findByText(CALLSIGN_REQUIRED)).toBeTruthy();
-    expect(screen.getByLabelText('Public ID').props.value).toBe('HAWK-2345');
+    // Kept as typed, in the boxes (the dash is drawn between them, not held).
+    expect(screen.getByLabelText('Public ID').props.value).toBe('HAWK2345');
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

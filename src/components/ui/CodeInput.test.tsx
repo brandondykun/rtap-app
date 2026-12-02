@@ -86,4 +86,20 @@ describe('CodeInput', () => {
     expect(screen.getByText('That code is wrong.').props.className).toContain('text-danger');
     expect(boxText(0).props.className).toContain('border-danger');
   });
+
+  it('letters: capitals, a pasted code with its dash and spaces fills every box, and the dash is drawn after four', async () => {
+    const onChange = jest.fn();
+    await renderWithProviders(<CodeInput kind="letters" length={8} group={4} label="Mission code" value="" onChange={onChange} />);
+    await fireEvent.changeText(screen.getByLabelText('Mission code'), ' k7mq-4xrt ');
+    expect(onChange).toHaveBeenLastCalledWith('K7MQ4XRT');
+    await fireEvent.changeText(screen.getByLabelText('Mission code'), 'K7MQ4XRT-EXTRA');
+    expect(onChange).toHaveBeenLastCalledWith('K7MQ4XRT');
+    expect(screen.getAllByTestId('code-dash', { includeHiddenElements: true })).toHaveLength(1);
+  });
+
+  it('letters: one character to a box', async () => {
+    await renderWithProviders(<CodeInput kind="letters" length={8} group={4} label="Mission code" value="K7MQ4" onChange={jest.fn()} />);
+    expect(screen.getByTestId('code-box-4', { includeHiddenElements: true })).toHaveTextContent('4');
+    expect(screen.getByTestId('code-box-5', { includeHiddenElements: true })).toHaveTextContent('');
+  });
 });

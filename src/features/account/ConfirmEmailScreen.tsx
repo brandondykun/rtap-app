@@ -14,7 +14,7 @@ import { finish, request } from './request';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
 import { AuthScreen, useAuthLandscape } from './ui/AuthScreen';
-import { CodeInput } from './ui/CodeInput';
+import { CodeInput } from '@/components/ui/CodeInput';
 import { FormError } from './ui/FormError';
 
 const CODE_LENGTH = 6;
