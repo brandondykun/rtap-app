@@ -1,7 +1,7 @@
 /**
  * @jest-environment node
  */
-import { copyId, lapseGeneration } from '@/features/sharing/copy-mission';
+import { copyMadeHere, lapseGeneration } from '@/features/sharing/copy-mission';
 import type { components } from '@/lib/api/schema';
 import type { AppDb } from '@/lib/db/app-db';
 import { insertRows } from '@/lib/db/insert-rows';
@@ -466,7 +466,8 @@ it('stopped for Fresh install: disconnects, and nothing connects again until the
 describe('edits set aside as made while lapsed', () => {
   const CACHED = '2026-10-01T00:00:00Z';
   const FRESH = '2026-11-20T10:00:00Z';
-  const lapsedCopy = (endedAt: string) => copyId('lapsed', 'PUB-a', MISSION, lapseGeneration(endedAt));
+  /** This device's copy of Alpha for the lapse that ended at `endedAt` ('none made' when it made none). */
+  const lapsedCopy = async (m: Modules, endedAt: string) => (await copyMadeHere(db(m), 'lapsed', MISSION, lapseGeneration(endedAt))) ?? 'none made';
 
   /** Signed in with `/me` last saying the subscription ended at CACHED; an edit to Alpha the server sets aside as lapsed. */
   async function lapsedUpload(refreshMe: (m: Modules) => Promise<void>, reason = 'edited_while_lapsed') {
@@ -491,7 +492,7 @@ describe('edits set aside as made while lapsed', () => {
     }, 'not_covered');
 
     expect(deps.refreshMe).toHaveBeenCalled();
-    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(FRESH)}'`)).toBe(1);
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(m, FRESH)}'`)).toBe(1);
   });
 
   it('/me is asked for first: the copy is for the lapse it says now', async () => {
@@ -501,8 +502,8 @@ describe('edits set aside as made while lapsed', () => {
     });
 
     expect(deps.refreshMe).toHaveBeenCalled();
-    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(FRESH)}'`)).toBe(1);
-    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(CACHED)}'`)).toBe(0);
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(m, FRESH)}'`)).toBe(1);
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(m, CACHED)}'`)).toBe(0);
   });
 
   it("/me can't be asked for (offline): the copy is made anyway, for the lapse the device knows", async () => {
@@ -512,7 +513,7 @@ describe('edits set aside as made while lapsed', () => {
     });
 
     expect(deps.refreshMe).toHaveBeenCalled();
-    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(CACHED)}'`)).toBe(1);
+    expect(await count(db(m), `SELECT id FROM missions WHERE id = '${await lapsedCopy(m, CACHED)}'`)).toBe(1);
     warn.mockRestore();
   });
 });

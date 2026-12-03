@@ -340,14 +340,6 @@ describe('Sync to cloud (a mission only on this device)', () => {
     expect(syncToCloud).toHaveBeenCalledWith(mockCtx, id);
   });
 
-  it('a departure copy still uploading under its new ids: the sheet goes, and a toast says it is still uploading', async () => {
-    jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'not_uploaded', message: '', data: { missionId: 'renewed' } } });
-    await open('local');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
-    await waitFor(() => expect(mockRouter.back).toHaveBeenCalledTimes(1));
-    expect(useToast.getState().toast?.message).toBe("This mission is still uploading. Stay connected: it's on your other devices once it has uploaded.");
-  });
-
   it('refused no_subscription after asking /me again: opens Plans too', async () => {
     jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'no_subscription', message: '' } });
     await open('local');
@@ -415,8 +407,11 @@ describe('a synced personal mission', () => {
     const since = '2026-11-20T10:00:00Z';
     await open('synced', 'ended', null, since);
     const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
-    expect(screen.getByText(`Nothing pays for syncing it now. It stays synced until ${date}, then each of your devices keeps its own copy.`)).toBeTruthy();
-    expect(screen.queryByText(/subscription ended/)).toBeNull();
+    expect(
+      screen.getByText(
+        `Your subscription ended, so changes here no longer sync. On ${date}, Op Iron leaves the cloud and each of your devices keeps its own copy. Subscribe again before then to keep syncing.`,
+      ),
+    ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
   });
@@ -461,7 +456,11 @@ describe('a hosted mission whose cover ran out', () => {
     const since = '2026-11-20T10:00:00Z';
     await open('owner', 'ended', null, since);
     const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
-    expect(screen.getByText(`Nothing pays for this mission now. It stays in the cloud until ${date}, then each device, yours and your team's, keeps its own copy.`)).toBeTruthy();
+    expect(
+      screen.getByText(
+        `Your plan or Op Pass for Op Iron ended, so changes no longer reach your team. On ${date}, it leaves the cloud and each device keeps its own copy. Renew before then to keep everything, team included.`,
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
   });
 });
@@ -505,24 +504,24 @@ describe('a failure never outlives its step', () => {
 
 describe('Sync to cloud answered after the sheet closed', () => {
   it('navigates nowhere (the toast still says so)', async () => {
-    let finish: (r: { ok: true; value: string }) => void = () => {};
+    let finish: (r: { ok: true; value: null }) => void = () => {};
     jest.mocked(syncToCloud).mockImplementationOnce(() => new Promise((res) => (finish = res)));
     await open('local');
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
-    finish({ ok: true, value: 'm1' });
+    finish({ ok: true, value: null });
     await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('unmounted (swiped away): navigates nowhere', async () => {
-    let finish: (r: { ok: true; value: string }) => void = () => {};
+    let finish: (r: { ok: true; value: null }) => void = () => {};
     jest.mocked(syncToCloud).mockImplementationOnce(() => new Promise((res) => (finish = res)));
     await open('local');
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
     await screen.unmount();
-    finish({ ok: true, value: 'm1' });
+    finish({ ok: true, value: null });
     await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
     expect(mockRouter.back).not.toHaveBeenCalled();
   });

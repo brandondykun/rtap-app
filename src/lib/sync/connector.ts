@@ -25,7 +25,7 @@ const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'lef
 
 /**
  * How the account is departing a mission, from a `mission_departing` error's `data`: the reason (null if it sent none
- * known), the departure's token (the copy's ids derive from it; null if it sent none) and whether the user kept a copy
+ * known), the departure's token (each device's copy is recorded by it; null if it sent none) and whether the user kept a copy
  * (false only for a leave without one).
  */
 export type MissionDeparting = { reason: DepartureReason | null; token: string | null; keepCopy: boolean };

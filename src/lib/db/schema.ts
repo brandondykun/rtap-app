@@ -18,6 +18,7 @@ export const Tables = {
   departedMissions: 'departed_missions',
   pendingLeaves: 'pending_leaves',
   accountOnPhone: 'account_on_phone',
+  copyIds: 'copy_ids',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -275,11 +276,6 @@ const sharingNotices: TableDef = {
     /** A callsign notice (`callsign_numbered` / `callsign_kept`): the callsign shown in the mission, and the account's. */
     callsign: column.text,
     other_callsign: column.text,
-    /**
-     * The departure copy's id when the departure keeps one but it wasn't made here (the mission had already gone from
-     * this phone): the copy made on the account's other phone, which arrives with sync. Null otherwise.
-     */
-    copy_id: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };
@@ -331,6 +327,23 @@ const accountOnPhone: TableDef = {
   columns: {
     opened_at: column.integer,
   },
+};
+
+/**
+ * This device's departure and lapsed copies, row by row: for a copy (`copy_key`: `<purpose>:<token>:<original
+ * mission>`, see `copyMissionIn`), each original row's id (the mission's, an overlay's, an item's or a link's) and its
+ * copy's. Every device gives its copy fresh random ids, so the copy it later syncs or shares never hides another
+ * device's own copy; this record lets a repeat or later update of the same departure or lapse land in the same copy
+ * here. Never synced.
+ */
+const copyIds: TableDef = {
+  columns: {
+    copy_key: column.text,
+    original_id: column.text,
+    copy_id: column.text,
+    created_at: column.integer,
+  },
+  indexes: { copy: ['copy_key'] },
 };
 
 const localOnly = (def: TableDef, viewName?: string) =>
@@ -413,6 +426,7 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.departedMissions]: localOnly(departedMissions),
     [Tables.pendingLeaves]: localOnly(pendingLeaves),
     [Tables.accountOnPhone]: localOnly(accountOnPhone),
+    [Tables.copyIds]: localOnly(copyIds),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,

@@ -592,13 +592,13 @@ export const KEEP_ON_DEVICE = {
 /** The Delete confirm for a synced personal mission (`counts`: " and its 3 points", or ''). */
 export const deleteEverywhereMessage = (mission: string, counts: string) => `Delete ${mission}${counts} from all your devices? This can't be undone.`;
 /**
- * A frozen mission (nothing pays for it): `until` is when it comes off the server, formatted; `synced`: the owner's
- * synced personal mission, else one they host for a team.
+ * A frozen mission (nothing pays for it): `name` is the mission's, `until` when it comes off the server, formatted;
+ * `synced`: the owner's synced personal mission, else one they host for a team.
  */
-export const frozenWarning = (until: string, synced: boolean) =>
+export const frozenWarning = (name: string, until: string, synced: boolean) =>
   synced
-    ? `Nothing pays for syncing it now. It stays synced until ${until}, then each of your devices keeps its own copy.`
-    : `Nothing pays for this mission now. It stays in the cloud until ${until}, then each device, yours and your team's, keeps its own copy.`;
+    ? `Your subscription ended, so changes here no longer sync. On ${until}, ${name} leaves the cloud and each of your devices keeps its own copy. Subscribe again before then to keep syncing.`
+    : `Your plan or Op Pass for ${name} ended, so changes no longer reach your team. On ${until}, it leaves the cloud and each device keeps its own copy. Renew before then to keep everything, team included.`;
 export const SEE_PLANS = 'See plans';
 /** Signed out, Sync to cloud first asks to sign in (as Start sharing does). */
 export const SIGN_IN_TO_SYNC = {

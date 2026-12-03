@@ -108,8 +108,8 @@ export const setMissionIdentity = (missionId: string, body: SetMissionIdentityBo
 // Leaving and removing
 
 /**
- * Leaves the mission; membership ends at once. `token` is this departure's new UUID (the copy's ids derive from it, so
- * make the copy with it first when keeping one) and `keepCopy` the user's choice, which the account's other phones follow.
+ * Leaves the mission; membership ends at once. `token` is this departure's new UUID (this device's copy is recorded by it,
+ * so make the copy with it first when keeping one) and `keepCopy` the user's choice, which the account's other phones follow.
  */
 export const leaveMission = (missionId: string, token: string, keepCopy: boolean): Promise<SharingResult<void>> =>
   call(() => api.POST('/api/v1/missions/{mission_id}/leave/', { ...missionPath(missionId), body: { token, keep_copy: keepCopy } }));

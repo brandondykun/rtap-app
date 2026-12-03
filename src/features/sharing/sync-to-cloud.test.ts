@@ -84,7 +84,7 @@ describe('syncToCloud', () => {
     const result = syncToCloud(ctx, M, d);
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
-    expect(await result).toEqual({ ok: true, value: M });
+    expect(await result).toEqual({ ok: true, value: null });
   });
 
   it('shares the mission and waits for it to upload, and never starts it', async () => {
@@ -94,7 +94,7 @@ describe('syncToCloud', () => {
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
 
-    expect(await result).toEqual({ ok: true, value: M });
+    expect(await result).toEqual({ ok: true, value: null });
     expect(d.refreshMe).not.toHaveBeenCalled();
     expect(api.startMissionOnServer).not.toHaveBeenCalled();
   });
@@ -172,10 +172,11 @@ describe('Sync to cloud of a departure copy', () => {
     return { ctx, copy };
   }
 
-  it("goes up under new ids, so the account's other devices keep their own copy and its edits", async () => {
+  it("goes up under the ids this device gave it, and the account's other devices keep their own copy and its edits", async () => {
     const a = await deviceWithCopy('OP-1 on A');
     const b = await deviceWithCopy('OP-1 on B');
-    expect(a.copy).toBe(b.copy);
+    // Each device copied the departure under its own ids.
+    expect(a.copy).not.toBe(b.copy);
 
     const result = syncToCloud(a.ctx, a.copy, deps(user()));
     let synced: { id: string }[] = [];
@@ -185,34 +186,29 @@ describe('Sync to cloud of a departure copy', () => {
     }
     const queued = (await a.ctx.db.getAll<{ data: string }>('SELECT data FROM ps_crud')).map((r) => JSON.parse(r.data) as { id: string; data?: Record<string, unknown> });
     await emptyUploadQueue(a.ctx.db);
-    const r = await result;
-    if (!r.ok) throw new Error(r.error.code);
-    const fresh = r.value;
+    expect(await result).toEqual({ ok: true, value: null });
 
-    // A: the mission (and its point) synced under new ids, as it was: its name, its edit, this device's view of it.
-    expect(fresh).not.toBe(a.copy);
-    expect(synced).toEqual([{ id: fresh }]);
-    expect(queued.map((q) => q.id)).not.toContain(a.copy);
-    const [point] = await a.ctx.db.getAll<{ id: string; name: string }>('SELECT id, name FROM map_items WHERE mission_id = ?', [fresh]);
+    // A: nothing renamed. The copy (and its point) synced as they were: its name, its edit, this device's view of it.
+    expect(synced).toEqual([{ id: a.copy }]);
+    const [point] = await a.ctx.db.getAll<{ id: string; name: string }>('SELECT id, name FROM map_items WHERE mission_id = ?', [a.copy]);
     expect(point.name).toBe('OP-1 on A');
-    expect(queued.map((q) => q.id)).toContain(point.id);
-    expect(await a.ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [fresh])).toEqual({ name: 'Op Gone' });
-    expect(await a.ctx.db.getAll('SELECT id FROM missions WHERE id = ?', [a.copy])).toEqual([]);
-    expect(await a.ctx.db.getOptional('SELECT mission_id FROM mission_view_state WHERE id = ?', ['vs'])).toEqual({ mission_id: fresh });
-    expect(await a.ctx.db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [ORIGINAL])).toEqual({ copy_id: fresh });
+    expect(queued.map((q) => q.id)).toEqual(expect.arrayContaining([a.copy, point.id]));
+    expect(await a.ctx.db.getOptional('SELECT mission_id FROM mission_view_state WHERE id = ?', ['vs'])).toEqual({ mission_id: a.copy });
+    expect(await a.ctx.db.getOptional('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [ORIGINAL])).toEqual({ copy_id: a.copy });
 
-    // B: sync brings A's synced mission down; B's own copy, and its edit, still show.
-    await server(b.ctx, 'missions', fresh, { name: 'Op Gone', created_at: 10, updated_at: 1, created_by: 'PUB-1', owner_public_id: 'PUB-1', sync_only: 1 });
-    await server(b.ctx, 'map_items', point.id, { mission_id: fresh, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'OP-1 on A', created_at: 1, updated_at: 20 });
+    // B: sync brings A's synced mission down (its ids now shared there); B's own copy, and its edit, still show.
+    await server(b.ctx, 'missions', a.copy, { name: 'Op Gone', created_at: 10, updated_at: 1, created_by: 'PUB-1', owner_public_id: 'PUB-1', sync_only: 1 });
+    await server(b.ctx, 'map_items', point.id, { mission_id: a.copy, kind: 'point', geometry: '{"type":"Point","coordinates":[0,0]}', name: 'OP-1 on A', created_at: 1, updated_at: 20 });
     expect(await b.ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [b.copy])).toEqual({ name: 'Op Gone' });
     expect(await b.ctx.db.getAll('SELECT name FROM map_items WHERE mission_id = ?', [b.copy])).toEqual([{ name: 'OP-1 on B' }]);
+    expect(await b.ctx.db.getAll('SELECT name FROM map_items WHERE mission_id = ?', [a.copy])).toEqual([{ name: 'OP-1 on A' }]);
   });
 
-  it('a mission that is no departure copy keeps its id', async () => {
+  it('any other personal mission keeps its id too', async () => {
     const ctx = await personalMission();
     const result = syncToCloud(ctx, M, deps(user()));
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
-    expect(await result).toEqual({ ok: true, value: M });
+    expect(await result).toEqual({ ok: true, value: null });
   });
 });

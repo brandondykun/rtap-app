@@ -18,6 +18,7 @@ export const LOCAL_ONLY_TABLES = [
   Tables.departedMissions,
   Tables.pendingLeaves,
   Tables.accountOnPhone,
+  Tables.copyIds,
 ] as const;
 
 /**

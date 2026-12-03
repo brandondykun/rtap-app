@@ -14,7 +14,6 @@ import { checkRows } from '@/lib/sync/limits';
 import { replaceMissionProblems } from '@/lib/sync/problems';
 import { useAccount } from '@/stores/account';
 
-import { renewIdsIn } from './copy-mission';
 import { endMissionOnServer, startMissionOnServer, type MissionSharing, type SharingError, type SharingResult } from './api';
 
 type User = components['schemas']['User'];
@@ -96,17 +95,8 @@ export type UploadDeps = Pick<StartDeps, 'user' | 'now' | 'uploadWaitMs'>;
  * until it's fixed: `needs_fixing`), then shared (copied to the synced tables), then waited on until it has uploaded
  * (`not_uploaded` when it still hasn't, e.g. offline: it stays shared and uploads once online). Already shared, it's
  * only waited on. Never asks the server to start it.
- *
- * `freshIds`: shared under new ids (`renewIdsIn`), once it has passed the checks. Resolves with the mission's id as
- * shared (new with `freshIds`); `not_uploaded` then carries it as `data.missionId`.
  */
-export async function uploadPersonal(
-  ctx: CommandContext,
-  missionId: string,
-  deps: UploadDeps,
-  { freshIds = false }: { freshIds?: boolean } = {},
-): Promise<SharingResult<string>> {
-  let id = missionId;
+export async function uploadPersonal(ctx: CommandContext, missionId: string, deps: UploadDeps): Promise<SharingResult<null>> {
   if (ctx.synced && (await isMissionPersonal(ctx.db, missionId))) {
     const user = deps.user();
     if (user && (await hostedMissionCount(ctx, user.public_id)) >= user.max_hosted_missions) {
@@ -122,13 +112,10 @@ export async function uploadPersonal(
         return refused('needs_fixing');
       }
     }
-    if (freshIds) id = await ctx.db.writeTransaction((tx) => renewIdsIn(tx, missionId));
-    await shareMission(ctx.db, id);
+    await shareMission(ctx.db, missionId);
   }
-  if (!(await uploaded(ctx, id, deps.uploadWaitMs))) {
-    return id === missionId ? refused('not_uploaded') : { ok: false, error: { code: 'not_uploaded', message: '', data: { missionId: id } } };
-  }
-  return { ok: true, value: id };
+  if (!(await uploaded(ctx, missionId, deps.uploadWaitMs))) return refused('not_uploaded');
+  return { ok: true, value: null };
 }
 
 /**

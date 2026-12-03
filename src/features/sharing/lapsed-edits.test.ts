@@ -9,7 +9,7 @@ import { problemMessage } from '@/lib/sync/problem-messages';
 import type { SyncProblem } from '@/lib/sync/problems';
 import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 
-import { copyId, lapseGeneration } from './copy-mission';
+import { copyMadeHere, lapseGeneration } from './copy-mission';
 import { keepLapsedEditsIn } from './lapsed-edits';
 
 const M = '01111111-1111-4111-8111-111111111111';
@@ -74,7 +74,7 @@ describe('edited_while_lapsed in the connector', () => {
     await connector().uploadData(sqlTestPowerSync(db));
 
     expect(uploads).toBe(1);
-    const copy = await copyId('lapsed', ME, M, lapseGeneration(ENDED));
+    const copy = await copyMadeHere(db, 'lapsed', M, lapseGeneration(ENDED));
     expect(await db.getOptional('SELECT name, created_by FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)', created_by: ME });
     const names = await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved']);
@@ -111,17 +111,16 @@ describe('edited_while_lapsed in the connector', () => {
     const second = await db.writeTransaction((tx) => keepLapsedEditsIn(tx, M, ME, '2026-12-24T08:00:00Z', NOW + 1));
 
     expect(second).not.toBe(first);
-    expect(second).toBe(await copyId('lapsed', ME, M, lapseGeneration('2026-12-24T08:00:00Z')));
+    expect(second).toBe(await copyMadeHere(db, 'lapsed', M, lapseGeneration('2026-12-24T08:00:00Z')));
     expect(await db.getOptional('SELECT name FROM missions WHERE id = ?', [second])).toEqual({ name: 'Op Northfield (copy)' });
     const names = await db.getAll<{ id: string; name: string }>('SELECT id, name FROM map_items WHERE mission_id = ?', [second!]);
     expect(names.map((r) => r.name)).toEqual(['HOS-1 moved again']);
-    expect(names[0].id).not.toBe(await copyId('lapsed', ME, ITEM, lapseGeneration(ENDED)));
   });
 
   it('never subscribed (no end on /me): one fixed lapse', async () => {
     const db = await sharedFile();
     const copy = await db.writeTransaction((tx) => keepLapsedEditsIn(tx, M, ME, null, NOW));
-    expect(copy).toBe(await copyId('lapsed', ME, M, 'none'));
+    expect(copy).toBe(await copyMadeHere(db, 'lapsed', M, 'none'));
   });
 });
 
@@ -159,7 +158,7 @@ describe('not_covered in the connector: the owner of a frozen mission', () => {
 
     await connector().uploadData(sqlTestPowerSync(db));
 
-    const copy = await copyId('lapsed', ME, M, lapseGeneration(ENDED));
+    const copy = await copyMadeHere(db, 'lapsed', M, lapseGeneration(ENDED));
     expect(await db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield (copy)' });
     expect(await db.getAll('SELECT id FROM local_missions WHERE id = ?', [copy])).toEqual([{ id: copy }]);
     expect(await db.getAll('SELECT data FROM ps_crud')).toEqual([]);

@@ -240,13 +240,6 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         return close();
       }
       if (r.error.code === 'no_subscription') return openPlans();
-      // A departure copy went up under new ids (see syncToCloud): this sheet's mission is gone, so the sheet goes and a
-      // toast says what's left to happen.
-      const renewed = r.error.data?.missionId;
-      if (typeof renewed === 'string' && renewed !== missionId) {
-        useToast.getState().show(sharingMessage(r.error, 'sync'), 'info');
-        return close();
-      }
       if (!closed.current) setSyncError(sharingMessage(r.error, 'sync'));
     });
   };
@@ -361,7 +354,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
             }
           : null;
 
-  const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning until={frozenUntil} synced={synced} onPlans={() => openPlans()} /> : null;
+  const warning = ready && frozenUntil !== null && Number.isFinite(frozenUntil) ? <FrozenWarning name={mission.name} until={frozenUntil} synced={synced} onPlans={() => openPlans()} /> : null;
   // A row's own failure (Sync to cloud), under the rows: what happened and what to do next.
   const rowsError = syncError && confirming === null && newName === null ? <Text className="text-sm text-danger">{syncError}</Text> : null;
 
@@ -445,13 +438,13 @@ function confirmTitle(confirming: Confirmable, name: string): string {
 const FROZEN_DAYS = 30;
 
 /** A frozen mission's warning, above its rows: when it comes off the server (personal or hosted), and See plans to keep it. */
-function FrozenWarning({ until, synced, onPlans }: { until: number; synced: boolean; onPlans: () => void }) {
+function FrozenWarning({ name, until, synced, onPlans }: { name: string; until: number; synced: boolean; onPlans: () => void }) {
   const { colors } = useTheme();
   return (
     <View testID="mission-frozen-warning" className="flex-row items-start gap-3 rounded-xl border border-border bg-surface p-3">
       <Icon name="cloud-alert-outline" size={20} color={colors.accent} />
       <View className="flex-1 gap-2">
-        <Text className="text-sm text-text-body">{frozenWarning(formatDateTime(until), synced)}</Text>
+        <Text className="text-sm text-text-body">{frozenWarning(name, formatDateTime(until), synced)}</Text>
         <Pressable accessibilityRole="button" accessibilityLabel={SEE_PLANS} onPress={onPlans} className="self-start active:opacity-60">
           <Text className="text-sm font-bold text-accent">{SEE_PLANS}</Text>
         </Pressable>

@@ -4,7 +4,6 @@ import type { CommandContext } from '@/lib/db/command-context';
 import { useAccount } from '@/stores/account';
 
 import type { SharingResult } from './api';
-import { isDepartureCopy } from './departures';
 import { uploadPersonal, UPLOAD_WAIT_MS, type StartDeps } from './start-mission';
 
 /** What Sync to cloud does besides the database: replaced in tests. */
@@ -17,7 +16,7 @@ const appDeps: SyncDeps = {
   uploadWaitMs: UPLOAD_WAIT_MS,
 };
 
-const refused = (code: string): SharingResult<string> => ({ ok: false, error: { code, message: '' } });
+const refused = (code: string): SharingResult<null> => ({ ok: false, error: { code, message: '' } });
 
 /**
  * Sync to cloud: a personal mission (only on this device) goes to the server to sync across the account's devices,
@@ -25,18 +24,12 @@ const refused = (code: string): SharingResult<string> => ({ ok: false, error: { 
  * (`no_subscription`, after asking `/me` again for one this device hasn't heard of). Then it's the personal half of
  * Start (`uploadPersonal`: `mission_limit`, `needs_fixing`, `not_uploaded`). A file that doesn't sync (the email not
  * confirmed yet) can't: `email_not_confirmed`.
- *
- * A departure copy goes up under new ids (`isDepartureCopy`): each of the account's devices made its own copy with the
- * same ids, and the synced one must not hide theirs. Resolves with the mission's id as synced (new for such a copy;
- * `not_uploaded` then carries it as `data.missionId`).
  */
-export async function syncToCloud(ctx: CommandContext, missionId: string, deps: SyncDeps = appDeps): Promise<SharingResult<string>> {
+export async function syncToCloud(ctx: CommandContext, missionId: string, deps: SyncDeps = appDeps): Promise<SharingResult<null>> {
   if (!activeSubscription(deps.user(), deps.now())) {
     await deps.refreshMe().catch(() => {});
     if (!activeSubscription(deps.user(), deps.now())) return refused('no_subscription');
   }
   if (!ctx.synced) return refused('email_not_confirmed');
-  const publicId = deps.user()?.public_id;
-  const freshIds = publicId !== undefined && (await isDepartureCopy(ctx.db, missionId, publicId));
-  return uploadPersonal(ctx, missionId, deps, { freshIds });
+  return uploadPersonal(ctx, missionId, deps);
 }

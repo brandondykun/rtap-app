@@ -11,7 +11,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import * as api from './api';
-import { copyId } from './copy-mission';
+import { copyMadeHere } from './copy-mission';
 import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
@@ -366,7 +366,8 @@ describe('TeamScreen', () => {
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     await waitFor(() => expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), true));
-    const copy = await copyId('departure', BRAVO, M, sentToken());
+    const copy = await copyMadeHere(ctx.db, 'departure', M, sentToken());
+    expect(copy).not.toBeNull();
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
     expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder[0]);
@@ -410,7 +411,7 @@ describe('TeamScreen', () => {
       ),
     ).toBeTruthy();
     expect(mockRouter.dismissTo).not.toHaveBeenCalled();
-    expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyId('departure', BRAVO, M, sentToken())])).toEqual({ n: 1 });
+    expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyMadeHere(ctx.db, 'departure', M, sentToken())])).toEqual({ n: 1 });
   });
 
   it("Leave answered not_found (no longer in it): the dialog closes, a toast says so, and Team goes to the Missions list", async () => {
