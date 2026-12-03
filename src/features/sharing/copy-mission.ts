@@ -173,11 +173,22 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
     await insertRows(
       tx,
       Tables.copyIds,
-      [...given].map(([original, copy]) => ({ id: newId(), copy_key: key, original_id: original, copy_id: copy, created_at: now })),
+      [...given].map(([original, copy]) => ({ id: newId(), copy_key: key, original_id: original, copy_id: copy })),
     );
   }
   return copyMissionId;
 }
+
+/**
+ * Forgets copies no longer on the device (the user deleted them): every `copy_ids` row of a copy whose mission (its
+ * key's own row: the original mission's id) is gone. Copied again, such a departure or lapse makes a new copy anyway.
+ */
+export const pruneCopyIds = (db: AppDbTx) =>
+  db.execute(
+    `DELETE FROM ${Tables.copyIds} WHERE copy_key IN (
+       SELECT copy_key FROM ${Tables.copyIds}
+       WHERE substr(copy_key, -length(original_id) - 1) = ':' || original_id AND copy_id NOT IN (SELECT id FROM ${Tables.missions}))`,
+  );
 
 /** `copyMissionIn` in a write transaction of its own: the copy lands whole or not at all. */
 export function copyMission(db: AppDb, missionId: string, opts: CopyOptions): Promise<string> {

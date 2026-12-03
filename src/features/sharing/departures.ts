@@ -6,7 +6,7 @@ import { Tables } from '@/lib/db/schema';
 import type { MissionDeparting } from '@/lib/sync/connector';
 
 import { ackDeparture, type Departure, keepOnDevice, leaveMission, myDepartures, reachServer, type SharingResult } from './api';
-import { copyMadeHere, copyMissionIn } from './copy-mission';
+import { copyMadeHere, copyMissionIn, pruneCopyIds } from './copy-mission';
 import { leaveMessages, refusalNextStep } from './messages';
 import type { NoticeReason } from './notices';
 import { onPhoneSince } from './account-on-phone';
@@ -321,6 +321,7 @@ export function watchDepartures(db: AppDb, myPublicId: string): () => void {
     }
     previous = current;
     await db.execute(`DELETE FROM ${Tables.departedMissions} WHERE mission_id NOT IN (SELECT id FROM ${Tables.missions})`);
+    await pruneCopyIds(db);
   };
 
   const sub: Subscription = db.watch<MemberRow>(MINE_SQL, [myPublicId], [MEMBERS_TABLE, Tables.missions]).subscribe({
@@ -351,9 +352,12 @@ export async function departingInUpload(tx: AppDbTx, missionId: string, myPublic
   const gone: Gone = { missionId, name, reason: departing.reason ?? '', departedAt: '', token: departing.token, keepCopy: departing.keepCopy, isOwner };
   if (await handledHereIn(tx, gone)) {
     // A mission taken off the server, its departure handled here already (copied, noted, hidden): its notice isn't
-    // added again, and the queued edits go into its copy only while the user still has it (a deleted copy stays deleted).
+    // added again, and the queued edits go into its copy only while the user still has it (a deleted copy stays deleted),
+    // and only when it is the copy this device recorded for the token (one made before copies were recorded, or for
+    // another departure, isn't): the edits never land in a second copy the hidden original doesn't name.
     const kept = await tx.getOptional<{ copy_id: string | null }>(`SELECT copy_id FROM ${Tables.departedMissions} WHERE mission_id = ?`, [missionId]);
-    if (kept?.copy_id && (await onPhone(tx, kept.copy_id))) {
+    const recorded = departing.token !== null ? await copyMadeHere(tx, 'departure', missionId, departing.token) : null;
+    if (kept?.copy_id && recorded === kept.copy_id && (await onPhone(tx, kept.copy_id))) {
       await copyMissionIn(tx, missionId, { purpose: 'departure', token: departing.token ?? undefined, userPublicId: myPublicId, now });
     }
     return;

@@ -6,7 +6,7 @@ import { insertRows } from '@/lib/db/insert-rows';
 import { createTestDatabase } from '@/lib/db/test-database';
 import { emptyUploadQueue, fixtureRows, seedFixtures } from '@/lib/sync/test-fixtures';
 
-import { copyMadeHere, copyMission, lapseGeneration } from './copy-mission';
+import { copyMadeHere, copyMission, lapseGeneration, pruneCopyIds } from './copy-mission';
 
 type Row = Record<string, unknown>;
 
@@ -302,5 +302,24 @@ describe('copyMission', () => {
     const missions = await count(db, 'missions');
     await expect(copyMission(db, 'no-such-mission', { purpose: 'manual', userPublicId: USER, now: NOW })).rejects.toThrow('no-such-mission');
     expect(await count(db, 'missions')).toBe(missions);
+  });
+});
+
+describe('pruneCopyIds', () => {
+  it("forgets only copies no longer on the device, every row of each", async () => {
+    const db = await seeded({ synced: true });
+    const { id } = richestMission();
+    const kept = await copyMission(db, id, { purpose: 'departure', token: TOKEN, userPublicId: USER, now: NOW });
+    const deleted = await copyMission(db, id, { purpose: 'lapsed', token: '1795176000000', userPublicId: USER, now: NOW });
+    const keptRows = await count(db, 'copy_ids') / 2;
+    for (const table of ['map_item_overlays', 'map_items', 'overlays']) await db.execute(`DELETE FROM ${table} WHERE mission_id = ?`, [deleted]);
+    await db.execute('DELETE FROM missions WHERE id = ?', [deleted]);
+
+    await pruneCopyIds(db);
+
+    expect(await copyMadeHere(db, 'lapsed', id, '1795176000000')).toBeNull();
+    expect(await copyMadeHere(db, 'departure', id, TOKEN)).toBe(kept);
+    expect(await count(db, 'copy_ids')).toBe(keptRows);
+    expect(await db.getOptional("SELECT 1 FROM copy_ids WHERE copy_key LIKE 'lapsed:%'")).toBeNull();
   });
 });

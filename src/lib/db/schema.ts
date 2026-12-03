@@ -334,14 +334,13 @@ const accountOnPhone: TableDef = {
  * mission>`, see `copyMissionIn`), each original row's id (the mission's, an overlay's, an item's or a link's) and its
  * copy's. Every device gives its copy fresh random ids, so the copy it later syncs or shares never hides another
  * device's own copy; this record lets a repeat or later update of the same departure or lapse land in the same copy
- * here. Never synced.
+ * here. Dropped once the copy is gone (`pruneCopyIds`). Never synced.
  */
 const copyIds: TableDef = {
   columns: {
     copy_key: column.text,
     original_id: column.text,
     copy_id: column.text,
-    created_at: column.integer,
   },
   indexes: { copy: ['copy_key'] },
 };

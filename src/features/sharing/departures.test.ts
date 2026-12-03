@@ -301,6 +301,19 @@ describe('watchDepartures', () => {
     // The departure's own notice, not a second one.
     expect(await notices(db)).toEqual(['You were removed from Op Northfield. Your copy is kept on this device.']);
   });
+
+  it("forgets a deleted copy's recorded ids in the same cleanup that drops the departed record", async () => {
+    const db = await sharedFile('departing', 'removed');
+    watch(db);
+    await until(() => jest.mocked(api.ackDeparture).mock.calls.length > 0);
+    const copy = await copyOf(db);
+    expect(await has(db, 'SELECT 1 FROM copy_ids WHERE copy_id = ?', [copy])).toBe(true);
+
+    expect(await deleteMission(ctxOf(db), copy)).toEqual({ ok: true, value: undefined });
+    await syncRemoves(db);
+    await until(async () => !(await has(db, 'SELECT 1 FROM departed_missions WHERE mission_id = ?', [M])));
+    await until(async () => !(await has(db, 'SELECT 1 FROM copy_ids')));
+  });
 });
 
 describe('a mission taken off the server (its departure stays listed and its row syncs for 30 days)', () => {
@@ -571,11 +584,13 @@ describe('mission_departing in the connector', () => {
       ) as unknown as typeof fetch);
 
     /** Handled by a check (copied, noted with its time, the original hidden), then an edit to the original queued. */
-    async function handledThenEdited(deleteCopy: boolean): Promise<AppDb> {
+    async function handledThenEdited(deleteCopy: boolean, { unrecorded = false }: { unrecorded?: boolean } = {}): Promise<AppDb> {
       const db = await sharedFile('departing', 'not_covered');
       jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('not_covered', true)]));
       await checkDepartures(db, ME, { syncing: true });
       if (deleteCopy) expect(await deleteMission(ctxOf(db), await copyOf(db))).toEqual({ ok: true, value: undefined });
+      // A copy made before copies were recorded (an install from before per-device ids): departed_missions names it, copy_ids doesn't.
+      if (unrecorded) await db.execute('DELETE FROM copy_ids');
       await emptyUploadQueue(db);
       await db.execute('UPDATE map_items SET name = ?, updated_at = ? WHERE id = ?', ['HOS-1 moved', 5, ITEM]);
       departing();
@@ -588,6 +603,15 @@ describe('mission_departing in the connector', () => {
       const db = await handledThenEdited(true);
       expect(await has(db, 'SELECT 1 FROM missions WHERE id = ?', [await copyOf(db)])).toBe(false);
       expect(await listed(db)).toEqual([]);
+      expect(await notices(db)).toEqual([MEMBER_NOT_COVERED]);
+    });
+
+    it('a copy this device never recorded for the token gets nothing, and no second copy is made', async () => {
+      const db = await handledThenEdited(false, { unrecorded: true });
+      const { copy_id: copy } = (await db.getOptional<{ copy_id: string }>('SELECT copy_id FROM departed_missions WHERE mission_id = ?', [M]))!;
+      expect(await listed(db)).toEqual([copy]);
+      expect(await db.getAll<{ name: string }>('SELECT name FROM map_items WHERE mission_id = ?', [copy])).toEqual([{ name: 'HOS-1' }]);
+      expect(await db.getOptional('SELECT 1 FROM copy_ids')).toBeNull();
       expect(await notices(db)).toEqual([MEMBER_NOT_COVERED]);
     });
 
