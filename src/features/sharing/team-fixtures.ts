@@ -19,7 +19,7 @@ export const user = (publicId: string): User => ({
   public_id: publicId,
   date_joined: '2026-01-01T00:00:00Z',
   subscription: { plan: 'battalion', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString(), seats: 300 } as User['subscription'],
-  subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
 });
 
 /** Signed in and subscribed as `publicId`: the open account's file syncs. */
@@ -29,7 +29,7 @@ export function signIn(publicId = ME) {
 }
 
 /** Writes rows as the sync service does: straight into the synced tables' storage. */
-export const JOIN_CODE = 'join-code-0123456789ab';
+export const JOIN_CODE = 'K7MQ4XRT';
 export async function serverMission(db: AppDb, membersCanInvite: number, owner: string, joinCode: string | null = JOIN_CODE) {
   const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner, join_code: joinCode };
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [M, JSON.stringify(data)]);

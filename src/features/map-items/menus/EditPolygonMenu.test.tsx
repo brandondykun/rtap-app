@@ -63,7 +63,9 @@ describe('EditPolygonMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('polygon.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     await screen.findByDisplayValue('P');
     await fireEvent.press(screen.getByText('Cancel'));
     await screen.findByTestId('polygon-title');
@@ -76,7 +78,9 @@ describe('EditPolygonMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('polygon.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     await screen.findByDisplayValue('P');
     expect(screen.getByLabelText(/^Point 1,/)).toBeTruthy();
     expect(screen.queryByLabelText('Show point distances')).toBeNull();
@@ -93,7 +97,9 @@ describe('EditPolygonMenu', () => {
     if (!r.ok) throw new Error('setup');
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
     await act(async () => useMenu.getState().openMenu('polygon.edit', { itemId: r.value.id }));
-    await fireEvent.press(await screen.findByLabelText('Edit'));
+    // Edit works once the item's menu has read what it shows.
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
     jest.mocked(Haptics.impactAsync).mockClear();
     await fireEvent.press(screen.getByLabelText('Remove point 4'));
     expect(useDraft.getState().vertices).toHaveLength(3);

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
 import { EDGE, GAP, HINT_BAR_HEIGHT } from '@/features/map/layout';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
@@ -58,7 +58,8 @@ describe('MenuHost', () => {
     expect(screen.getByText('Back to missions', { includeHiddenElements: true })).toBeTruthy();
     await act(async () => useMenu.getState().openMenu('layers', {}));
     expect(useMenu.getState().panelMinimized).toBe(false);
-    expect(useMenu.getState().panelFrame).toMatchObject({ side: 'left' });
+    // Layers opens once what it lists is read.
+    await waitFor(() => expect(useMenu.getState().panelFrame).toMatchObject({ side: 'left' }));
   });
 
   it('tells the minimized button what the open menu is working on', async () => {

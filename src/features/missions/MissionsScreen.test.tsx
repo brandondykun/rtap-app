@@ -1,11 +1,12 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import * as Haptics from 'expo-haptics';
 import * as SafeArea from 'react-native-safe-area-context';
+import { NEVER } from 'rxjs';
 
 import { AccountFileError, openAccountOnPhone } from '@/features/account/phone-switch';
 
 import { placePoint } from '@/features/map-items/commands';
 import * as sharingApi from '@/features/sharing/api';
+import * as missionsRepository from '@/features/missions/repository';
 import { openScanner } from '@/features/sharing/open-scanner';
 import { useInvitesStore } from '@/stores/invites';
 import { addNotice } from '@/features/sharing/notices';
@@ -22,8 +23,7 @@ import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
-import { createMission, markMissionOpened } from './commands';
-import { findMission } from './repository';
+import { createMission, deleteMission, markMissionOpened } from './commands';
 import { MISSIONS_INVITES_REFRESH_MS, MissionsScreen } from './MissionsScreen';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: jest.fn(() => true) };
@@ -176,9 +176,28 @@ describe('MissionsScreen', () => {
   it('shows an empty state that opens the create sheet', async () => {
     await renderWithProviders(<MissionsScreen />);
     expect(await screen.findByText('No missions yet')).toBeTruthy();
-    expect(screen.queryByText('Swipe a mission for edit & delete')).toBeNull();
+    // The side padding is inside the scroll, so its scroll bar runs at the screen's edge.
+    expect(screen.getByTestId('missions-empty').props.contentContainerStyle).toContainEqual({ paddingHorizontal: 16 });
     await fireEvent.press(screen.getByText('Create mission'));
-    expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
+    // It stays on Missions once made, where the empty Hosting group says the next step.
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
+    await fireEvent.press(screen.getByRole('link', { name: 'How RTAP works' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/help');
+  });
+
+  it('signed out, Join a mission opens the sheet that says joining needs an account', async () => {
+    await renderWithProviders(<MissionsScreen />);
+    await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
+    expect(openScanner).not.toHaveBeenCalled();
+  });
+
+  it('signed in, Join a mission opens the sheet to scan or type the code, not the camera straight away', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', subscription: null, op_passes: [] } as never });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    await fireEvent.press(await screen.findByRole('button', { name: 'Join a mission' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
+    expect(openScanner).not.toHaveBeenCalled();
   });
 
   // Three missions: Op Iron opened first, then Op Cobra (the last opened); Op Zulu never opened.
@@ -201,14 +220,19 @@ describe('MissionsScreen', () => {
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     expect(screen.getByText('MISSIONS')).toBeTruthy();
-    expect(screen.getByText('ON THIS DEVICE · 3')).toBeTruthy();
+    // Only personal missions: that group first under All, then empty Hosting and Joined, saying how to fill them;
+    // every pill, the empty ones at 0.
+    expect(screen.getByText('PERSONAL  ·  3')).toBeTruthy();
+    expect(screen.getByText('HOSTING  ·  0')).toBeTruthy();
+    expect(screen.getByTestId('missions-empty-hosting')).toBeTruthy();
+    expect(screen.getByLabelText('Hosting, 0 missions')).toBeTruthy();
     expect(order()).toEqual(['Open Op Cobra', 'Open Op Iron', 'Open Op Zulu']);
-    expect(screen.getAllByText('Last opened')).toHaveLength(1);
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getAllByText('Last')).toHaveLength(1);
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. On device');
     expect(screen.getByText('Never opened')).toBeTruthy();
   });
 
-  it('marks each mission on a synced file: waiting until its changes upload, else synced', async () => {
+  it('marks each mission on a synced file waiting to upload; a synced one has no mark', async () => {
     const ctx = makeTestContext({ synced: true });
     const iron = await createMission(ctx, { name: 'Op Iron' });
     const cobra = await createMission(ctx, { name: 'Op Cobra' });
@@ -217,7 +241,7 @@ describe('MissionsScreen', () => {
     await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
     await renderWithProviders(<MissionsScreen />, ctx);
     await waitFor(() => expect(within(screen.getByLabelText('Open Op Iron')).getByLabelText('Waiting to upload')).toBeTruthy());
-    expect(within(screen.getByLabelText('Open Op Cobra')).getByLabelText('Synced')).toBeTruthy();
+    expect(within(screen.getByLabelText('Open Op Cobra')).queryByLabelText('Synced')).toBeNull();
   });
 
   it('a refused mission shows on Missions with Try again: dimmed, not openable, until it comes back', async () => {
@@ -242,7 +266,7 @@ describe('MissionsScreen', () => {
 
     const card = await screen.findByTestId('refused-mission-card');
     expect(within(card).getByText('Op Alpha')).toBeTruthy();
-    expect(within(card).getByText("Didn't sync. It's saved on this phone.")).toBeTruthy();
+    expect(within(card).getByText("Didn't sync. It's saved on this device.")).toBeTruthy();
     expect(within(card).getByLabelText('1 unit · 0 points · 0 lines · 0 polygons')).toBeTruthy();
     // In the list where it was: first, before Op Bravo.
     expect(screen.getAllByText(/^Op (Alpha|Bravo)$/).map((t) => t.props.children)).toEqual(['Op Alpha', 'Op Bravo']);
@@ -264,7 +288,7 @@ describe('MissionsScreen', () => {
     await ctx.db.execute('INSERT INTO departed_missions (id, mission_id, departed_at, created_at) VALUES (?, ?, ?, ?)', [cobraId, cobraId, '', 1]);
     await renderWithProviders(<MissionsScreen />, ctx);
 
-    const text = 'You were removed from Op Cobra. Your copy is kept on this phone.';
+    const text = 'You were removed from Op Cobra. Your copy is kept on this device.';
     const notice = await screen.findByTestId('notice-card');
     expect(within(notice).getByText(text)).toBeTruthy();
     expect(order()).toEqual(['Open Op Iron', 'Open Op Zulu']);
@@ -278,7 +302,7 @@ describe('MissionsScreen', () => {
     const ctx = makeTestContext();
     await addNotice(ctx.db, { missionId: 'm-1', missionName: 'Op Cobra', reason: 'force_removed', departedAt: 'x', now: 1 });
     await renderWithProviders(<MissionsScreen />, ctx);
-    expect(await screen.findByText('Op Cobra was removed from this phone by its owner.')).toBeTruthy();
+    expect(await screen.findByText('Op Cobra was removed from this device by its owner.')).toBeTruthy();
     expect(screen.getByText('No missions yet')).toBeTruthy();
   });
 
@@ -293,10 +317,10 @@ describe('MissionsScreen', () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByLabelText('Open Op Cobra');
-    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sort: Recent. Tap for Oldest' }));
     expect(order()).toEqual(['Open Op Iron', 'Open Op Cobra', 'Open Op Zulu']);
     expect(useSettings.getState().missionSort).toBe('oldest');
-    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened');
+    expect(screen.getByLabelText('Open Op Cobra').props.accessibilityHint).toBe('Last opened. On device');
   });
 
   it('searches by name: filters, says when nothing matches, and Cancel brings the list back', async () => {
@@ -316,7 +340,7 @@ describe('MissionsScreen', () => {
     expect(screen.getByTestId('missions-screen').props.className).toContain('bg-surface-sunken');
   });
 
-  it.each([false, true])('the account section and MISSIONS row stay put; ON THIS DEVICE scrolls with the missions (landscape: %p)', async (landscape) => {
+  it.each([false, true])('the account section and MISSIONS row stay put; the groups scroll with the missions (landscape: %p)', async (landscape) => {
     if (landscape) Object.assign(mockDims, { width: 844, height: 390 });
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
@@ -327,7 +351,7 @@ describe('MissionsScreen', () => {
     expect(scroll.queryByTestId('missions-header')).toBeNull();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     expect(screen.getByTestId('missions-header')).toBeTruthy();
-    expect(scroll.getByText('ON THIS DEVICE · 3')).toBeTruthy();
+    expect(scroll.getByText('PERSONAL  ·  3')).toBeTruthy();
     // A divider under the MISSIONS row once the list has scrolled under it.
     expect(screen.getByTestId('missions-header-divider').props.className).toContain('bg-transparent');
     await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 40 } } });
@@ -342,10 +366,41 @@ describe('MissionsScreen', () => {
     expect([first.props.testID, second.props.testID, third.props.testID]).toEqual(['missions-account', 'missions-divider', 'missions-header']);
   });
 
-  it('a waiting join request goes as soon as its mission arrives on this phone, without a pull-down', async () => {
+  it('while the missions are read: a spinner after a moment, then the list in its place', async () => {
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Iron' });
+    // The list's query held back: what shows while it runs.
+    const spy = jest.spyOn(missionsRepository, 'observeMissionSummaries').mockReturnValue(NEVER);
+    try {
+      await renderWithProviders(<MissionsScreen />, ctx);
+      expect(await screen.findByLabelText('Loading missions')).toBeTruthy();
+      expect(screen.queryByTestId('missions-empty')).toBeNull();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('my requests to join show under Joined, where the mission lands once approved: the list, not the empty screen', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123', op_passes: [] } as never });
+    const waiting = { id: 'r1', mission_id: 'm-c', mission_name: 'Op Cobra', member_count: 2, state: 'pending' as const, created_at: 'x' };
+    jest.mocked(sharingApi.myRequests).mockResolvedValue({ ok: true, value: [waiting] });
+    await renderWithProviders(<MissionsScreen />, makeTestContext());
+    const card = await screen.findByTestId('request-card');
+    expect(within(card).getByText('Op Cobra')).toBeTruthy();
+    expect(within(card).getByText('Waiting for approval')).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.queryByTestId('missions-empty')).toBeNull();
+    // In place of the dashed Join card, + Join on the heading; not at the top with invitations.
+    expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Join' })).toBeTruthy();
+    expect(screen.queryByTestId('invites-section')).toBeNull();
+    jest.mocked(sharingApi.myRequests).mockResolvedValue({ ok: true, value: [] });
+  });
+
+  it('a waiting join request goes as soon as its mission arrives on this device, without a pull-down', async () => {
     const ctx = makeTestContext();
     const missionId = '0b8e3c5e-1a2b-4c3d-8e9f-0a1b2c3d4e5f';
-    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123' } as never });
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: 'u1', email: 'a@b.com', public_id: 'VPR123', op_passes: [] } as never });
     const waiting = { id: 'r1', mission_id: missionId, mission_name: 'Op Cobra', member_count: 2, state: 'pending' as const, created_at: 'x' };
     const listed = jest.mocked(sharingApi.myRequests);
     listed.mockResolvedValue({ ok: true, value: [waiting] });
@@ -368,8 +423,8 @@ describe('MissionsScreen', () => {
     if (!iron.ok) throw new Error('setup');
     await renderWithProviders(<MissionsScreen />, ctx);
     await fireEvent.press(await screen.findByLabelText('Search missions'));
-    await fireEvent.press(screen.getByLabelText('Delete Op Iron'));
-    await fireEvent.press(screen.getByLabelText('Delete'));
+    // Deleted from its ⋯ sheet.
+    await act(async () => void (await deleteMission(ctx, iron.value.id)));
     expect(await screen.findByText('No missions yet')).toBeTruthy();
     expect(screen.getByTestId('missions-account')).toBeTruthy();
     await createMission(ctx, { name: 'Op Cobra' });
@@ -377,13 +432,13 @@ describe('MissionsScreen', () => {
     expect(screen.queryByPlaceholderText('Search by name')).toBeNull();
   });
 
-  it('portrait: searching keeps the top row (RTAP and its button) and folds away what is under it', async () => {
+  it('portrait: searching keeps the top row (the NOT SIGNED IN pill and ☰) and folds away what is under it', async () => {
     const { ctx } = await threeMissions();
     await renderWithProviders(<MissionsScreen />, ctx);
     expect(screen.getByTestId('missions-account-details')).toBeTruthy();
     await fireEvent.press(await screen.findByLabelText('Search missions'));
     expect(screen.getByTestId('missions-account')).toBeTruthy();
-    expect(screen.getByText('RTAP')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Not signed in\. / })).toBeTruthy();
     expect(screen.queryByTestId('missions-account-details')).toBeNull();
     expect(screen.queryByTestId('missions-divider')).toBeNull();
     await fireEvent.press(screen.getByText('Cancel'));
@@ -456,7 +511,6 @@ describe('MissionsScreen', () => {
       pathname: '/missions/[missionId]',
       params: { missionId: iron.value.id },
     });
-    expect(screen.getByText('Swipe a mission for edit & delete')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('New mission'));
     expect(mockRouter.push).toHaveBeenCalledWith('/missions/new');
   });
@@ -477,76 +531,21 @@ describe('MissionsScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: 'seeded' } });
   });
 
-  describe('deleting', () => {
-    async function setup() {
-      const ctx = makeTestContext();
-      const iron = await createMission(ctx, { name: 'Op Iron' });
-      const cobra = await createMission(ctx, { name: 'Op Cobra' });
-      if (!iron.ok || !cobra.ok) throw new Error('setup');
-      await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
-      await placePoint(ctx, { missionId: iron.value.id, coord: at, sidc: HOSTILE_INF, name: 'HOS-2' });
-      await renderWithProviders(<MissionsScreen />, ctx);
-      await screen.findByLabelText('2 units · 0 points · 0 lines · 0 polygons');
-      return { ctx, ironId: iron.value.id };
-    }
-
-    it('confirms before deleting a mission from its swipe action', async () => {
-      const { ctx, ironId } = await setup();
-      await fireEvent.press(screen.getByLabelText('Delete Op Iron'));
-      expect(screen.getByText("Delete Op Iron and its 2 units, 0 points, 0 lines and 0 polygons? This can't be undone.")).toBeTruthy();
-      expect(await findMission(ctx.db, ironId)).not.toBeNull();
-
-      await fireEvent.press(screen.getByLabelText('Delete'));
-      await waitFor(() => expect(screen.queryByLabelText('Open Op Iron')).toBeNull());
-      expect(await findMission(ctx.db, ironId)).toBeNull();
-      expect(screen.getByLabelText('Open Op Cobra')).toBeTruthy();
-      expect(Haptics.notificationAsync).toHaveBeenCalledWith(Haptics.NotificationFeedbackType.Success);
-      expect(screen.queryByText(/This can't be undone/)).toBeNull();
-    });
-
-    it('keeps the mission when the confirmation is cancelled', async () => {
-      const { ctx, ironId } = await setup();
-      await fireEvent.press(screen.getByLabelText('Delete Op Iron'));
-      await fireEvent.press(screen.getByText('Cancel'));
-      expect(screen.queryByText(/This can't be undone/)).toBeNull();
-      expect(await findMission(ctx.db, ironId)).not.toBeNull();
-      expect(screen.getByLabelText('Open Op Iron')).toBeTruthy();
-    });
-
-    it('offers Delete as an accessibility action on the row', async () => {
-      await setup();
-      await fireEvent(screen.getByLabelText('Open Op Iron'), 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
-      expect(screen.getByText("Delete Op Iron and its 2 units, 0 points, 0 lines and 0 polygons? This can't be undone.")).toBeTruthy();
-    });
-  });
-
-  describe('renaming', () => {
-    async function setup() {
-      const ctx = makeTestContext();
-      const iron = await createMission(ctx, { name: 'Op Iron' });
-      if (!iron.ok) throw new Error('setup');
-      await renderWithProviders(<MissionsScreen />, ctx);
-      await screen.findByLabelText('Open Op Iron');
-      return iron.value.id;
-    }
-    const renameRoute = (missionId: string) => ({ pathname: '/missions/rename/[missionId]', params: { missionId } });
-
-    it('opens the rename sheet from the swipe Edit button', async () => {
-      const id = await setup();
-      await fireEvent.press(screen.getByLabelText('Edit Op Iron'));
-      expect(mockRouter.push).toHaveBeenCalledWith(renameRoute(id));
-    });
-
-    it('offers Rename as an accessibility action on the row', async () => {
-      const id = await setup();
-      await fireEvent(screen.getByLabelText('Open Op Iron'), 'accessibilityAction', { nativeEvent: { actionName: 'rename' } });
-      expect(mockRouter.push).toHaveBeenCalledWith(renameRoute(id));
-    });
+  it("a card doesn't swipe: no Edit or Delete behind it, its ⋯ sheet has them", async () => {
+    const ctx = makeTestContext();
+    const iron = await createMission(ctx, { name: 'Op Iron' });
+    if (!iron.ok) throw new Error('setup');
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByLabelText('Open Op Iron');
+    expect(screen.queryByLabelText('Edit Op Iron')).toBeNull();
+    expect(screen.queryByLabelText('Delete Op Iron')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('More for Op Iron'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: iron.value.id, name: 'Op Iron' } });
   });
 });
 
 describe('MissionsScreen invites', () => {
-  const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: 'x', subscription: null };
+  const USER = { id: 'u1', email: 'a@b.com', email_confirmed: true, public_id: 'VPR123', date_joined: 'x', subscription: null, op_passes: [] };
   const invite = { id: 'i1', mission: { id: 'm1', name: 'Op Northfield', member_count: 3 }, invited_by_callsign: 'HAWK' };
 
   it('fetches when Missions opens and shows the invites section at the top', async () => {
@@ -600,10 +599,14 @@ describe('MissionsScreen invites', () => {
     }
   });
 
-  it('Scan to join opens the scanner for a mission code, when signed in', async () => {
+  it('no Scan to join in the header: joining is in the Joined group', async () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
-    await renderWithProviders(<MissionsScreen />, makeTestContext());
-    await fireEvent.press(await screen.findByRole('button', { name: 'Scan to join' }));
-    expect(openScanner).toHaveBeenCalledWith('mission');
+    const ctx = makeTestContext();
+    await createMission(ctx, { name: 'Op Iron' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    expect(await screen.findByLabelText('Open Op Iron')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Scan to join' })).toBeNull();
+    await fireEvent.press(screen.getByTestId('missions-empty-joined'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
   });
 });

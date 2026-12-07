@@ -121,7 +121,7 @@ export function ChangePasswordScreen() {
       {done ? (
         <>
           <Text accessibilityLiveRegion="polite" className="font-mono text-base leading-6 text-success">
-            Password changed. This device stays signed in; your other devices were signed out.
+            Password changed. This device stays signed in; any other device signed in to this account was signed out.
           </Text>
           <AuthButton title="Done" variant="primary" icon="check" onPress={() => router.back()} />
         </>

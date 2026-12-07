@@ -666,13 +666,39 @@ export interface paths {
          * Start sharing a mission
          * @description Owner only (`not_mission_owner`). Starts the mission, or starts it again where it left off; already running changes nothing. A host runs one mission at a time.
          *
-         *     Every active member must fit the host's seats. When the subscription doesn't cover them, the host's smallest unused Op Pass that does is used: it is bound to this mission for good and its clock starts.
+         *     Every active member must fit the host's seats. `op_pass` starts it with that unused Op Pass of the host's: it is bound to this mission for good and its clock starts. A pass is only used when named here; without one, only the subscription (or a pass already on this mission) counts.
          *
          *     - **409 `other_mission_running`:** `data` has the running mission's `mission_id` and `name`.
+         *     - **409 `op_pass_unavailable`:** the pass picked is used, refunded or not theirs.
+         *     - **409 `op_pass_needed`:** only an unused pass of theirs would cover it: pick one.
          *     - **403 `no_entitlement`:** no subscription or Op Pass covers the mission.
          *     - **403 `over_seat_cap`:** `data` has `players` and `seats`.
          */
         post: operations["v1_missions_start_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/op-pass/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use an Op Pass on a running mission
+         * @description Owner only (`not_mission_owner`). Binds one of the host's unused Op Passes to the running mission for more seats; its clock starts now.
+         *
+         *     - **409 `mission_not_running`:** start it with the pass instead.
+         *     - **409 `op_pass_unavailable`:** the pass is used, refunded or not theirs.
+         *     - **409 `op_pass_too_small`:** it adds no seats; `data` has `pass_seats` and `seats`.
+         */
+        post: operations["v1_missions_op_pass_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -693,6 +719,48 @@ export interface paths {
          * @description Owner only (`not_mission_owner`). Stops sharing; the map, members and history stay and starting it again picks up where it left off. Not running changes nothing.
          */
         post: operations["v1_missions_end_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/{mission_id}/keep-on-device/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keep a mission on this device only
+         * @description Owner only (`not_mission_owner`). Takes a mission that was only ever synced (never shared) off the server at once, with no grace: every device of the account gets the owner's row as departing (`reason: kept_on_device`), copies the mission locally and keeps it. Acknowledging that departure does not stop the sync, so the account's other devices that come online in the next 30 days copy it too; then it is removed from the server.
+         *
+         *     - **409 `mission_shared`:** the mission has been shared (or started), so it stays in the cloud.
+         */
+        post: operations["v1_missions_keep_on_device_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/missions/dev/sweep/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take my uncovered missions off the server now (development only)
+         * @description Runs the daily sweep of missions nobody pays for on the signed-in user's own missions with no grace: each one their cover doesn't pay for comes off the server now (`reason: not_covered`), and covered ones lose their `uncovered_since`. 404 when test grants are switched off.
+         */
+        post: operations["v1_missions_dev_sweep_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -758,7 +826,7 @@ export interface paths {
         put?: never;
         /**
          * Request to join a mission
-         * @description Send the join code from a mission's QR. An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
+         * @description Send a mission's join code, scanned from its QR or typed (8 characters; any case, dashes and spaces ignored). An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_join_requests_create"];
         delete?: never;
@@ -876,7 +944,7 @@ export interface paths {
         };
         /**
          * My departures
-         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it (`pending: true`). Also lists memberships that ended in the last 30 days and are already acknowledged or were left (`pending: false`): another phone of the same account may not have copied that mission yet, so copy it if it isn't on this phone.
+         * @description Missions the signed-in user has lost access to but whose local copy their device hasn't made yet: they were removed (`reason: removed`) or the owner deleted the mission (`reason: mission_deleted`). The mission keeps syncing to the device until the departure is acknowledged, so the app should copy each one locally, then acknowledge it (`pending: true`). A mission taken off the server for its whole account (`reason: not_covered`, nobody paid for it; `kept_on_device`, its owner kept it on their device only) stays pending and keeps syncing for 30 days even after the acknowledgement, so every device copies it; the owner's own mission arrives this way too. Also lists memberships that ended in the last 30 days and are already acknowledged or were left (`pending: false`): another phone of the same account may not have copied that mission yet, so copy it if it isn't on this phone.
          */
         get: operations["v1_departures_list"];
         put?: never;
@@ -942,7 +1010,7 @@ export interface paths {
          * Upload offline changes
          * @description Apply one batch of the app's local changes (PUT, PATCH and DELETE operations on missions, map items, overlays and their links), all or nothing. Ids are the device's own UUIDs. When two people edit the same field, the later edit wins, field by field.
          *
-         *     No subscription is needed to edit missions the user belongs to; a member's edit to a mission that isn't running is set aside (`mission_not_running`). Putting a new mission on the server needs something to start it with, an active subscription or an unused Op Pass: otherwise its operations (and those of its rows) are set aside as `no_entitlement`, and the app keeps the mission on the phone.
+         *     No subscription is needed to edit missions the user belongs to; a member's edit to a mission that isn't running is set aside (`mission_not_running`). Putting a new mission on the server needs something to start it with, an active subscription or an unused Op Pass: otherwise its operations (and those of its rows) are set aside as `no_entitlement`, and the app keeps the mission on the phone. The same happens, as `mission_limit`, when the user already hosts `max_hosted_missions` missions (on `/me/`).
          *
          *     - **200:** applied. Operations that couldn't apply because of someone else's change (for example the row was deleted) are listed in `set_aside`; they are stored on the server, and the app should tell the user.
          *     - **413 `batch_too_large`:** nothing applied; resend the same operations in smaller batches.
@@ -999,6 +1067,26 @@ export interface paths {
          * @description Development only: deletes the signed-in user's test Op Passes. Other passes stay. 204 whether or not there were any. 404 when test grants are switched off.
          */
         delete: operations["v1_subscriptions_test_pass_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/refresh/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh my store purchases
+         * @description Call after a purchase or restore in the app: the server fetches the signed-in user's purchases from RevenueCat (their app user id is the public ID), mirrors them, and answers with the profile, `subscription` and `op_passes` updated. Access only ever comes from the server. 503 `purchases_unavailable` when the server isn't set up for purchases, 503 `store_unavailable` when RevenueCat can't be reached (try again). Rate limited.
+         */
+        post: operations["v1_subscriptions_refresh_create"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1096,9 +1184,11 @@ export interface components {
          *     * `mission_deleted` - Mission Deleted
          *     * `left` - Left
          *     * `force_removed` - Force Removed
+         *     * `not_covered` - Not Covered
+         *     * `kept_on_device` - Kept On Device
          * @enum {string}
          */
-        DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
+        DepartureReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed" | "not_covered" | "kept_on_device";
         DevFillSeatsRequest: {
             /** @description Active members to end up with, the host included. */
             players: number;
@@ -1169,21 +1259,15 @@ export interface components {
             /**
              * @description With mission_departing: why the user is departing. With force_removed the device keeps no copy.
              *
-             *     * `removed` - removed
-             *     * `mission_deleted` - mission_deleted
-             *     * `left` - left
-             *     * `force_removed` - force_removed
+             *     * `removed` - Removed
+             *     * `mission_deleted` - Mission Deleted
+             *     * `left` - Left
+             *     * `force_removed` - Force Removed
+             *     * `not_covered` - Not Covered
+             *     * `kept_on_device` - Kept On Device
              */
-            reason?: components["schemas"]["ErrorDataReasonEnum"];
+            reason?: components["schemas"]["DepartureReasonEnum"];
         };
-        /**
-         * @description * `removed` - removed
-         *     * `mission_deleted` - mission_deleted
-         *     * `left` - left
-         *     * `force_removed` - force_removed
-         * @enum {string}
-         */
-        ErrorDataReasonEnum: "removed" | "mission_deleted" | "left" | "force_removed";
         Event: {
             readonly id: number;
             readonly actor_public_id: string;
@@ -1261,7 +1345,7 @@ export interface components {
             readonly created_at: string;
         };
         JoinRequestCreateRequest: {
-            /** @description The code in a mission's QR. */
+            /** @description The mission's join code, from its QR or typed (any case, dashes and spaces ignored). */
             code: string;
         };
         /**
@@ -1495,6 +1579,13 @@ export interface components {
             joined_at: string;
             is_owner: boolean;
         };
+        MissionAddPassRequest: {
+            /**
+             * Format: uuid
+             * @description One of the host's unused Op Passes, bigger than now.
+             */
+            op_pass: string;
+        };
         MissionDeleteOperationRequest: {
             data?: components["schemas"]["DeleteDataRequest"];
             op: components["schemas"]["UploadOpDeleteEnum"];
@@ -1614,6 +1705,17 @@ export interface components {
              * @description When the Op Pass used on this mission runs out.
              */
             op_pass_expires_at: string | null;
+            /**
+             * @description The tier of the Op Pass used on this mission, while it lasts.
+             *
+             *     * `squad` - Squad
+             *     * `platoon` - Platoon
+             *     * `company` - Company
+             *     * `battalion` - Battalion
+             */
+            op_pass_plan: (components["schemas"]["OpPassPlanEnum"] | components["schemas"]["NullEnum"]) | null;
+            /** @description Running, and its Op Pass's end stops it: nothing else (the host's subscription) covers its players after `op_pass_expires_at`. */
+            op_pass_ends_sharing: boolean;
         };
         /**
          * @description * `not_started` - not_started
@@ -1624,6 +1726,15 @@ export interface components {
          * @enum {string}
          */
         MissionSharingStateEnum: "not_started" | "ended" | "idle" | "lapsed" | "running";
+        MissionStartRequest: {
+            /**
+             * Format: uuid
+             * @description One of the host's unused Op Passes to start with; empty: the subscription, or else the smallest unused pass that fits.
+             */
+            op_pass?: string | null;
+        };
+        /** @enum {unknown} */
+        NullEnum: null;
         OpPass: {
             /** Format: uuid */
             readonly id: string;
@@ -1644,6 +1755,14 @@ export interface components {
              */
             readonly expires_at: string | null;
         };
+        /**
+         * @description * `squad` - Squad
+         *     * `platoon` - Platoon
+         *     * `company` - Company
+         *     * `battalion` - Battalion
+         * @enum {string}
+         */
+        OpPassPlanEnum: "squad" | "platoon" | "company" | "battalion";
         OperationRequest: components["schemas"]["MissionPutOperationRequest"] | components["schemas"]["MissionPatchOperationRequest"] | components["schemas"]["MissionDeleteOperationRequest"] | components["schemas"]["MapItemPutOperationRequest"] | components["schemas"]["MapItemPatchOperationRequest"] | components["schemas"]["MapItemDeleteOperationRequest"] | components["schemas"]["OverlayPutOperationRequest"] | components["schemas"]["OverlayPatchOperationRequest"] | components["schemas"]["OverlayDeleteOperationRequest"] | components["schemas"]["MapItemOverlayPutOperationRequest"] | components["schemas"]["MapItemOverlayPatchOperationRequest"] | components["schemas"]["MapItemOverlayDeleteOperationRequest"];
         OverlayDeleteOperationRequest: {
             data?: components["schemas"]["DeleteDataRequest"];
@@ -1747,6 +1866,8 @@ export interface components {
             last_name?: string;
             rank?: string;
         };
+        /** @enum {string} */
+        PeriodEnum: "monthly" | "annual";
         /**
          * @description * `squad` - Squad
          *     * `platoon` - Platoon
@@ -1841,7 +1962,7 @@ export interface components {
             /** @description The operation's position in the batch. */
             index: number;
             /**
-             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone), edited_while_lapsed (a mission you don't own was edited while your subscription had ended).
+             * @description Why it wasn't applied: row_deleted (the row is gone), mission_deleted (its mission is gone, or you deleted it), linked_row_deleted (a link's item or overlay is gone), edited_while_lapsed (a mission you don't own was edited while your subscription had ended; no longer given), mission_not_running (a mission you don't own wasn't running, and the edit wasn't made during its latest run), no_entitlement (a new mission from someone with no subscription or unused Op Pass), mission_limit (a new mission from a host already at the site's limit), not_covered (your own mission isn't covered by a subscription or an Op Pass, so it is frozen on the server).
              *
              *     * `row_deleted` - row_deleted
              *     * `mission_deleted` - mission_deleted
@@ -1849,6 +1970,8 @@ export interface components {
              *     * `edited_while_lapsed` - edited_while_lapsed
              *     * `mission_not_running` - mission_not_running
              *     * `no_entitlement` - no_entitlement
+             *     * `mission_limit` - mission_limit
+             *     * `not_covered` - not_covered
              */
             reason: components["schemas"]["SetAsideReasonEnum"];
         };
@@ -1859,17 +1982,20 @@ export interface components {
          *     * `edited_while_lapsed` - edited_while_lapsed
          *     * `mission_not_running` - mission_not_running
          *     * `no_entitlement` - no_entitlement
+         *     * `mission_limit` - mission_limit
+         *     * `not_covered` - not_covered
          * @enum {string}
          */
-        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement";
+        SetAsideReasonEnum: "row_deleted" | "mission_deleted" | "linked_row_deleted" | "edited_while_lapsed" | "mission_not_running" | "no_entitlement" | "mission_limit" | "not_covered";
         /**
          * @description * `admin` - Free grant (admin)
          *     * `dev` - Dev test grant
          *     * `app_store` - App Store
          *     * `play_store` - Google Play
+         *     * `test_store` - RevenueCat Test Store
          * @enum {string}
          */
-        SourceEnum: "admin" | "dev" | "app_store" | "play_store";
+        SourceEnum: "admin" | "dev" | "app_store" | "play_store" | "test_store";
         Subscription: {
             readonly plan: components["schemas"]["PlanEnum"];
             readonly source: components["schemas"]["SourceEnum"];
@@ -1880,6 +2006,8 @@ export interface components {
             readonly expires_at: string | null;
             /** @description Players a mission on this tier may have, the host included. */
             readonly seats: number;
+            /** @description A store subscription: how often it renews. Empty for a free grant. */
+            readonly period: (components["schemas"]["PeriodEnum"] | components["schemas"]["NullEnum"]) | null;
         };
         SyncLimits: {
             /** @description Most bytes one upload may carry. */
@@ -1963,7 +2091,7 @@ export interface components {
             operations: components["schemas"]["OperationRequest"][];
         };
         UploadResponse: {
-            /** @description Operations not applied because another member got there first. */
+            /** @description Operations not applied, each with its reason; the rest of the batch applied. */
             set_aside: components["schemas"]["SetAside"][];
         };
         /**
@@ -2009,6 +2137,8 @@ export interface components {
             readonly op_passes: components["schemas"]["OpPass"][];
             /** @description Whether live locations are switched on for this server. */
             readonly live_locations: boolean;
+            /** @description Missions one host can keep on the server, running or stopped: sharing another needs one deleted first. */
+            readonly max_hosted_missions: number;
         };
     };
     responses: never;
@@ -3562,7 +3692,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MissionStartRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MissionStartRequest"];
+                "multipart/form-data": components["schemas"]["MissionStartRequest"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -3570,6 +3706,81 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_op_pass_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionAddPassRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["MissionAddPassRequest"];
+                "multipart/form-data": components["schemas"]["MissionAddPassRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             401: {
@@ -3624,6 +3835,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MissionSharing"];
                 };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_keep_on_device_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_dev_sweep_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: {
                 headers: {
@@ -4527,6 +4832,57 @@ export interface operations {
                 };
             };
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_subscriptions_refresh_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

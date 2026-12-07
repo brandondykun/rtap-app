@@ -1,30 +1,26 @@
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { nameAndRank } from '@/features/account/name-and-rank';
 import { useToast } from '@/stores/toast';
 
-import { acceptInvite, cancelRequest, declineInvite, type JoinRequest, type ReceivedInvite, type SharingResult } from './api';
-import { CANCEL_REQUEST_TITLE, cancelRequestConfirm, inviteAccepted, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL, type SharingAction } from './messages';
+import { acceptInvite, declineInvite, type ReceivedInvite, type SharingResult } from './api';
+import { inviteAccepted, sharingMessage, type SharingAction } from './messages';
 import { useInvites } from './use-invites';
 
 const members = (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
 /**
- * The top of Missions when anything waits: invitations (Accept / Decline) and the user's own join requests (Waiting for
- * approval with Cancel, which asks first; Declined with Dismiss). Nothing while signed out or with nothing waiting. An accepted mission
- * arrives through sync.
+ * The top of Missions when an invitation waits for an answer (Accept / Decline). Nothing while signed out or with none.
+ * An accepted mission arrives through sync. The user's own join requests are in the Joined group (`MyRequests`).
  */
 export function InvitesSection() {
-  const { invites, requests, refresh } = useInvites();
+  const { invites, refresh } = useInvites();
   const [busy, setBusy] = useState<string | null>(null);
   // The guard read by every tap (state would be a stale closure in a second tap before the re-render).
   const working = useRef(false);
-  // The waiting request Cancel was tapped on, until the confirm is answered.
-  const [cancelling, setCancelling] = useState<JoinRequest | null>(null);
 
-  if (invites.length === 0 && requests.length === 0) return null;
+  if (invites.length === 0) return null;
 
   // One answer at a time, until the lists are fetched again too; a refusal (no subscription, no callsign) says what to do.
   const act = async (id: string, action: SharingAction, send: () => Promise<SharingResult<unknown>>, done?: string) => {
@@ -58,33 +54,6 @@ export function InvitesSection() {
           ))}
         </View>
       ) : null}
-      {requests.length > 0 ? (
-        <View className="gap-2">
-          <Text className="font-mono-bold text-[11px] tracking-[3px] text-text-muted">MY REQUESTS</Text>
-          {requests.map((r) => (
-            <RequestCard
-              key={r.id}
-              request={r}
-              disabled={busy !== null}
-              // Dismissing a declined one only tidies the list; cancelling a waiting one asks first.
-              onClear={() => (r.state === 'declined' ? void act(r.id, 'cancelRequest', () => cancelRequest(r.id)) : setCancelling(r))}
-            />
-          ))}
-        </View>
-      ) : null}
-      <ConfirmDialog
-        visible={cancelling !== null}
-        title={CANCEL_REQUEST_TITLE}
-        message={cancelling ? cancelRequestConfirm(cancelling.mission_name) : ''}
-        confirmLabel="Cancel request"
-        cancelLabel="Keep waiting"
-        onConfirm={() => {
-          const r = cancelling;
-          setCancelling(null);
-          if (r) void act(r.id, 'cancelRequest', () => cancelRequest(r.id));
-        }}
-        onCancel={() => setCancelling(null)}
-      />
     </View>
   );
 }
@@ -102,19 +71,6 @@ function InviteCard({ invite, disabled, onAccept, onDecline }: { invite: Receive
         <CardButton label="Accept" primary disabled={disabled} onPress={onAccept} />
         <CardButton label="Decline" disabled={disabled} onPress={onDecline} />
       </View>
-    </View>
-  );
-}
-
-function RequestCard({ request, disabled, onClear }: { request: JoinRequest; disabled: boolean; onClear: () => void }) {
-  const declined = request.state === 'declined';
-  return (
-    <View testID="request-card" className="flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
-      <View className="flex-1 gap-0.5">
-        <Text className="text-base font-bold text-text">{request.mission_name}</Text>
-        <Text className="text-sm text-text-muted">{declined ? REQUEST_DECLINED : WAITING_FOR_APPROVAL}</Text>
-      </View>
-      <CardButton label={declined ? 'Dismiss' : 'Cancel'} disabled={disabled} onPress={onClear} />
     </View>
   );
 }

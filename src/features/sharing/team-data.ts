@@ -10,18 +10,28 @@ import { teamLoadFailed } from './messages';
 /** How often the Team screen asks again for requests and pending invites while it is open. */
 export const TEAM_REFRESH_MS = 15_000;
 
-/** The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync). */
-/** `joinCode`: what the mission's QR shows; null until it has synced to this phone. */
-export type TeamMission = { name: string; membersCanInvite: boolean; joinCode: string | null };
+/**
+ * The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync).
+ *
+ * - `joinCode`: what the mission's QR shows; null until it has synced to this device.
+ * - `syncOnly`: on the server only to sync across its owner's devices (never shared).
+ * - `uncoveredSince`: when the server found nothing paying for it (ISO), null while covered: it comes off the server 30
+ *   days after.
+ */
+export type TeamMission = { name: string; membersCanInvite: boolean; joinCode: string | null; syncOnly: boolean; uncoveredSince: string | null };
+
+type MissionRow = { name: string; members_can_invite: number | null; join_code: string | null; sync_only: number | null; uncovered_since: string | null };
 
 export function observeTeamMission(db: AppDb, missionId: string): Observable<TeamMission | null> {
   return db
-    .watch<{ name: string; members_can_invite: number | null; join_code: string | null }>(
-      `SELECT name, members_can_invite, join_code FROM ${Tables.missions} WHERE id = ?`,
-      [missionId],
-      [Tables.missions],
-    )
-    .pipe(map((rows) => (rows[0] ? { name: rows[0].name, membersCanInvite: rows[0].members_can_invite === 1, joinCode: rows[0].join_code || null } : null)));
+    .watch<MissionRow>(`SELECT name, members_can_invite, join_code, sync_only, uncovered_since FROM ${Tables.missions} WHERE id = ?`, [missionId], [Tables.missions])
+    .pipe(
+      map((rows) => {
+        const r = rows[0];
+        if (!r) return null;
+        return { name: r.name, membersCanInvite: r.members_can_invite === 1, joinCode: r.join_code || null, syncOnly: r.sync_only === 1, uncoveredSince: r.uncovered_since || null };
+      }),
+    );
 }
 
 /** What the server holds for the Team screen: for approvers, the join requests and pending invites. */

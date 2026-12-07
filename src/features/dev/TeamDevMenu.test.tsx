@@ -15,6 +15,8 @@ const sharing = (extra: Record<string, unknown> = {}) => ({
   players: 2,
   seats: 9,
   op_pass_expires_at: null,
+  op_pass_plan: null,
+  op_pass_ends_sharing: false,
   ...extra,
 });
 const answer = (status: number, body?: unknown) =>
@@ -33,7 +35,7 @@ async function choose(label: string) {
 it('offers Make idle, filling the seats (full, one over) and removing the placeholders', async () => {
   await renderWithProviders(<TeamDevMenu missionId={M} status={sharing() as never} />);
   await fireEvent.press(screen.getByRole('button', { name: 'Developer menu' }));
-  for (const name of ['Make idle (24 h unused)', 'Fill seats: 9 (full)', 'Fill seats: 10 (one over)', 'Remove placeholder players']) {
+  for (const name of ['Make idle (24 h unused)', 'Fill seats: 9 (full)', 'Fill seats: 10 (one over)', 'Remove placeholder members']) {
     expect(screen.getByRole('button', { name })).toBeTruthy();
   }
 });
@@ -52,13 +54,13 @@ it('Fill seats one over sends the plan plus one', async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   await renderWithProviders(<TeamDevMenu missionId={M} status={sharing() as never} />);
   await choose('Fill seats: 10 (one over)');
-  await waitFor(() => expect(useToast.getState().toast?.message).toBe('Players: 10 / 9.'));
+  await waitFor(() => expect(useToast.getState().toast?.message).toBe('Members: 10 / 9.'));
   expect(await sent(fetchMock).json()).toEqual({ players: 10 });
 });
 
 it('says why when the server refuses (test grants off)', async () => {
   globalThis.fetch = answer(404, { code: 'not_found', detail: 'Not found.' }) as unknown as typeof fetch;
   await renderWithProviders(<TeamDevMenu missionId={M} status={sharing() as never} />);
-  await choose('Remove placeholder players');
+  await choose('Remove placeholder members');
   await waitFor(() => expect(useToast.getState().toast?.kind).toBe('error'));
 });

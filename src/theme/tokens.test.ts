@@ -16,6 +16,7 @@ describe('theme tokens', () => {
       for (const value of Object.values(theme)) {
         const name = typeof value === 'string' ? value : value.color;
         expect(palette).toHaveProperty(name);
+        if (typeof value !== 'string' && 'over' in value) expect(palette).toHaveProperty(value.over);
       }
     }
   });
@@ -25,6 +26,13 @@ describe('theme tokens', () => {
     expect(colors.surface).toBe('#1c1917');
     expect(colors.accent).toBe('#f59e0b');
     expect(colors['surface-chrome']).toBe('rgba(10, 10, 10, 0.9)');
+  });
+
+  it('makes the selected amber solid: 12% amber over the page, the same on any background', () => {
+    // amber-500 (245, 158, 11) at 0.12 over stone-950 (12, 10, 9) = (40, 28, 9).
+    expect(themeColors('dark')['accent-selected']).toBe('#281c09');
+    // A tag on it, a step stronger: 28% amber over stone-950.
+    expect(themeColors('dark')['accent-selected-tag']).toBe('#4d330a');
   });
 
   it('offers grid shades from white (the grid as it was) to black, with a dark outline on light shades and a light one on dark', () => {

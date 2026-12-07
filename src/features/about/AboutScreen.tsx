@@ -77,7 +77,7 @@ export function AboutScreen() {
   const intro = (
     <>
           <IdentityCard version={version} />
-          <View testID="about-warning" accessible className="flex-row items-start gap-3 rounded-2xl border border-accent bg-accent-subtle px-4 py-3">
+          <View testID="about-warning" accessible className="flex-row items-start gap-3 rounded-2xl border border-accent bg-accent-selected px-4 py-3">
             <Icon name="alert-outline" size={24} color={colors.accent} />
             <View className="flex-1">
               <Text className="text-sm font-bold uppercase tracking-widest text-accent">Training & simulation only</Text>

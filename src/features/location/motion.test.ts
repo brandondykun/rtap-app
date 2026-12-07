@@ -11,7 +11,7 @@ function run(ms: number, fn: (t: number) => [number, number, number]) {
 }
 
 describe('createMotionDetector', () => {
-  it('stays quiet for a phone held still', () => {
+  it('stays quiet for a device held still', () => {
     let seed = 1;
     const noise = () => {
       seed = (seed * 16807) % 2147483647;

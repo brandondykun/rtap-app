@@ -15,9 +15,18 @@ type Props = {
 };
 
 /** The mission name sheet shared by New mission and Rename mission. */
-export function MissionNameForm({ title, name, onChangeName, submitLabel, onSubmit, onCancel, error }: Props) {
+export function MissionNameForm({ title, onCancel, ...fields }: Props) {
   return (
     <FormSheet testID="mission-name-form" title={title} onClose={onCancel}>
+      <MissionNameFields onCancel={onCancel} {...fields} />
+    </FormSheet>
+  );
+}
+
+/** The name field, any error, and the sheet's buttons: inside a FormSheet (also a mission's ⋯ sheet, for Rename). */
+export function MissionNameFields({ name, onChangeName, submitLabel, onSubmit, onCancel, error }: Omit<Props, 'title'>) {
+  return (
+    <>
       <TextField
         clearable
         accessibilityLabel="Mission name"
@@ -32,6 +41,6 @@ export function MissionNameForm({ title, name, onChangeName, submitLabel, onSubm
       />
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       <SheetButtons submitLabel={submitLabel} onSubmit={onSubmit} onCancel={onCancel} />
-    </FormSheet>
+    </>
   );
 }

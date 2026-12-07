@@ -44,7 +44,7 @@ function signIn(publicId: string) {
     public_id: publicId,
     date_joined: '2026-01-01T00:00:00Z',
     subscription: { plan: 'battalion', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString(), seats: 300 } as User['subscription'],
-    subscription_ended_at: null, op_passes: [], live_locations: false,
+    subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
   };
   useAccount.setState({ user });
 }
@@ -132,8 +132,9 @@ describe('a shared mission that is not running', () => {
         point: {},
       }),
     );
-    expect(await screen.findByRole('button', { name: 'Edit' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    // Once the item's menu has read what it shows (it waits, so nothing on it changes after).
+    expect(await screen.findByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeDisabled();
     // The notes can't be opened for editing.
     expect(screen.queryByRole('button', { name: 'Add notes' })).toBeNull();
     // Hiding it on this phone is still fine.

@@ -51,7 +51,7 @@ export function MemberMenu({ who, items }: { who: string; items: MemberMenuItem[
           accessibilityLabel={`More for ${who}`}
           accessibilityState={{ expanded: open }}
           onPress={open ? () => setOpen(false) : show}
-          className={`h-11 w-11 items-center justify-center rounded-xl border active:opacity-60 ${open ? 'border-accent bg-accent-wash' : 'border-transparent'}`}>
+          className={`h-11 w-11 items-center justify-center rounded-xl border active:opacity-60 ${open ? 'border-accent bg-accent-selected' : 'border-transparent'}`}>
           <Icon name="dots-horizontal" size={24} color={open ? colors.accent : colors.text} />
         </Pressable>
       </View>

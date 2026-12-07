@@ -3,7 +3,7 @@ import { firstValueFrom } from 'rxjs';
 
 import { makeTestContext } from '@/lib/db/test-database';
 
-import { NOT_STARTED, observeMissionRun, parseServerTime, runState, useNowAcross } from './mission-run';
+import { NOT_STARTED, observeMissionRun, parseServerTime, runState, seatsAt, useNowAcross } from './mission-run';
 
 const NOW = Date.parse('2026-11-30T12:00:00Z');
 const HOUR = 3_600_000;
@@ -35,7 +35,7 @@ describe('runState', () => {
 it('observeMissionRun reads the synced fields, and a mission not there never started', async () => {
   const { db } = makeTestContext({ synced: true });
   await db.execute('INSERT INTO missions (id, name, started_at, runs_until) VALUES (?, ?, ?, ?)', ['m1', 'Op', '2026-11-30T11:00:00Z', '2026-12-01 12:00:00.5Z']);
-  expect(await firstValueFrom(observeMissionRun(db, 'm1'))).toEqual({ startedAt: NOW - HOUR, endedAt: null, runsUntil: NOW + 24 * HOUR + 500 });
+  expect(await firstValueFrom(observeMissionRun(db, 'm1'))).toEqual({ startedAt: NOW - HOUR, endedAt: null, runsUntil: NOW + 24 * HOUR + 500, planSeats: null, passSeats: null, passUntil: null });
   expect(await firstValueFrom(observeMissionRun(db, 'other'))).toEqual(NOT_STARTED);
 });
 
@@ -52,4 +52,18 @@ it('useNowAcross moves on by itself at the next boundary ahead, and not before',
   } finally {
     jest.useRealTimers();
   }
+});
+
+describe('seatsAt', () => {
+  const run = { startedAt: NOW - HOUR, endedAt: null, runsUntil: NOW + HOUR };
+  it("is the larger of the plan's seats and the pass's while the pass lasts", () => {
+    expect(seatsAt({ ...run, planSeats: 9, passSeats: 30, passUntil: NOW + 1 }, NOW)).toBe(30);
+    expect(seatsAt({ ...run, planSeats: 9, passSeats: 30, passUntil: NOW }, NOW)).toBe(9);
+    expect(seatsAt({ ...run, planSeats: null, passSeats: 30, passUntil: NOW + 1 }, NOW)).toBe(30);
+    expect(seatsAt({ ...run, planSeats: 120, passSeats: 30, passUntil: NOW + 1 }, NOW)).toBe(120);
+  });
+  it('is null when nothing gives it seats', () => {
+    expect(seatsAt(run, NOW)).toBeNull();
+    expect(seatsAt({ ...run, planSeats: null, passSeats: 30, passUntil: NOW - 1 }, NOW)).toBeNull();
+  });
 });

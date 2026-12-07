@@ -64,3 +64,39 @@ describe('FormSheet close button on Android', () => {
     platform.restore();
   });
 });
+
+describe('FormSheet scroll', () => {
+  afterEach(portrait);
+
+  async function scrolling() {
+    await renderWithProviders(
+      <FormSheet testID="sheet" title="Op Iron" onClose={jest.fn()} closeButton scroll>
+        <Text>Rows</Text>
+      </FormSheet>,
+    );
+    return screen.getByTestId('sheet-scroll');
+  }
+
+  it('lets tall rows scroll under the title, held to the room the screen leaves (landscape: little)', async () => {
+    landscape();
+    const scroll = await scrolling();
+    // 390 high, less the top padding, the title row and the gap (no insets in tests): it runs to the bottom edge, with
+    // the bottom padding inside it, after the last row.
+    expect(StyleSheet.flatten(scroll.parent?.props.style).maxHeight).toBe(390 - 40 - 44 - 16);
+    expect(StyleSheet.flatten(scroll.props.contentContainerStyle).paddingBottom).toBe(32);
+    expect(StyleSheet.flatten(screen.getByTestId('sheet').props.style).paddingBottom).toBe(0);
+    expect(screen.getByText('Rows')).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Op Iron' })).toBeTruthy();
+  });
+
+  it('has more room in portrait', async () => {
+    const scroll = await scrolling();
+    expect(StyleSheet.flatten(scroll.parent?.props.style).maxHeight).toBe(844 - 40 - 44 - 16);
+  });
+
+  it('a sheet without scroll has no scroll view, and keeps its bottom padding', async () => {
+    await sheet();
+    expect(screen.queryByTestId('sheet-scroll')).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId('sheet').props.style).paddingBottom).toBe(32);
+  });
+});

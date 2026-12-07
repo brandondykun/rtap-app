@@ -29,12 +29,12 @@ export function TeamDevMenu({ missionId, status }: { missionId: string; status: 
   const fill = async (players: number) => {
     const result = await request(() => api.POST('/api/v1/missions/{mission_id}/dev/seats/', { ...path(missionId), body: { players } }));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
-    show(result.data, `Players: ${result.data.players}${result.data.seats === null ? '' : ` / ${result.data.seats}`}.`);
+    show(result.data, `Members: ${result.data.players}${result.data.seats === null ? '' : ` / ${result.data.seats}`}.`);
   };
   const empty = async () => {
     const result = await request(() => api.DELETE('/api/v1/missions/{mission_id}/dev/seats/', path(missionId)));
     if ('failure' in result) return toast(failureMessage(result.failure), 'error');
-    toast('Removed the placeholder players.');
+    toast('Removed the placeholder members.');
   };
 
   const seats = status?.seats ?? null;
@@ -46,7 +46,7 @@ export function TeamDevMenu({ missionId, status }: { missionId: string; status: 
           { label: `Fill seats: ${seats} (full)`, icon: 'account-multiple-plus-outline' as const, onPress: () => void fill(seats) },
           { label: `Fill seats: ${seats + 1} (one over)`, icon: 'account-multiple-plus' as const, onPress: () => void fill(seats + 1) },
         ]),
-    { label: 'Remove placeholder players', icon: 'account-multiple-remove-outline', onPress: () => void empty() },
+    { label: 'Remove placeholder members', icon: 'account-multiple-remove-outline', onPress: () => void empty() },
   ];
   return <DevMenu actions={actions} />;
 }

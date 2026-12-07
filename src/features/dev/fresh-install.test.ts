@@ -80,7 +80,7 @@ beforeEach(() => {
   Storage.removeItemSync('synced-files');
 });
 
-it('clears every account file on the phone, leaving rtap.db open, and deletes the thumbnails', async () => {
+it('clears every account file on the device, leaving rtap.db open, and deletes the thumbnails', async () => {
   usePhoneAccounts.setState({ accounts: [entry(1, 'rtap.db'), entry(2, 'rtap-u2.db'), entry(3, 'rtap-u3.db')], openUserId: 'u2' });
   for (const f of ['rtap.db', 'rtap-u2.db', 'rtap-u3.db']) await seedFile(f);
   expect(files.size).toBe(3);
@@ -202,7 +202,7 @@ it('forgets the tokens and resets every persisted store to its defaults', async 
   secureStore.__store.set('auth.access', '{}');
   secureStore.__store.set('auth.refresh', '{}');
   useAccount.setState({
-    user: { id: 'u1', email: 'u1@x.test', email_confirmed: true, public_id: 'P1', preferred_callsign: 'C1', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false },
+    user: { id: 'u1', email: 'u1@x.test', email_confirmed: true, public_id: 'P1', preferred_callsign: 'C1', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100 },
     pendingCallsigns: { u1: 'X' },
     accountsNote: 'done',
     sessionEndedNotice: true,

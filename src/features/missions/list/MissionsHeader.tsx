@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { Reveal } from '@/components/ui/Reveal';
 import { TextField } from '@/components/ui/TextField';
 import { AppMenuButton } from '@/features/app-menu/AppMenuButton';
+import { MISSION_KINDS, type MissionKind } from '@/features/sharing/messages';
 import type { MissionFilter, MissionSort } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -21,8 +22,6 @@ type Props = {
   query: string | null;
   onQuery: (query: string | null) => void;
   onNew: () => void;
-  /** Scan to join: opens the scanner for a mission's code. Left out while signed out. */
-  onScan?: () => void;
   /** Dev-only buttons. */
   extra?: ReactNode;
   /**
@@ -32,8 +31,8 @@ type Props = {
   landscape?: boolean;
 };
 
-/** MISSIONS, search, Scan to join, New and (landscape) ☰, and the search field while searching: the pinned top of the missions. */
-export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, extra, landscape = false }: Props) {
+/** MISSIONS, search, New and (landscape) ☰, and the search field while searching: the pinned top of the missions. */
+export function MissionsHeader({ showControls, query, onQuery, onNew, extra, landscape = false }: Props) {
   const { colors } = useTheme();
   const searching = query !== null;
   // The last search, shown in the field while it closes.
@@ -70,15 +69,6 @@ export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, ex
               <Icon name="magnify" size={24} color={colors.text} />
             </Pressable>
           </Animated.View>
-        ) : null}
-        {onScan && !searching ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Scan to join"
-            onPress={onScan}
-            className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-surface-raised active:opacity-60">
-            <Icon name="qrcode-scan" size={22} color={colors.text} />
-          </Pressable>
         ) : null}
         {showControls ? (
           <Pressable
@@ -124,58 +114,94 @@ export function MissionsHeader({ showControls, query, onQuery, onNew, onScan, ex
   );
 }
 
-/** ON THIS DEVICE · how many, and the sort, Recent or Oldest: the top of the scrolling missions (not shown while searching). */
-export function MissionsSortRow({ count, sort, onSort }: { count: number; sort: MissionSort; onSort: (sort: MissionSort) => void }) {
+const KIND_ICON: Record<MissionKind, IconName> = { hosting: 'access-point', joined: 'account-multiple-outline', local: 'account-outline' };
+const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', hosting: MISSION_KINDS.hosting.pill, joined: MISSION_KINDS.joined.pill, local: MISSION_KINDS.local.pill };
+
+/**
+ * All, Hosting, Joined and Personal, each with its count, on one line (scrolling sideways when it doesn't fit), and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
+ * Layers menu's unit filter.
+ */
+export function MissionsFilterRow({
+  counts,
+  filter,
+  onFilter,
+  sort,
+  onSort,
+}: {
+  counts: Record<MissionFilter, number>;
+  filter: MissionFilter;
+  onFilter: (filter: MissionFilter) => void;
+  sort: MissionSort;
+  onSort: (sort: MissionSort) => void;
+}) {
   const { colors } = useTheme();
   return (
-    <View testID="missions-sort-row" className="flex-row items-center gap-3 pt-1">
-      <Text
-        testID="missions-on-device"
-        accessibilityLabel={`On this device, ${count} ${count === 1 ? 'mission' : 'missions'}`}
-        className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text-muted">
-        {`ON THIS DEVICE · ${count}`}
-      </Text>
+    <View testID="missions-filter-row" className="flex-row items-center gap-1.5">
+      {/* One line always: the pills fit on most devices, and scroll sideways when they don't (a narrow device, larger text). */}
+      <ScrollView
+        testID="missions-filter"
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        className="flex-1"
+        contentContainerClassName="gap-1.5">
+        {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
+          const selected = key === filter;
+          const n = counts[key];
+          return (
+            <Pressable
+              key={key}
+              testID={`missions-filter-${key}`}
+              accessibilityRole="button"
+              accessibilityLabel={`${FILTER_LABEL[key]}, ${n} ${n === 1 ? 'mission' : 'missions'}`}
+              accessibilityState={{ selected }}
+              onPress={() => onFilter(key)}
+              hitSlop={{ top: 4, bottom: 4 }}
+              className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-3 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
+              <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
+              <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
       <Pressable
+        testID="missions-sort"
         accessibilityRole="button"
-        accessibilityLabel={`Sort: ${SORT_LABEL[sort]}`}
+        accessibilityLabel={`Sort: ${SORT_LABEL[sort]}. Tap for ${SORT_LABEL[NEXT_SORT[sort]]}`}
         onPress={() => onSort(NEXT_SORT[sort])}
-        hitSlop={12}
-        className="active:opacity-60 flex-row items-center gap-1.5">
-        <Icon name="swap-vertical" size={20} color={colors['text-muted']} />
-        <Text className="text-base font-bold text-text">{SORT_LABEL[sort]}</Text>
-        <Icon name="chevron-down" size={20} color={colors['text-muted']} />
+        hitSlop={4}
+        className="h-9 w-11 items-center justify-center rounded-xl border border-border active:opacity-60">
+        <Icon name="swap-vertical" size={20} color={colors.text} />
       </Pressable>
     </View>
   );
 }
 
-const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', shared: 'Shared', personal: 'Personal' };
-
-/**
- * All, Shared and Personal, each with its count: which missions the list shows. One at a time; the chosen pill is
- * outlined and filled in amber, like the Layers menu's unit filter.
- */
-export function MissionsFilterRow({ counts, filter, onFilter }: { counts: Record<MissionFilter, number>; filter: MissionFilter; onFilter: (filter: MissionFilter) => void }) {
+/** A group's heading in the list: its icon, HOSTING · 2, and what the group is. */
+/** A group's heading: its icon, name and count, what it is, and at the right an `action` (Joined's + Join). */
+export function MissionsSectionHeader({ kind, count, action }: { kind: MissionKind; count: number; action?: { label: string; onPress: () => void } }) {
+  const { colors } = useTheme();
+  const k = MISSION_KINDS[kind];
   return (
-    <View testID="missions-filter" className="flex-row gap-1.5">
-      {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
-        const selected = key === filter;
-        const n = counts[key];
-        return (
+    <View testID={`missions-section-${kind}`} className="gap-1 pb-1 pt-3">
+      <View className="min-h-8 flex-row items-center gap-2">
+        <Icon name={KIND_ICON[kind]} size={16} color={colors['text-muted']} />
+        <Text accessibilityRole="header" accessibilityLabel={`${k.heading}: ${count} ${count === 1 ? 'mission' : 'missions'}`} className="flex-1 font-mono-bold text-[11px] tracking-[3px] text-text">
+          {`${k.heading.toUpperCase()}  ·  ${count}`}
+        </Text>
+        {action ? (
           <Pressable
-            key={key}
-            testID={`missions-filter-${key}`}
             accessibilityRole="button"
-            accessibilityLabel={`${FILTER_LABEL[key]}, ${n} ${n === 1 ? 'mission' : 'missions'}`}
-            accessibilityState={{ selected }}
-            onPress={() => onFilter(key)}
-            hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-subtle' : 'border-border'}`}>
-            <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
-            <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
+            accessibilityLabel={action.label}
+            onPress={action.onPress}
+            hitSlop={8}
+            className="h-8 flex-row items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 active:opacity-60">
+            <Icon name="plus" size={16} color={colors.text} />
+            <Text className="text-sm font-bold text-text">{action.label}</Text>
           </Pressable>
-        );
-      })}
+        ) : null}
+      </View>
+      <Text className="text-sm text-text-muted">{k.hint}</Text>
     </View>
   );
 }

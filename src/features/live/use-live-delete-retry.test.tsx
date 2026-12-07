@@ -24,7 +24,7 @@ const user = {
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
   subscription_ended_at: null, op_passes: [],
-  live_locations: true,
+  live_locations: true, max_hosted_missions: 100,
 };
 const ok = () => ({ data: undefined, response: new Response(null, { status: 204 }) });
 const flush = () => act(async () => {});

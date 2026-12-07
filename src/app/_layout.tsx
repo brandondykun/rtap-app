@@ -14,6 +14,7 @@ import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
+import { usePurchasesSync } from '@/features/purchases/use-purchases-sync';
 import { isLandscape } from '@/features/map/layout';
 import { useSync } from '@/features/sync/use-sync';
 import { useAppCommandContext } from '@/lib/db/app-command-context';
@@ -62,10 +63,15 @@ function ThemedStack() {
         {/* First launch: it fades in and out, with nothing to swipe back to. */}
         <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         <Stack.Screen name="missions/new" options={missionSheet} />
-        <Stack.Screen name="missions/rename/[missionId]" options={missionSheet} />
+        <Stack.Screen name="missions/actions/[missionId]" options={missionSheet} />
+        <Stack.Screen name="missions/join" options={missionSheet} />
+        <Stack.Screen name="missions/join-code" options={missionSheet} />
         <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/identity/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/cover/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/plan-needed/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/confirm/[missionId]" options={missionSheet} />
         <Stack.Screen name="account/code" options={missionSheet} />
         <Stack.Screen name="account/name" options={missionSheet} />
         <Stack.Screen name="menu" options={missionSheet} />
@@ -73,6 +79,8 @@ function ThemedStack() {
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={pageModal} />
         <Stack.Screen name="team/[missionId]" options={pageModal} />
+        {/* Over Account, or from the sheet saying a host has nothing to start with. */}
+        <Stack.Screen name="plans" options={pageModal} />
         {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
         <Stack.Screen name="account/sign-in" />
         <Stack.Screen name="account/restore" options={{ gestureEnabled: false }} />
@@ -102,6 +110,7 @@ function RootLayout() {
   useCallsignFlush();
   useLiveDeleteRetry();
   useMeRefresh();
+  usePurchasesSync();
   useInvitesRefresh();
   useSync();
   const commandContext = useAppCommandContext();

@@ -10,28 +10,32 @@ import { observeItemMark, type SyncMark } from '../repository';
 import { syncLimits } from '../sync-controller';
 import { SyncMarkLabel } from './SyncMarkLabel';
 
-type Status = { mark: SyncMark | null; message: ProblemMessage | null };
+export type ItemSync = { mark: SyncMark | null; message: ProblemMessage | null };
 
-const NONE: Status = { mark: null, message: null };
+const NONE: ItemSync = { mark: null, message: null };
 
 /**
- * The item view's sync line, under its name: Synced, Waiting to upload, or Needs fixing with what happened and how to
- * fix it. Nothing on a file that doesn't sync (unless a pre-check found a problem).
+ * The item view's sync status: Synced, Waiting to upload, or Needs fixing with what happened and how to fix it; null
+ * until read (the item's menu waits for it, so the line never appears late).
  */
-export function ItemSyncStatus({ itemId }: { itemId: string }) {
+export function useItemSyncStatus(itemId: string): ItemSync | null {
   const ctx = useCommandContext();
-  const status = useObservable<Status>(
+  return useObservable<ItemSync | null>(
     () =>
       observeItemMark(ctx.db, itemId, ctx.synced).pipe(
         switchMap(({ mark, problem }) => {
           if (problem) return from(problemNames(ctx.db, problem, syncLimits())).pipe(map((names) => ({ mark, message: problemMessage(problem, names) })));
-          // The same NONE as the start, so a file that doesn't sync never re-renders.
+          // The same NONE each time, so a file that doesn't sync never re-renders.
           return of(mark ? { mark, message: null } : NONE);
         }),
       ),
-    NONE,
+    null,
     [ctx, itemId],
   );
+}
+
+/** The item view's sync line, under its name. Nothing on a file that doesn't sync (unless a pre-check found a problem). */
+export function ItemSyncStatus({ status }: { status: ItemSync }) {
   if (!status.mark) return null;
   return (
     <View testID="item-sync-status" className="gap-1">

@@ -53,7 +53,7 @@ beforeEach(async () => {
 afterEach(() => jest.restoreAllMocks());
 
 describe('useAverageWatch', () => {
-  it('pauses when the phone is carried, with a warning haptic', async () => {
+  it('pauses when the device is carried, with a warning haptic', async () => {
     await renderHook(() => useAverageWatch());
     await act(async () => useGpsAverage.getState().start());
     await flush();
@@ -163,7 +163,7 @@ describe('useAverageWatch with useSelfLocation', () => {
     expect(usePresence.getState().selfPosition).toEqual({ position: { lat: 38.9000002, lon: -77 }, accuracyM: 4, timestamp: lastFixAt, altitudeM: null });
   };
 
-  it('shows the live fix, plain, as soon as carrying the phone pauses averaging', async () => {
+  it('shows the live fix, plain, as soon as carrying the device pauses averaging', async () => {
     await averaging();
     await carry();
     expectLivePlain();

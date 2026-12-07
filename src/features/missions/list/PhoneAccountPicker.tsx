@@ -130,7 +130,7 @@ export function PhoneAccountPicker({ className = '', compact = false }: { classN
                 onPress={() => void choose(a.userId)}
                 // Where the open account sits in the list, so a long list opens scrolled to it.
                 onLayout={selected ? (e) => setSelectedY(e.nativeEvent.layout.y) : undefined}
-                className={`active:opacity-60 ${size.row} flex-row items-center gap-3 rounded-[10px] py-[8px] pl-[7px] pr-[12px] ${selected ? 'bg-accent-wash' : ''} ${busy ? 'opacity-50' : ''}`}>
+                className={`active:opacity-60 ${size.row} flex-row items-center gap-3 rounded-[10px] py-[8px] pl-[7px] pr-[12px] ${selected ? 'bg-accent-selected' : ''} ${busy ? 'opacity-50' : ''}`}>
                 <AccountLines account={a} avatar={size.rowAvatar} initialsClass={size.initials} selected={selected} />
                 {selected ? (
                   <View testID="account-picker-check">
@@ -198,7 +198,7 @@ function AccountLines({ account, avatar, initialsClass, selected }: { account: P
   const text = initials(account.callsign);
   return (
     <>
-      <View style={{ width: avatar, height: avatar }} className={`items-center justify-center rounded-[8px] ${selected ? 'bg-accent-tag' : 'bg-surface-raised'}`}>
+      <View style={{ width: avatar, height: avatar }} className={`items-center justify-center rounded-[8px] ${selected ? 'bg-accent-selected-tag' : 'bg-surface-raised'}`}>
         {text ? (
           <Text className={`font-mono-bold ${initialsClass} ${selected ? 'text-accent' : 'text-text'}`}>{text}</Text>
         ) : (

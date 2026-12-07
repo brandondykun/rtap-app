@@ -38,7 +38,7 @@ jest.mock('./api', () => {
 
 const M = '01111111-1111-4111-8111-111111111111';
 const PERSON = 'rtap:u1:HAWK-2345';
-const MISSION = 'rtap:j1:abcdefghijklmnopqrstuv';
+const MISSION = 'rtap:j1:K7MQ4XRT';
 
 const scan = (data: string) => act(async () => mockOnScanned?.({ data, type: 'qr' }));
 
@@ -131,7 +131,7 @@ describe('ScanScreen', () => {
     await renderWithProviders(<ScanScreen want="mission" />);
     await scan(MISSION);
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
-    expect(api.requestToJoin).toHaveBeenCalledWith('abcdefghijklmnopqrstuv');
+    expect(api.requestToJoin).toHaveBeenCalledWith('K7MQ4XRT');
     expect(useToast.getState().toast).toMatchObject({ message: 'Request sent to Op Northfield', kind: 'info' });
   });
 
@@ -239,5 +239,14 @@ describe('ScanScreen', () => {
     } finally {
       platform.restore();
     }
+  });
+
+  it('joining, Enter code opens the sheet to type a mission code instead; inviting has none', async () => {
+    const view = await renderWithProviders(<ScanScreen want="mission" />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Enter code' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join-code');
+    view.unmount();
+    await renderWithProviders(<ScanScreen want="person" missionId={M} />);
+    expect(screen.queryByRole('button', { name: 'Enter code' })).toBeNull();
   });
 });

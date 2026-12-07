@@ -1,7 +1,10 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import * as Clipboard from 'expo-clipboard';
+import { Share } from 'react-native';
 
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
+import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
 import * as api from './api';
@@ -12,7 +15,7 @@ const mockRouter = { back: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('./api', () => ({
   ...jest.requireActual('./api'),
-  resetJoinCode: jest.fn(async () => ({ ok: true, value: 'join-code-new-456789ab' })),
+  resetJoinCode: jest.fn(async () => ({ ok: true, value: 'P3WD8HNA' })),
 }));
 
 // The QR drawing, as the text it encodes.
@@ -27,6 +30,7 @@ const shown = () => String(screen.getByTestId('qr-value', { includeHiddenElement
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
 });
@@ -37,11 +41,27 @@ describe('MissionCodeScreen', () => {
     expect(screen.getByRole('header', { name: 'Mission code' })).toBeTruthy();
     expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
     expect(await screen.findByText('Op Northfield')).toBeTruthy();
-    expect(screen.getByText('Scan in RTAP to request to join')).toBeTruthy();
+    expect(screen.getByText('Scan it or type it in RTAP to request to join')).toBeTruthy();
     expect(screen.getByText("Turn your screen brightness up if it won't scan.")).toBeTruthy();
   });
 
-  it('draws the code synced to this phone, with no call to the server (so it shows offline)', async () => {
+  it('shows the code to type under the QR (K7MQ-4XRT), with Copy and Share to send it in a message', async () => {
+    const copy = jest.spyOn(Clipboard, 'setStringAsync').mockResolvedValue(true);
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
+    expect(await screen.findByTestId('mission-code-code')).toHaveTextContent('K7MQ-4XRT');
+    await fireEvent.press(screen.getByRole('button', { name: 'Copy' }));
+    expect(copy).toHaveBeenCalledWith('K7MQ-4XRT');
+    // The button says Copied itself (no toast: it would only show once the sheet had closed).
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(useToast.getState().toast).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Share' }));
+    expect(share).toHaveBeenCalledWith({
+      message: 'Join "Op Northfield" in RTAP: on Missions, tap Join a mission, then Enter code, and type K7MQ-4XRT.',
+    });
+  });
+
+  it('draws the code synced to this device, with no call to the server (so it shows offline)', async () => {
     const fetchSpy = jest.spyOn(global, 'fetch');
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
     await screen.findByTestId('mission-code-qr');
@@ -54,15 +74,15 @@ describe('MissionCodeScreen', () => {
     const ctx = await sharedMission('member');
     await renderWithProviders(<MissionCodeScreen missionId={M} />, ctx);
     await screen.findByTestId('mission-code-qr');
-    await serverMission(ctx.db, 0, 'RAVN-2345', 'join-code-reset-elsewhere');
-    await waitFor(() => expect(shown()).toBe('rtap:j1:join-code-reset-elsewhere'));
+    await serverMission(ctx.db, 0, 'RAVN-2345', 'R2ZT5GVB');
+    await waitFor(() => expect(shown()).toBe('rtap:j1:R2ZT5GVB'));
   });
 
-  it("a code that hasn't reached the phone yet says so and that it comes on its own, with no Try again", async () => {
+  it("a code that hasn't reached the device yet says so and that it comes on its own, with no Try again", async () => {
     const ctx = await sharedMission('member');
     await serverMission(ctx.db, 0, 'RAVN-2345', null);
     await renderWithProviders(<MissionCodeScreen missionId={M} />, ctx);
-    expect(await screen.findByText("The mission code hasn't reached this phone yet. Connect to the internet; it shows here once it arrives.")).toBeTruthy();
+    expect(await screen.findByText("The mission code hasn't reached this device yet. Connect to the internet; it shows here once it arrives.")).toBeTruthy();
     expect(screen.getByTestId('mission-code-failed')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     await serverMission(ctx.db, 0, 'RAVN-2345', JOIN_CODE);
@@ -78,18 +98,18 @@ describe('MissionCodeScreen', () => {
 
   it('tells a member that scanning only asks to join, and who approves', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member'));
-    expect(await screen.findByText('Anyone who scans this asks to join. RAVEN approves requests.')).toBeTruthy();
+    expect(await screen.findByText('Anyone who scans or types this code asks to join. RAVEN approves requests.')).toBeTruthy();
   });
 
   it('tells a member who can add people that requests show on Team for them to approve', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('member', 1));
-    expect(await screen.findByText('Anyone who scans this asks to join. Requests show on Team, where you can approve them.')).toBeTruthy();
+    expect(await screen.findByText('Anyone who scans or types this code asks to join. Requests show on Team, where you can approve them.')).toBeTruthy();
   });
 
   it('the owner gets the reset line, not the approval line', async () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
     await screen.findByLabelText('Reset code');
-    expect(screen.queryByText(/Anyone who scans this asks to join/)).toBeNull();
+    expect(screen.queryByText(/asks to join/)).toBeNull();
   });
 
   it('only the owner can reset it', async () => {
@@ -108,7 +128,7 @@ describe('MissionCodeScreen', () => {
     await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
     await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
     // At once, before sync brings it.
-    expect(shown()).toBe('rtap:j1:join-code-new-456789ab');
+    expect(shown()).toBe('rtap:j1:P3WD8HNA');
   });
 
   // Android never paints a view added inside one that clips to rounded corners after that one is on screen: the code

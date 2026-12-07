@@ -82,9 +82,9 @@ export function QuickPlotCard({ landscape, panel = null, canSave = true }: { lan
   const card = (
     <View testID="quick-plot-card" style={landscape ? { maxWidth: width - left - right } : { width: '100%', maxWidth: PORTRAIT_MAX_WIDTH }} className="overflow-hidden rounded-2xl border border-border bg-surface-glass">
       {/* The header's text lines up with the grid under it (16 pt in), as on the grid display's Average header. Its
-          strip is a shade darker than accent-subtle: see-through amber over near-black. */}
-      <View className="border-b border-accent-header-line bg-surface-input">
-        <View testID="quick-plot-header" className="min-h-9 flex-row items-center gap-2 bg-accent-header pl-4 pr-2">
+          strip is the solid selected amber with an amber line under it, as selected items have their amber edge. */}
+      <View className="border-b border-accent">
+        <View testID="quick-plot-header" className="min-h-9 flex-row items-center gap-2 bg-accent-selected pl-4 pr-2">
           <Icon name={saving ? 'content-save-outline' : 'target'} size={16} color={colors.accent} />
           <Text accessibilityRole="header" numberOfLines={1} className="shrink font-mono-bold text-xs tracking-widest text-accent">
             {saving ? 'SAVE TEMP POINT AS' : 'TEMP POINT'}
@@ -156,7 +156,7 @@ export function QuickPlotCard({ landscape, panel = null, canSave = true }: { lan
  */
 const LOOKS = {
   filled: 'bg-accent',
-  outline: 'border border-accent bg-accent-subtle',
+  outline: 'border border-accent bg-accent-selected',
   plain: 'border border-border bg-surface-raised',
 } as const;
 

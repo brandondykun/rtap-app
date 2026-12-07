@@ -11,7 +11,8 @@ import { useAccount } from '@/stores/account';
 const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as const;
 
 /**
- * The app menu, a form sheet over the missions (like New mission): Account (or Sign in while signed out) and About. A
+ * The app menu, a form sheet over the missions (like New mission): Account (or Sign in while signed out), How RTAP works
+ * (Help) and About. A
  * row swaps the sheet for its screen, which slides in at once; back returns to the missions. Account isn't there in a build with no
  * account server.
  */
@@ -48,11 +49,12 @@ export function AppMenuScreen() {
           } as const,
         ]
       : []),
+    { icon: 'help-circle-outline', title: 'How RTAP works', subtitle: 'Host a mission, or join one', onPress: () => open('/help') },
     { icon: 'information-outline', title: 'About', subtitle: version ? `Toolbar guide · version ${version}` : 'Toolbar guide', onPress: () => open('/about') },
   ];
   return (
     // ✕ as well as the swipe: iPhone landscape shows the sheet full screen.
-    <FormSheet testID="app-menu" title="Menu" onClose={() => router.back()} closeButton>
+    <FormSheet testID="app-menu" title="Menu" onClose={() => router.back()} closeButton scroll>
       <LinkGroup links={links} />
     </FormSheet>
   );

@@ -12,7 +12,15 @@ import { Tables } from '@/lib/db/schema';
  * server decides with the same fields, so the phone needs no asking: a Start, End or plan change arrives through sync,
  * and the moment `runsUntil` passes is a timer here.
  */
-export type MissionRun = { startedAt: number | null; endedAt: number | null; runsUntil: number | null };
+/** Its run fields, and its seats' (see `seatsAt`). */
+export type MissionRun = {
+  startedAt: number | null;
+  endedAt: number | null;
+  runsUntil: number | null;
+  planSeats?: number | null;
+  passSeats?: number | null;
+  passUntil?: number | null;
+};
 
 /** Whether it runs at `now`, or why not: `stopped` is past `runsUntil` (idle, or the host's plan ended). */
 export type RunState = 'not_started' | 'ended' | 'stopped' | 'running';
@@ -40,16 +48,48 @@ export function runState(run: MissionRun, now: number): RunState {
   return 'running';
 }
 
-type Row = { id: string; started_at: string | null; ended_at: string | null; runs_until: string | null };
+/**
+ * Its seats at `now`: the larger of its host's plan's and, until `passUntil`, its Op Pass's; null when neither applies
+ * (never started, or nothing covers it).
+ */
+export function seatsAt(run: MissionRun, now: number): number | null {
+  const pass = run.passSeats != null && run.passUntil != null && now < run.passUntil ? run.passSeats : null;
+  const plan = run.planSeats ?? null;
+  return plan === null && pass === null ? null : Math.max(plan ?? 0, pass ?? 0);
+}
 
-const runOf = (r: Row): MissionRun => ({ startedAt: parseServerTime(r.started_at), endedAt: parseServerTime(r.ended_at), runsUntil: parseServerTime(r.runs_until) });
+type Row = {
+  id: string;
+  started_at: string | null;
+  ended_at: string | null;
+  runs_until: string | null;
+  plan_seats?: number | null;
+  pass_seats?: number | null;
+  pass_until?: string | null;
+};
+const COLUMNS = 'id, started_at, ended_at, runs_until, plan_seats, pass_seats, pass_until';
 
-const sameRun = (a: MissionRun, b: MissionRun) => a.startedAt === b.startedAt && a.endedAt === b.endedAt && a.runsUntil === b.runsUntil;
+const runOf = (r: Row): MissionRun => ({
+  startedAt: parseServerTime(r.started_at),
+  endedAt: parseServerTime(r.ended_at),
+  runsUntil: parseServerTime(r.runs_until),
+  planSeats: r.plan_seats ?? null,
+  passSeats: r.pass_seats ?? null,
+  passUntil: parseServerTime(r.pass_until),
+});
+
+const sameRun = (a: MissionRun, b: MissionRun) =>
+  a.startedAt === b.startedAt &&
+  a.endedAt === b.endedAt &&
+  a.runsUntil === b.runsUntil &&
+  (a.planSeats ?? null) === (b.planSeats ?? null) &&
+  (a.passSeats ?? null) === (b.passSeats ?? null) &&
+  (a.passUntil ?? null) === (b.passUntil ?? null);
 
 /** One mission's run fields, live (as sync changes them). A personal mission, or one not on the phone, never started. */
 export function observeMissionRun(db: AppDb, missionId: string): Observable<MissionRun> {
   return db
-    .watch<Row>(`SELECT id, started_at, ended_at, runs_until FROM ${Tables.missions} WHERE id = ?`, [missionId], [Tables.missions])
+    .watch<Row>(`SELECT ${COLUMNS} FROM ${Tables.missions} WHERE id = ?`, [missionId], [Tables.missions])
     .pipe(
       map((rows) => (rows[0] ? runOf(rows[0]) : NOT_STARTED)),
       distinctUntilChanged(sameRun),
@@ -59,7 +99,7 @@ export function observeMissionRun(db: AppDb, missionId: string): Observable<Miss
 /** Every mission's run fields, by id, from one query (for the Missions list), live. */
 export function observeMissionRuns(db: AppDb): Observable<ReadonlyMap<string, MissionRun>> {
   return db
-    .watch<Row>(`SELECT id, started_at, ended_at, runs_until FROM ${Tables.missions} WHERE started_at IS NOT NULL ORDER BY id`, [], [Tables.missions])
+    .watch<Row>(`SELECT ${COLUMNS} FROM ${Tables.missions} WHERE started_at IS NOT NULL ORDER BY id`, [], [Tables.missions])
     .pipe(
       map((rows): ReadonlyMap<string, MissionRun> => new Map(rows.map((r) => [r.id, runOf(r)]))),
       distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, run]) => !!b.get(id) && sameRun(run, b.get(id)!))),
@@ -89,10 +129,18 @@ export function useNowAcross(boundaries: readonly (number | null)[]): number {
  * been read (never a guess that changes a moment later); opened again, it starts from the last state read.
  */
 export function useMissionRunState(missionId: string): RunState | null {
+  return useMissionRun(missionId)?.state ?? null;
+}
+
+/**
+ * A mission's run fields and state, live, with the time they were read at (it moves on when `runsUntil` or the Op
+ * Pass's seats end): for when it started, and its seats (`seatsAt`). Null until read.
+ */
+export function useMissionRun(missionId: string): { run: MissionRun; state: RunState; now: number } | null {
   const ctx = useCommandContext();
   const run = useRememberedObservable<MissionRun | null>(ctx.db, `mission-run:${missionId}`, () => observeMissionRun(ctx.db, missionId), null, [ctx, missionId]);
-  const now = useNowAcross([run?.runsUntil ?? null]);
-  return run ? runState(run, now) : null;
+  const now = useNowAcross([run?.runsUntil ?? null, run?.passUntil ?? null]);
+  return run ? { run, state: runState(run, now), now } : null;
 }
 
 /** Whether a mission runs now (see `useMissionRunState`); null until read. */

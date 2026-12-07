@@ -117,6 +117,7 @@ describe('Share my location in Settings', () => {
     subscription: null,
     subscription_ended_at: null, op_passes: [],
     live_locations,
+    max_hosted_missions: 100,
   });
 
   it('is not shown when signed out', async () => {

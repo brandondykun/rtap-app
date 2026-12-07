@@ -27,6 +27,8 @@ type Props = {
   owner?: string;
   /** The owner line is an ID to read out or type (your public ID): large, bold and letterspaced rather than muted. */
   ownerIsId?: boolean;
+  /** The code to read out or type (a mission's join code, K7MQ-4XRT): large, bold and letterspaced, above the owner line. */
+  code?: string;
   /** What to do with it, and how it works. */
   heading: string;
   hint: string;
@@ -40,7 +42,7 @@ type Props = {
  * sheet with the code on its white tile, whose code it is, what scanning it does, and a ✕ (see FormSheet). Portrait
  * stacks them; landscape puts the words beside the code so the sheet stays short.
  */
-export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, ownerIsId = false, heading, hint, footer, onClose }: Props) {
+export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, ownerIsId = false, code, heading, hint, footer, onClose }: Props) {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
@@ -66,6 +68,11 @@ export function QrSheet({ id, title, value, label, failedLabel, error = null, on
   const align = landscape ? '' : 'text-center';
   const words = (
     <View className={`gap-1 ${landscape ? '' : 'items-center'}`}>
+      {code ? (
+        <Text testID={`${id}-code`} selectable className={`pb-1 font-mono-bold text-2xl tracking-[4px] text-text ${align}`}>
+          {code}
+        </Text>
+      ) : null}
       {owner ? (
         <Text
           testID={`${id}-owner`}

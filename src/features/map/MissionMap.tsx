@@ -22,6 +22,7 @@ import { observeMissionSidcs } from '@/features/map-items/repository';
 import { MeasureBar } from '@/features/measure/MeasureBar';
 import type { MissionCamera } from '@/features/missions/repository';
 import { MenuHost } from '@/features/menus/MenuHost';
+import { useKeepItemViewStateAtHand } from '@/features/map-items/use-item-view-state';
 import { useKeepOverlaysAtHand } from '@/features/overlays/use-mission-overlays';
 import { QuickPlotCard } from '@/features/quick-plot/QuickPlotCard';
 import { QuickPlotEntry } from '@/features/quick-plot/QuickPlotEntry';
@@ -110,6 +111,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const ctx = useCommandContext();
   // Menus opened over the map (an item's Overlays, Layers) have the mission's overlays from their first frame.
   useKeepOverlaysAtHand(missionId);
+  useKeepItemViewStateAtHand();
   // A shared mission the user can only look at (a member's, while it isn't running): nothing on the map adds or
   // changes items (a toast says so if it stops while open; Missions offers Make a copy).
   const { viewOnly } = useMissionAccess(missionId);
@@ -121,10 +123,11 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const menuDot = useAccount((s) => s.accountsNote === 'show');
   // The mission's sync badge, watched once here for the toolbar's Activity button (null: nothing to show). Activity is
   // offered on every mission: a file that doesn't sync lists this device's own recent changes.
-  const activity = useObservable<SyncMark | null>(() => observeMissionBadge(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
+  // undefined: not read yet.
+  const activity = useObservable<SyncMark | null | undefined>(() => observeMissionBadge(ctx.db, missionId, ctx.synced), undefined, [ctx, missionId]);
   // Someone else's change not seen in Activity yet: a blue dot, under fixing's and waiting's.
   const selfPublicId = usePhoneAccounts((s) => openAccount(s)?.publicId ?? null);
-  const unseen = useObservable<boolean>(() => (ctx.synced ? observeActivityUnseen(ctx.db, missionId, selfPublicId) : of(false)), false, [ctx, missionId, selfPublicId]);
+  const unseen = useObservable<boolean | null>(() => (ctx.synced ? observeActivityUnseen(ctx.db, missionId, selfPublicId) : of(false)), null, [ctx, missionId, selfPublicId]);
   // The map is where toasts show: a session the server ended is told here, once.
   useSessionEndedNotice();
   const threeDOn = useSettings((s) => s.terrain3d);
@@ -653,7 +656,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         menuDot={menuDot}
         onActivity={toggleActivity}
         // Fixing and waiting say more than new; new isn't news while Activity is open.
-        activity={activity === 'fixing' || activity === 'waiting' ? activity : unseen && rootId !== 'activity' ? 'new' : activity}
+        // No badge until both are known: never one badge and then another.
+        activity={unseen === null || activity === undefined ? null : activity === 'fixing' || activity === 'waiting' ? activity : unseen && rootId !== 'activity' ? 'new' : activity}
         labelsOn={labelsOn}
         onLabels={() => useSettings.getState().toggleMapLabels()}
         threeDOn={threeDOn}

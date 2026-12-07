@@ -27,7 +27,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
 
 const AUTH: components['schemas']['AuthResponse'] = {
-  user: { id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c', email: 'viper1@ridgeline.team', email_confirmed: true, public_id: 'VPR123', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false },
+  user: { id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c', email: 'viper1@ridgeline.team', email_confirmed: true, public_id: 'VPR123', date_joined: '2026-11-19T00:00:00Z', subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100 },
   tokens: {
     access: 'access-1',
     refresh: 'refresh-1',

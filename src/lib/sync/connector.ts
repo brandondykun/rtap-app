@@ -15,13 +15,17 @@ import { recordProblemsIn, RESTORE_REFUSED, type SyncProblem } from './problems'
 
 type SyncLimits = components['schemas']['SyncLimits'];
 type OperationRequest = components['schemas']['OperationRequest'];
-export type DepartureReason = components['schemas']['ErrorDataReasonEnum'];
+/**
+ * A departure's reason, as the departures list types it: `mission_departing` sends the departing member row's reason,
+ * which includes a mission taken off the server (`not_covered`, `kept_on_device`).
+ */
+export type DepartureReason = components['schemas']['DepartureReasonEnum'];
 
-const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed'] satisfies DepartureReason[];
+const DEPARTURE_REASONS: readonly string[] = ['removed', 'mission_deleted', 'left', 'force_removed', 'not_covered', 'kept_on_device'] satisfies DepartureReason[];
 
 /**
  * How the account is departing a mission, from a `mission_departing` error's `data`: the reason (null if it sent none
- * known), the departure's token (the copy's ids derive from it; null if it sent none) and whether the user kept a copy
+ * known), the departure's token (each device's copy is recorded by it; null if it sent none) and whether the user kept a copy
  * (false only for a leave without one).
  */
 export type MissionDeparting = { reason: DepartureReason | null; token: string | null; keepCopy: boolean };
@@ -51,7 +55,9 @@ export type ConnectorHooks = {
   onDeparted?(): void;
   /**
    * The server set operations on `missionId` aside because the edits can't count: `mission_not_running` (a member's
-   * edit to a mission that wasn't running) or the older `edited_while_lapsed`. Runs once per mission and reason inside
+   * edit to a mission that wasn't running), `not_covered` (the owner's edit to their mission nothing pays for: frozen on
+   * the server, so the next sync would put the original back) or the older `edited_while_lapsed`. Runs once per mission
+   * and reason inside
    * the upload's write, before anything is recorded or the transaction completes: keep the edits (in a copy). Without
    * it, only the problems are recorded.
    */
@@ -63,8 +69,9 @@ export type ConnectorHooks = {
    */
   beforeEditedWhileLapsed?(): Promise<void>;
   /**
-   * The server set a mission aside as `no_entitlement`: it was shared with nothing to start it with (no subscription or
-   * Op Pass, e.g. one that ended before the upload went), so the server never took it. Runs once per mission inside the
+   * The server set a mission aside as `no_entitlement` or `mission_limit`: it was shared with nothing to start it with
+   * (no subscription or Op Pass, e.g. one that ended before the upload went), or by a host already keeping as many
+   * missions as the server allows, so the server never took it. Runs once per mission inside the
    * upload's write: make it personal again (see `unshareMission`). Its rows aren't restored, and it has one problem, on
    * the mission.
    */
@@ -72,10 +79,10 @@ export type ConnectorHooks = {
 };
 
 /** The server never took the mission: it goes back to being personal (`onNotShared`). */
-const NOT_SHARED = 'no_entitlement';
+const NOT_SHARED: readonly string[] = ['no_entitlement', 'mission_limit'];
 
 /** Set-aside reasons whose edits are kept in a copy of their mission (`onEditedWhileLapsed`). */
-const KEPT_IN_COPY = ['mission_not_running', 'edited_while_lapsed'] as const;
+const KEPT_IN_COPY = ['mission_not_running', 'not_covered', 'edited_while_lapsed'] as const;
 export type KeptInCopy = (typeof KEPT_IN_COPY)[number];
 const keptInCopy = (reason: string): reason is KeptInCopy => (KEPT_IN_COPY as readonly string[]).includes(reason);
 
@@ -220,13 +227,13 @@ export function createConnector(hooks: ConnectorHooks): PowerSyncBackendConnecto
         const notShared = new Map<string, number>();
         if (hooks.onNotShared) {
           for (const { index, reason } of outcome.setAside) {
-            if (reason !== NOT_SHARED) continue;
+            if (!NOT_SHARED.includes(reason)) continue;
             const mission = await missionIdIn(tx, crud[index]);
             if (mission && !notShared.has(mission)) notShared.set(mission, index);
           }
           for (const mission of notShared.keys()) await hooks.onNotShared(tx, mission);
         }
-        const unshared = new Set(outcome.setAside.filter((s) => s.reason === NOT_SHARED && hooks.onNotShared).map((s) => s.index));
+        const unshared = new Set(outcome.setAside.filter((s) => NOT_SHARED.includes(s.reason) && hooks.onNotShared).map((s) => s.index));
         const notApplied = new Set<number>();
         const marked: { index: number; code: string; detail: string | null; missionId?: string; onMission?: string }[] = [];
         for (const { index, reason } of outcome.setAside) {

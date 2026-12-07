@@ -188,7 +188,12 @@ const key = (state: State) =>
   JSON.stringify([state.waiting, state.problems.map((p) => [p.id, p.problem.code, p.problem.field, p.problem.detail, p.problem.createdAt, p.name, p.category, p.affiliation, p.gone, p.protects]), state.missionIds]);
 
 function observeState(db: AppDb, synced: boolean): Observable<State> {
-  const missionIds = synced ? db.watch<{ id: string }>('SELECT id FROM missions', [], [Tables.missions]).pipe(map((rows) => rows.map((r) => r.id))) : of([]);
+  // The shared missions only: a personal one stays on this device and syncs with no one, so it is never "Synced".
+  const missionIds = synced
+    ? db
+        .watch<{ id: string }>(`SELECT id FROM missions WHERE id IN ${SHARED_IDS}`, [], [Tables.missions, Tables.syncCopiedMissions, SYNCED_TABLE_NAMES.missions])
+        .pipe(map((rows) => rows.map((r) => r.id)))
+    : of([]);
   return combineLatest([synced ? observeWaiting(db) : of([]), observeProblems(db, synced), missionIds]).pipe(
     map(([waiting, problems, ids]) => ({ waiting, problems, missionIds: ids })),
     distinctUntilChanged((a, b) => key(a) === key(b)),
@@ -210,13 +215,29 @@ export function observeMissionMarks(db: AppDb, synced: boolean): Observable<Map<
 
 /** One row's mark and problem: null mark when there is nothing to show. */
 export function observeItemMark(db: AppDb, itemId: string, synced: boolean): Observable<{ mark: SyncMark | null; problem: SyncProblem | null }> {
-  return observeState(db, synced).pipe(
-    map((state) => {
+  // Whether the item's mission is shared: an item of a personal mission syncs with no one, so it has no mark (only a
+  // problem a pre-check found).
+  const shared = synced
+    ? db
+        .watch<{ shared: number }>(`SELECT 1 AS shared FROM ${Tables.mapItems} WHERE id = ? AND mission_id IN ${SHARED_IDS}`, [itemId], [
+          Tables.mapItems,
+          Tables.syncCopiedMissions,
+          SYNCED_TABLE_NAMES.missions,
+        ])
+        .pipe(
+          map((rows) => rows.length > 0),
+          distinctUntilChanged(),
+        )
+    : of(false);
+  return combineLatest([observeState(db, synced), shared]).pipe(
+    map(([state, isShared]) => {
       const problem = state.problems.find((p) => p.id === itemId)?.problem ?? null;
       if (problem) return { mark: 'fixing' as const, problem };
-      if (!synced) return { mark: null, problem: null };
+      if (!isShared) return { mark: null, problem: null };
       return { mark: state.waiting.some((w) => w.id === itemId) ? ('waiting' as const) : ('synced' as const), problem: null };
     }),
+    // The same mark again (the item's mission read a moment after the state) changes nothing.
+    distinctUntilChanged((a, b) => a.mark === b.mark && JSON.stringify(a.problem) === JSON.stringify(b.problem)),
   );
 }
 

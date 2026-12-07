@@ -56,6 +56,8 @@ const ACCESS_SQL = `
 
 /** The synced table's stored name: the view's name wouldn't wake the watch when sync writes rows. */
 const MEMBERS_TABLE = `synced_${Tables.missionMembers}`;
+/** Sync writes a mission's server marks (`sync_only`) to its synced row. */
+const MISSIONS_TABLE = `synced_${Tables.missions}`;
 
 /** The access a set of member rows gives `myPublicId` (null when signed out: then nothing is shared with this phone). */
 function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
@@ -97,8 +99,16 @@ export function observeMissionAccess(db: AppDb, missionId: string, myPublicId: s
  */
 export const isViewOnly = (role: MissionRole, running: boolean): boolean => role === 'member' && !running;
 
-/** A mission shared with the user, as its card shows it: their role and how many active members it has (them included). */
-export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number };
+/**
+ * A mission shared with the user, as its card shows it: their role and how many active members it has (them included).
+ *
+ * - `host`: its host's callsign in the mission (their mission callsign, else their account's; '' when not synced yet).
+ * - `syncOnly`: the server keeps it only to sync it across the owner's devices (never started): a personal mission, not
+ *   a hosted one. False once started, and when the mission's row hasn't come down (no server mark).
+ * - `isOwner`: the user owns it, departing or not: their own mission taken off the server (`not_covered`,
+ *   `kept_on_device`) stays in its owner's group until its copy replaces it.
+ */
+export type MissionShare = { role: Exclude<MissionRole, 'local'>; members: number; host?: string; syncOnly?: boolean; isOwner?: boolean };
 
 /** None: signed out, or nothing shared. The same map every time, so an empty answer never re-renders a list. */
 const NO_SHARES: ReadonlyMap<string, MissionShare> = new Map();
@@ -113,18 +123,32 @@ const roleOf = (r: { is_owner: number; state: string }): Exclude<MissionRole, 'l
 export function observeMySharedMissions(db: AppDb, myPublicId: string | null): Observable<ReadonlyMap<string, MissionShare>> {
   if (myPublicId === null) return of(NO_SHARES);
   return db
-    .watch<{ mission_id: string; is_owner: number; state: string; members: number }>(
+    .watch<{ mission_id: string; is_owner: number; state: string; members: number; host: string | null; sync_only: number | null }>(
       `SELECT me.mission_id, me.is_owner, me.state,
-              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members
+              (SELECT COUNT(*) FROM ${Tables.missionMembers} m WHERE m.mission_id = me.mission_id AND m.state = 'active') AS members,
+              (SELECT COALESCE(NULLIF(o.mission_callsign, ''), NULLIF(o.callsign, ''), o.public_id) FROM ${Tables.missionMembers} o
+                 WHERE o.mission_id = me.mission_id AND o.is_owner = 1 LIMIT 1) AS host,
+              (SELECT ms.sync_only FROM ${Tables.missions} ms WHERE ms.id = me.mission_id) AS sync_only
        FROM ${Tables.missionMembers} me WHERE me.public_id = ? ORDER BY me.mission_id`,
       [myPublicId],
-      [MEMBERS_TABLE],
+      [MEMBERS_TABLE, MISSIONS_TABLE],
     )
     .pipe(
       map((rows): ReadonlyMap<string, MissionShare> =>
-        rows.length === 0 ? NO_SHARES : new Map(rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members }])),
+        rows.length === 0
+          ? NO_SHARES
+          : new Map(
+              rows.map((r) => [r.mission_id, { role: roleOf(r), members: r.members, host: r.host ?? '', syncOnly: r.sync_only === 1, isOwner: r.is_owner === 1 }]),
+            ),
       ),
-      distinctUntilChanged((a, b) => a.size === b.size && [...a].every(([id, s]) => b.get(id)?.role === s.role && b.get(id)?.members === s.members)),
+      distinctUntilChanged(
+        (a, b) =>
+          a.size === b.size &&
+          [...a].every(([id, s]) => {
+            const o = b.get(id);
+            return o?.role === s.role && o.members === s.members && o.host === s.host && o.syncOnly === s.syncOnly && o.isOwner === s.isOwner;
+          }),
+      ),
     );
 }
 

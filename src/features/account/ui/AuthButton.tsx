@@ -17,6 +17,8 @@ type Props = {
    * an icon before the title (DELETE ACCOUNT's bin).
    */
   icon?: IconName;
+  /** Read in place of the title, when the title leans on what is around it ("Subscribe" under the tier picked). */
+  accessibilityLabel?: string;
 };
 
 /**
@@ -24,11 +26,11 @@ type Props = {
  * in tracked capitals and an arrow at the right. Secondary is outlined, its title centred. Danger is the primary's size
  * in red, its icon and title centred (DELETE ACCOUNT). All grow with the text size.
  */
-export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon }: Props) {
+export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon, accessibilityLabel }: Props) {
   const { colors } = useTheme();
   const inactive = disabled || busy;
   const label = title.toUpperCase();
-  const a11y = { accessibilityRole: 'button' as const, accessibilityLabel: title, accessibilityState: { disabled: inactive, busy } };
+  const a11y = { accessibilityRole: 'button' as const, accessibilityLabel: accessibilityLabel ?? title, accessibilityState: { disabled: inactive, busy } };
 
   if (variant === 'primary') {
     return (
@@ -52,7 +54,7 @@ export function AuthButton({ title, onPress, variant, disabled = false, busy = f
         {...a11y}
         onPress={onPress}
         disabled={inactive}
-        className={`active:opacity-60 min-h-14 flex-row items-center justify-center gap-3 rounded-2xl bg-danger px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
+        className={`active:opacity-60 min-h-14 flex-row items-center justify-center gap-3 rounded-2xl bg-danger-strong px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
         {busy ? (
           <ActivityIndicator testID="auth-button-busy" color={colors.text} />
         ) : icon ? (

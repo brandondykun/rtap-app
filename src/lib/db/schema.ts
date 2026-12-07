@@ -18,6 +18,7 @@ export const Tables = {
   departedMissions: 'departed_missions',
   pendingLeaves: 'pending_leaves',
   accountOnPhone: 'account_on_phone',
+  copyIds: 'copy_ids',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -45,6 +46,19 @@ const missions: TableDef = {
     started_at: column.text,
     ended_at: column.text,
     runs_until: column.text,
+    /**
+     * Server-owned too: its seats, for "4 / 9 members". Its host's plan's seats, and an Op Pass's on it until
+     * `pass_until` (ISO text); the seats now are the larger of those still applying (`seatsAt`).
+     */
+    plan_seats: column.integer,
+    pass_seats: column.integer,
+    pass_until: column.text,
+    /**
+     * Server-owned too: 1 for the owner's mission synced to the cloud but never shared (sync only), and since when
+     * (ISO text) nothing pays for it (null while covered); after 30 days uncovered the server takes it off.
+     */
+    sync_only: column.integer,
+    uncovered_since: column.text,
   },
 };
 
@@ -262,11 +276,6 @@ const sharingNotices: TableDef = {
     /** A callsign notice (`callsign_numbered` / `callsign_kept`): the callsign shown in the mission, and the account's. */
     callsign: column.text,
     other_callsign: column.text,
-    /**
-     * The departure copy's id when the departure keeps one but it wasn't made here (the mission had already gone from
-     * this phone): the copy made on the account's other phone, which arrives with sync. Null otherwise.
-     */
-    copy_id: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };
@@ -282,6 +291,12 @@ const departedMissions: TableDef = {
     created_at: column.integer,
     /** The departure copy's mission id when one was made, so the map left open on the mission can offer it. Null before it was kept. */
     copy_id: column.text,
+    /**
+     * The departure's token once handled here (null in rows from before it). A mission taken off the server keeps its
+     * departure listed and its row syncing for 30 days: with this token it is handled once per device, so its notice
+     * isn't added again and a copy the user deleted isn't made again.
+     */
+    token: column.text,
   },
   indexes: { mission: ['mission_id'] },
 };
@@ -314,6 +329,22 @@ const accountOnPhone: TableDef = {
   },
 };
 
+/**
+ * This device's departure and lapsed copies, row by row: for a copy (`copy_key`: `<purpose>:<token>:<original
+ * mission>`, see `copyMissionIn`), each original row's id (the mission's, an overlay's, an item's or a link's) and its
+ * copy's. Every device gives its copy fresh random ids, so the copy it later syncs or shares never hides another
+ * device's own copy; this record lets a repeat or later update of the same departure or lapse land in the same copy
+ * here. Dropped once the copy is gone (`pruneCopyIds`). Never synced.
+ */
+const copyIds: TableDef = {
+  columns: {
+    copy_key: column.text,
+    original_id: column.text,
+    copy_id: column.text,
+  },
+  indexes: { copy: ['copy_key'] },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -332,7 +363,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until', 'sync_only', 'uncovered_since'],
 };
 
 /**
@@ -394,6 +425,7 @@ export function makeSchema(synced: boolean): Schema {
     [Tables.departedMissions]: localOnly(departedMissions),
     [Tables.pendingLeaves]: localOnly(pendingLeaves),
     [Tables.accountOnPhone]: localOnly(accountOnPhone),
+    [Tables.copyIds]: localOnly(copyIds),
     // Read-only and synced in both schemas, with no local twin: nothing to copy when a file starts to sync.
     [`synced_${Tables.missionEvents}`]: new Table(missionEvents.columns, {
       indexes: missionEvents.indexes,

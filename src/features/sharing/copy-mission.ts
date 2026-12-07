@@ -1,5 +1,3 @@
-import * as Crypto from 'expo-crypto';
-
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
 import { newId } from '@/lib/db/new-id';
@@ -11,7 +9,10 @@ import type { SyncedTable } from '@/lib/db/sync-config';
  * in the open file (a synced file queues it for upload). Used by departures, Leave, "Make a copy" and lapsed edits.
  */
 
-/** Why a copy is made. `departure` (also Leave) and `lapsed` copies have deterministic ids; `manual` ("Make a copy") random ones. */
+/**
+ * Why a copy is made. `departure` (also Leave) and `lapsed` copies are kept up to date per departure or lapse (see
+ * `copyMissionIn`); `manual` ("Make a copy") is new each time. Every copy gets fresh random ids.
+ */
 export type CopyPurpose = 'departure' | 'lapsed' | 'manual';
 
 export type CopyOptions = {
@@ -27,45 +28,13 @@ export type CopyOptions = {
 
 /**
  * Which lapse a lapsed copy belongs to: when the account's latest ended subscription ended (`/me`'s
- * `subscription_ended_at`, the last one this phone knows), in ms, or `none` when none has ended. Every phone of the
- * account agrees on it, so they build one copy per lapse; a later lapse ends later, so its copy has fresh ids and a copy
- * the user deleted (its ids are tombstones on the server) never swallows the next lapse's edits.
+ * `subscription_ended_at`, the last one this device knows), in ms, or `none` when none has ended. One lapsed copy per
+ * mission and lapse on each device; a later lapse ends later, so it gets a copy of its own.
  */
 export function lapseGeneration(endedAt: string | null | undefined): string {
   if (!endedAt) return 'none';
   const ms = Date.parse(endedAt);
   return Number.isNaN(ms) ? endedAt : String(ms);
-}
-
-/** The UUIDv5 namespace of copy ids. Never changes: every phone of an account must derive the same ids. */
-const COPY_NAMESPACE = '6f1d3c3e-5d2a-4e0b-9a51-7c1f0a9b2e64';
-
-const uuidBytes = (uuid: string) => Uint8Array.from(uuid.replace(/-/g, '').match(/../g)!.map((h) => parseInt(h, 16)));
-
-const formatUuid = (bytes: Uint8Array) => {
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-};
-
-/**
- * The copy's id for an original row: the UUIDv5 (RFC 4122: SHA-1 of the namespace and the name, version 5) of
- * `departure:<userPublicId>:<token>:<originalId>` (the departure's token: a fresh copy per departure, so a copy deleted
- * after one departure never blocks the next) or `lapsed:<userPublicId>:<lapse>:<originalId>` (the lapse, see
- * `lapseGeneration`: one lapsed copy per mission and lapse, refreshed during it). The same on every phone, so an
- * account's phones write the same copy and their uploads merge instead of making duplicates. Throws for a departure
- * without its token, or a lapsed copy without its lapse.
- */
-export async function copyId(purpose: 'departure' | 'lapsed', userPublicId: string, originalId: string, token?: string): Promise<string> {
-  if (purpose === 'departure' && !token) throw new Error('A departure copy needs its departure token');
-  if (purpose === 'lapsed' && !token) throw new Error('A lapsed copy needs its lapse');
-  const name = new TextEncoder().encode(`${purpose}:${userPublicId}:${token}:${originalId}`);
-  const data = new Uint8Array(16 + name.length);
-  data.set(uuidBytes(COPY_NAMESPACE));
-  data.set(name, 16);
-  const bytes = new Uint8Array(await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA1, data)).slice(0, 16);
-  bytes[6] = (bytes[6] & 0x0f) | 0x50;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  return formatUuid(bytes);
 }
 
 type Row = Record<string, SqlValue> & { id: string };
@@ -76,44 +45,48 @@ const CHILDREN = [Tables.overlays, Tables.mapItems, Tables.mapItemOverlays] as c
 /** Columns an update of an existing copy row leaves alone: who made it and when stay as first written. */
 const KEPT_ON_UPDATE = ['id', 'created_at', 'created_by'];
 
+/** A copy row's columns an update sets: all but those `KEPT_ON_UPDATE`. */
+const updateFields = (row: Row) => Object.fromEntries(Object.entries(row).filter(([column]) => !KEPT_ON_UPDATE.includes(column)));
+
 const readRows = (tx: AppDbTx, table: SyncedTable, where: string, value: string) =>
   tx.getAll<Row>(`SELECT ${sharedColumns(table).join(', ')} FROM ${table} WHERE ${where} = ? ORDER BY id`, [value]);
 
 /** A row's edit time: its `updated_at`, or `created_at` for a link (never edited, only made or deleted). */
 const editTime = (row: Record<string, SqlValue>) => Number(row.updated_at ?? row.created_at ?? 0);
 
+/** Which copy a departure (its token) or lapse makes of a mission, in `copy_ids`. */
+const copyKey = (purpose: 'departure' | 'lapsed', token: string, missionId: string) => `${purpose}:${token}:${missionId}`;
+
 /**
- * Writes copy rows against what the copy already has (`existing`: each row's id and edit time). A row there is updated
- * only when its original was edited after it (newer edit time), so edits made to the copy are kept. A row not there is
- * inserted, unless the copy mission was made before (`firstCopiedAt`) and its original hasn't changed since: then the
- * user deleted it from the copy, and it stays deleted.
+ * The mission id of this device's copy of the mission for a departure (by its token) or a lapse (`lapseGeneration`),
+ * or null when this device never made one. The copy may have been deleted since.
  */
-async function upsertRows(tx: AppDbTx, table: SyncedTable, rows: Row[], existing: Map<string, number>, firstCopiedAt: number | null): Promise<void> {
-  const missing = rows.filter((r) => !existing.has(r.id) && (firstCopiedAt === null || editTime(r) > firstCopiedAt));
-  await insertRows(tx, table, missing);
-  for (const row of rows.filter((r) => existing.has(r.id) && editTime(r) > existing.get(r.id)!)) {
-    const fields = Object.fromEntries(Object.entries(row).filter(([column]) => !KEPT_ON_UPDATE.includes(column)));
-    await updateRow(tx, table, row.id, fields);
-  }
+export async function copyMadeHere(db: AppDbTx, purpose: 'departure' | 'lapsed', missionId: string, token: string): Promise<string | null> {
+  const row = await db.getOptional<{ copy_id: string }>(`SELECT copy_id FROM ${Tables.copyIds} WHERE copy_key = ? AND original_id = ?`, [
+    copyKey(purpose, token, missionId),
+    missionId,
+  ]);
+  return row?.copy_id ?? null;
 }
 
 /**
- * Copies a mission as this phone shows it (the visible tables, so edits still waiting to upload are included) into a
+ * Copies a mission as this device shows it (the visible tables, so edits still waiting to upload are included) into a
  * mission owned by the user, inside a write the caller holds; returns the copy's mission id. Links name the copied
  * items and overlays. Every row is stamped with the user (`created_by`, `updated_by`) but keeps its original's
- * `updated_at`: a copy is no newer than what it copies, so in latest-edit-wins merges (on the server, and here) it never
- * replaces a later edit to the copy, e.g. one made on the account's other phone before this phone's copy uploads. A new
- * copy mission is created at `now`; its overlays, items and links keep their originals' `created_at`.
+ * `updated_at`: a copy is no newer than what it copies, so in latest-edit-wins merges it never replaces a later edit to
+ * the copy. A new copy mission is created at `now`; its overlays, items and links keep their originals' `created_at`.
  *
  * Departure copies keep the mission's name (the original goes away); manual and lapsed copies are "<name> (copy)".
- * Departure (per departure token) and lapsed (per lapse) copies have deterministic ids (`copyId`) and upsert when the copy is already
- * there (made before on this phone, or synced from the account's other phone):
+ * Every copy gets fresh random ids, on each device its own: a copy one device later syncs or shares never hides
+ * another device's copy. A departure (per departure token) or lapsed (per lapse) copy records its ids here
+ * (`copy_ids`, this device only), so the same departure or lapse copied again lands in the same copy while it's on
+ * the device (one the user deleted is made again, whole, under fresh ids):
  * - a copy row is updated only when its original's `updated_at` is newer than its own (its `created_at`/`created_by`
  *   kept), so edits made to the copy stay;
- * - a copy row that's missing is inserted only when its original changed since the copy mission was made (its
- *   `created_at`); otherwise the user deleted it from the copy and it stays deleted;
+ * - a copy row that's missing is inserted (under a fresh id) only when its original changed since the copy mission was
+ *   made (its `created_at`); otherwise the user deleted it from the copy and it stays deleted;
  * - rows the copy has that the original no longer does are left alone.
- * Throws when the mission isn't on the phone, for a departure without its token, or a lapsed copy without its lapse.
+ * Throws when the mission isn't on the device, for a departure without its token, or a lapsed copy without its lapse.
  */
 export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOptions): Promise<string> {
   const { purpose, userPublicId, now, token } = opts;
@@ -122,55 +95,100 @@ export async function copyMissionIn(tx: AppDbTx, missionId: string, opts: CopyOp
   const [mission] = await readRows(tx, Tables.missions, 'id', missionId);
   if (!mission) throw new Error(`No mission ${missionId} to copy`);
 
-  const idFor = (originalId: string) => (purpose === 'manual' ? Promise.resolve(newId()) : copyId(purpose, userPublicId, originalId, token));
-  const copyMissionId = await idFor(missionId);
-  const name = purpose === 'departure' ? mission.name : `${mission.name} (copy)`;
-  const existingMission = await tx.getOptional<{ created_at: number | null; updated_at: number | null }>(
-    `SELECT created_at, updated_at FROM ${Tables.missions} WHERE id = ?`,
-    [copyMissionId],
+  const key = purpose === 'manual' ? null : copyKey(purpose, token!, missionId);
+  // This device's copy of the same departure or lapse, made before: each original row's id to its copy's.
+  const known = new Map<string, string>(
+    key === null
+      ? []
+      : (await tx.getAll<{ original_id: string; copy_id: string }>(`SELECT original_id, copy_id FROM ${Tables.copyIds} WHERE copy_key = ?`, [key])).map(
+          (r) => [r.original_id, r.copy_id] as const,
+        ),
   );
-  await upsertRows(
-    tx,
-    Tables.missions,
-    [{ ...mission, id: copyMissionId, name, created_by: userPublicId, created_at: now }],
-    new Map(existingMission ? [[copyMissionId, editTime(existingMission)]] : []),
-    null,
-  );
-  // When the copy was first made (on this phone or another), if it was: rows missing since then were deleted from it.
+  const knownMission = known.get(missionId);
+  const existingMission = knownMission
+    ? await tx.getOptional<{ created_at: number | null; updated_at: number | null }>(`SELECT created_at, updated_at FROM ${Tables.missions} WHERE id = ?`, [
+        knownMission,
+      ])
+    : null;
+  if (key !== null && !existingMission && known.size > 0) {
+    // The user deleted the copy: it's made again, whole, under fresh ids.
+    await tx.execute(`DELETE FROM ${Tables.copyIds} WHERE copy_key = ?`, [key]);
+    known.clear();
+  }
+  // When the copy was first made, if it was: rows missing since then were deleted from it.
   const firstCopiedAt = existingMission ? Number(existingMission.created_at ?? 0) : null;
+  /** Ids given to rows inserted now, original to copy, recorded for the next copy of the same departure or lapse. */
+  const given = new Map<string, string>();
 
-  // Every copied overlay and item, original id to copy's: links name the copies.
+  const copyMissionId = existingMission ? knownMission! : newId();
+  if (!existingMission) given.set(missionId, copyMissionId);
+  const name = purpose === 'departure' ? mission.name : `${mission.name} (copy)`;
+  const missionCopy: Row = { ...mission, id: copyMissionId, name, created_by: userPublicId, created_at: now };
+  if (!existingMission) await insertRows(tx, Tables.missions, [missionCopy]);
+  else if (editTime(mission) > editTime(existingMission)) await updateRow(tx, Tables.missions, copyMissionId, updateFields(missionCopy));
+
+  // Every overlay and item the copy has (or gets now), original id to copy's: links name the copies.
   const copies = new Map<SqlValue, string>();
   for (const table of CHILDREN) {
-    const rows: Row[] = [];
-    for (const row of await readRows(tx, table, 'mission_id', missionId)) {
-      const copy: Row = { ...row, id: await idFor(row.id), mission_id: copyMissionId };
-      if ('created_by' in row) copy.created_by = userPublicId;
-      if ('updated_by' in row) copy.updated_by = userPublicId;
-      if (table === Tables.mapItemOverlays) {
-        const item = copies.get(row.map_item_id);
-        const overlay = copies.get(row.overlay_id);
-        // A link to an item or overlay outside the mission has nothing to name in the copy.
-        if (!item || !overlay) continue;
-        Object.assign(copy, { map_item_id: item, overlay_id: overlay });
-      } else {
-        copies.set(row.id, copy.id);
-      }
-      rows.push(copy);
-    }
     const timeColumn = sharedColumns(table).includes('updated_at') ? 'updated_at' : 'created_at';
-    // Fresh ids for a manual copy: nothing of it is there yet.
+    // What the copy already has: each row's id and edit time (nothing for a new copy).
     const existing = new Map(
-      purpose === 'manual'
+      existingMission === null
         ? []
         : (await tx.getAll<{ id: string; t: number | null }>(`SELECT id, ${timeColumn} AS t FROM ${table} WHERE mission_id = ?`, [copyMissionId])).map(
             (r) => [r.id, Number(r.t ?? 0)] as const,
           ),
     );
-    await upsertRows(tx, table, rows, existing, firstCopiedAt);
+    const inserts: Row[] = [];
+    for (const row of await readRows(tx, table, 'mission_id', missionId)) {
+      const mapped = known.get(row.id);
+      const here = mapped !== undefined && existing.has(mapped);
+      // Missing from the copy, and its original unchanged since the copy was made: the user deleted it there.
+      if (!here && firstCopiedAt !== null && editTime(row) <= firstCopiedAt) continue;
+      const copy: Row = { ...row, id: here ? mapped : newId(), mission_id: copyMissionId };
+      if ('created_by' in row) copy.created_by = userPublicId;
+      if ('updated_by' in row) copy.updated_by = userPublicId;
+      if (table === Tables.mapItemOverlays) {
+        const item = copies.get(row.map_item_id);
+        const overlay = copies.get(row.overlay_id);
+        // A link to an item or overlay the copy doesn't have has nothing to name.
+        if (!item || !overlay) continue;
+        Object.assign(copy, { map_item_id: item, overlay_id: overlay });
+      } else {
+        copies.set(row.id, copy.id);
+      }
+      if (here) {
+        if (editTime(row) > existing.get(copy.id)!) await updateRow(tx, table, copy.id, updateFields(copy));
+      } else {
+        inserts.push(copy);
+        given.set(row.id, copy.id);
+      }
+    }
+    await insertRows(tx, table, inserts);
+  }
+
+  if (key !== null && given.size > 0) {
+    // A row given a fresh id replaces any it had before (one the user deleted from the copy).
+    await tx.execute(`DELETE FROM ${Tables.copyIds} WHERE copy_key = ? AND original_id IN (SELECT value FROM json_each(?))`, [key, JSON.stringify([...given.keys()])]);
+    await insertRows(
+      tx,
+      Tables.copyIds,
+      [...given].map(([original, copy]) => ({ id: newId(), copy_key: key, original_id: original, copy_id: copy })),
+    );
   }
   return copyMissionId;
 }
+
+/**
+ * Forgets copies no longer on the device (the user deleted them): every `copy_ids` row of a copy whose mission (its
+ * key's own row: the original mission's id) is gone. Copied again, such a departure or lapse makes a new copy anyway.
+ */
+export const pruneCopyIds = (db: AppDbTx) =>
+  db.execute(
+    `DELETE FROM ${Tables.copyIds} WHERE copy_key IN (
+       SELECT copy_key FROM ${Tables.copyIds}
+       WHERE substr(copy_key, -length(original_id) - 1) = ':' || original_id AND copy_id NOT IN (SELECT id FROM ${Tables.missions}))`,
+  );
 
 /** `copyMissionIn` in a write transaction of its own: the copy lands whole or not at all. */
 export function copyMission(db: AppDb, missionId: string, opts: CopyOptions): Promise<string> {

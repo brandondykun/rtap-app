@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/ui/Icon';
 import { PageBackButton } from '@/components/ui/PageChrome';
 import { isLandscape } from '@/features/map/layout';
 import { useToast } from '@/stores/toast';
@@ -14,7 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { inviteUser, requestToJoin } from './api';
 import { noteInvitesChanged } from './invites-changed';
 import { parseCode, scanMessage, type ScannedCode } from './codes';
-import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, NOT_AN_RTAP_CODE, requestSent, SCAN_LOOKING, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, SCAN_TITLE, sharingMessage } from './messages';
+import { CAMERA_DENIED, CAMERA_DENIED_ASK, inviteSent, JOIN_CODE_SHEET, NOT_AN_RTAP_CODE, requestSent, SCAN_LOOKING, SCAN_NO_MISSION, SCAN_PROMPT, SCAN_SENDING, SCAN_TITLE, sharingMessage } from './messages';
 import type { ScanWant } from './open-scanner';
 
 /**
@@ -108,6 +109,18 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
       <Text className="font-mono-bold text-[13px] uppercase tracking-[3px] text-text">{sending ? SCAN_SENDING[want] : SCAN_LOOKING}</Text>
     </View>
   );
+  // Joining, a code can be typed instead (a host who sent it in a message, or a QR that won't scan).
+  const enterCode =
+    want === 'mission' ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={JOIN_CODE_SHEET.button}
+        onPress={() => router.push('/missions/join-code')}
+        className="h-12 flex-row items-center gap-2 rounded-full border border-border bg-surface-chrome px-5 active:opacity-60">
+        <Icon name="keyboard-outline" size={20} color={colors.text} />
+        <Text className="font-mono-bold text-[13px] uppercase tracking-[3px] text-text">{JOIN_CODE_SHEET.button}</Text>
+      </Pressable>
+    ) : null;
   return (
     <View testID="scan-screen" className="flex-1 bg-surface-sunken">
       {permission?.granted ? (
@@ -118,7 +131,10 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
         <View style={{ position: 'absolute', top: 0, bottom: 0, left: f.left + f.size + 48, right: insets.right + 24 }} className="justify-center gap-5">
           {title}
           {prompt}
-          <View className="items-start pt-1">{status}</View>
+          <View className="items-start gap-3 pt-1">
+            {status}
+            {enterCode}
+          </View>
         </View>
       ) : (
         <>
@@ -126,8 +142,9 @@ export function ScanScreen({ want, missionId }: { want: ScanWant; missionId?: st
             {title}
           </View>
           <View style={{ position: 'absolute', top: f.top + f.size + 36, left: insets.left + 24, right: insets.right + 24 }}>{prompt}</View>
-          <View style={{ position: 'absolute', bottom: insets.bottom + 24, left: 0, right: 0 }} className="items-center">
+          <View style={{ position: 'absolute', bottom: insets.bottom + 24, left: 0, right: 0 }} className="items-center gap-3">
             {status}
+            {enterCode}
           </View>
         </>
       )}

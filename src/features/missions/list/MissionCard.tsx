@@ -1,123 +1,183 @@
 import { Pressable, Text, View } from 'react-native';
-import type { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { Icon } from '@/components/ui/Icon';
 import type { SyncMark } from '@/features/sync/repository';
 import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
-import { LOCKED_LINE } from '@/features/sharing/messages';
+import {
+  HOST,
+  LAST_OPENED_TAG,
+  membersCount,
+  membersLabel,
+  membersWord,
+  PLACE_TAG,
+  RUN_TAG,
+  runWhen,
+  YOU_HOST,
+  type MissionKind,
+  type MissionPlace,
+} from '@/features/sharing/messages';
+import type { RunState } from '@/features/sharing/mission-run';
 import { useSyncConnection } from '@/stores/sync-connection';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { formatLastOpened } from '../format';
-import { mgrsSquare, totalItems } from '../mission-list';
+import { formatAgo, formatLastOpened } from '../format';
+import { totalItems } from '../mission-list';
 import type { CategoryCounts, MissionSummary } from '../repository';
 import { CountsRow } from './CategoryCounts';
-import { MissionSwipeRow } from './MissionSwipeRow';
+import { MissionPressRow } from './MissionPressRow';
 import { MissionThumb } from './MissionThumb';
-import { cardHint, SharedTag, type CardShare } from './SharedTag';
+import { PlaceTag, RunTag } from './RunTag';
+
+/**
+ * A shared mission as its card shows it: who hosts it (null: you) and its members and seats (null when none are known),
+ * whether it runs and since when (`at`, ms; null when not known), and whether its Op Pass running out stopped it.
+ */
+export type CardShare = { host: string | null; members: number; seats: number | null; run: RunState; at: number | null; passRanOut?: boolean };
 
 export type CardProps = {
   mission: MissionSummary;
   counts: CategoryCounts;
   now: number;
   onOpen: () => void;
-  /** Left out for a shared mission the user doesn't own (see MissionSwipeRow). */
-  onRename?: () => void;
-  onDelete?: () => void;
-  onLeave?: () => void;
-  onOpenActions: (row: SwipeableMethods) => void;
-  /** Its sync mark; null (or left out) on a file that doesn't sync. */
+  /** Its ⋯ sheet (Start sharing, Team, Rename, Delete…); without it the card ends in a chevron. */
+  onMenu?: () => void;
+  /** Its sync mark; null (or left out) on a file that doesn't sync. Only shown when it isn't synced. */
   mark?: SyncMark | null;
-  /** The user's place in it when it's shared; null (or left out) for a mission only on this phone. */
-  shared?: CardShare | null;
-  /** A member's shared mission that isn't running: dimmed, with a lock and why; a tap asks (Missions' popup). */
-  locked?: boolean;
+  /** Hosting or Joined (with `share`), or Personal. */
+  kind?: MissionKind;
+  share?: CardShare | null;
+  /** A Personal card's tag: synced to the cloud or only on this device (null or left out: none). */
+  place?: MissionPlace | null;
 };
 
 /**
- * A mission in the list: thumbnail, name, when it was opened and where, and its counts. The last-opened mission sorts
- * with the rest but stands out: amber edge, warm fill, a LAST OPENED badge and an amber chevron. A synced file's missions
- * show their sync mark after the counts (it wraps under them when there is no room); Waiting to upload pulses while
- * it uploads. A shared mission carries the shared mark (Shared · members, Owner or Member) under its name. A locked one
- * is dimmed, says why under its name, and ends in a lock instead of the chevron.
+ * What a screen reader says after the mission's name: last opened, who hosts it and its members, whether it runs; or
+ * where a personal one is.
+ */
+export function cardHint(lastOpened: boolean, share: CardShare | null, when: string | null, place: MissionPlace | null = null): string | undefined {
+  return (
+    [
+      lastOpened ? 'Last opened' : null,
+      share ? membersLabel(share.host, share.members, share.seats) : null,
+      share ? [RUN_TAG[share.run], when].filter(Boolean).join(', ') : null,
+      place ? PLACE_TAG[place] : null,
+    ]
+      .filter(Boolean)
+      .join('. ') || undefined
+  );
+}
+
+/**
+ * A mission in the list: thumbnail, name, and its counts. A shared one (Hosting or Joined) says who hosts it with its
+ * members and seats ("You host · 6/9 members", the count amber when full), then its run tag (RUNNING, ENDED, STOPPED in
+ * red, NOT STARTED) and when that happened; a personal one its SYNCED or ON DEVICE tag and when it was last opened.
+ * The last-opened mission stands out: amber edge, warm fill, a LAST mark and an amber chevron. The sync mark shows after
+ * the counts only when the mission isn't synced (Waiting to upload, pulsing while it uploads; Needs fixing).
  */
 export function MissionCard({
   mission,
   counts,
   now,
   onOpen,
-  onRename,
-  onDelete,
-  onLeave,
-  onOpenActions,
+  onMenu,
   mark = null,
-  shared = null,
-  locked = false,
+  kind = 'local',
+  share = null,
+  place = null,
   lastOpened = false,
 }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
   // Connected, a mission's waiting changes are uploading now: its mark pulses, as in Activity.
   const connected = useSyncConnection((s) => s.connected);
-  const opened = formatLastOpened(mission.lastOpenedAt, now);
-  const square = mission.lastOpenedAt !== null && mission.camera ? mgrsSquare(mission.camera.center) : null;
-  // Locked: everything but the locked line fades, the thumbnail most, so the card reads as out of reach at a glance.
-  const dim = locked ? 'opacity-40' : '';
+  const shared = kind !== 'local' && share !== null ? share : null;
+  const tag = shared === null ? place : null;
+  const full = shared !== null && shared.seats !== null && shared.members >= shared.seats;
+  const ago = shared?.at != null ? formatAgo(null, shared.at, now) : null;
+  const when =
+    shared === null || shared.run === 'not_started' || ago === null
+      ? null
+      : runWhen(shared.run, ago, { host: shared.host === null, passRanOut: shared.passRanOut });
+  const opened = shared === null || shared.run === 'not_started' ? (mission.lastOpenedAt === null ? 'Never opened' : `Opened ${formatLastOpened(mission.lastOpenedAt, now)}`) : null;
   return (
-    <MissionSwipeRow
+    <MissionPressRow
       name={mission.name}
-      hint={cardHint(lastOpened, shared, locked)}
+      hint={cardHint(lastOpened, shared, when ?? opened, tag)}
       onPress={onOpen}
-      onRename={onRename}
-      onDelete={onDelete}
-      onLeave={onLeave}
-      onOpenActions={onOpenActions}
-      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-wash' : 'border border-border-subtle bg-surface'}`}>
-      <View testID="mission-card-thumb" className={locked ? 'opacity-30' : undefined}>
+      onMenu={onMenu}
+      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
+      <View testID="mission-card-thumb">
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
       </View>
       <View className="flex-1 gap-1">
-        <View className={`flex-row items-center gap-2 ${dim}`}>
+        <View className="flex-row items-center gap-2">
           <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
             {mission.name}
           </Text>
           {lastOpened ? (
-            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-tag px-2 py-0.5">
+            <View testID="mission-card-last-opened" className="flex-row items-center gap-1.5 rounded-md bg-accent-selected-tag px-2 py-0.5">
               <View className="h-1.5 w-1.5 rounded-full bg-accent" />
               <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-accent">
-                Last opened
+                {LAST_OPENED_TAG}
               </Text>
             </View>
           ) : null}
         </View>
         {shared ? (
-          <View className={dim}>
-            <SharedTag role={shared.role} members={shared.members} />
-          </View>
-        ) : null}
-        {locked ? (
-          <View testID="mission-card-locked" className="flex-row items-center gap-1.5">
-            <Icon name="lock" size={14} color={colors.text} />
-            <Text numberOfLines={1} className="shrink text-sm font-semibold text-text">
-              {LOCKED_LINE}
+          <View testID="mission-card-members" className="flex-row items-center gap-1.5">
+            <Icon name={shared.host === null ? 'access-point' : 'account-multiple-outline'} size={16} color={colors['text-muted']} />
+            <Text numberOfLines={1} className="shrink text-sm text-text-body">
+              {shared.host === null ? (
+                YOU_HOST
+              ) : (
+                <>
+                  {`${HOST} `}
+                  <Text className="font-mono-bold text-text">{shared.host}</Text>
+                </>
+              )}
+              {' · '}
+              <Text testID="mission-card-seats" className={`font-mono-bold ${full ? 'text-accent' : 'text-text'}`}>
+                {membersCount(shared.members, shared.seats)}
+              </Text>
+              {` ${membersWord(shared.members, shared.seats)}`}
             </Text>
           </View>
         ) : null}
-        <Text numberOfLines={1} className={`text-sm text-text-muted ${dim}`}>
-          {opened}
-          {square ? (
-            <>
-              {' · '}
-              <Text className="font-mono-bold text-text">{square}</Text>
-            </>
-          ) : null}
-        </Text>
-        <View className={`flex-row flex-wrap items-center gap-x-4 gap-y-1 ${dim}`}>
+        {shared && shared.run !== 'not_started' ? (
+          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            <RunTag state={shared.run} />
+            {when ? (
+              <Text numberOfLines={1} className="shrink text-sm text-text-muted">
+                {when}
+              </Text>
+            ) : null}
+          </View>
+        ) : (
+          <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            {shared ? <RunTag state="not_started" /> : tag ? <PlaceTag place={tag} /> : null}
+            <Text numberOfLines={1} className="shrink text-sm text-text-muted">
+              {opened}
+            </Text>
+          </View>
+        )}
+        <View className="flex-row flex-wrap items-center justify-between gap-x-4 gap-y-1">
           {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
-          {mark ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
+          {mark && mark !== 'synced' ? <SyncMarkLabel mark={mark} pulse={mark === 'waiting' && connected} /> : null}
         </View>
       </View>
-      <Icon name={locked ? 'lock' : 'chevron-right'} size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
-    </MissionSwipeRow>
+      {onMenu ? (
+        <Pressable
+          testID="mission-card-menu"
+          accessibilityRole="button"
+          accessibilityLabel={`More for ${mission.name}`}
+          onPress={onMenu}
+          hitSlop={8}
+          className="-mr-1 h-11 w-10 items-center justify-center rounded-xl active:opacity-60">
+          <Icon name="dots-horizontal" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+        </Pressable>
+      ) : (
+        <Icon name="chevron-right" size={24} color={lastOpened ? colors.accent : colors['text-muted']} />
+      )}
+    </MissionPressRow>
   );
 }
 
@@ -135,7 +195,7 @@ export function RefusedMissionCard({ missionId, name, counts, onTryAgain }: { mi
           <Text numberOfLines={1} className="text-lg font-bold text-text">
             {name}
           </Text>
-          <Text className="text-sm text-text-muted">{"Didn't sync. It's saved on this phone."}</Text>
+          <Text className="text-sm text-text-muted">{"Didn't sync. It's saved on this device."}</Text>
           {totalItems(counts) === 0 ? <Text className="text-sm text-text-muted">Empty — nothing plotted yet</Text> : <CountsRow counts={counts} />}
         </View>
       </View>

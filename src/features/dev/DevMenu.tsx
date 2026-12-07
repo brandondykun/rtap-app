@@ -72,7 +72,7 @@ export function DevMenu({ actions }: { actions: readonly DevAction[] }) {
                     accessibilityRole="button"
                     accessibilityLabel={asking.confirm.confirmLabel}
                     onPress={() => run(asking)}
-                    className="flex-1 items-center rounded-xl bg-danger px-4 py-3 active:opacity-60">
+                    className="flex-1 items-center rounded-xl bg-danger-strong px-4 py-3 active:opacity-60">
                     <Text className="font-bold text-text">{asking.confirm.confirmLabel}</Text>
                   </Pressable>
                 </View>

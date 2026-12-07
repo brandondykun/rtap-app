@@ -11,6 +11,8 @@ import { usePanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { TextField } from '@/components/ui/TextField';
 import { tightUnit } from '@/components/ui/unit-gap';
+import { usePanelReady } from '@/components/menu/panel-header-slot';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { notifyError } from '@/features/feedback/feedback';
 import { formatCoordinate } from '@/features/map/interaction/readout';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
@@ -37,7 +39,8 @@ import { VALUE_TEXT_CLASS } from '@/theme/value-colors';
 import { setItemHidden, setItemShowRing, setItemsHidden, setItemsShowRing } from '../commands';
 import { categoryCounts, layerRow, layerRows, type LayerRow } from '../layer-rows';
 import { formatArea } from '../polygon-measure';
-import { observeHiddenItemIds, observeMissionItems, observeRingItemIds, type MapItemSnapshot } from '../repository';
+import { observeMissionItems, type MapItemSnapshot } from '../repository';
+import { useHiddenItemIds, useRingItemIds } from '../use-item-view-state';
 import { openItemMenu } from './item-menus';
 import { LineSample } from './LineSample';
 import { PolygonSample } from './PolygonSample';
@@ -80,17 +83,30 @@ export function LayersMenu({ missionId }: MenuComponentProps<'layers'>) {
   const ctx = useCommandContext();
   const close = useMenu((s) => s.closeMenu);
   const coordinateFormat = useSettings((s) => s.coordinateFormat);
-  // Opened again, it starts from what it showed last while the queries run again, rather than empty (only the built-in
-  // base overlay showing, then the rest popping in).
-  const items = useRememberedObservable(ctx.db, `layers.items:${missionId}`, () => observeMissionItems(ctx.db, missionId), NO_ITEMS, []);
-  const hidden = useRememberedObservable(ctx.db, 'layers.hidden', () => observeHiddenItemIds(ctx.db), NO_IDS, []);
-  const ringIds = useRememberedObservable(ctx.db, 'layers.rings', () => observeRingItemIds(ctx.db), NO_IDS, []);
+  // Opened again, it starts from what it showed last while the queries run again. The first time, each is null until
+  // read, and the panel opens once all are (it holds until ready): no eye, ring or count shows one state and then another.
+  const itemsQ = useRememberedObservable<MapItemSnapshot[] | null>(ctx.db, `layers.items:${missionId}`, () => observeMissionItems(ctx.db, missionId), null, []);
+  const hiddenQ = useHiddenItemIds();
+  const ringQ = useRingItemIds();
   const namedOverlays = useMissionOverlays(missionId);
   const baseHidden = useBaseHidden(missionId);
-  const baseCount = useRememberedObservable(ctx.db, `layers.baseCount:${missionId}`, () => observeBaseItemCount(ctx.db, missionId), 0, []);
+  const baseCountQ = useRememberedObservable<number | null>(ctx.db, `layers.baseCount:${missionId}`, () => observeBaseItemCount(ctx.db, missionId), null, []);
+  const overlayHiddenQ = useRememberedObservable<string[] | null>(
+    ctx.db,
+    `layers.overlayHidden:${missionId}`,
+    () => observeOverlayHiddenItemIds(ctx.db, missionId),
+    null,
+    [],
+  );
+  const loaded = itemsQ !== null && hiddenQ !== null && ringQ !== null && baseCountQ !== null && overlayHiddenQ !== null;
+  usePanelReady(loaded);
+  const items = itemsQ ?? NO_ITEMS;
+  const hidden = hiddenQ ?? NO_IDS;
+  const ringIds = ringQ ?? NO_IDS;
+  const baseCount = baseCountQ ?? 0;
+  const overlayHidden = overlayHiddenQ ?? NO_IDS;
   // The base first: the items in no overlay, shown or hidden like any overlay.
   const overlays = useMemo(() => [baseOverlay(missionId, baseHidden, baseCount), ...namedOverlays], [missionId, baseHidden, baseCount, namedOverlays]);
-  const overlayHidden = useRememberedObservable(ctx.db, `layers.overlayHidden:${missionId}`, () => observeOverlayHiddenItemIds(ctx.db, missionId), NO_IDS, []);
   const overlayHiddenSet = useMemo(() => new Set(overlayHidden), [overlayHidden]);
   // Kept for an item drilled into and back out of.
   const [query, setQuery] = useMenuEntryState('query', '');
@@ -333,6 +349,8 @@ export function LayersMenu({ missionId }: MenuComponentProps<'layers'>) {
     />
   );
 
+  // Held closed until loaded; if that runs long, it opens on a spinner.
+  if (!loaded) return <LoadingSpinner testID="layers-loading" label="Loading layers" />;
   // Inside the panel (always, in the app) the list is its scroller; drawn alone (a test), it lays out every row.
   return (
     <View style={{ flex: 1 }}>
@@ -407,7 +425,7 @@ function UnitFilterChips({ all, counts, value, onChange }: { all: number; counts
             disabled={disabled}
             onPress={() => onChange(chip.affiliation)}
             hitSlop={{ top: 4, bottom: 4 }}
-            className={`h-9 flex-1 flex-row items-center justify-center gap-1.5 rounded-full border active:opacity-60 ${selected ? 'border-accent bg-accent-subtle' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
+            className={`h-9 flex-1 flex-row items-center justify-center gap-1.5 rounded-full border active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'} ${disabled ? 'opacity-40' : ''}`}>
             {chip.affiliation ? (
               <SymbolImage sidc={composeSidc(chip.affiliation, 'unspecified')} width={18} height={16} />
             ) : (
@@ -540,4 +558,4 @@ const LayerListRow = memo(
     (Object.keys(a.row) as (keyof LayerRow)[]).every((k) => a.row[k] === b.row[k] || (k === 'coord' && a.row.coord?.lat === b.row.coord?.lat && a.row.coord?.lon === b.row.coord?.lon)),
 );
 
-export const layersMenu = defineMenu({ id: 'layers', family: 'app', title: 'Layers', icon: 'layers-outline', component: LayersMenu, ownScroll: true, growOnly: true });
+export const layersMenu = defineMenu({ id: 'layers', family: 'app', title: 'Layers', icon: 'layers-outline', component: LayersMenu, ownScroll: true, growOnly: true, holdUntilReady: true });

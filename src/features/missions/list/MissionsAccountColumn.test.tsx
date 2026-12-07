@@ -21,7 +21,7 @@ const USER: User = {
   public_id: 'UQRT-9HKU',
   preferred_callsign: 'WHITE RABBIT',
   date_joined: '2026-11-20T00:00:00Z',
-  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
 };
 
 const apiUrl = process.env.EXPO_PUBLIC_API_URL;

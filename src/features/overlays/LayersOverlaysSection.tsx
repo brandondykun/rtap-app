@@ -110,7 +110,7 @@ function OverlayTile({ overlay, onPress }: { overlay: Overlay; onPress: () => vo
       accessibilityState={{ selected: on }}
       onPress={onPress}
       hitSlop={{ top: 4, bottom: 4 }}
-      className={`h-9 flex-1 flex-row items-center gap-2 border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-subtle' : 'border-border'}`}
+      className={`h-9 flex-1 flex-row items-center gap-2 border px-3 active:opacity-60 ${on ? 'border-accent bg-accent-selected' : 'border-border'}`}
       // Rounded like the chosen tab's highlight, inside a box rounded like the tabs.
       style={{ borderRadius: SEGMENTED_HIGHLIGHT_RADIUS }}>
       <Icon name={on ? 'eye-outline' : 'eye-off-outline'} size={16} color={on ? colors.accent : colors['text-muted']} />

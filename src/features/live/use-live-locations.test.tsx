@@ -99,7 +99,7 @@ const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
   date_joined: '2026-11-19T00:00:00Z',
   subscription: null,
   subscription_ended_at: null, op_passes: [],
-  live_locations: true,
+  live_locations: true, max_hosted_missions: 100,
   ...over,
 });
 
@@ -287,7 +287,7 @@ describe('useLiveLocations: what it sends', () => {
     expect(positionsSent(latest())).toEqual([{ type: 'position', lat: 45, lon: -75, heading: 123, accuracy: 5, at: 1_700_000_000_000 }]);
   });
 
-  it('follows the send policy for new fixes, and keeps a still phone fresh every 15 s', async () => {
+  it('follows the send policy for new fixes, and keeps a still device fresh every 15 s', async () => {
     usePresence.setState({ selfPosition: fix(), selfHeading: null });
     await render();
     const live = latest();
@@ -311,7 +311,7 @@ describe('useLiveLocations: what it sends', () => {
     clearInterval(stillFixes);
   });
 
-  it('keeps a still phone fresh every 15 s while the map is open, even with no new GPS fix', async () => {
+  it('keeps a still device fresh every 15 s while the map is open, even with no new GPS fix', async () => {
     // A still phone's GPS reports nothing new (it only reports after a metre's move), and one indoors may lose GPS:
     // either way the map is open, so teammates must never see it dim. The last fix goes out again as it was.
     usePresence.setState({ selfPosition: fix(), selfHeading: null });

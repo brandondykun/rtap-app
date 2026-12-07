@@ -4,7 +4,7 @@ import { Text } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
-import { TextField } from '@/components/ui/TextField';
+import { CodeInput } from '@/components/ui/CodeInput';
 import { useToast } from '@/stores/toast';
 
 import { inviteUser } from './api';
@@ -27,7 +27,8 @@ export function InviteByIdScreen({ missionId }: { missionId: string }) {
 
   const send = async () => {
     if (busy.current) return;
-    const scanned = parseCode(formatPersonCode(text.trim().toUpperCase()));
+    // The boxes hold it without its dash (ABCD2345); an ID has it (ABCD-2345).
+    const scanned = parseCode(formatPersonCode(`${text.slice(0, 4)}-${text.slice(4)}`));
     if (scanned.kind !== 'person') return setError(NOT_A_PUBLIC_ID);
     busy.current = true;
     setError(null);
@@ -43,24 +44,21 @@ export function InviteByIdScreen({ missionId }: { missionId: string }) {
 
   return (
     <FormSheet testID="invite-id-form" title="Invite by ID" onClose={() => router.back()}>
-      <TextField
-        mono
-        autoFocus
-        accessibilityLabel="Public ID"
-        placeholder="ABCD-2345"
+      {/* Eight boxes, the dash drawn between the fours: it's never typed, and a pasted ID fills them all. */}
+      <CodeInput
+        kind="letters"
+        length={8}
+        group={4}
+        label="Public ID"
         value={text}
-        onChangeText={(t) => {
+        onChange={(t) => {
           setText(t);
           setError(null);
         }}
-        onSubmitEditing={() => void send()}
-        invalid={error !== null}
-        autoCapitalize="characters"
-        autoCorrect={false}
-        autoComplete="off"
-        returnKeyType="send"
+        onSubmit={() => void send()}
+        error={error}
       />
-      {error ? <Text className="text-sm text-danger">{error}</Text> : <Text className="text-sm text-text-muted">{INVITE_BY_ID_HINT}</Text>}
+      {error ? null : <Text className="text-sm text-text-muted">{INVITE_BY_ID_HINT}</Text>}
       <SheetButtons submitLabel="Send invite" busy={sending} onSubmit={() => void send()} onCancel={() => router.back()} />
     </FormSheet>
   );

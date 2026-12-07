@@ -138,3 +138,24 @@ jest.mock('@/lib/db/powersync-db', () => ({
     throw new Error('PowerSync is not available in tests: use makeTestContext, or mock @/lib/db/app-database');
   },
 }));
+
+// RevenueCat's native SDK: a fake store. Tests set what it answers (`__store`), and every call is a jest.fn to assert on.
+jest.mock('react-native-purchases', () => {
+  const store = {
+    packages: [] as unknown[],
+    info: { activeSubscriptions: [] as string[], allPurchasedProductIdentifiers: [] as string[], nonSubscriptionTransactions: [] as unknown[], latestExpirationDate: null },
+    listeners: new Set<object>(),
+  };
+  const Purchases = {
+    __store: store,
+    configure: jest.fn(),
+    logIn: jest.fn(async () => ({ customerInfo: store.info, created: false })),
+    getOfferings: jest.fn(async () => ({ current: { identifier: 'default', availablePackages: store.packages }, all: {} })),
+    getCustomerInfo: jest.fn(async () => store.info),
+    purchasePackage: jest.fn(async () => ({ customerInfo: store.info, productIdentifier: '' })),
+    restorePurchases: jest.fn(async () => store.info),
+    addCustomerInfoUpdateListener: jest.fn((listener: object) => void store.listeners.add(listener)),
+    removeCustomerInfoUpdateListener: jest.fn((listener: object) => store.listeners.delete(listener)),
+  };
+  return { __esModule: true, default: Purchases };
+});

@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { useObservable } from '@/hooks/use-observable';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 
 import { resetJoinCode } from './api';
-import { formatMissionCode } from './codes';
+import { displayJoinCode, formatMissionCode } from './codes';
+import { shareMissionCode, useCopyMissionCode } from './mission-code-actions';
 import {
   MISSION_CODE_ASKS_APPROVER,
   MISSION_CODE_HEADING,
@@ -33,9 +34,18 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
   const router = useRouter();
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
+  // Remembered as the map and Team read them, so it usually opens complete; until both are read it shows only its loading
+  // state, never the code without who you are (an owner's Reset, or a member's note arriving after).
+  const access = useRememberedObservable<MissionAccess | null>(
+    ctx.db,
+    `mission-access:${missionId}:${myPublicId ?? ''}`,
+    () => observeMissionAccess(ctx.db, missionId, myPublicId),
+    null,
+    [ctx, missionId, myPublicId],
+  );
   // undefined: not read from the phone yet.
-  const mission = useObservable<TeamMission | null | undefined>(() => observeTeamMission(ctx.db, missionId), undefined, [ctx, missionId]);
+  const mission = useRememberedObservable<TeamMission | null | undefined>(ctx.db, `mission-code:${missionId}`, () => observeTeamMission(ctx.db, missionId), undefined, [ctx, missionId]);
+  const known = access !== null && mission !== undefined;
   const owner = access?.role === 'owner';
   // A member is told that scanning only asks to join, and who answers: the owner, or (while members can add people) them.
   const ownerCallsign = access?.members.find((m) => m.isOwner)?.callsign;
@@ -46,6 +56,8 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   // new one, shortly, or a later reset made elsewhere).
   const [resetTo, setResetTo] = useState<{ code: string; over: string | null } | null>(null);
   const code = resetTo && resetTo.over === synced ? resetTo.code : synced;
+  // Copy says Copied itself for a moment (a toast would only show once the sheet had closed).
+  const { copied, copy: copyCode } = useCopyMissionCode(code ?? '');
 
   const [confirming, setConfirming] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
@@ -61,32 +73,48 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
       <QrSheet
         id="mission-code"
         title="Mission code"
-        value={code ? formatMissionCode(code) : null}
+        value={known && code ? formatMissionCode(code) : null}
+        code={known && code ? displayJoinCode(code) : undefined}
         label="Mission code"
-        failedLabel="Mission code not on this phone yet"
-        error={mission !== undefined && !code ? MISSION_CODE_NOT_SYNCED : null}
-        owner={mission?.name}
+        failedLabel="Mission code not on this device yet"
+        error={known && !code ? MISSION_CODE_NOT_SYNCED : null}
+        owner={known ? mission?.name : undefined}
         heading={MISSION_CODE_HEADING}
         hint={MISSION_CODE_HINT}
         footer={
-          owner ? (
-            <View className="flex-row items-center gap-3">
-              <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
-              <SheetButton
-                label="Reset code"
-                icon="refresh"
-                disabled={!code}
-                onPress={() => {
-                  setResetError(null);
-                  setConfirming(true);
-                }}
-              />
+          !known ? undefined : (
+            <View className="gap-4">
+              {code ? (
+                // To send in a message: typed under Join a mission → Enter code, it asks to join as scanning does.
+                <View testID="mission-code-send" className="flex-row gap-3">
+                  <SheetButton
+                    label={copied ? 'Copied' : 'Copy'}
+                    icon={copied ? 'check' : 'content-copy'}
+                    onPress={copyCode}
+                  />
+                  <SheetButton label="Share" icon="share-variant-outline" onPress={() => void shareMissionCode(mission?.name ?? '', code)} />
+                </View>
+              ) : null}
+              {owner ? (
+                <View className="flex-row items-center gap-3">
+                  <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
+                  <SheetButton
+                    label="Reset code"
+                    icon="refresh"
+                    disabled={!code}
+                    onPress={() => {
+                      setResetError(null);
+                      setConfirming(true);
+                    }}
+                  />
+                </View>
+              ) : asks ? (
+                <Text testID="mission-code-asks" className="text-sm text-text-muted">
+                  {asks}
+                </Text>
+              ) : null}
             </View>
-          ) : asks ? (
-            <Text testID="mission-code-asks" className="text-sm text-text-muted">
-              {asks}
-            </Text>
-          ) : undefined
+          )
         }
         onClose={() => router.back()}
       />

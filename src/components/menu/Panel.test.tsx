@@ -728,7 +728,7 @@ describe('Panel', () => {
       }
     });
 
-    it('stays minimized when the phone turns from landscape to portrait', async () => {
+    it('stays minimized when the device turns from landscape to portrait', async () => {
       const onFrameChange = jest.fn();
       const { rerender } = await render(sheet({ minimized: true, landscape: true, onFrameChange }));
       expect(onFrameChange).toHaveBeenLastCalledWith(null);

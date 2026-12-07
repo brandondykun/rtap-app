@@ -33,6 +33,11 @@ Jest runs with `maxWorkers: "40%"` (package.json). Each test database is a real 
 - Sync is per account file: only the open account's file connects, and only while signed in with a confirmed email (no subscription needed: only a host pays, when starting a mission).
 - Within a synced file, sync is per mission. Personal missions stay on the phone (`local_<name>` tables) and shared ones (shared by Start, or joined) sync (`synced_<name>`); the plain names are views over both (`src/lib/db/shared-views.ts`), so features query `missions`, `map_items`, ... as before. `ctx.synced` still means the file syncs; use `isMissionPersonal` / `observeMissionShared` where a mission's own state matters.
 
+## Purchases
+
+- `src/features/purchases` buys plans and Op Passes through RevenueCat (`react-native-purchases`, native: a new development build after changing it). Access only ever comes from the server: after a purchase or restore the app calls `POST /api/v1/subscriptions/refresh/`, and `usePurchasesSync` (root) does the same when RevenueCat reports a change (a renewal). The RevenueCat customer is the account's public ID; product ids follow `catalog.ts` (the same as `api/subscriptions/store.py`).
+- Keys: `EXPO_PUBLIC_REVENUECAT_TEST_KEY` (RevenueCat's Test Store, used only in a development build; it crashes a release build on purpose, so it goes in `.env.development.local`, never in an EAS preview or production environment), `EXPO_PUBLIC_REVENUECAT_IOS_KEY` and `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` (the stores'). No key: Plans says purchases aren't available. Setup: `../docs/store-purchases-setup.md`.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.

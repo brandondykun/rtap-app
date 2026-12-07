@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
@@ -20,15 +19,8 @@ import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { approveRequest, cancelInvite, declineRequest, removeMember, setMembersCanInvite, type SharingResult } from './api';
-import { leave } from './departures';
 import {
   DEPARTING,
-  forceRemoveConfirm,
-  KEEP_A_COPY,
-  LEAVE_MESSAGE,
-  leaveMessages,
-  LEAVE_WITHOUT_COPY,
-  leaveTitle,
   MEMBERS_CAN_INVITE_HINT,
   sharingMessage,
   TRY_AGAIN,
@@ -105,7 +97,7 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   let note: { text: string; icon: IconName } | null = null;
   if (!ctx.synced) note = { text: localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0), icon: 'cloud-off-outline' };
   else if (access?.role === 'departing') note = { text: DEPARTING, icon: 'account-remove-outline' };
-  const ownSharing = ctx.synced && access?.role === 'local' && shared !== null ? <SharingSection missionId={missionId} host personal={!shared} /> : null;
+  const ownSharing = ctx.synced && access?.role === 'local' && shared !== null ? <SharingSection missionId={missionId} host personal={!shared} name={name} /> : null;
   // A synced file's mission not read yet: a loading card where Sharing will be, rather than a guess.
   const loading = ctx.synced && note === null && (access === null || mission === null || (access.role === 'local' && shared === null));
   // Only an approver has anything here from the server (requests and invites) to pull again.
@@ -155,7 +147,7 @@ function TeamNote({ text, icon }: { text: string; icon: IconName }) {
   const { colors } = useTheme();
   return (
     <View testID="team-note" className="flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-surface p-4">
-      <View testID="team-note-icon" className="h-10 w-10 items-center justify-center rounded-full bg-accent-subtle">
+      <View testID="team-note-icon" className="h-10 w-10 items-center justify-center rounded-full bg-accent-selected">
         <Icon name={icon} size={22} color={colors.accent} />
       </View>
       <Text className="flex-1 text-base text-text">{text}</Text>
@@ -172,7 +164,7 @@ type FrameProps = {
   refresh: { refreshing: boolean; onRefresh: () => void } | null;
   /** The mission code button at the top bar's right; null when there's no code to show (not in the mission). */
   onShowCode: (() => void) | null;
-  /** Under the mission's name: inviting, the owner's switch, requests and pending invites. */
+  /** Under the mission's name: sharing, inviting, the owner's switch and pending invites. */
   top: ReactNode;
   /** The members, last and alone: a long list pushes nothing out of reach. */
   members: ReactNode;
@@ -298,64 +290,19 @@ type PanelProps = {
   frame: (people: ReactNode, controls: ReactNode) => ReactNode;
 };
 
-type Confirm = { kind: 'force'; member: Member } | { kind: 'leave' };
 
 function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, frame }: PanelProps) {
-  const ctx = useCommandContext();
   const router = useRouter();
   const { colors } = useTheme();
   const owner = access.role === 'owner';
   const accountCallsign = useAccount((s) => s.user?.preferred_callsign) ?? '';
   const approver = access.canInvite;
-  const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-  const leaving = useRef(false);
-
-  const askConfirm = (c: Confirm) => {
-    setConfirmError(null);
-    setConfirm(c);
-  };
-  const runConfirm = async () => {
-    if (!confirm) return;
-    if (confirm.kind === 'leave') return runLeave(true);
-    const r = await removeMember(missionId, confirm.member.publicId, true);
-    // Already gone: nothing left to confirm, so the dialog closes and a toast says so.
-    if (!r.ok && r.error.code !== 'not_found') return setConfirmError(sharingMessage(r.error, 'remove'));
-    if (!r.ok) showError('remove', r);
-    setConfirm(null);
-  };
-
-  // A copy, if kept, is made first and stays if leaving fails. Left, the copy is the mission to be in; with none, Missions.
-  // Either way Team and the left mission's map close: back to the Missions list, and on to the copy when there is one.
-  const toMissions = (copyId: string | null) => {
-    router.dismissTo('/');
-    if (copyId) router.push({ pathname: '/missions/[missionId]', params: { missionId: copyId } });
-  };
-  const runLeave = async (keepCopy: boolean) => {
-    if (leaving.current) return;
-    leaving.current = true;
-    setConfirmError(null);
-    let r: Awaited<ReturnType<typeof leave>>;
-    try {
-      r = await leave(ctx.db, missionId, myPublicId, { keepCopy });
-    } catch (error) {
-      console.error('[sharing] leave', error);
-      return setConfirmError(leaveMessages.unexpected(missionName));
-    } finally {
-      leaving.current = false;
-    }
-    // No longer in it (the mission is now hidden): nothing to confirm, so the dialog closes, a toast says so, and Team
-    // leaves the mission for the Missions list.
-    if (!r.ok && r.error.code === 'not_found') {
-      useToast.getState().show(r.error.message, 'info');
-      setConfirm(null);
-      toMissions(null);
-      return;
-    }
-    if (!r.ok) return setConfirmError(r.error.message);
-    setConfirm(null);
-    toMissions(r.value ?? null);
-  };
+  // Force remove and Leave ask first, in a sheet over Team, which then does it (Leave closes Team for Missions).
+  const askConfirm = (kind: 'leave' | 'remove', member?: Member) =>
+    router.push({
+      pathname: '/team/confirm/[missionId]',
+      params: { missionId, kind, name: missionName, ...(member ? { member: member.publicId, who: memberName(member) } : {}) },
+    });
 
   const answer = async (action: SharingAction, send: Promise<SharingResult<unknown>>) => {
     showError(action, await send);
@@ -425,13 +372,13 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
                       icon: 'account-remove-outline',
                       onPress: () => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r)),
                     },
-                    { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm({ kind: 'force', member: m }) },
+                    { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm('remove', m) },
                   ]}
                 />
               ) : null}
               {/* A member's own row: Leave (the owner can't leave; they delete the mission from Missions). */}
               {!owner && m.publicId === myPublicId ? (
-                <MemberMenu who={who} items={[{ text: 'Leave mission', label: 'Leave mission', icon: 'logout', danger: true, onPress: () => askConfirm({ kind: 'leave' }) }]} />
+                <MemberMenu who={who} items={[{ text: 'Leave mission', label: 'Leave mission', icon: 'logout', danger: true, onPress: () => askConfirm('leave') }]} />
               ) : null}
             </PersonRow>
           );
@@ -439,9 +386,11 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamCard>
     </TeamSection>
   );
+  // Your callsign and rank, then requests to join (waiting for an answer), then the members.
   const members = (
     <View className="gap-6">
       {you}
+      {requests}
       {list}
     </View>
   );
@@ -476,30 +425,14 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     </TeamCard>
   ) : null;
   const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
-  const dialog = (
-      <ConfirmDialog
-        visible={confirm !== null}
-        title={confirm ? (confirm.kind === 'leave' ? leaveTitle(missionName) : 'Force remove') : ''}
-        message={confirm ? (confirm.kind === 'leave' ? LEAVE_MESSAGE : forceRemoveConfirm(memberName(confirm.member), missionName)) : ''}
-        confirmLabel={confirm?.kind === 'leave' ? KEEP_A_COPY : 'Force remove'}
-        tone={confirm?.kind === 'leave' ? 'accent' : 'danger'}
-        secondaryLabel={confirm?.kind === 'leave' ? LEAVE_WITHOUT_COPY : undefined}
-        onSecondary={confirm?.kind === 'leave' ? () => void runLeave(false) : undefined}
-        error={confirmError}
-        onConfirm={() => void runConfirm()}
-        onCancel={() => setConfirm(null)}
-      />
-  );
   // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
     <View className="gap-6">
-      <SharingSection missionId={missionId} host={owner} personal={false} players={access.members.length} />
+      <SharingSection missionId={missionId} host={owner} personal={false} players={access.members.length} name={missionName} />
       {error}
       {invite}
       {membersCanInviteCard}
-      {requests}
       {invites}
-      {dialog}
     </View>,
     members,
   );
@@ -564,7 +497,7 @@ function WideButton({ label, text, icon, onPress, active = false, disabled = fal
       accessibilityState={{ disabled, expanded: active || undefined }}
       disabled={disabled}
       onPress={onPress}
-      className={`h-12 flex-row items-center justify-center gap-3 rounded-xl border px-4 active:opacity-60 ${active ? 'border-accent bg-accent-wash' : 'border-border bg-surface-raised'} ${disabled ? 'opacity-50' : ''}`}>
+      className={`h-12 flex-row items-center justify-center gap-3 rounded-xl border px-4 active:opacity-60 ${active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${disabled ? 'opacity-50' : ''}`}>
       <Icon name={icon} size={22} color={active ? colors.accent : colors.text} />
       <Text numberOfLines={1} className="shrink text-lg font-bold text-text">
         {text}

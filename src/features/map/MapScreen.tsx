@@ -2,6 +2,7 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
 import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
@@ -14,9 +15,6 @@ import { useToast } from '@/stores/toast';
 
 import { MissingTokenScreen } from './MissingTokenScreen';
 import { MissionMap } from './MissionMap';
-
-/** How long the map waits (ms) for a copy made on the account's other phone to sync here before going back to Missions. */
-export const leftElsewhere = { copyWaitMs: 15_000 };
 
 
 /** Loads the mission before the map mounts; unknown or deleted missions return to the list. */
@@ -57,8 +55,8 @@ export function MapScreen({ missionId }: { missionId: string }) {
   useEffect(() => {
     const sub = observeMissionGone(ctx.db, missionId).subscribe({
       next: (gone) => {
-        // Held as first seen, but a copy that turns up later (synced from the account's other phone) is taken in.
-        if (gone) setHeld((h) => (h?.ctx === ctx ? (gone.copyId && !h.gone.copyId ? { ctx, gone: { ...h.gone, copyId: gone.copyId, awaitingCopy: false } } : h) : { ctx, gone }));
+        // Held as first seen, but a copy made here later (its departure handled after the mission was hidden) is taken in.
+        if (gone) setHeld((h) => (h?.ctx === ctx ? (gone.copyId && !h.gone.copyId ? { ctx, gone: { ...h.gone, copyId: gone.copyId } } : h) : { ctx, gone }));
       },
       error: (error) => console.error('[sharing] mission gone watch', error),
     });
@@ -71,24 +69,15 @@ export function MapScreen({ missionId }: { missionId: string }) {
     else leave();
   };
 
-  // Left on the account's other phone: the person did it, so no popup. On to the copy (once it has synced here, waiting
-  // up to leftElsewhere.copyWaitMs), else back to Missions.
+  // Left on the account's other device: the person did it, so no popup. On to this device's copy when it has one, else
+  // back to Missions.
   const elsewhere = gone !== null && (gone.reason === 'left' || gone.reason === 'left_no_copy');
   const copyTo = elsewhere ? gone.copyId : null;
-  const waiting = elsewhere && copyTo === null && gone.awaitingCopy;
   useEffect(() => {
     if (!elsewhere || !focused) return;
-    if (copyTo) {
-      router.replace({ pathname: '/missions/[missionId]', params: { missionId: copyTo } });
-      return;
-    }
-    if (!waiting) {
-      leave();
-      return;
-    }
-    const timer = setTimeout(leave, leftElsewhere.copyWaitMs);
-    return () => clearTimeout(timer);
-  }, [elsewhere, focused, copyTo, waiting, router, leave]);
+    if (copyTo) router.replace({ pathname: '/missions/[missionId]', params: { missionId: copyTo } });
+    else leave();
+  }, [elsewhere, focused, copyTo, router, leave]);
 
   // Whether a shared mission runs comes through sync: a member's map turns view only while it doesn't (still syncing, so
   // nothing looks live that isn't), and says so if it stops while open.
@@ -102,7 +91,14 @@ export function MapScreen({ missionId }: { missionId: string }) {
   }, [viewOnly, known, focused, gone]);
 
   if (!getMapboxToken()) return <MissingTokenScreen onBack={leave} />;
-  if (opened === null || opened.status === 'missing') return <View className="flex-1 bg-surface" />;
+  // Opening the mission (a moment), or leaving one that's gone: a spinner if it takes a while.
+  if (opened === null || opened.status === 'missing') {
+    return (
+      <View className="flex-1 bg-surface">
+        <LoadingSpinner testID="map-loading" label="Opening the mission" fill />
+      </View>
+    );
+  }
   return (
     <>
       <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />

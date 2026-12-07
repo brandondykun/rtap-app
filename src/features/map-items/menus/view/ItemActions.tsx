@@ -3,12 +3,12 @@ import { View } from 'react-native';
 import { MenuTileButton } from '@/components/menu/MenuTileButton';
 import { useArmed } from '@/components/menu/use-armed';
 import { notifyError } from '@/features/feedback/feedback';
-import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useDraft } from '@/stores/draft';
 
 import { setItemHidden, setItemShowRing } from '../../commands';
-import { observeRingItemIds, type MapItemSnapshot } from '../../repository';
+import type { MapItemSnapshot } from '../../repository';
+import { useRingItemIds } from '../../use-item-view-state';
 import { rangeFieldsForSidc, ringRadiusM } from '../../unit-ranges';
 
 const NO_IDS: string[] = [];
@@ -16,7 +16,8 @@ const NO_IDS: string[] = [];
 /** Center / Hide / Ring / Delete tiles. Delete asks for a second tap, then hands off to `onDelete` (none: Delete is off). */
 export function ItemActions({ item, hidden, onDelete }: { item: MapItemSnapshot; hidden: boolean; onDelete?: () => void }) {
   const ctx = useCommandContext();
-  const ringIds = useObservable(() => observeRingItemIds(ctx.db), NO_IDS, [ctx]);
+  // Known by the time the item's menu opens (it waits for it): the map keeps it at hand.
+  const ringIds = useRingItemIds() ?? NO_IDS;
   const { armed, arm, disarm } = useArmed();
   const hasRing = rangeFieldsForSidc(item.sidc).length > 0;
   const ringOn = ringIds.includes(item.id);

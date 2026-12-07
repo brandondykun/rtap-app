@@ -38,7 +38,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
       accessibilityRole="button"
       accessibilityLabel={confirmLabel}
       onPress={onConfirm}
-      className={`items-center rounded-xl px-4 py-3 active:opacity-60 ${stacked ? '' : 'flex-1'} ${accent ? 'bg-accent' : 'bg-danger'}`}>
+      className={`items-center rounded-xl px-4 py-3 active:opacity-60 ${stacked ? '' : 'flex-1'} ${accent ? 'bg-accent' : 'bg-danger-strong'}`}>
       <Text className={`font-bold ${accent ? 'text-on-accent' : 'text-text'}`}>{confirmLabel}</Text>
     </Pressable>
   );
@@ -60,7 +60,7 @@ export function ConfirmDialog({ visible, title, message, confirmLabel, onConfirm
                 accessibilityRole="button"
                 accessibilityLabel={secondaryLabel}
                 onPress={onSecondary}
-                className="items-center rounded-xl bg-danger px-4 py-3 active:opacity-60">
+                className="items-center rounded-xl bg-danger-strong px-4 py-3 active:opacity-60">
                 <Text className="font-bold text-text">{secondaryLabel}</Text>
               </Pressable>
               {cancel}

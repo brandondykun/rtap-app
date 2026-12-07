@@ -14,7 +14,7 @@ const userOf = (id: string, over: Partial<User> = {}): User => ({
   preferred_callsign: `CALL ${id}`,
   date_joined: '2026-11-01T00:00:00Z',
   subscription: null,
-  subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
   ...over,
 });
 const A = userOf('aaaa');
@@ -24,14 +24,14 @@ beforeEach(() => {
   usePhoneAccounts.setState({ accounts: [], openUserId: null });
 });
 
-describe('phone accounts store', () => {
+describe('device accounts store', () => {
   it('the first account takes rtap.db, later ones get a file named from their id', () => {
     expect(usePhoneAccounts.getState().remember(A).file).toBe('rtap.db');
     expect(usePhoneAccounts.getState().remember(B).file).toBe('rtap-bbbb.db');
     expect(usePhoneAccounts.getState().accounts).toHaveLength(2);
   });
 
-  it('only an account new to the phone, while no account has rtap.db, takes over the missions already on it', () => {
+  it('only an account new to the device, while no account has rtap.db, takes over the missions already on it', () => {
     expect(takesPhoneMissions(usePhoneAccounts.getState(), 'aaaa')).toBe(true);
     usePhoneAccounts.getState().remember(A);
     expect(takesPhoneMissions(usePhoneAccounts.getState(), 'aaaa')).toBe(false);

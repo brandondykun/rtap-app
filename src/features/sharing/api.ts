@@ -108,8 +108,8 @@ export const setMissionIdentity = (missionId: string, body: SetMissionIdentityBo
 // Leaving and removing
 
 /**
- * Leaves the mission; membership ends at once. `token` is this departure's new UUID (the copy's ids derive from it, so
- * make the copy with it first when keeping one) and `keepCopy` the user's choice, which the account's other phones follow.
+ * Leaves the mission; membership ends at once. `token` is this departure's new UUID (this device's copy is recorded by it,
+ * so make the copy with it first when keeping one) and `keepCopy` the user's choice, which the account's other phones follow.
  */
 export const leaveMission = (missionId: string, token: string, keepCopy: boolean): Promise<SharingResult<void>> =>
   call(() => api.POST('/api/v1/missions/{mission_id}/leave/', { ...missionPath(missionId), body: { token, keep_copy: keepCopy } }));
@@ -137,6 +137,22 @@ export const ackDeparture = (missionId: string): Promise<SharingResult<void>> =>
 
 export const missionSharing = (missionId: string) => call(() => api.GET('/api/v1/missions/{mission_id}/sharing/', missionPath(missionId)));
 
-export const startMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/start/', missionPath(missionId)));
+/** `opPass`: one of the host's unused Op Passes to start with; without one the server uses the subscription, or the smallest pass that fits. */
+export const startMissionOnServer = (missionId: string, opPass: string | null = null) =>
+  call(() => api.POST('/api/v1/missions/{mission_id}/start/', { ...missionPath(missionId), body: opPass ? { op_pass: opPass } : {} }));
+
+/** Uses an unused Op Pass on the running mission, for more seats; its 72 hours start now. */
+export const addOpPassOnServer = (missionId: string, opPass: string) =>
+  call(() => api.POST('/api/v1/missions/{mission_id}/op-pass/', { ...missionPath(missionId), body: { op_pass: opPass } }));
 
 export const endMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/end/', missionPath(missionId)));
+
+/**
+ * Owner only: takes a sync-only mission off the server now (its devices each copy it, as a `kept_on_device` departure).
+ * Refused `mission_shared` once it has been shared (delete it instead).
+ */
+export const keepOnDevice = (missionId: string): Promise<SharingResult<null>> =>
+  mapped(call(() => api.POST('/api/v1/missions/{mission_id}/keep-on-device/', missionPath(missionId))), () => null);
+
+/** Development only (404 unless the server has test grants on): takes the account's uncovered missions off the server now. */
+export const devSweep = (): Promise<SharingResult<null>> => mapped(call(() => api.POST('/api/v1/missions/dev/sweep/')), () => null);

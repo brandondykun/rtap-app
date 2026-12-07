@@ -402,13 +402,13 @@ describe('Toolbar', () => {
     expect(order.slice(order.indexOf('PLOT'), order.indexOf('LABELS') + 1)).toEqual(['PLOT', 'AVG', 'LABELS']);
     const on = screen.getByLabelText('AVG');
     expect(on).toBeSelected();
-    expect(on.props.className).toContain('bg-accent-subtle');
+    expect(on.props.className).toContain('bg-accent-selected');
     await fireEvent.press(on);
     expect(onAverage).toHaveBeenCalled();
     await screen.unmount();
     await renderWithProviders(<Toolbar landscape={false} activeTool={null} onAverage={onAverage} />);
     expect(screen.getByLabelText('AVG')).not.toBeSelected();
-    expect(screen.getByLabelText('AVG').props.className).not.toContain('bg-accent-subtle');
+    expect(screen.getByLabelText('AVG').props.className).not.toContain('bg-accent-selected');
   });
 
   it('shows a pause icon on AVG while the average is held', async () => {
@@ -432,7 +432,7 @@ describe('Toolbar', () => {
     expect(screen.getByText('LABELS')).toBeTruthy();
     const on = screen.getByLabelText('LABELS');
     expect(on).toBeSelected();
-    expect(on.props.className).not.toContain('bg-accent-subtle');
+    expect(on.props.className).not.toContain('bg-accent-selected');
     // Inside the scrolling tools.
     expect(screen.getByTestId('toolbar').children).not.toContain(on);
     await fireEvent.press(on);
@@ -448,7 +448,7 @@ describe('Toolbar', () => {
     const button = screen.getByLabelText('3D');
     expect(screen.getByText('3D')).toBeTruthy();
     expect(button).toBeSelected();
-    expect(button.props.className).not.toContain('bg-accent-subtle');
+    expect(button.props.className).not.toContain('bg-accent-selected');
     await fireEvent.press(button);
     expect(on3d).toHaveBeenCalled();
     await screen.unmount();

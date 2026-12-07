@@ -60,14 +60,25 @@ describe('sync state', () => {
     const db = await syncedFile();
     const states: (string | null)[] = [];
     const sub = observeItemMark(db, 'i1', true).subscribe((s) => states.push(s.mark));
-    await until(observeItemMark(db, 'i1', true), (s) => s.mark === 'synced');
+    // Not on the phone yet: no mark (never "Synced" for something that isn't there).
+    await until(observeItemMark(db, 'i1', true), (s) => s.mark === null);
     await insertRows(db, 'map_items', [item('i1', M1)]);
     await until(observeItemMark(db, 'i1', true), (s) => s.mark === 'waiting');
     await emptyUploadQueue(db);
     await until(observeItemMark(db, 'i1', true), (s) => s.mark === 'synced');
     await new Promise((r) => setTimeout(r, 50));
     sub.unsubscribe();
-    expect(states).toEqual(['synced', 'waiting', 'synced']);
+    expect(states).toEqual([null, 'waiting', 'synced']);
+  });
+
+  it('a personal mission of a synced file (never shared) and its items get no mark: they sync with no one', async () => {
+    const { db } = makeTestContext({ synced: true, allShared: false });
+    await db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', ['p1', 'Personal']);
+    await db.execute("INSERT INTO map_items (id, mission_id, kind, geometry, name, created_at, updated_at) VALUES ('pi', 'p1', 'point', '{}', 'P', 1, 1)");
+    expect(await firstValueFrom(observeMissionMarks(db, true))).toEqual(new Map());
+    expect((await firstValueFrom(observeItemMark(db, 'pi', true))).mark).toBeNull();
+    // Nothing of it waits to upload either.
+    expect(await db.getAll('SELECT id FROM ps_crud')).toEqual([]);
   });
 
   it('maps a PATCH (no mission_id in its data) to its mission', async () => {
@@ -118,7 +129,7 @@ describe('sync state', () => {
     expect(activity.waiting).toEqual([]);
   });
 
-  it('marks a fixing row whose row is no longer on the phone as gone', async () => {
+  it('marks a fixing row whose row is no longer on the device as gone', async () => {
     const db = await syncedFile();
     await recordProblems(db, [problem('gone', 'map_items', M1)]);
     const activity = await until(observeMissionActivity(db, M1, true), (a) => a.fixing.length === 1);

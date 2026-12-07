@@ -1,4 +1,16 @@
-import { CALLSIGN_REQUIRED, hasAppCopy, sharingMessage, type SharingAction } from './messages';
+import {
+  CALLSIGN_REQUIRED,
+  END_CONFIRM,
+  END_SHARING,
+  ENDING,
+  hasAppCopy,
+  notRunningLine,
+  RUN_TAG,
+  runWhen,
+  sharingMessage,
+  START_SHARING,
+  type SharingAction,
+} from './messages';
 
 const err = (code: string, extra: { waitSeconds?: number } = {}) => ({ code, message: `server detail for ${code}`, ...extra });
 
@@ -7,17 +19,17 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['offline', "You're offline, so nothing was sent. Connect to the internet, then try again."],
     ['unavailable', "Sharing isn't available in this version of RTAP. Update the app to share missions."],
     ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
-    ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this phone; try again later."],
+    ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this device; try again later."],
     ['mission_full', 'This mission is full. Someone has to leave or be removed first, then try again.'],
-    ['mission_not_running', "This mission isn't running. Its host needs to start it; then try again."],
-    ['no_entitlement', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, try again.'],
-    ['other_mission_running', 'Another of your missions is already running, and you can run one mission at a time. End it, then try again.'],
-    ['over_seat_cap', "This mission has more players than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
+    ['mission_not_running', "This mission isn't being shared. Its host needs to start sharing it; then try again."],
+    ['no_entitlement', 'Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then try again. Your missions still work on this device.'],
+    ['other_mission_running', 'Another of your missions is already being shared, and you can share one mission at a time. End sharing it, then try again.'],
+    ['over_seat_cap', "This mission has more members than your plan allows, so it didn't start. Remove someone or upgrade, then try again."],
     ['needs_fixing', "Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then try again."],
     ['not_uploaded', "This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then try again."],
-    ['join_code_invalid', "That code doesn't work any more; the owner may have reset it. Ask for the mission's current code and scan that."],
+    ['join_code_invalid', "That code doesn't work; its host may have reset it. Ask them for the mission's current code."],
     ['already_member', "They're already in this mission, so there's nothing else to do."],
-    ['already_requested', "You've already asked to join that mission. Wait for an answer; your request is under My requests on Missions."],
+    ['already_requested', "You've already asked to join that mission. Wait for an answer; your request shows under Joined on Missions."],
     ['not_allowed_to_invite', 'Only the owner can invite or approve people in this mission right now. Ask the owner, or ask them to turn on Members can add people.'],
     ['callsign_required', CALLSIGN_REQUIRED],
     ['not_mission_owner', "Only the mission's owner can do that. Ask the owner to do it."],
@@ -25,9 +37,9 @@ describe('sharingMessage: app copy for every code, saying what happened and what
     ['cannot_invite_self', "That's your own ID. Scan or type your teammate's ID instead."],
     ['already_invited', 'They already have an invite to this mission. Ask them to accept it on their Missions list.'],
     ['owner_cannot_leave', "You own this mission, so you can't leave it. Delete it from your Missions list instead."],
-    ['not_authenticated', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
-    ['session_revoked', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
-    ['token_invalid', 'Your sign-in has ended on this phone. Sign in again, then try again.'],
+    ['not_authenticated', 'Your sign-in has ended on this device. Sign in again, then try again.'],
+    ['session_revoked', 'Your sign-in has ended on this device. Sign in again, then try again.'],
+    ['token_invalid', 'Your sign-in has ended on this device. Sign in again, then try again.'],
     ['account_disabled', "This account has been disabled, so it can't share. Contact support if you think that's a mistake."],
     ['account_pending_deletion', "This account is set to be deleted, so it can't share. Sign in again and keep the account, then try again."],
     ['email_not_confirmed', "Your email isn't confirmed yet, so you can't share. Enter the code we emailed you, then try again."],
@@ -77,9 +89,9 @@ describe('sharingMessage: the next step names the button for each action', () =>
     ['mission_full', 'approve', "This mission is full, so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again."],
     ['mission_full', 'join', "That mission is full, so you couldn't join. Ask its host to make room, then scan the code again."],
     ['mission_full', 'acceptInvite', "That mission is full, so you couldn't join. Ask its host to make room, then tap Accept again."],
-    ['mission_not_running', 'approve', "This mission isn't running, so they weren't added. Its host needs to start it; then tap Approve again."],
-    ['mission_not_running', 'acceptInvite', "That mission isn't running right now, so you couldn't join. Ask its host to start it, then tap Accept again."],
-    ['no_entitlement', 'start', 'Starting a mission needs a subscription or an Op Pass, and this account has neither. Your missions still work on this phone; once you have one, tap Start again.'],
+    ['mission_not_running', 'approve', "This mission isn't being shared, so they weren't added. Its host needs to start sharing it; then tap Approve again."],
+    ['mission_not_running', 'acceptInvite', "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again."],
+    ['no_entitlement', 'start', 'Sharing a mission needs a subscription or an Op Pass, and this account has neither. Get one in Plans, then tap Start sharing again. Your missions still work on this device.'],
     ['already_member', 'invite', "They're already in this mission, so there's nothing to send."],
     ['already_member', 'approve', "They're already in this mission, so there's nothing to approve."],
     ['already_member', 'join', "You're already in that mission. It shows on your Missions list once it syncs."],
@@ -99,13 +111,64 @@ describe('sharingMessage: the next step names the button for each action', () =>
 describe('sharingMessage: what the server said, in the line', () => {
   it('names the running mission, and gives the players and seats', () => {
     expect(sharingMessage({ code: 'other_mission_running', message: '', data: { name: 'Op Alpha' } }, 'start')).toBe(
-      '"Op Alpha" is already running, and you can run one mission at a time. End it, then tap Start again.',
+      '"Op Alpha" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again.',
     );
     expect(sharingMessage({ code: 'over_seat_cap', message: '', data: { players: 10, seats: 9 } }, 'start')).toBe(
-      "This mission has more players than your plan allows, so it didn't start. It has 10 players and your plan allows 9. Remove someone or upgrade, then tap Start again.",
+      "This mission has more members than your plan allows, so it didn't start. It has 10 members and your plan allows 9. Remove someone or upgrade, then tap Start sharing again.",
     );
+    // The same cap for Start sharing and Sync to cloud.
+    for (const action of ['start', 'sync'] as const) {
+      expect(sharingMessage({ code: 'mission_limit', message: '', data: { limit: 100 } }, action)).toBe('Max missions in the cloud reached. Delete an old mission, then try again.');
+    }
     expect(sharingMessage({ code: 'mission_full', message: '', data: { players: 9, seats: 9 } }, 'acceptInvite')).toBe(
-      "That mission is full (9 of 9 players), so you couldn't join. Ask its host to make room, then tap Accept again.",
+      "That mission is full (9 of 9 members), so you couldn't join. Ask its host to make room, then tap Accept again.",
     );
+  });
+});
+
+it('Sync to cloud and Keep on this device only: what happened, and what to do next', () => {
+  expect(sharingMessage({ code: 'no_subscription', message: '' }, 'sync')).toBe(
+    "Syncing a mission to the cloud needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then tap Sync to cloud again.",
+  );
+  expect(sharingMessage({ code: 'not_uploaded', message: '' }, 'sync')).toBe(
+    "This mission is still uploading. Stay connected: it's synced once it has uploaded.",
+  );
+  expect(sharingMessage({ code: 'email_not_confirmed', message: '' }, 'sync')).toBe(
+    "Your email isn't confirmed yet, so you can't sync. Enter the code we emailed you, then tap Sync to cloud again.",
+  );
+  expect(sharingMessage({ code: 'mission_shared', message: 'server text' }, 'keepOnDevice')).toBe(
+    'It was shared with your team, so it stays in the cloud as a hosted mission. Nothing changed on this device.',
+  );
+  expect(sharingMessage({ code: 'mission_shared', message: '', data: { name: 'Op Iron' } }, 'keepOnDevice')).toBe(
+    'Op Iron was shared with your team, so it stays in the cloud as a hosted mission. Nothing changed on this device.',
+  );
+  expect(sharingMessage({ code: 'offline', message: '' }, 'keepOnDevice')).toBe(
+    "You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.",
+  );
+});
+
+it('op_pass_needed: a pass is only used when picked, and Start again offers it', () => {
+  expect(sharingMessage({ code: 'op_pass_needed', message: '' }, 'start')).toBe(
+    'Only one of your Op Passes covers this mission, and a pass is only used when you pick it. Tap Start sharing again to pick one: its 72 hours start then.',
+  );
+});
+
+describe('the words for sharing, everywhere', () => {
+  it('LIVE while it shares, ENDED when someone ended it, STOPPED when it stopped by itself; End sharing ends it', () => {
+    expect(RUN_TAG).toEqual({ running: 'Live', not_started: 'Not started', ended: 'Ended', stopped: 'Stopped' });
+    expect(START_SHARING).toBe('Start sharing');
+    expect(END_SHARING).toBe('End sharing');
+    expect(END_CONFIRM).toMatchObject({ title: 'End sharing?', confirm: 'End sharing' });
+    expect(ENDING).toBe('Ending…');
+    expect(runWhen('ended', '2 h ago', { host: true })).toBe('By you · 2 h ago');
+    expect(runWhen('ended', '2 h ago', { host: false })).toBe('By its host · 2 h ago');
+    expect(runWhen('stopped', '2 h ago', { host: false })).toBe('By itself · 2 h ago');
+    expect(runWhen('stopped', '2 h ago', { host: true, passRanOut: true })).toBe('Op Pass ran out · 2 h ago');
+  });
+
+  it('says "stop" only for stopping by itself: never for what a host does', () => {
+    const hostWords = [END_SHARING, END_CONFIRM.title, END_CONFIRM.confirm, ENDING, notRunningLine('ended', true), notRunningLine('ended', false)];
+    for (const text of hostWords) expect(text).not.toMatch(/stop/i);
+    for (const state of ['stopped', 'idle'] as const) expect(notRunningLine(state, true)).toMatch(/Stopped by itself/);
   });
 });

@@ -84,18 +84,33 @@ describe('problemMessage', () => {
     );
   });
 
-  it("mission_not_running says the changes are in a copy on this phone, and why", () => {
+  it("mission_not_running says the changes are in a copy on this device, and why", () => {
     const m = problemMessage(p({ code: 'mission_not_running', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
     expect(`${m.what} ${m.fix}`).toBe(
-      "Changed while the mission wasn't running. Your changes are in Op Northfield (copy), on this phone only. A mission can't be changed while its host has it stopped.",
+      "Changed while the mission wasn't running. Your changes are in Op Northfield (copy), on this device only. A mission can't be changed while its host has it stopped.",
     );
   });
 
-  it('no_entitlement says the mission was not shared, that it stays on this phone, and what to do', () => {
+  it('no_entitlement says the mission was not shared, that it stays on this device, and what to do', () => {
     const m = problemMessage(p({ code: 'no_entitlement', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
     expect(`${m.what} ${m.fix}`).toBe(
-      '"Op Northfield" wasn\'t shared: sharing needs a subscription or an Op Pass. It stays on this phone, with all your changes. Get a subscription or an Op Pass, then start it to share it.',
+      '"Op Northfield" wasn\'t shared: sharing needs a subscription or an Op Pass. It stays on this device, with all your changes. Get a subscription or an Op Pass, then Start sharing.',
     );
+  });
+
+  it('mission_limit says the mission was not shared and to delete one first', () => {
+    const m = problemMessage(p({ code: 'mission_limit', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      '"Op Northfield" wasn\'t shared: max shared missions reached. Delete an old mission, then try sharing again.',
+    );
+  });
+
+  it('not_covered says you are not subscribed, that the changes are in its copy on this device, and to see plans', () => {
+    const m = problemMessage(p({ code: 'not_covered', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
+    expect(`${m.what} ${m.fix}`).toBe(
+      "Op Northfield wasn't saved to the cloud: you're not subscribed. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.",
+    );
+    expect(`${m.what} ${m.fix}`).not.toMatch(/subscription/i);
   });
 
   it('shows the server detail for any other code', () => {
@@ -131,9 +146,9 @@ describe('problemMessage', () => {
     expect(problemMessage(p({ table, code: 'invalid_time', field }), n)).toEqual({ what, fix });
   });
 
-  it('restore_refused says it is saved on this phone and to tap Try again', () => {
+  it('restore_refused says it is saved on this device and to tap Try again', () => {
     expect(problemMessage(p({ code: 'restore_refused', field: null, detail: 'Nope.' }), names)).toEqual({
-      what: `${lead} didn't sync. It's saved on this phone.`,
+      what: `${lead} didn't sync. It's saved on this device.`,
       fix: "Tap Try again. If it still doesn't sync, we've been told and an update will fix it.",
     });
   });

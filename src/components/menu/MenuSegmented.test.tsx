@@ -55,8 +55,10 @@ describe('MenuSegmented', () => {
     await layOut();
     expect(pillAt()).toEqual({ x: 108, width: 100 });
     expect(flat(screen.getByTestId('segmented-highlight').props.style)).toMatchObject({ top: 4, bottom: 4 });
+    // The solid selected amber with an amber edge, as a picked card has (Plans).
+    expect(screen.getByTestId('segmented-highlight').props.className).toContain('border-accent bg-accent-selected');
     // The options draw no highlight of their own: the one shared highlight slides between them.
-    for (const label of ['A', 'B', 'C']) expect(screen.getByLabelText(label).props.className).not.toContain('bg-accent-subtle');
+    for (const label of ['A', 'B', 'C']) expect(screen.getByLabelText(label).props.className).not.toMatch(/bg-accent-(subtle|wash|selected)/);
   });
 
   it('moves the highlight under a newly selected option, which stays marked selected', async () => {

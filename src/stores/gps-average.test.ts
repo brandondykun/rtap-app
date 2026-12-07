@@ -92,7 +92,7 @@ describe('gps average store', () => {
     expect(g().samples).toHaveLength(10);
   });
 
-  it('ignores the speed while the motion sensor says the phone lies still (Android reports some standing still)', () => {
+  it('ignores the speed while the motion sensor says the device lies still (Android reports some standing still)', () => {
     g().start();
     for (let i = 0; i < 10; i++) g().addFix(fix(i * 1000), 0);
     g().markStill(Date.now());
@@ -102,7 +102,7 @@ describe('gps average store', () => {
     expect(g().samples).toHaveLength(15);
   });
 
-  it('takes a long run of far fixes to pause while the phone lies still: a GPS wander is not a move', () => {
+  it('takes a long run of far fixes to pause while the device lies still: a GPS wander is not a move', () => {
     g().start();
     for (let i = 0; i < 10; i++) g().addFix(fix(i * 10_000), 0);
     g().markStill(Date.now());
@@ -115,7 +115,7 @@ describe('gps average store', () => {
     expect(g().phase).toBe('paused');
   });
 
-  it('counts the speed and a short run of far fixes again once the phone has not been still for a while', () => {
+  it('counts the speed and a short run of far fixes again once the device has not been still for a while', () => {
     jest.useFakeTimers({ now: 1_000_000 });
     try {
       g().start();
@@ -194,7 +194,7 @@ describe('gps average store', () => {
     expect(g().phase).toBe('paused');
   });
 
-  it('after Resume, the speed still pauses when the phone is not lying still', () => {
+  it('after Resume, the speed still pauses when the device is not lying still', () => {
     g().start();
     for (let i = 0; i < 10; i++) g().addFix(fix(i * 1000), 0);
     g().pause(20_000);

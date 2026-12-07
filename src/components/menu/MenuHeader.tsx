@@ -25,7 +25,7 @@ export type MenuHeaderStatus = { icon: IconName; label: string; tone: 'success' 
 
 const STATUS_TONES = {
   success: { box: 'border-success bg-success-subtle', icon: 'success' },
-  accent: { box: 'border-accent bg-accent-subtle', icon: 'accent' },
+  accent: { box: 'border-accent bg-accent-selected', icon: 'accent' },
   danger: { box: 'border-danger bg-danger-subtle', icon: 'danger' },
   muted: { box: 'border-border bg-surface-raised', icon: 'text-muted' },
 } as const;
@@ -96,7 +96,7 @@ export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuH
             disabled={trailing.disabled}
             onPress={trailing.onPress}
             hitSlop={8}
-            className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${trailing.active ? 'border-accent bg-accent-subtle' : 'border-border bg-surface-raised'} ${trailing.disabled ? 'opacity-40' : ''}`}>
+            className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${trailing.active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${trailing.disabled ? 'opacity-40' : ''}`}>
             <Icon name={trailing.icon} size={20} color={trailing.active ? colors.accent : colors.text} />
           </Pressable>
         ) : trailing ? (

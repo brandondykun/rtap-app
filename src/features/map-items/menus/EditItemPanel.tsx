@@ -2,11 +2,11 @@ import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from '
 import { ActivityIndicator, View } from 'react-native';
 
 import { MenuHeader } from '@/components/menu/MenuHeader';
-import { PanelScrollContext } from '@/components/menu/panel-header-slot';
+import { PanelScrollContext, usePanelReady } from '@/components/menu/panel-header-slot';
 import { notifyError, notifySuccess } from '@/features/feedback/feedback';
-import { ItemOverlaysSection } from '@/features/overlays/ItemOverlaysSection';
+import { ItemOverlaysSection, useItemOverlayIds } from '@/features/overlays/ItemOverlaysSection';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
-import { ItemSyncStatus } from '@/features/sync/ui/ItemSyncStatus';
+import { ItemSyncStatus, useItemSyncStatus } from '@/features/sync/ui/ItemSyncStatus';
 import { itemCategory, type ItemCategory } from '@/features/symbology/categories';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -15,7 +15,8 @@ import { useMenu } from '@/stores/menu';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteItem } from '../commands';
-import { observeHiddenItemIds, observeItem, peekMissionItem, type MapItemSnapshot } from '../repository';
+import { observeItem, peekMissionItem, type MapItemSnapshot } from '../repository';
+import { useHiddenItemIds, useRingItemIds } from '../use-item-view-state';
 import { formatRangeText, RANGE_FIELDS } from '../unit-ranges';
 import { ITEM_ADAPTERS } from './item-adapters';
 import { ITEM_COPY, openItemMenu } from './item-menus';
@@ -23,7 +24,6 @@ import { ItemView } from './view/ItemView';
 import { LineView } from './view/LineView';
 import { PolygonView } from './view/PolygonView';
 
-const NO_IDS: string[] = [];
 
 type Props = { category: ItemCategory; itemId: string; missionId: string; form: ReactNode };
 
@@ -46,9 +46,16 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
   // undefined = still loading; null = missing or deleted. It starts from the map's copy of the item (when the map has it),
   // so the menu opens with its details instead of empty until its own query answers.
   const item = useObservable<MapItemSnapshot | null | undefined>(() => observeItem(ctx.db, itemId), peekMissionItem(ctx.db, missionId, itemId), [ctx, itemId]);
-  const hiddenIds = useObservable(() => observeHiddenItemIds(ctx.db), NO_IDS, [ctx]);
+  // Everything the view shows besides the item, each null until read. The panel opens once all are known (it holds until
+  // ready), so no tile, chip or line shows one state and then another.
+  const hiddenIds = useHiddenItemIds();
+  const ringIds = useRingItemIds();
+  const overlayIds = useItemOverlayIds(itemId);
+  const syncStatus = useItemSyncStatus(itemId);
+  const { viewOnly, known } = useMissionAccess(missionId);
+  const loaded = hiddenIds !== null && ringIds !== null && overlayIds !== null && syncStatus !== null && known;
+  usePanelReady(loaded && item !== undefined);
   const ready = useDraft((s) => s.mode === 'edit' && s.itemId === itemId);
-  const { viewOnly } = useMissionAccess(missionId);
   const valid = useDraft((s) => adapter.canSave(s));
   // Opens view-only; Edit unlocks the form, Save or Cancel locks it again.
   const locked = useDraft((s) => s.locked);
@@ -150,9 +157,9 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
     if (item && !adapter.select(item)) close();
   };
 
-  const hidden = hiddenIds.includes(itemId);
+  const hidden = hiddenIds?.includes(itemId) ?? false;
   // Its sync line, under its name in the view.
-  const sync = <ItemSyncStatus itemId={itemId} />;
+  const sync = syncStatus ? <ItemSyncStatus status={syncStatus} /> : null;
   // View-only: no handlers, so the notes don't open for editing and Delete shows disabled.
   const onEditNotes = viewOnly ? undefined : () => useDraft.getState().editNotes();
   const onDelete = viewOnly ? undefined : () => void remove();
@@ -169,7 +176,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
         <MenuHeader
           title={title}
           leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: closeMenu }}
-          trailing={{ label: 'Edit', icon: 'pencil', onPress: () => useDraft.getState().setLocked(false), disabled: !ready || viewOnly }}
+          trailing={{ label: 'Edit', icon: 'pencil', onPress: () => useDraft.getState().setLocked(false), disabled: !ready || !loaded || viewOnly }}
         />
       ) : (
         <MenuHeader
@@ -178,7 +185,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
           trailing={{ label: 'Save', icon: 'check', onPress: () => void save(), disabled: !canSave }}
         />
       )}
-      {ready ? locked ? item ? (
+      {ready && loaded ? locked ? item ? (
         <>
           {category === 'line' ? (
             <LineView item={item} hidden={hidden} status={sync} onEditNotes={onEditNotes} onDelete={onDelete} />
@@ -187,7 +194,7 @@ export function EditItemPanel({ category, itemId, missionId, form }: Props) {
           ) : (
             <ItemView category={category} item={item} hidden={hidden} status={sync} onEditNotes={onEditNotes} onDelete={onDelete} />
           )}
-          <ItemOverlaysSection missionId={missionId} itemId={itemId} disabled={viewOnly} />
+          <ItemOverlaysSection missionId={missionId} itemId={itemId} inIds={overlayIds} disabled={viewOnly} />
         </>
       ) : null : (
         // A little room between the header's Cancel / Save and the first field.

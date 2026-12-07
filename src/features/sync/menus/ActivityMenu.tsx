@@ -1,13 +1,14 @@
 import { FlashList } from '@shopify/flash-list';
 import { memo, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { from, map, switchMap } from 'rxjs';
+import { from, map, NEVER, switchMap } from 'rxjs';
 
 import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader, type MenuHeaderAction, type MenuHeaderStatus } from '@/components/menu/MenuHeader';
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { usePanelListProps, type PanelListProps } from '@/components/menu/panel-list';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { pruneDeviceLog } from '@/features/history/device-log';
 import { lastSyncedAt, observeHistory, type History } from '@/features/history/repository';
 import { readActivitySeen } from '@/features/history/seen';
@@ -97,15 +98,15 @@ export function localReason(s: SyncState): LocalReason {
 export function localNote(reason: LocalReason, fixing: number): string {
   switch (reason) {
     case 'signed-out':
-      return 'This mission stays on this device. Sign in and start it to share it with your team.';
+      return 'This mission stays on this device. Sign in, then Start sharing to bring your team in.';
     case 'unconfirmed':
-      return 'This mission stays on this device. Confirm your email, then start it to share it with your team.';
+      return 'This mission stays on this device. Confirm your email, then Start sharing to bring your team in.';
     case 'personal':
       return fixing > 0
-        ? 'Fix the problems above, then start this mission to share it. Until then, it stays on this device.'
-        : 'This mission stays on this device. Start it to share it with your team.';
+        ? 'Fix the problems above, then Start sharing. Until then, it stays on this device.'
+        : 'This mission stays on this device. Start sharing to bring your team in.';
     case 'other-account':
-      return "This mission is in another account's missions on this phone, so it stays on this device. Sign in to that account to share it.";
+      return "This mission is in another account's missions on this device, so it stays here. Sign in to that account to share it.";
   }
 }
 
@@ -139,10 +140,12 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const drilled = useMenu((s) => s.stack.length > 1);
   const panelListProps = usePanelListProps<HistoryListItem>();
   // A personal mission of a synced file syncs with no one: it reads as one of a file that doesn't sync.
-  const shared = useObservable(() => observeMissionShared(ctx.db, missionId, ctx.synced), ctx.synced, [ctx, missionId]);
+  // null: not read yet (the panel waits, rather than guessing and redrawing).
+  const sharedQ = useObservable<boolean | null>(() => observeMissionShared(ctx.db, missionId, ctx.synced), null, [ctx, missionId]);
+  const shared = sharedQ ?? false;
   const activity = useObservable<Activity>(
     () =>
-      observeMissionActivity(ctx.db, missionId, shared).pipe(
+      (sharedQ === null ? NEVER : observeMissionActivity(ctx.db, missionId, sharedQ)).pipe(
         // The newest activity only: a slower name lookup for an older one is dropped.
         switchMap((a) =>
           from(Promise.all(a.fixing.map(async (row) => ({ ...row, message: problemMessage(row.problem!, await problemNames(ctx.db, row.problem!, syncLimits())) })))).pipe(
@@ -151,7 +154,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
         ),
       ),
     NOT_LOADED,
-    [ctx, missionId, shared],
+    [ctx, missionId, sharedQ],
   );
 
   // The open account's own changes read "You", signed in or not.
@@ -161,12 +164,12 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
   const connected = useSyncConnection((s) => s.connected);
   // Your callsign in this mission (the phone's when it doesn't sync, or you're not a member): the initials on your own rows.
   const phoneCallsign = useProfile((s) => s.callsign) ?? '';
-  const missionCallsign = useObservable(
+  const missionCallsign = useObservable<string | null>(
     () =>
       observeMissionAccess(ctx.db, missionId, selfPublicId).pipe(
         map((a) => (selfPublicId === null ? '' : (a.members.find((m) => m.publicId === selfPublicId)?.callsign ?? ''))),
       ),
-    '',
+    null,
     [ctx, missionId, selfPublicId],
   );
   const selfInitials = initials(missionCallsign || phoneCallsign);
@@ -201,13 +204,17 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 
   // What had been seen when Activity opened: the rows past it are new. Read once, so their marks stay while it's open
   // (the map records everything as seen when it closes).
-  const [seen, setSeen] = useState<number | null>(null);
+  // undefined: not read yet; null: nothing to compare (none are new).
+  const [seen, setSeen] = useState<number | null | undefined>(undefined);
   useEffect(() => {
     if (!shared) return;
     let live = true;
     readActivitySeen(ctx.db, missionId)
       .then((n) => live && setSeen(n))
-      .catch((error: unknown) => console.error('[history] seen marker read failed', error));
+      .catch((error: unknown) => {
+        console.error('[history] seen marker read failed', error);
+        if (live) setSeen(null);
+      });
     return () => {
       live = false;
     };
@@ -232,12 +239,14 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
 
   // The panel opens once the first page of changes and the status are loaded and drawn (`holdUntilReady`): built while
   // it moves, the rows would drop its frames.
-  const ready = recent.loaded && activity.loaded;
+  // Everything a row shows known too (your initials, which rows are new), so nothing on it changes once it's drawn.
+  const ready = recent.loaded && activity.loaded && missionCallsign !== null && (!shared || seen !== undefined);
   usePanelReady(ready);
 
   const reason: WaitingReason = notSyncing ? 'stopped' : connected ? 'uploading' : 'offline';
   const why = localReason({ user, openAccount: phoneAccount, now: clock });
-  if (!ready) return null;
+  // Held closed until ready; if that runs long, it opens on a spinner.
+  if (!ready) return <LoadingSpinner testID="activity-loading" label="Loading activity" />;
   return (
     <ActivityView
       leading={drilled ? { label: 'Back', icon: 'chevron-left', iconOnly: true, onPress: back } : { label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
@@ -250,7 +259,7 @@ export function ActivityMenu({ missionId }: MenuComponentProps<'activity'>) {
       uploading={reason === 'uploading'}
       stoppedNote={notSyncing && stoppedAt ? stoppedNote(stoppedAt.at) : null}
       history={recent}
-      seen={seen}
+      seen={seen ?? null}
       clock={clock}
       selfInitials={selfInitials}
       onEndReached={loadMore}

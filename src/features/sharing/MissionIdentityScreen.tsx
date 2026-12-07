@@ -5,9 +5,10 @@ import { Text, useWindowDimensions, View } from 'react-native';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { RANK_MAX } from '@/features/account/NameAndRankScreen';
 import { isLandscape } from '@/features/map/layout';
-import { useObservable } from '@/hooks/use-observable';
+import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
@@ -27,8 +28,17 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
   const user = useAccount((s) => s.user);
   const myPublicId = user?.public_id ?? null;
-  const mission = useObservable<TeamMission | null>(() => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
-  const access = useObservable<MissionAccess | null>(() => observeMissionAccess(ctx.db, missionId, myPublicId), null, [ctx, missionId, myPublicId]);
+  // Remembered as Team (where it opens from) read them, so the fields open filled in; until both are read the sheet shows
+  // none of them, never empty fields that then fill.
+  const mission = useRememberedObservable<TeamMission | null>(ctx.db, `team-mission:${missionId}`, () => observeTeamMission(ctx.db, missionId), null, [ctx, missionId]);
+  const access = useRememberedObservable<MissionAccess | null>(
+    ctx.db,
+    `team-access:${missionId}:${myPublicId ?? ''}`,
+    () => observeMissionAccess(ctx.db, missionId, myPublicId),
+    null,
+    [ctx, missionId, myPublicId],
+  );
+  const known = mission !== null && access !== null;
   const mine = access?.members.find((m) => m.publicId === myPublicId);
   const accountCallsign = user?.preferred_callsign ?? '';
   const accountRank = user?.rank ?? '';
@@ -82,50 +92,56 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
 
   return (
     <FormSheet testID="mission-identity-form" title="Callsign and rank" onClose={close} closeButton>
-      <View testID="mission-identity-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
-        <View className={landscape ? 'flex-1' : undefined}>
-          <TextField
-            clearable
-            accessibilityLabel="Callsign"
-            placeholder={accountCallsign || 'Callsign'}
-            value={callsignValue}
-            onChangeText={setCallsign}
-            autoFocus
-            autoCapitalize="characters"
-            maxLength={CALLSIGN_MAX}
-            returnKeyType="next"
-            invalid={error !== null}
-          />
-        </View>
-        <View className={landscape ? 'flex-1' : undefined}>
-          <TextField
-            clearable
-            accessibilityLabel="Rank"
-            accessibilityHint="Optional"
-            placeholder={accountRank || 'Rank'}
-            // Rank can stay empty: marked Optional until something is typed (then the × shows there).
-            trailing={
-              rankValue ? undefined : (
-                <Text testID="rank-optional" className="text-sm text-text-muted">
-                  Optional
-                </Text>
-              )
-            }
-            value={rankValue}
-            onChangeText={setRank}
-            autoCapitalize="none"
-            maxLength={RANK_MAX}
-            returnKeyType="done"
-            onSubmitEditing={() => void save()}
-            invalid={error?.field === 'both'}
-          />
-        </View>
-      </View>
-      <Text className="text-sm text-text-muted">
-        {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
-      </Text>
-      {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
-      <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
+      {known ? (
+        <>
+          <View testID="mission-identity-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
+            <View className={landscape ? 'flex-1' : undefined}>
+              <TextField
+                clearable
+                accessibilityLabel="Callsign"
+                placeholder={accountCallsign || 'Callsign'}
+                value={callsignValue}
+                onChangeText={setCallsign}
+                autoFocus
+                autoCapitalize="characters"
+                maxLength={CALLSIGN_MAX}
+                returnKeyType="next"
+                invalid={error !== null}
+              />
+            </View>
+            <View className={landscape ? 'flex-1' : undefined}>
+              <TextField
+                clearable
+                accessibilityLabel="Rank"
+                accessibilityHint="Optional"
+                placeholder={accountRank || 'Rank'}
+                // Rank can stay empty: marked Optional until something is typed (then the × shows there).
+                trailing={
+                  rankValue ? undefined : (
+                    <Text testID="rank-optional" className="text-sm text-text-muted">
+                      Optional
+                    </Text>
+                  )
+                }
+                value={rankValue}
+                onChangeText={setRank}
+                autoCapitalize="none"
+                maxLength={RANK_MAX}
+                returnKeyType="done"
+                onSubmitEditing={() => void save()}
+                invalid={error?.field === 'both'}
+              />
+            </View>
+          </View>
+          <Text className="text-sm text-text-muted">
+            {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
+          </Text>
+          {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
+          <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
+        </>
+      ) : (
+        <LoadingSpinner testID="mission-identity-loading" label="Loading your callsign and rank" />
+      )}
     </FormSheet>
   );
 }

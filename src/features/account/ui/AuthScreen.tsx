@@ -9,8 +9,10 @@ import { useScrolled } from '@/hooks/use-scrolled';
 import { isLandscape } from '@/features/map/layout';
 
 type Props = {
-  /** The amber line over the title in portrait ("Welcome back"), written in capitals after a ◆. */
-  eyebrow: string;
+  /** The amber line over the title in portrait ("Welcome back"), written in capitals after a ◆. Left out, the title sits higher. */
+  eyebrow?: string;
+  /** In place of RTAP in the pinned top bar (Help names itself there, so it needs no eyebrow). */
+  topTitle?: string;
   title: string;
   /** Under the title (text, or text with a link: the address and Change). In landscape the aside takes its place. */
   subtitle?: ReactNode;
@@ -33,6 +35,13 @@ type Props = {
    * eyebrow over the title instead, as a warning does.
    */
   mark?: boolean;
+  /**
+   * Shown as a page modal (Plans): an iOS modal already starts below the status bar, so the top leaves no room for it
+   * there, as Settings does. Android's modal covers the whole screen and keeps it.
+   */
+  modal?: boolean;
+  /** A smaller title, closer to the top (Plans, whose title is a sentence and whose list needs the room). */
+  compact?: boolean;
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -58,12 +67,13 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, children, footer }: Props) {
+export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, compact = false, children, footer }: Props) {
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
-  const eyebrowText = <PageEyebrow text={eyebrow} warning={warning} />;
-  const insets = useSafeAreaInsets();
+  const eyebrowText = eyebrow ? <PageEyebrow text={eyebrow} warning={warning} /> : null;
+  const safeArea = useSafeAreaInsets();
+  const insets = modal && Platform.OS === 'ios' ? { ...safeArea, top: 0 } : safeArea;
   const landscape = isLandscape(width, height);
   const bottomOffset = Math.round(BUTTON_HEIGHT * Math.min(fontScale, 2)) + BUTTON_GAP;
   const formScroll = useScrolled();
@@ -82,7 +92,7 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
             <>
               <View testID="auth-top" style={{ paddingTop: insets.top + 20, paddingLeft: Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24), paddingRight: 24 }}>
                 <View className="flex-row items-center justify-between">
-                  <PageBackButton onPress={onBack} />
+                  <PageBackButton onPress={onBack} close={modal} />
                   {topRight}
                 </View>
               </View>
@@ -105,8 +115,10 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
             }}
             alwaysBounceVertical={false}
             showsVerticalScrollIndicator={false}>
-            {showMark ? null : <View className={onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
-            <Text accessibilityRole="header" className={`${showMark ? 'mt-6' : 'mt-2'} font-mono-bold text-[32px] leading-[40px] text-text`}>
+            {showMark || !eyebrowText ? null : <View className={compact ? 'mt-4' : onBack ? 'mt-6' : 'mt-10'}>{eyebrowText}</View>}
+            <Text
+              accessibilityRole="header"
+              className={`${showMark || !eyebrowText ? 'mt-6' : 'mt-2'} font-mono-bold text-text ${compact ? 'text-2xl leading-8' : 'text-[32px] leading-[40px]'}`}>
               {title}
             </Text>
             <View testID="auth-aside" className="mt-3 gap-3">
@@ -142,7 +154,14 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
     <View testID="auth-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
       {/* RTAP centred across the page, the back chevron over it at the left: they stay put while the form scrolls under them. */}
-      <PageTopBar testID="auth-top" onBack={onBack} right={topRight} />
+      <PageTopBar
+        testID="auth-top"
+        onBack={onBack}
+        close={modal}
+        title={topTitle}
+        right={topRight}
+        style={{ paddingTop: insets.top + 12, paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE }}
+      />
       <PageTopDivider testID="auth-top-divider" scrolled={formScroll.scrolled} />
       <FormScroll
         testID="auth-scroll"
@@ -157,8 +176,8 @@ export function AuthScreen({ eyebrow, title, subtitle, aside, onBack, topRight, 
           paddingRight: insets.right + PAGE_PORTRAIT_SIDE,
         }}
         showsVerticalScrollIndicator={false}>
-        <View className="mt-12">{eyebrowText}</View>
-        <Text accessibilityRole="header" className="mt-2 font-mono-bold text-4xl leading-[44px] text-text">
+        {eyebrowText ? <View className={compact ? 'mt-4' : 'mt-12'}>{eyebrowText}</View> : null}
+        <Text accessibilityRole="header" className={`${eyebrowText ? 'mt-2' : 'mt-4'} font-mono-bold text-text ${compact ? 'text-[28px] leading-[34px]' : 'text-4xl leading-[44px]'}`}>
           {title}
         </Text>
         {subtitle != null ? (

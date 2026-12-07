@@ -19,9 +19,9 @@ const PROMPT_BODY = 'Get a callsign and share missions with your team.';
 const OUT_OF_FLOW = { position: 'absolute', top: 0, left: 0, right: 0 } as const;
 
 /**
- * Portrait: the top of the missions. RTAP, the NOT SIGNED IN pill while signed out, and ☰ (the app menu), then who is
- * signed in or the prompt to sign in, then a divider. ⌃ (or the pill) folds that away, leaving one row: the callsign
- * chip and ☰, or RTAP, the pill and ☰. Remembered between launches. Only RTAP and ☰ when this build has no account server.
+ * Portrait: the top of the missions. RTAP (or, signed out, the NOT SIGNED IN pill, top left where the callsign chip goes)
+ * and ☰ (the app menu), then who is signed in or the prompt to sign in, then a divider. ⌃ (or the pill) folds that away,
+ * leaving one row: the callsign chip and ☰, or the pill and ☰. Remembered between launches. Only RTAP and ☰ when this build has no account server.
  * While `searching`, the top row stays and what is under it (and the divider) folds away, so the field sits near the top.
  */
 export function MissionsAccountPanel({ searching = false }: { searching?: boolean }) {
@@ -47,12 +47,10 @@ export function MissionsAccountPanel({ searching = false }: { searching?: boolea
   if (!user) {
     return (
       <View testID="missions-account">
-        <View className="min-h-11 flex-row items-center justify-between">
-          <Brand />
-          <View className="flex-row items-center gap-3">
-            <SignInPill folded={folded} progress={progress} onPress={toggle} />
-            <AppMenuButton />
-          </View>
+        {/* The pill sits where the callsign chip does once signed in: top left. */}
+        <View className="min-h-11 flex-row items-center justify-between gap-3">
+          <SignInPill folded={folded} progress={progress} onPress={toggle} />
+          <AppMenuButton />
         </View>
         <Details searching={searching}>
           <Fold folded={folded} progress={progress}>
@@ -200,7 +198,7 @@ function CallsignChip({ user, onPress }: { user: User; onPress: () => void }) {
       // 36 pt tall around the 26 pt avatar with 4 pt of room inside the 1 pt border, all round: the avatar sits concentric
       // with the pill's rounded end, the same gap left, top and bottom.
       className="active:opacity-60 h-[36px] max-w-full flex-row items-center gap-2 rounded-full border border-border bg-surface pl-[4px] pr-2.5">
-      <Avatar text={initials(callsign)} confirmed={user.email_confirmed} size="chip" />
+      <Avatar text={initials(callsign)} user={user} size="chip" />
       <Text numberOfLines={1} className={`shrink ${callsign ? 'font-mono-bold text-[14px] uppercase tracking-[2px]' : 'text-sm font-bold'} text-text`}>
         {name}
       </Text>

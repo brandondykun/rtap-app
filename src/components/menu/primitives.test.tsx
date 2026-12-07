@@ -211,7 +211,7 @@ describe('menu primitives', () => {
   it('MenuVertexRow selected row keeps a visible background', async () => {
     await renderWithProviders(<MenuVertexRow number={2} title="t" detail="d" selected onPress={jest.fn()} />);
     expect(screen.getByLabelText(/^Point 2,/)).toBeSelected();
-    expect(screen.getByTestId('vertex-row-2').props.className).toContain('bg-accent-subtle');
+    expect(screen.getByTestId('vertex-row-2').props.className).toContain('bg-accent-selected');
   });
 
   it('MenuSection: shows a trailing note on the label row', async () => {

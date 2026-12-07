@@ -31,8 +31,8 @@ type MemberRow = {
 };
 
 /** Writes rows as the sync service does: straight into the synced tables' storage, bypassing the upload queue. */
-async function serverMission(db: AppDb, membersCanInvite: number, owner = OWNER): Promise<void> {
-  const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner };
+async function serverMission(db: AppDb, membersCanInvite: number, owner = OWNER, syncOnly = 0): Promise<void> {
+  const data = { name: 'Op Northfield', created_at: 1, updated_at: 1, members_can_invite: membersCanInvite, owner_public_id: owner, sync_only: syncOnly };
   await db.execute('INSERT OR REPLACE INTO ps_data__synced_missions (id, data) VALUES (?, ?)', [MISSION, JSON.stringify(data)]);
 }
 
@@ -159,7 +159,7 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [] });
   });
 
-  it('local: signed out (no public ID) even with member rows on the phone', async () => {
+  it('local: signed out (no public ID) even with member rows on the device', async () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 1);
     await serverMembers(db, [owner(), me()]);
@@ -175,17 +175,26 @@ describe('observeMySharedMissions', () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 0);
     await serverMembers(db, [owner(), me(), other(), { ...other(), id: 'r-gone', public_id: 'GONE-2345', state: 'departing' }]);
-    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'member', members: 3 }]]));
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'member', members: 3, host: 'RAVEN', syncOnly: false, isOwner: false }]]));
   });
 
   it('the owner of a shared mission', async () => {
     const db = createSqlTestDb({ synced: true });
     await serverMission(db, 0, ME);
     await serverMembers(db, [{ ...me(), is_owner: 1 }, other()]);
-    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2 }]]));
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 2, host: 'K9-BRAVO', syncOnly: false, isOwner: true }]]));
   });
 
-  it('nothing for a mission only on this phone, or while signed out', async () => {
+  it('a mission of yours the server keeps only to sync (never started): syncOnly, and it follows the start', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 0, ME, 1);
+    await serverMembers(db, [{ ...me(), is_owner: 1 }]);
+    expect(await shared(db)).toEqual(new Map([[MISSION, { role: 'owner', members: 1, host: 'K9-BRAVO', syncOnly: true, isOwner: true }]]));
+    await serverMission(db, 0, ME, 0);
+    expect((await shared(db)).get(MISSION)?.syncOnly).toBe(false);
+  });
+
+  it('nothing for a mission only on this device, or while signed out', async () => {
     const db = createSqlTestDb({ synced: true });
     await insertRows(db, 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
     expect((await shared(db)).size).toBe(0);

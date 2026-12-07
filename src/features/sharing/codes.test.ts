@@ -1,7 +1,7 @@
-import { formatMissionCode, formatPersonCode, parseCode, scanMessage } from './codes';
+import { displayJoinCode, formatMissionCode, formatPersonCode, isJoinCode, normalizeJoinCode, parseCode, scanMessage } from './codes';
 
 const PERSON = 'ABCD-EF23';
-const JOIN = 'Zx9_-k3LmN0pQrStUvWxYz';
+const JOIN = 'K7MQ4XRT';
 
 describe('codes', () => {
   it('round-trips a person code', () => {
@@ -12,6 +12,18 @@ describe('codes', () => {
   it('round-trips a mission code', () => {
     expect(formatMissionCode(JOIN)).toBe(`rtap:j1:${JOIN}`);
     expect(parseCode(formatMissionCode(JOIN))).toEqual({ kind: 'mission', code: JOIN });
+  });
+
+  it('a join code reads and types as K7MQ-4XRT, in any case, with or without its dash', () => {
+    expect(displayJoinCode(JOIN)).toBe('K7MQ-4XRT');
+    expect(normalizeJoinCode(' k7mq-4xrt ')).toBe(JOIN);
+    expect(isJoinCode('k7mq 4xrt')).toBe(true);
+    expect(isJoinCode('K7MQ-4XR')).toBe(false);
+    // 0, 1, I, L, O and U are never in a code.
+    expect(isJoinCode('K7MQ-4XR0')).toBe(false);
+    expect(isJoinCode('K7MQ-4XRU')).toBe(false);
+    // A QR with the dash still reads.
+    expect(parseCode('rtap:j1:K7MQ-4XRT')).toEqual({ kind: 'mission', code: JOIN });
   });
 
   it('reads a code with whitespace around it', () => {

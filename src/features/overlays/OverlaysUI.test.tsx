@@ -17,7 +17,7 @@ import { mapboxMock } from '@/test-utils/mapbox-mock';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { createOverlay, setItemInOverlay, setOverlayHidden } from './commands';
-import { ItemOverlaysSection, itemOverlaysHint } from './ItemOverlaysSection';
+import { ItemOverlaysSection, itemOverlaysHint, useItemOverlayIds } from './ItemOverlaysSection';
 import { observeBaseHidden, observeItemOverlayIds, observeMissionOverlays } from './repository';
 
 jest.mock('@rnmapbox/maps');
@@ -182,18 +182,24 @@ describe('Overlays menu', () => {
   });
 });
 
+/** The section as the item's menu gives it: once the item's overlays are read. */
+function Section({ itemId }: { itemId: string }) {
+  const inIds = useItemOverlayIds(itemId);
+  return inIds === null ? null : <ItemOverlaysSection missionId={M} itemId={itemId} inIds={inIds} />;
+}
+
 describe('an item\'s overlays', () => {
   it('shows nothing until the mission has overlays', async () => {
     const ctx = makeTestContext();
     const item = await placePoint(ctx, { missionId: M, coord: at, sidc: HOS, name: 'HOS-1' });
     if (!item.ok) throw new Error('setup');
-    await renderWithProviders(<ItemOverlaysSection missionId={M} itemId={item.value.id} />, ctx);
+    await renderWithProviders(<Section itemId={item.value.id} />, ctx);
     expect(screen.queryByTestId('item-overlays')).toBeNull();
   });
 
   it('puts the item in an overlay and takes it out, Base lit while it is in none', async () => {
     const { ctx, itemId, overlayId } = await withOverlay();
-    await renderWithProviders(<ItemOverlaysSection missionId={M} itemId={itemId} />, ctx);
+    await renderWithProviders(<Section itemId={itemId} />, ctx);
     expect(await screen.findByTestId('item-overlays-hint')).toHaveTextContent(/is in Base/);
     expect(screen.getByLabelText('In Base')).toBeSelected();
     await fireEvent.press(screen.getByLabelText('Add to Phase 1'));
@@ -205,7 +211,7 @@ describe('an item\'s overlays', () => {
   it('moves the item back to Base from the Base chip, out of every overlay', async () => {
     const { ctx, itemId, overlayId } = await withOverlay();
     await setItemInOverlay(ctx, { missionId: M, itemId, overlayId, inOverlay: true });
-    await renderWithProviders(<ItemOverlaysSection missionId={M} itemId={itemId} />, ctx);
+    await renderWithProviders(<Section itemId={itemId} />, ctx);
     await fireEvent.press(await screen.findByLabelText('Move to Base'));
     await waitFor(async () => expect(await firstValueFrom(observeItemOverlayIds(ctx.db, itemId))).toEqual([]));
     expect(await screen.findByLabelText('In Base')).toBeSelected();

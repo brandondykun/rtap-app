@@ -31,7 +31,7 @@ const user = (preferred_callsign: string): User => ({
   public_id: 'VPR123',
   preferred_callsign,
   date_joined: '2026-11-19T00:00:00Z',
-  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
 });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const fetchMock = jest.fn();
@@ -87,7 +87,7 @@ describe('reconcileCallsign', () => {
     expect(toasts()).toBeUndefined();
   });
 
-  it('phone "VIPER 1", account "VIPER-1": the phone becomes VIPER-1 with the toast', async () => {
+  it('device "VIPER 1", account "VIPER-1": the device becomes VIPER-1 with the toast', async () => {
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     await reconcileCallsign(user('VIPER-1'));
     expect(useProfile.getState().callsign).toBe('VIPER-1');
@@ -97,7 +97,7 @@ describe('reconcileCallsign', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('an empty phone that was asked takes the account callsign with the toast', async () => {
+  it('an empty device that was asked takes the account callsign with the toast', async () => {
     useProfile.setState({ callsign: null, callsignPrompted: true });
     await reconcileCallsign(user('VIPER-1'));
     expect(useProfile.getState().callsign).toBe('VIPER-1');
@@ -117,7 +117,7 @@ describe('reconcileCallsign', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('account empty, phone set: the phone callsign is PATCHed to me/', async () => {
+  it('account empty, device set: the device callsign is PATCHed to me/', async () => {
     echoServer(user(''));
     useProfile.setState({ callsign: 'VIPER 1', callsignPrompted: true });
     signIn(user(''));
@@ -148,7 +148,7 @@ describe('reconcileCallsign', () => {
     expect(toasts()).toBeUndefined();
   });
 
-  it('offline with a pending edit: it stays pending and the phone keeps it', async () => {
+  it('offline with a pending edit: it stays pending and the device keeps it', async () => {
     fetchMock.mockImplementation(() => Promise.reject(new TypeError('Network request failed')));
     useProfile.setState({ callsign: 'EAGLE 2', callsignPrompted: true });
     signIn(user('VIPER-1'));
@@ -168,7 +168,7 @@ describe('saveCallsign', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('signed in online: the phone changes at once and the account is PATCHed', async () => {
+  it('signed in online: the device changes at once and the account is PATCHed', async () => {
     echoServer(user('VIPER 1'));
     signIn(user('VIPER 1'));
     expect(saveCallsign('eagle 2')).toBe(true);
@@ -188,7 +188,7 @@ describe('saveCallsign', () => {
     expect(useProfile.getState().callsign).toBe('VIPER 1');
   });
 
-  it('offline: the phone changes at once and it stays pending until a request succeeds', async () => {
+  it('offline: the device changes at once and it stays pending until a request succeeds', async () => {
     fetchMock.mockImplementation(() => Promise.reject(new TypeError('Network request failed')));
     signIn(user('VIPER 1'));
     saveCallsign('eagle 2');
@@ -198,7 +198,7 @@ describe('saveCallsign', () => {
   });
 });
 
-describe('saveCallsign signed out with an account on the phone', () => {
+describe('saveCallsign signed out with an account on the device', () => {
   it('records the edit as pending for the open account and sends nothing', () => {
     usePhoneAccounts.getState().setOpen(usePhoneAccounts.getState().remember(user('VIPER 1')).userId);
     expect(saveCallsign('eagle 2')).toBe(true);

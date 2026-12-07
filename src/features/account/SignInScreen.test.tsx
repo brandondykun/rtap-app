@@ -35,7 +35,7 @@ const USER: components['schemas']['User'] = {
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-01T00:00:00Z',
-  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false,
+  subscription: null, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,
 };
 const AUTH: components['schemas']['AuthResponse'] = {
   user: USER,
@@ -91,7 +91,7 @@ describe('SignInScreen', () => {
     expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
   });
 
-  it('lets the phone fill in the saved email and password', async () => {
+  it('lets the device fill in the saved email and password', async () => {
     await renderWithProviders(<SignInScreen from="welcome" />);
     expect(email().props).toMatchObject({ textContentType: 'emailAddress', autoComplete: 'email', keyboardType: 'email-address', autoCapitalize: 'none' });
     expect(password().props).toMatchObject({ textContentType: 'password', autoComplete: 'current-password', secureTextEntry: true });
@@ -110,7 +110,7 @@ describe('SignInScreen', () => {
     expect(form.queryByRole('button', { name: 'Create account' })).toBeNull();
   });
 
-  it('signs in with the email, password and this phone, then goes to the missions', async () => {
+  it('signs in with the email, password and this device, then goes to the missions', async () => {
     fetchMock.mockResolvedValue(json(200, AUTH));
     await renderWithProviders(<SignInScreen from="welcome" />);
     await fillIn(' viper1@ridgeline.team ');
@@ -126,7 +126,7 @@ describe('SignInScreen', () => {
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 
-  describe("the first account on a phone that has missions", () => {
+  describe("the first account on a device that has missions", () => {
     async function withMissions() {
       usePhoneAccounts.setState({ accounts: [], openUserId: null });
       fetchMock.mockImplementation(async () => json(200, AUTH));
@@ -139,7 +139,7 @@ describe('SignInScreen', () => {
       return screen.findByRole('header', { name: "Add this device's missions to your account?" });
     }
 
-    it("asks before the phone's missions join the account, naming how many and the account", async () => {
+    it("asks before the device's missions join the account, naming how many and the account", async () => {
       await withMissions();
       expect(
         screen.getByText(
@@ -183,7 +183,7 @@ describe('SignInScreen', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled();
   });
 
-  it('if the phone can\'t keep the session, says so (not "no connection") and stays', async () => {
+  it('if the device can\'t keep the session, says so (not "no connection") and stays', async () => {
     fetchMock.mockResolvedValue(json(200, AUTH));
     jest.mocked(jest.requireMock('expo-secure-store').setItemAsync).mockRejectedValueOnce(new Error('keychain'));
     await renderWithProviders(<SignInScreen from="welcome" />);

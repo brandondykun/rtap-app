@@ -161,7 +161,7 @@ function RailIdentity({ user, onPress }: { user: User; onPress: () => void }) {
   const { callsign, name } = displayName(user);
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={`${name}. Show account`} onPress={onPress} className="active:opacity-60 mt-5 flex-1 items-center self-stretch">
-      <Avatar text={initials(callsign)} confirmed={user.email_confirmed} size="rail" />
+      <Avatar text={initials(callsign)} user={user} size="rail" />
       <Vertical>
         <Text numberOfLines={1} className={callsign ? 'font-mono-bold text-[14px] uppercase tracking-[3px] text-text' : 'text-sm font-bold text-text'}>
           {name}
