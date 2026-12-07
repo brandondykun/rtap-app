@@ -14,7 +14,8 @@ const SIGN_IN = { pathname: '/account/sign-in', params: { from: 'menu' } } as co
 
 /**
  * Start sharing a mission from anywhere (a Missions card's ⋯, back from Plans), the way Team's
- * Start sharing does: signed out, Sign in; nothing to share it with, Plans (which comes back and starts it once bought);
+ * Start sharing does: signed out, Sign in; nothing to share it with, a sheet saying so with See plans (Plans comes back
+ * and starts it once bought);
  * a pass that could cover it, Start with… to pick (a pass is only used on purpose); too many players, says so. Otherwise
  * it starts, and a toast says what to do next (or why it didn't).
  */
@@ -28,7 +29,8 @@ export function useStartSharing() {
       const user = useAccount.getState().user;
       const now = Date.now();
       if (!user) return router.push(SIGN_IN);
-      if (!canStart(user, missionId, now)) return router.push({ pathname: '/plans', params: { start: missionId } });
+      const planNeeded = () => router.push({ pathname: '/team/plan-needed/[missionId]', params: { missionId, name: opts.name } });
+      if (!canStart(user, missionId, now)) return planNeeded();
       const plan = startPlan(coverOf(user, missionId, now), opts.players);
       if (plan.kind === 'choose') {
         return router.push({
@@ -44,7 +46,7 @@ export function useStartSharing() {
           useSharingAnswers.getState().publish(missionId, r.value);
           useToast.getState().show(sharingStarted(opts.name), 'info');
         } else if (r.error.code === 'no_entitlement') {
-          router.push({ pathname: '/plans', params: { start: missionId } });
+          planNeeded();
         } else {
           useToast.getState().show(sharingMessage(r.error, 'start'));
         }

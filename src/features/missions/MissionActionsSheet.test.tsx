@@ -6,7 +6,8 @@ import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
 import { useToast } from '@/stores/toast';
 import { formatDateTime } from '@/features/account/subscription';
-import { END_CONFIRM, KEEP_A_COPY, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE, SIGN_IN_TO_SYNC } from '@/features/sharing/messages';
+import type { SheetPoint } from '@/components/ui/SheetPoints';
+import { END_CONFIRM, KEEP_A_COPY, KEEP_ON_DEVICE, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE, SUBSCRIBE_TO_SHARE, SUBSCRIBE_TO_SYNC, SIGN_IN_TO_SYNC } from '@/features/sharing/messages';
 import { syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
@@ -82,6 +83,10 @@ async function open(role: 'local' | 'owner' | 'member' | 'synced', run: 'running
 }
 
 const rows = () => screen.getAllByRole('button').map((b) => b.props.accessibilityLabel).filter((l) => l !== 'Close');
+/** A confirm step's points, each shown as its own line (bold marks dropped). */
+const expectPoints = (points: SheetPoint[]) => {
+  for (const p of points) expect(screen.getByText(p.text.replaceAll('**', ''))).toBeTruthy();
+};
 
 it("a mission only on this device: Sync to cloud, Rename, Delete and Start sharing, no Team; Start sharing goes back for Missions to do", async () => {
   const id = await open('local');
@@ -123,8 +128,8 @@ it('a mission only on this device has no code', async () => {
 it('Delete asks in the sheet, then deletes and the sheet goes', async () => {
   const id = await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
-  expect(screen.getByText('Delete mission?')).toBeTruthy();
-  expect(screen.getByText(/Delete Op Iron and its .*This can't be undone\./)).toBeTruthy();
+  expect(screen.getByText('Delete Op Iron?')).toBeTruthy();
+  expect(screen.getByText("This can't be undone.")).toBeTruthy();
   expect(mockRouter.back).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
@@ -132,12 +137,13 @@ it('Delete asks in the sheet, then deletes and the sheet goes', async () => {
   expect(await findMission(ctx.db, id)).toBeNull();
 });
 
-it('the Delete confirm: Cancel and Delete side by side, Cancel first, Delete in the darker red', async () => {
+it('the Delete confirm: Cancel and Delete side by side, Cancel first, Delete wider and in the darker red', async () => {
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
   expect(rows()).toEqual(['Cancel', 'Delete']);
   const del = screen.getByRole('button', { name: 'Delete' });
-  expect(del.props.className).toContain('flex-1');
+  expect(del.props.style).toEqual({ flex: 1.6 });
+  expect(screen.getByRole('button', { name: 'Cancel' }).props.style).toEqual({ flex: 1 });
   expect(del.props.className).toContain('bg-danger-strong');
 });
 
@@ -311,14 +317,30 @@ it('Start sharing signed out: the sheet says an account is needed, with Sign in 
   await open('local');
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   expect(screen.getByText('Sign in to share')).toBeTruthy();
-  expect(screen.getByText(SIGN_IN_TO_SHARE.message('Op Iron'))).toBeTruthy();
+  expectPoints(SIGN_IN_TO_SHARE.points('Op Iron'));
   expect(useMissionIntent.getState().intent).toBeNull();
   expect(mockRouter.push).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
   expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
   await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
+  expect(mockRouter.back).toHaveBeenCalled();
+});
+
+it('Start sharing with no subscription or Op Pass: the sheet says what is needed, with Not now and See plans', async () => {
+  useAccount.setState((st) => ({ user: { ...st.user!, subscription: null, op_passes: [] } }));
+  await open('local');
+  await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+  expect(screen.getByText(SUBSCRIBE_TO_SHARE.title)).toBeTruthy();
+  expectPoints(SUBSCRIBE_TO_SHARE.points('Op Iron'));
+  expect(useMissionIntent.getState().intent).toBeNull();
+  expect(mockRouter.push).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+  expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
+  await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
+  await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: expect.any(String) } }));
   expect(mockRouter.back).toHaveBeenCalled();
 });
 
@@ -328,23 +350,35 @@ describe('Sync to cloud (a mission only on this device)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(syncToCloud).toHaveBeenCalledWith(mockCtx, id);
-    expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.');
+    expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to the cloud.');
   });
 
-  it('with no subscription known here: asks Sync to cloud (it asks /me again), and opens Plans on no_subscription', async () => {
+  const SUBSCRIBE_LINE = 'An Op Pass covers sharing, not syncing.';
+
+  it('with no subscription known here: asks Sync to cloud (it asks /me again), then says a subscription is needed, with See plans', async () => {
     useAccount.setState((st) => ({ user: { ...st.user!, subscription: null } }));
     jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'no_subscription', message: '' } });
     const id = await open('local');
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
+    await waitFor(() => expect(screen.getByText(SUBSCRIBE_LINE)).toBeTruthy());
     expect(syncToCloud).toHaveBeenCalledWith(mockCtx, id);
+    expect(screen.getByText(SUBSCRIBE_TO_SYNC.title)).toBeTruthy();
+    expectPoints(SUBSCRIBE_TO_SYNC.points);
+    // Not "Uploading…": without a subscription here it only asks /me again.
+    expect(screen.queryByText('Uploading…')).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
   });
 
-  it('refused no_subscription after asking /me again: opens Plans too', async () => {
+  it('refused no_subscription after asking /me again: the same step; Not now goes back to the rows', async () => {
     jest.mocked(syncToCloud).mockResolvedValueOnce({ ok: false, error: { code: 'no_subscription', message: '' } });
     await open('local');
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/plans'));
+    await waitFor(() => expect(screen.getByText(SUBSCRIBE_LINE)).toBeTruthy());
+    await fireEvent.press(screen.getByRole('button', { name: 'Not now' }));
+    expect(rows()).toEqual(['Sync to cloud', 'Rename', 'Delete', 'Start sharing']);
+    expect(mockRouter.push).not.toHaveBeenCalled();
   });
 
   it('at the cap: says so in the sheet, and stays', async () => {
@@ -360,7 +394,7 @@ describe('Sync to cloud (a mission only on this device)', () => {
     await open('local');
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
     expect(screen.getByText(SIGN_IN_TO_SYNC.title)).toBeTruthy();
-    expect(screen.getByText(SIGN_IN_TO_SYNC.message('Op Iron'))).toBeTruthy();
+    expectPoints(SIGN_IN_TO_SYNC.points('Op Iron'));
     expect(syncToCloud).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/sign-in', params: { from: 'menu' } }));
@@ -372,14 +406,14 @@ describe('a synced personal mission', () => {
     await open('synced', 'ended', 'K7MQ4XRT');
     expect(rows()).toEqual(['Keep on this device only', 'Rename', 'Delete', 'Start sharing']);
     expect(screen.queryByTestId('mission-code-card')).toBeNull();
-    expect(screen.getByTestId('mission-sheet-header')).toHaveTextContent(/Synced to your devices/);
+    expect(screen.getByTestId('mission-sheet-header')).toHaveTextContent(/Synced to the cloud/);
   });
 
   it('Keep on this device only asks first, then keeps it here and the sheet goes', async () => {
     const id = await open('synced');
     await fireEvent.press(screen.getByRole('button', { name: 'Keep on this device only' }));
     expect(screen.getByText('Keep on this device only?')).toBeTruthy();
-    expect(screen.getByText('Op Iron stops syncing. Each of your devices keeps its own copy, and changes on one no longer reach the others.')).toBeTruthy();
+    expectPoints(KEEP_ON_DEVICE.points);
     expect(rows()).toEqual(['Cancel', 'Keep on device']);
     expect(screen.getByRole('button', { name: 'Keep on device' }).props.className).toContain('bg-accent');
     await fireEvent.press(screen.getByRole('button', { name: 'Keep on device' }));
@@ -396,20 +430,21 @@ describe('a synced personal mission', () => {
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 
-  it('Delete says it goes from all your devices', async () => {
+  it('Delete says it goes from this device, the cloud and any other device', async () => {
     await open('synced');
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByText(/^Delete Op Iron and its .* from all your devices\? This can't be undone\.$/)).toBeTruthy();
+    expect(screen.getByText("Deleted from this device and the cloud, and from any other device you're signed in on.")).toBeTruthy();
+    expect(screen.getByText("This can't be undone.")).toBeTruthy();
   });
 
-  it('frozen (nothing pays for it): a warning with the day it stops syncing, and See plans', async () => {
+  it('frozen (not subscribed): a warning with the day it stops syncing, and See plans', async () => {
     useAccount.setState((st) => ({ user: { ...st.user!, subscription: null } }));
     const since = '2026-11-20T10:00:00Z';
     await open('synced', 'ended', null, since);
     const date = formatDateTime(Date.parse(since) + 30 * 86_400_000);
     expect(
       screen.getByText(
-        `Your subscription ended, so changes here no longer sync. On ${date}, Op Iron leaves the cloud and each of your devices keeps its own copy. Subscribe again before then to keep syncing.`,
+        `Your subscription ended, so changes here no longer sync. On ${date}, Op Iron leaves the cloud and this device keeps its own copy, as does any other device you're signed in on. Subscribe again before then to keep syncing.`,
       ),
     ).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'See plans' }));
@@ -511,7 +546,7 @@ describe('Sync to cloud answered after the sheet closed', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
     finish({ ok: true, value: null });
-    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
+    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to the cloud.'));
     expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
@@ -522,7 +557,7 @@ describe('Sync to cloud answered after the sheet closed', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sync to cloud' }));
     await screen.unmount();
     finish({ ok: true, value: null });
-    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to your other devices.'));
+    await waitFor(() => expect(useToast.getState().toast?.message).toBe('Op Iron is syncing to the cloud.'));
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

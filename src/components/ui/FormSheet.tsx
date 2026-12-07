@@ -19,7 +19,7 @@ const BOTTOM = 32;
 
 /**
  * The inside of the app's form sheet: a route shown with `presentation: 'formSheet'` and `fitToContents` (see the
- * root layout), like New mission. The title in the map menus' header style, then the content. iOS draws the sheet,
+ * root layout), like New mission. Its title, then the content. iOS draws the sheet,
  * its grabber and its drag, and keeps it on the keyboard; Android's sheet needs the grabber, the swipe and the corners.
  */
 export function FormSheet({
@@ -35,8 +35,9 @@ export function FormSheet({
   title: string;
   onClose: () => void;
   /**
-   * A ✕ beside the title, for a sheet with no Cancel of its own (the mission code). iPhone landscape shows a sheet full
-   * screen, where the swipe down isn't there to close it.
+   * A ✕ beside the title, only for a sheet with no Cancel (or Not now) of its own: the ⋯ rows, the menu, the mission
+   * code, and forms whose Cancel the keyboard can cover. iPhone landscape shows a sheet full screen, where the swipe
+   * down isn't there to close it.
    */
   closeButton?: boolean;
   /**
@@ -83,12 +84,12 @@ export function FormSheet({
       collapsable={false}
       className={`gap-4 bg-surface ${top} ${android ? 'rounded-t-[28px]' : ''}`}
       style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPadding }}>
-      {/* Same title style as the map menus' headers. */}
+      {/* A sentence-case title, large enough to stand out over the sheet's points or rows. */}
       <View className={`flex-row items-center gap-3 ${closeButton ? 'min-h-11' : ''}`}>
         {header ? (
           <View className="flex-1">{header}</View>
         ) : (
-          <Text accessibilityRole="header" className="flex-1 text-base font-bold uppercase tracking-widest text-text">
+          <Text accessibilityRole="header" className="flex-1 text-xl font-bold text-text">
             {title}
           </Text>
         )}

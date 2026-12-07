@@ -2,7 +2,6 @@ import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
 import { RunTag } from '@/features/missions/list/RunTag';
@@ -15,7 +14,6 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { MissionSharing, SharingResult } from '../api';
 import { biggerPasses, coverOf, startPlan } from '../cover';
 import {
-  END_CONFIRM,
   ENDING,
   fullMissionHint,
   MISSION_AT_CAPACITY,
@@ -31,7 +29,7 @@ import {
 } from '../messages';
 import { useMissionIntent } from '../mission-intent';
 import { useSharingAnswers } from '../sharing-answers';
-import { canStart, endMission, startMission } from '../start-mission';
+import { canStart, startMission } from '../start-mission';
 import { useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
 import { ShareButton } from './ShareButton';
@@ -45,11 +43,13 @@ type Props = {
   personal: boolean;
   /** Its active members, the host included, as synced (unknown before its team has synced). */
   players?: number;
+  /** The mission's name, for the sheet saying a subscription or Op Pass is needed. */
+  name?: string;
 };
 
 /**
  * Team's top card: whether the mission is running, its players and seats, and, for its host, Start or End. A personal
- * mission says it's only on this phone; Start shares it. End asks first (it stops the whole team's map). Failures show as
+ * mission says it's only on this phone; Start shares it. End asks first, in a sheet (it stops the whole team's map). Failures show as
  * toasts that say what happened and what to do next.
  *
  * Seats, for the host: when they have more than one thing that fits the players (their subscription and an Op Pass, or
@@ -57,7 +57,7 @@ type Props = {
  * (when they have a bigger one) and See plans. A stopped mission with more players than anything they have allows says
  * how many to remove (from the members below), with See plans, and no Start until they fit.
  */
-export function SharingSection({ missionId, host, personal, players }: Props) {
+export function SharingSection({ missionId, host, personal, players, name }: Props) {
   const ctx = useCommandContext();
   const router = useRouter();
   const user = useAccount((s) => s.user);
@@ -69,7 +69,6 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const synced = useMissionRunState(missionId);
   const sharing = useMissionSharing(missionId, !personal && (host || synced === 'running'), `${synced}:${players ?? ''}`);
   const [busy, setBusy] = useState<'start' | 'end' | null>(null);
-  const [confirmEnd, setConfirmEnd] = useState(false);
   // Start's or End's answer, shown until sync brings the change (a second or two), so the button doesn't flick back.
   const [answered, setAnswered] = useState<{ running: boolean; over: RunState | null } | null>(null);
   // Seats and the reason it stopped are the host's to act on; members' cards show the synced state, as before.
@@ -131,8 +130,8 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
       ? passLine(`${PLAN_NAMES[passStatus.op_pass_plan]} Op Pass`, formatDateTime(Date.parse(passStatus.op_pass_expires_at)), passStatus.op_pass_ends_sharing, host)
       : null;
   const canAct = host && !loading;
-  // A host with no subscription or Op Pass for it: Start sharing opens Plans, which comes back here and starts it once
-  // bought, rather than a Start that can only be refused.
+  // A host with no subscription or Op Pass for it: Start sharing opens a sheet saying so, with See plans (Plans comes
+  // back here and starts it once bought), rather than a Start that can only be refused.
   const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
   // What Start does with what the host has (as /me last said) for this many players.
   const cover = coverOf(user, missionId, now);
@@ -142,7 +141,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
   const openCover = (mode: 'start' | 'add') =>
     router.push({ pathname: '/team/cover/[missionId]', params: { missionId, mode, players: String(playerCount), seats: String(seats ?? 0) } });
   const start = () => {
-    if (needsPlan) router.push({ pathname: '/plans', params: { start: missionId } });
+    if (needsPlan) router.push({ pathname: '/team/plan-needed/[missionId]', params: { missionId, name: name ?? '' } });
     else if (plan?.kind === 'choose') openCover('start');
     else void run('start', () => startMission(ctx, missionId));
   };
@@ -198,7 +197,7 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           ) : null}
           {canAct ? (
             running ? (
-              <ShareButton kind="stop" text={busy === 'end' ? ENDING : undefined} busy={busy !== null} onPress={() => setConfirmEnd(true)} />
+              <ShareButton kind="stop" text={busy === 'end' ? ENDING : undefined} busy={busy !== null} onPress={() => router.push({ pathname: '/team/confirm/[missionId]', params: { missionId, kind: 'end', name: name ?? '' } })} />
             ) : over ? null : (
               <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />
             )
@@ -216,18 +215,6 @@ export function SharingSection({ missionId, host, personal, players }: Props) {
           ) : null}
         </View>
       </TeamCard>
-      <ConfirmDialog
-        visible={confirmEnd}
-        title={END_CONFIRM.title}
-        message={END_CONFIRM.message}
-        confirmLabel={END_CONFIRM.confirm}
-        tone="danger"
-        onConfirm={() => {
-          setConfirmEnd(false);
-          void run('end', () => endMission(missionId));
-        }}
-        onCancel={() => setConfirmEnd(false)}
-      />
     </TeamSection>
   );
 }

@@ -1,3 +1,4 @@
+import type { SheetPoint } from '@/components/ui/SheetPoints';
 /**
  * How RTAP works, in the same words wherever it's told: the empty Missions screen, the share box over the missions, the
  * join sheet and Help. Anyone makes missions (free, offline, no account); hosts sign in, start sharing one (a plan or an
@@ -56,7 +57,11 @@ export const JOINED_EMPTY = { title: 'Join a mission', text: "Scan or type your 
 /** Join a mission, signed out: joining needs an account. */
 export const JOIN_SIGN_IN = {
   title: 'Join a mission',
-  message: "You need an account to join a mission. It's free: you can create one from Sign in.",
+  points: [
+    { icon: 'account-group-outline', text: 'Joining a mission **needs an account**.' },
+    { icon: 'account-plus-outline', text: '**No account yet?** Create one, free, from Sign in.' },
+    { icon: 'check', tone: 'good', text: "**Joining is free.** The mission's host pays for sharing." },
+  ] satisfies SheetPoint[],
   confirm: 'Sign in',
 } as const;
 
@@ -72,7 +77,7 @@ export const HELP_SECTIONS: readonly { title: string; text: string }[] = [
   },
   {
     title: 'Personal missions',
-    text: "Missions you haven't shared are just for you. They stay on this device and work with no signal, unless you sync them to the cloud with a subscription to use them on all your devices.",
+    text: "Missions you haven't shared are just for you. They stay on this device and work with no signal, unless you sync them to the cloud with a subscription to back them up and use them on other devices.",
   },
 ];
 

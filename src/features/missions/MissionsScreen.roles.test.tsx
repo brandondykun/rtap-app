@@ -315,10 +315,10 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/actions/[missionId]', params: { missionId: ids['Op Mine'], name: 'Op Mine' } });
   });
 
-  it('Start sharing with nothing to share it with opens Plans for that mission', async () => {
+  it('Start sharing with nothing to share it with opens the sheet saying a subscription or Op Pass is needed', async () => {
     const { ids } = await setup();
     await act(async () => useMissionIntent.getState().ask(ids['Op Local'], 'start'));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: ids['Op Local'] } }));
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/plan-needed/[missionId]', params: { missionId: ids['Op Local'], name: 'Op Local' } }));
   });
 
   const hostingCard = () => within(screen.getByTestId('missions-empty-hosting'));

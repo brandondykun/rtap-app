@@ -70,6 +70,8 @@ function ThemedStack() {
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/identity/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/cover/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/plan-needed/[missionId]" options={missionSheet} />
+        <Stack.Screen name="team/confirm/[missionId]" options={missionSheet} />
         <Stack.Screen name="account/code" options={missionSheet} />
         <Stack.Screen name="account/name" options={missionSheet} />
         <Stack.Screen name="menu" options={missionSheet} />
@@ -77,7 +79,7 @@ function ThemedStack() {
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />
         <Stack.Screen name="settings" options={pageModal} />
         <Stack.Screen name="team/[missionId]" options={pageModal} />
-        {/* Over Account, or over Team when a host has nothing to start with. */}
+        {/* Over Account, or from the sheet saying a host has nothing to start with. */}
         <Stack.Screen name="plans" options={pageModal} />
         {/* Full screen, over the welcome or the map. Sign in from the welcome replaced it: nothing to swipe back to. */}
         <Stack.Screen name="account/sign-in" />

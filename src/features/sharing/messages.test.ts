@@ -128,10 +128,10 @@ describe('sharingMessage: what the server said, in the line', () => {
 
 it('Sync to cloud and Keep on this device only: what happened, and what to do next', () => {
   expect(sharingMessage({ code: 'no_subscription', message: '' }, 'sync')).toBe(
-    "Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then tap Sync to cloud again.",
+    "Syncing a mission to the cloud needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then tap Sync to cloud again.",
   );
   expect(sharingMessage({ code: 'not_uploaded', message: '' }, 'sync')).toBe(
-    "This mission is still uploading. Stay connected: it's on your other devices once it has uploaded.",
+    "This mission is still uploading. Stay connected: it's synced once it has uploaded.",
   );
   expect(sharingMessage({ code: 'email_not_confirmed', message: '' }, 'sync')).toBe(
     "Your email isn't confirmed yet, so you can't sync. Enter the code we emailed you, then tap Sync to cloud again.",

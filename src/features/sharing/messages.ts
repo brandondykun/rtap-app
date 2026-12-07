@@ -1,3 +1,5 @@
+import type { SheetPoint } from '@/components/ui/SheetPoints';
+
 /**
  * Every line the app shows about sharing, in one place to review: what happened, then what to do next. Server refusals
  * get the app's own copy (`sharingMessage`), never a bare code or the server's line.
@@ -157,7 +159,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'mission_limit':
       return 'Max missions in the cloud reached. Delete an old mission, then try again.';
     case 'no_subscription':
-      return `Syncing a mission to your other devices needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then ${again}.`;
+      return `Syncing a mission to the cloud needs a subscription; an Op Pass doesn't cover it. Get one in Plans, then ${again}.`;
     case 'mission_shared': {
       // The server's own line is left alone; `data.name`: the mission's name, when the caller knows it.
       const who = typeof err.data?.name === 'string' && err.data.name ? err.data.name : 'It';
@@ -184,7 +186,7 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
     case 'needs_fixing':
       return `Some of this mission's changes can't be shared as they are. Fix the problems in Activity, then ${again}.`;
     case 'not_uploaded':
-      if (action === 'sync') return "This mission is still uploading. Stay connected: it's on your other devices once it has uploaded.";
+      if (action === 'sync') return "This mission is still uploading. Stay connected: it's synced once it has uploaded.";
       return `This mission is still uploading, so it hasn't started. Stay connected until it has uploaded, then ${again}.`;
     case 'not_found':
       switch (action) {
@@ -244,7 +246,16 @@ export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it aga
 /** Exact. */
 export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 /** Exact. */
-export const forceRemoveConfirm = (callsign: string, mission: string) => `Remove ${callsign} and delete ${mission} from their device?`;
+/** Force remove's sheet on Team: the member goes at once, and the mission goes from their device with no copy. */
+export const FORCE_REMOVE = {
+  title: 'Force remove?',
+  points: (callsign: string, mission: string): SheetPoint[] => [
+    { icon: 'account-remove-outline', text: `**${callsign} leaves ${mission}** at once.` },
+    { icon: 'cellphone-remove', text: `**${mission} is deleted from their device**, with no copy kept.` },
+    { icon: 'alert-outline', tone: 'danger', text: "This can't be undone." },
+  ],
+  confirm: 'Force remove',
+};
 export const inviteSent = (who: string) => `Invite sent to ${who}`;
 
 // Start sharing and End sharing (a mission's host). The words, everywhere: LIVE while it shares; ENDED when someone
@@ -258,7 +269,13 @@ export const PERSONAL_MISSION = 'Only on this device. Start sharing to bring you
 /** Exact. */
 export const END_CONFIRM = {
   title: 'End sharing?',
+  /** Team's dialog says it in one line; the ⋯ sheet lists `points`. */
   message: "Your team can look at it but not change it, and live locations turn off. Everything is kept; start sharing again to pick up where you left off.",
+  points: [
+    { icon: 'eye-outline', text: 'Your team can **look but not change** anything.' },
+    { icon: 'map-marker-off-outline', text: '**Live locations turn off** for everyone.' },
+    { icon: 'check', tone: 'good', text: '**Everything is kept.** Start sharing again to pick up where you left off.' },
+  ] satisfies SheetPoint[],
   confirm: 'End sharing',
 };
 export const STARTING = 'Starting…';
@@ -427,16 +444,26 @@ export const inviteAccepted = (mission: string) => `You joined ${mission}. It sh
 /** Exact: Start sharing while signed out (a mission's ⋯ sheet): an account comes first, with the way to get one. */
 export const SIGN_IN_TO_SHARE = {
   title: 'Sign in to share',
-  message: (mission: string) =>
-    `You need to sign in to share ${mission} with your team. No account yet? You can create one, free, from Sign in. Sharing then needs a plan or an Op Pass.`,
+  points: (mission: string): SheetPoint[] => [
+    { icon: 'account-group-outline', text: `Sharing ${mission} with your team **needs an account**.` },
+    { icon: 'account-plus-outline', text: '**No account yet?** Create one, free, from Sign in.' },
+    { icon: 'star-outline', text: 'Sharing then needs a **plan or an Op Pass**.' },
+  ],
   confirm: 'Sign in',
+  cancel: 'Not now',
 };
 
 // Leave
 
 /** Exact: Leave's confirmation (Team, and a member's mission card): the title, the line, and the two ways to leave. */
 export const leaveTitle = (mission: string) => `Leave ${mission}?`;
+/** Team's dialog says it in one line; the ⋯ sheet lists `LEAVE_POINTS`. */
 export const LEAVE_MESSAGE = "You won't see your team's changes any more.";
+export const LEAVE_POINTS: SheetPoint[] = [
+  { icon: 'eye-off-outline', text: "You **won't see your team's changes** any more." },
+  { icon: 'content-copy', text: '**Keep a copy** to have it on this device, yours to change.' },
+  { icon: 'trash-can-outline', text: '**Without a copy**, it goes from this device.' },
+];
 export const KEEP_A_COPY = 'Keep a copy';
 export const LEAVE_WITHOUT_COPY = 'Leave without a copy';
 
@@ -502,7 +529,7 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
     case 'force_removed':
       return `${name} was removed from this device by its owner.`;
     case 'not_covered':
-      return `${name} is no longer in the cloud: nothing pays for it any more. Each of your devices kept its own copy. See plans to sync again.`;
+      return `${name} is no longer in the cloud because you're not subscribed. This device kept its own copy, as does any other device you're signed in on. See plans to sync again.`;
     case 'not_covered_member':
       return `${name} is no longer shared by its host. Your copy is kept on this device.`;
     case 'kept_on_device':
@@ -580,32 +607,78 @@ export type MissionPlace = keyof typeof PLACE_TAG;
 /** "You host" or "Host VIPER 1" (the callsign is set apart by the card). */
 export const YOU_HOST = 'You host';
 /** Sync to cloud and Keep on this device only (a personal mission's ⋯ sheet), and the warning while one is frozen. */
-export const SYNC_TO_CLOUD = { title: 'Sync to cloud', subtitle: 'Use it on your other devices', busy: 'Uploading…' } as const;
-export const syncingToast = (mission: string) => `${mission} is syncing to your other devices.`;
+export const SYNC_TO_CLOUD = { title: 'Sync to cloud', subtitle: 'Back it up and use it on other devices', busy: 'Uploading…' } as const;
+export const syncingToast = (mission: string) => `${mission} is syncing to the cloud.`;
 export const KEEP_ON_DEVICE = {
   title: 'Keep on this device only',
   subtitle: 'Stop syncing it',
   confirmTitle: 'Keep on this device only?',
-  message: (mission: string) => `${mission} stops syncing. Each of your devices keeps its own copy, and changes on one no longer reach the others.`,
+  points: [
+    { icon: 'cloud-off-outline', text: '**Stops syncing.** It stays on this device.' },
+    { icon: 'devices', text: "If you're signed in on other devices, each **keeps its own copy**, and changes no longer reach each other." },
+  ] satisfies SheetPoint[],
   confirm: 'Keep on device',
 } as const;
-/** The Delete confirm for a synced personal mission (`counts`: " and its 3 points", or ''). */
-export const deleteEverywhereMessage = (mission: string, counts: string) => `Delete ${mission}${counts} from all your devices? This can't be undone.`;
 /**
- * A frozen mission (nothing pays for it): `name` is the mission's, `until` when it comes off the server, formatted;
+ * Delete's confirm: where it goes from (`where`: `local`, only this device; `synced`, the account's own in the cloud;
+ * `shared`, a mission its team has), and that it can't be undone.
+ */
+export const DELETE_CONFIRM = {
+  title: (mission: string) => `Delete ${mission}?`,
+  points: (where: 'local' | 'synced' | 'shared'): SheetPoint[] => [
+    ...(where === 'synced'
+      ? [{ icon: 'devices' as const, text: "**Deleted from this device and the cloud**, and from any other device you're signed in on." }]
+      : where === 'shared'
+        ? [{ icon: 'account-group-outline' as const, text: "**Deleted from the cloud.** Everyone on your team **keeps their own copy**." }]
+        : []),
+    { icon: 'alert-outline', tone: 'danger', text: "This can't be undone." },
+  ],
+  confirm: 'Delete',
+} as const;
+/**
+ * A frozen mission (no subscription or Op Pass covers it): `name` is the mission's, `until` when it comes off the server, formatted;
  * `synced`: the owner's synced personal mission, else one they host for a team.
  */
 export const frozenWarning = (name: string, until: string, synced: boolean) =>
   synced
-    ? `Your subscription ended, so changes here no longer sync. On ${until}, ${name} leaves the cloud and each of your devices keeps its own copy. Subscribe again before then to keep syncing.`
+    ? `Your subscription ended, so changes here no longer sync. On ${until}, ${name} leaves the cloud and this device keeps its own copy, as does any other device you're signed in on. Subscribe again before then to keep syncing.`
     : `Your plan or Op Pass for ${name} ended, so changes no longer reach your team. On ${until}, it leaves the cloud and each device keeps its own copy. Renew before then to keep everything, team included.`;
 export const SEE_PLANS = 'See plans';
+/** Signed in with no subscription, Sync to cloud says so in the sheet, with See plans (an Op Pass covers sharing, not syncing). */
+export const SUBSCRIBE_TO_SYNC = {
+  title: 'Sync needs a subscription',
+  points: [
+    { icon: 'check', tone: 'good', text: "**Still works on this device**, with nothing lost while it isn't syncing." },
+    { icon: 'cloud-sync-outline', text: 'Syncing **backs it up** and keeps it the same on any device you sign in on.' },
+    { icon: 'ticket-outline', text: 'An **Op Pass** covers sharing, not syncing.' },
+  ] satisfies SheetPoint[],
+  confirm: SEE_PLANS,
+  cancel: 'Not now',
+} as const;
+/**
+ * Start sharing with no subscription or Op Pass: a sheet says so (the ⋯ sheet's own step, or `/team/plan-needed` from
+ * Team and Missions), with See plans, which comes back and starts sharing once something is bought.
+ */
+export const SUBSCRIBE_TO_SHARE = {
+  title: 'Sharing needs a plan or pass',
+  points: (mission: string): SheetPoint[] => [
+    { icon: 'star-outline', text: 'A **subscription** shares any of your missions.' },
+    { icon: 'ticket-outline', text: 'An **Op Pass** shares one mission for 72 hours.' },
+    { icon: 'check', tone: 'good', text: `**${mission} starts sharing** as soon as you have one.` },
+  ],
+  confirm: SEE_PLANS,
+  cancel: 'Not now',
+} as const;
 /** Signed out, Sync to cloud first asks to sign in (as Start sharing does). */
 export const SIGN_IN_TO_SYNC = {
   title: 'Sign in to sync',
-  message: (mission: string) =>
-    `You need to sign in to sync ${mission} to your other devices. No account yet? You can create one, free, from Sign in. Syncing then needs a subscription.`,
+  points: (mission: string): SheetPoint[] => [
+    { icon: 'cloud-sync-outline', text: `Syncing ${mission} to the cloud **needs an account**.` },
+    { icon: 'account-plus-outline', text: '**No account yet?** Create one, free, from Sign in.' },
+    { icon: 'star-outline', text: 'Syncing then needs a **subscription**.' },
+  ],
   confirm: 'Sign in',
+  cancel: 'Not now',
 };
 
 /** Under a mission's ⋯ sheet's Start / End sharing, and its header for a mission only on this device. */
@@ -616,7 +689,7 @@ export const SHARE_CAPTION = {
   live: 'Live',
   liveMore: ' · your team sees updates as they happen',
   local: 'Only on this device',
-  synced: 'Synced to your devices',
+  synced: 'Synced to the cloud',
 } as const;
 export const HOST = 'Host';
 /** "6/9" and " members", or "2" and " members" with no seats known. */

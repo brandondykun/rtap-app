@@ -31,7 +31,7 @@ describe('noticeText', () => {
     ['force_removed', 'Op Northfield was removed from this device by its owner.'],
     ['left_here', 'You left Op Northfield. Your copy is kept on this device.'],
     ['left_here_no_copy', 'You left Op Northfield.'],
-    ['not_covered', 'Op Northfield is no longer in the cloud: nothing pays for it any more. Each of your devices kept its own copy. See plans to sync again.'],
+    ['not_covered', "Op Northfield is no longer in the cloud because you're not subscribed. This device kept its own copy, as does any other device you're signed in on. See plans to sync again."],
     ['not_covered_member', 'Op Northfield is no longer shared by its host. Your copy is kept on this device.'],
     ['kept_on_device', 'Op Northfield is no longer synced. This device kept its own copy.'],
     ['', 'Op Northfield is no longer on this device.'],

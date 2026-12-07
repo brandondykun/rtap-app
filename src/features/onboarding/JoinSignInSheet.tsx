@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
 import { Icon } from '@/components/ui/Icon';
+import { SheetPoints } from '@/components/ui/SheetPoints';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { HELP_TITLE, JOIN_SIGN_IN } from './steps';
@@ -30,7 +31,7 @@ export function JoinSignInSheet() {
   return (
     <FormSheet testID="join-sign-in" title={JOIN_SIGN_IN.title} onClose={() => router.back()} closeButton>
       <View className="gap-3 pb-2">
-        <Text className="text-base text-text-muted">{JOIN_SIGN_IN.message}</Text>
+        <SheetPoints points={JOIN_SIGN_IN.points} />
         <View className="mt-2 gap-3">
           <Pressable
             accessibilityRole="button"

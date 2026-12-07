@@ -173,7 +173,7 @@ describe('not_covered in the connector: the owner of a frozen mission', () => {
     expect(problem).toMatchObject({ rowId: ITEM, missionId: M, code: 'not_covered' });
     const m = problemMessage(problem, await problemNames(db, problem, null));
     expect(`${m.what} ${m.fix}`).toBe(
-      'Not saved to the cloud: nothing pays for Op Northfield now. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.',
+      "Op Northfield wasn't saved to the cloud: you're not subscribed. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.",
     );
   });
 });

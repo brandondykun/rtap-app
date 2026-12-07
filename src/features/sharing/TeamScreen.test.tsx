@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { create } from 'zustand';
 import { Platform } from 'react-native';
 
 import { makeTestContext } from '@/lib/db/test-database';
@@ -12,6 +13,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import * as api from './api';
 import { copyMadeHere } from './copy-mission';
+import { TeamConfirmSheet, type TeamConfirmKind } from './TeamConfirmSheet';
 import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { openScanner } from './open-scanner';
@@ -21,7 +23,35 @@ import { BRAVO, M, ME, OWNER, serverMember, serverMission, setRun, sharedMission
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
-const mockRouter = { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), back: jest.fn(), canGoBack: () => true };
+/** The confirm sheet Team opened (End sharing, Leave, Force remove): shown over it by TeamWithSheet until it goes. */
+const useOpenSheet = create<{ params: Record<string, string> | null }>(() => ({ params: null }));
+const CONFIRM_ROUTE = '/team/confirm/[missionId]';
+const mockRouter = {
+  push: jest.fn((to: { pathname?: string; params?: Record<string, string> }) => {
+    if (to?.pathname === CONFIRM_ROUTE) useOpenSheet.setState({ params: to.params ?? null });
+  }),
+  replace: jest.fn(),
+  dismissTo: jest.fn(() => useOpenSheet.setState({ params: null })),
+  back: jest.fn(() => useOpenSheet.setState({ params: null })),
+  canGoBack: () => true,
+};
+/** Team, and over it the confirm sheet it opened, as the route would show it. */
+function TeamWithSheet() {
+  const p = useOpenSheet((st) => st.params);
+  return (
+    <>
+      <TeamScreen missionId={M} />
+      {p ? (
+        <TeamConfirmSheet
+          kind={p.kind as TeamConfirmKind}
+          missionId={p.missionId}
+          mission={p.name}
+          member={p.member ? { publicId: p.member, name: p.who } : undefined}
+        />
+      ) : null}
+    </>
+  );
+}
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
 jest.mock('./open-scanner', () => ({ openScanner: jest.fn() }));
@@ -69,7 +99,7 @@ async function rerenderTeam(view: Awaited<ReturnType<typeof renderWithProviders>
   await view.rerender(
     <CommandContextProvider value={view.ctx}>
       <ThemeProvider theme="dark">
-        <TeamScreen missionId={M} />
+        <TeamWithSheet />
       </ThemeProvider>
     </CommandContextProvider>,
   );
@@ -82,7 +112,7 @@ async function openLeave() {
 }
 
 async function openTeam(ctx: ReturnType<typeof makeTestContext>) {
-  const view = await renderWithProviders(<TeamScreen missionId={M} />, ctx);
+  const view = await renderWithProviders(<TeamWithSheet />, ctx);
   await screen.findByTestId('team-mission-name');
   return view;
 }
@@ -99,6 +129,7 @@ const INVITE = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useOpenSheet.setState({ params: null });
   Object.assign(mockDims, { width: 390, height: 844 });
   mockFocused = true;
   useAccount.setState(DEFAULT_ACCOUNT);
@@ -320,10 +351,15 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
 
-    expect(screen.getByText('Remove K9-BRAVO and delete Op Northfield from their device?')).toBeTruthy();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: CONFIRM_ROUTE, params: { missionId: M, kind: 'remove', name: 'Op Northfield', member: BRAVO, who: 'K9-BRAVO' } });
+    expect(await screen.findByText('Force remove?')).toBeTruthy();
+    expect(screen.getByText('K9-BRAVO leaves Op Northfield at once.')).toBeTruthy();
+    expect(screen.getByText('Op Northfield is deleted from their device, with no copy kept.')).toBeTruthy();
+    expect(screen.getByText("This can't be undone.")).toBeTruthy();
     expect(api.removeMember).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Force remove'));
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, true));
+    await waitFor(() => expect(screen.queryByText('Force remove?')).toBeNull());
   });
 
   it('Force remove of someone already gone closes the confirm and says so in a toast', async () => {
@@ -332,7 +368,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove'));
-    await waitFor(() => expect(screen.queryByText('Remove K9-BRAVO and delete Op Northfield from their device?')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Force remove?')).toBeNull());
     expect(useToast.getState().toast).toMatchObject({ message: "They're no longer in this mission. There's nothing else to do." });
   });
 
@@ -347,7 +383,7 @@ describe('TeamScreen', () => {
     expect(members.getByText(BRAVO)).toBeTruthy();
     await fireEvent.press(members.getByLabelText(`More for ${BRAVO}`));
     await fireEvent.press(screen.getByLabelText(`Force remove ${BRAVO}`));
-    expect(screen.getByText(`Remove ${BRAVO} and delete Op Northfield from their device?`)).toBeTruthy();
+    expect(await screen.findByText(`${BRAVO} leaves Op Northfield at once.`)).toBeTruthy();
   });
 
   /** The token the last leave sent. */
@@ -358,8 +394,9 @@ describe('TeamScreen', () => {
     await openTeam(ctx);
     await openLeave();
 
-    expect(screen.getByText('Leave Op Northfield?')).toBeTruthy();
+    expect(await screen.findByText('Leave Op Northfield?')).toBeTruthy();
     expect(screen.getByText("You won't see your team's changes any more.")).toBeTruthy();
+    expect(screen.getByText('Keep a copy to have it on this device, yours to change.')).toBeTruthy();
     expect(screen.getByLabelText('Leave without a copy')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
     expect(api.leaveMission).not.toHaveBeenCalled();
@@ -370,7 +407,7 @@ describe('TeamScreen', () => {
     expect(copy).not.toBeNull();
     await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copy } }));
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
-    expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder[0]);
+    expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder.at(-1)!);
     expect(await ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
   });
 
@@ -381,7 +418,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(screen.getByLabelText('Leave without a copy'));
 
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
     expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), false);
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
   });
@@ -414,7 +451,7 @@ describe('TeamScreen', () => {
     expect(await ctx.db.getOptional('SELECT 1 AS n FROM missions WHERE id = ?', [await copyMadeHere(ctx.db, 'departure', M, sentToken())])).toEqual({ n: 1 });
   });
 
-  it("Leave answered not_found (no longer in it): the dialog closes, a toast says so, and Team goes to the Missions list", async () => {
+  it("Leave answered not_found (no longer in it): the sheet closes, a toast says so, and Team goes to the Missions list", async () => {
     const ctx = await sharedMission('member');
     jest.mocked(api.leaveMission).mockResolvedValueOnce({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
     await openTeam(ctx);
@@ -422,7 +459,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(screen.getByLabelText('Keep a copy'));
 
     await waitFor(() => expect(mockRouter.dismissTo).toHaveBeenCalledWith('/'));
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
     expect(useToast.getState().toast).toMatchObject({
       message:
         "You're no longer in Op Northfield, so there was nothing to leave: an earlier Leave may have gone through, or you left or were removed on another device. Your copy is kept on this device. Op Northfield is off your Missions list now; there's nothing else to do.",
@@ -638,7 +675,7 @@ describe('TeamScreen', () => {
     expect(api.missionSharing).not.toHaveBeenCalled();
   });
 
-  it('a host with nothing to start it with: Start sharing opens Plans for this mission, and starts it when back with a plan', async () => {
+  it('a host with nothing to start it with: Start sharing opens the sheet saying a subscription or Op Pass is needed', async () => {
     const ctx = makeTestContext({ synced: true, allShared: false });
     await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
     signIn(ME);
@@ -647,7 +684,7 @@ describe('TeamScreen', () => {
 
     expect(screen.queryByRole('button', { name: 'See plans' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/plans', params: { start: M } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/plan-needed/[missionId]', params: { missionId: M, name: 'Op Northfield' } });
     expect(api.startMissionOnServer).not.toHaveBeenCalled();
   });
 
@@ -744,11 +781,12 @@ describe('TeamScreen sharing', () => {
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'End sharing' }));
     expect(await screen.findByText('End sharing?')).toBeTruthy();
+    expect(screen.getByText('Live locations turn off for everyone.')).toBeTruthy();
     expect(api.endMissionOnServer).not.toHaveBeenCalled();
 
-    // The dialog's own End button (the last one) confirms.
+    // The sheet's own End button (the last one) confirms.
     const ends = screen.getAllByRole('button', { name: 'End sharing' });
-    fireEvent.press(ends[ends.length - 1]);
+    await fireEvent.press(ends[ends.length - 1]);
 
     expect(await screen.findByText('Sharing ended. Start sharing again to pick up where you left off.')).toBeTruthy();
     expect(api.endMissionOnServer).toHaveBeenCalledWith(M);

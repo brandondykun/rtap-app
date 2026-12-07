@@ -5,7 +5,8 @@ import { map } from 'rxjs';
 
 import { LinkGroup, type Link } from '@/components/menu/LinkGroup';
 import { FormSheet } from '@/components/ui/FormSheet';
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
+import { SheetConfirm, type SheetChoice, type SheetPoint } from '@/components/ui/SheetPoints';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { activeSubscription, formatDateTime } from '@/features/account/subscription';
@@ -15,12 +16,14 @@ import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { isLandscape } from '@/features/map/layout';
 import { seatsAt, useMissionRun } from '@/features/sharing/mission-run';
 import {
-  deleteEverywhereMessage,
+  DELETE_CONFIRM,
   END_CONFIRM,
   frozenWarning,
   KEEP_A_COPY,
   KEEP_ON_DEVICE,
-  LEAVE_MESSAGE,
+  SUBSCRIBE_TO_SHARE,
+  SUBSCRIBE_TO_SYNC,
+  LEAVE_POINTS,
   leaveMessages,
   LEAVE_WITHOUT_COPY,
   leaveTitle,
@@ -34,7 +37,7 @@ import {
 } from '@/features/sharing/messages';
 import { missionActions, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useSharingAnswers } from '@/features/sharing/sharing-answers';
-import { endMission } from '@/features/sharing/start-mission';
+import { canStart, endMission } from '@/features/sharing/start-mission';
 import { syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
 import { MissionCodeCard } from '@/features/sharing/ui/MissionCodeCard';
@@ -44,8 +47,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { deleteMission, renameMission } from './commands';
 import { MissionNameFields } from './MissionNameForm';
-import { formatCategoryCounts } from './format';
-import { observeMissionCategoryCounts, observeMissionSummaries, type CategoryCounts, type MissionSummary } from './repository';
+import { observeMissionSummaries, type MissionSummary } from './repository';
 import { MissionSheetHeader, ShareActionButton, type ShareAction, type SheetShare } from './sheet/MissionSheetParts';
 
 /**
@@ -107,6 +109,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   // Start sharing goes back for Missions to do (it may open Plans or Start with…). Signed out, the sheet first says an
   // account is needed, with Sign in or create an account.
   const signedOut = useAccount((s) => s.user === null);
+  // Signed in with a subscription or an Op Pass that can start this mission (as /me last said).
+  const canShare = useAccount((s) => s.user !== null && canStart(s.user, missionId, Date.now()));
   // Sign in opens in the sheet's place, as Team does (the busy state, not the ref, keeps it to one tap).
   const openSignIn = () => {
     if (busy) return;
@@ -119,6 +123,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   };
   const askStart = () => {
     if (signedOut) return confirm('signIn');
+    // Nothing to share it with: the sheet says so, with See plans (Plans comes back and starts it once bought).
+    if (!canShare) return confirm('subscribeShare');
     if (leaving.current) return;
     leaving.current = true;
     useMissionIntent.getState().ask(missionId, 'start');
@@ -128,7 +134,6 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   const [confirming, setConfirming] = useState<Confirmable | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const counts = useObservable<CategoryCounts | null>(() => observeMissionCategoryCounts(ctx.db, missionId), null, [ctx, missionId]);
   // Sync to cloud's failure, under the rows (its own, so a confirm's or Rename's never shows there).
   const [syncError, setSyncError] = useState<string | null>(null);
   const confirm = (action: Confirmable) => {
@@ -212,8 +217,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       done();
     });
 
-  // Sync to cloud: needs a subscription (syncToCloud asks /me again for one first; Plans without one); signed out, the
-  // sheet first asks to sign in.
+  // Sync to cloud: needs a subscription (syncToCloud asks /me again for one first; without one the sheet says so, with
+  // See plans); signed out, the sheet first asks to sign in.
   const subscribed = useAccount((s) => activeSubscription(s.user, Date.now()) !== null);
   const openPlans = () => open('/plans');
   // While it uploads (up to UPLOAD_WAIT_MS), its row says so.
@@ -223,7 +228,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
     setSyncError(null);
     void go(async () => {
       let r: Awaited<ReturnType<typeof syncToCloud>>;
-      setSyncing(true);
+      // "Uploading…" only when it will upload: without a subscription here it is only asking /me again.
+      setSyncing(subscribed);
       try {
         r = await syncToCloud(ctx, missionId);
       } catch (e) {
@@ -239,8 +245,9 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         notifySuccess();
         return close();
       }
-      if (r.error.code === 'no_subscription') return openPlans();
-      if (!closed.current) setSyncError(sharingMessage(r.error, 'sync'));
+      if (closed.current) return;
+      if (r.error.code === 'no_subscription') return confirm('subscribeSync');
+      setSyncError(sharingMessage(r.error, 'sync'));
     });
   };
   const keepHere = () =>
@@ -314,43 +321,52 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       : null;
   const codeCard = ready && shared && mission.joinCode ? <MissionCodeCard mission={mission.name} code={mission.joinCode} /> : null;
 
-  const countsText = counts ? ` and its ${formatCategoryCounts(counts, ' and ')}` : '';
   // The step's title on its own: the step's actions can close the sheet (they read `closed`), so the render reads only
   // what `confirming` says, and hands the step on whole (React's rules on refs).
   const stepTitle = confirming === null ? null : confirmTitle(confirming, name);
+  const toPlans = (): Href => ({ pathname: '/plans', params: { start: missionId } });
   const step: ConfirmStep | null =
     confirming === 'signIn'
       ? {
-          title: confirmTitle('signIn', name),
-          message: SIGN_IN_TO_SHARE.message(name),
+          points: SIGN_IN_TO_SHARE.points(name),
+          cancelLabel: SIGN_IN_TO_SHARE.cancel,
           confirm: { label: SIGN_IN_TO_SHARE.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
         }
       : confirming === 'signInSync'
       ? {
-          title: confirmTitle('signInSync', name),
-          message: SIGN_IN_TO_SYNC.message(name),
+          points: SIGN_IN_TO_SYNC.points(name),
+          cancelLabel: SIGN_IN_TO_SYNC.cancel,
           confirm: { label: SIGN_IN_TO_SYNC.confirm, tone: 'accent', onPress: openSignIn, arrow: true },
+        }
+      : confirming === 'subscribeShare'
+      ? {
+          points: SUBSCRIBE_TO_SHARE.points(name),
+          cancelLabel: SUBSCRIBE_TO_SHARE.cancel,
+          confirm: { label: SUBSCRIBE_TO_SHARE.confirm, tone: 'accent', onPress: () => open(toPlans()), arrow: true },
+        }
+      : confirming === 'subscribeSync'
+      ? {
+          points: SUBSCRIBE_TO_SYNC.points,
+          cancelLabel: SUBSCRIBE_TO_SYNC.cancel,
+          confirm: { label: SUBSCRIBE_TO_SYNC.confirm, tone: 'accent', onPress: openPlans, arrow: true },
         }
       : confirming === 'keepOnDevice'
       ? {
-          title: confirmTitle('keepOnDevice', name),
-          message: KEEP_ON_DEVICE.message(name),
-          confirm: { label: KEEP_ON_DEVICE.confirm, tone: 'accent', onPress: () => void keepHere() },
+          points: KEEP_ON_DEVICE.points,
+          confirm: { label: KEEP_ON_DEVICE.confirm, tone: 'accent', icon: 'cellphone', onPress: () => void keepHere() },
         }
       : confirming === 'delete'
       ? {
-          title: confirmTitle('delete', name),
-          message: synced ? deleteEverywhereMessage(name, countsText) : `Delete ${name}${countsText}? This can't be undone.`,
-          confirm: { label: 'Delete', tone: 'danger', onPress: () => void remove() },
+          points: DELETE_CONFIRM.points(synced ? 'synced' : shared ? 'shared' : 'local'),
+          confirm: { label: DELETE_CONFIRM.confirm, tone: 'danger', icon: 'trash-can-outline', onPress: () => void remove() },
         }
       : confirming === 'stop'
-        ? { title: confirmTitle('stop', name), message: END_CONFIRM.message, confirm: { label: END_CONFIRM.confirm, tone: 'danger', onPress: () => void stopSharing() } }
+        ? { points: END_CONFIRM.points, confirm: { label: END_CONFIRM.confirm, tone: 'danger', icon: 'stop', onPress: () => void stopSharing() } }
         : confirming === 'leave'
           ? {
-              title: confirmTitle('leave', name),
-              message: LEAVE_MESSAGE,
-              confirm: { label: KEEP_A_COPY, tone: 'accent', onPress: () => void leaveIt(true) },
-              second: { label: LEAVE_WITHOUT_COPY, onPress: () => void leaveIt(false) },
+              points: LEAVE_POINTS,
+              confirm: { label: KEEP_A_COPY, tone: 'accent', icon: 'content-copy', onPress: () => void leaveIt(true) },
+              second: { label: LEAVE_WITHOUT_COPY, icon: 'logout', onPress: () => void leaveIt(false) },
             }
           : null;
 
@@ -367,7 +383,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
       title={newName !== null ? 'Rename mission' : (stepTitle ?? mission?.name ?? shownName ?? '')}
       header={header}
       onClose={() => close()}
-      closeButton={newName === null}
+      // ✕ only on the rows: Rename and the confirm steps close with their own Cancel (or Not now).
+      closeButton={newName === null && confirming === null}
       // The code, the rows and the main button run past a landscape screen.
       scroll>
       {newName !== null ? (
@@ -380,7 +397,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
           error={error}
         />
       ) : confirming !== null ? (
-        <SheetConfirm step={step!} error={error} busy={busy} onCancel={backToRows} />
+        <SheetConfirm testID="mission-actions-confirm" {...step!} error={error} busy={busy} onCancel={backToRows} />
       ) : ready ? (
         landscape && (actionKind !== null || codeCard !== null) ? (
           // Landscape: the main button and the code on the left, the rows on the right.
@@ -414,7 +431,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
   );
 }
 
-type Confirmable = 'signIn' | 'signInSync' | 'keepOnDevice' | 'stop' | 'delete' | 'leave';
+type Confirmable = 'signIn' | 'signInSync' | 'subscribeShare' | 'subscribeSync' | 'keepOnDevice' | 'stop' | 'delete' | 'leave';
 
 /** A confirm step's title: the sheet's title while it asks. */
 function confirmTitle(confirming: Confirmable, name: string): string {
@@ -423,10 +440,14 @@ function confirmTitle(confirming: Confirmable, name: string): string {
       return SIGN_IN_TO_SHARE.title;
     case 'signInSync':
       return SIGN_IN_TO_SYNC.title;
+    case 'subscribeShare':
+      return SUBSCRIBE_TO_SHARE.title;
+    case 'subscribeSync':
+      return SUBSCRIBE_TO_SYNC.title;
     case 'keepOnDevice':
       return KEEP_ON_DEVICE.confirmTitle;
     case 'delete':
-      return 'Delete mission?';
+      return DELETE_CONFIRM.title(name);
     case 'stop':
       return END_CONFIRM.title;
     case 'leave':
@@ -452,61 +473,5 @@ function FrozenWarning({ name, until, synced, onPlans }: { name: string; until: 
     </View>
   );
 }
-type ConfirmStep = {
-  title: string;
-  message: string;
-  /** `arrow`: it opens another screen (Sign in), so an arrow follows its label. */
-  confirm: { label: string; tone: 'danger' | 'accent'; onPress: () => void; arrow?: boolean };
-  /** A second way to go ahead (red), under the confirm: Leave without a copy. */
-  second?: { label: string; onPress: () => void };
-};
-
-/**
- * The sheet's confirm step, in place of its rows (a dialog over a sheet is unreliable on iOS): what will happen, the
- * confirm (red, or amber for a choice that isn't destructive), any second way to go ahead, and Cancel back to the rows.
- * Like ConfirmDialog's buttons; a failure shows under the message and the step stays to retry.
- */
-function SheetConfirm({ step, error, busy, onCancel }: { step: ConfirmStep; error: string | null; busy: boolean; onCancel: () => void }) {
-  const { colors } = useTheme();
-  // Two choices sit side by side, Cancel then the confirm (as ConfirmDialog); with a second way to go ahead, they stack.
-  const side = !step.second;
-  const button = (label: string, onPress: () => void, look: string, text: string, arrow?: string) => (
-    <Pressable
-      key={label}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: busy, busy }}
-      disabled={busy}
-      onPress={onPress}
-      className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-60 ${side ? 'flex-1' : ''} ${look} ${busy ? 'opacity-50' : ''}`}>
-      <Text className={`font-bold ${text}`}>{label}</Text>
-      {arrow ? <Icon name="arrow-right" size={18} color={arrow} /> : null}
-    </Pressable>
-  );
-  const accent = step.confirm.tone === 'accent';
-  const confirmButton = button(
-    step.confirm.label,
-    step.confirm.onPress,
-    accent ? 'bg-accent' : 'bg-danger-strong',
-    accent ? 'text-on-accent' : 'text-text',
-    step.confirm.arrow ? (accent ? colors['on-accent'] : colors.text) : undefined,
-  );
-  return (
-    <View testID="mission-actions-confirm" className="gap-3 pb-2">
-      <Text className="text-base text-text-muted">{step.message}</Text>
-      {error ? <Text className="text-sm text-danger">{error}</Text> : null}
-      {side ? (
-        <View className="mt-2 flex-row gap-3">
-          {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
-          {confirmButton}
-        </View>
-      ) : (
-        <View className="mt-2 gap-3">
-          {confirmButton}
-          {step.second ? button(step.second.label, step.second.onPress, 'bg-danger-strong', 'text-text') : null}
-          {button('Cancel', onCancel, 'border border-border bg-surface', 'text-text')}
-        </View>
-      )}
-    </View>
-  );
-}
+/** A confirm step, in place of the sheet's rows (a dialog over a sheet is unreliable on iOS): its points and choices. */
+type ConfirmStep = { points: SheetPoint[]; confirm: SheetChoice; second?: { label: string; onPress: () => void; icon?: IconName }; cancelLabel?: string };

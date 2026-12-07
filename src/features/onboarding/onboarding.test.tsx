@@ -41,7 +41,7 @@ describe('EmptyMissions', () => {
 describe('JoinSignInSheet', () => {
   it('says joining needs a free account; Sign in opens in its place', async () => {
     await renderWithProviders(<JoinSignInSheet />);
-    expect(screen.getByText(JOIN_SIGN_IN.message)).toBeTruthy();
+    for (const point of JOIN_SIGN_IN.points) expect(screen.getByText(point.text.replaceAll('**', ''))).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(mockNavigation.setOptions).toHaveBeenCalledWith({ animation: 'none' });
     expect(mockRouter.back).toHaveBeenCalled();

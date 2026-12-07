@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Keyboard, Pressable, Text, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -118,7 +118,7 @@ const KIND_ICON: Record<MissionKind, IconName> = { hosting: 'access-point', join
 const FILTER_LABEL: Record<MissionFilter, string> = { all: 'All', hosting: MISSION_KINDS.hosting.pill, joined: MISSION_KINDS.joined.pill, local: MISSION_KINDS.local.pill };
 
 /**
- * All, Hosting, Joined and Personal, each with its count, and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
+ * All, Hosting, Joined and Personal, each with its count, on one line (scrolling sideways when it doesn't fit), and the sort, Recent or Oldest, at the end of the row. The chosen pill is outlined and filled in amber, like the
  * Layers menu's unit filter.
  */
 export function MissionsFilterRow({
@@ -137,7 +137,14 @@ export function MissionsFilterRow({
   const { colors } = useTheme();
   return (
     <View testID="missions-filter-row" className="flex-row items-center gap-1.5">
-      <View testID="missions-filter" className="flex-1 flex-row flex-wrap gap-1.5">
+      {/* One line always: the pills fit on most devices, and scroll sideways when they don't (a narrow device, larger text). */}
+      <ScrollView
+        testID="missions-filter"
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        className="flex-1"
+        contentContainerClassName="gap-1.5">
         {(Object.keys(FILTER_LABEL) as MissionFilter[]).map((key) => {
           const selected = key === filter;
           const n = counts[key];
@@ -150,13 +157,13 @@ export function MissionsFilterRow({
               accessibilityState={{ selected }}
               onPress={() => onFilter(key)}
               hitSlop={{ top: 4, bottom: 4 }}
-              className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-4 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
+              className={`h-9 flex-row items-center justify-center gap-1.5 rounded-full border px-3 active:opacity-60 ${selected ? 'border-accent bg-accent-selected' : 'border-border'}`}>
               <Text className={`text-sm font-semibold ${selected ? 'text-accent' : 'text-text'}`}>{FILTER_LABEL[key]}</Text>
               <Text className={`font-mono text-xs ${selected ? 'text-accent' : 'text-text-muted'}`}>{n}</Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
       <Pressable
         testID="missions-sort"
         accessibilityRole="button"

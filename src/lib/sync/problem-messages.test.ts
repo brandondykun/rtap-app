@@ -105,10 +105,10 @@ describe('problemMessage', () => {
     );
   });
 
-  it('not_covered says nothing pays for the mission, that the changes are in its copy on this device, and to see plans', () => {
+  it('not_covered says you are not subscribed, that the changes are in its copy on this device, and to see plans', () => {
     const m = problemMessage(p({ code: 'not_covered', field: null, detail: null }), { mission: 'Op Northfield', item: 'P-1', noun: 'point' });
     expect(`${m.what} ${m.fix}`).toBe(
-      'Not saved to the cloud: nothing pays for Op Northfield now. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.',
+      "Op Northfield wasn't saved to the cloud: you're not subscribed. Your changes are in Op Northfield (copy), on this device only. See plans to sync again.",
     );
     expect(`${m.what} ${m.fix}`).not.toMatch(/subscription/i);
   });
