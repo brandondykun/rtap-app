@@ -973,13 +973,15 @@ describe('TeamScreen: your location', () => {
   const DENIED = { status: 'denied', granted: false };
   const BACKGROUND = 'Shared, also in the background';
   const MAP_OPEN = 'Shared while the map is open. Allow Always in Settings to share in the background.';
+  const NO_LOCATION = 'Not shared. Allow location for RTAP in Settings to share it.';
   const allow = (permission: 'always' | 'whenInUse' | 'denied') => {
     getBackground.mockResolvedValue(permission === 'always' ? GRANTED : DENIED);
     getForeground.mockResolvedValue(permission === 'denied' ? DENIED : GRANTED);
   };
-  /** A member (or the owner) of the shared mission, with live locations on for the account. */
-  const asLive = async (me: 'owner' | 'member') => {
+  /** A member (or the owner) of the shared mission, running, with live locations on for the account. */
+  const asLive = async (me: 'owner' | 'member', run: 'running' | 'stopped' | 'ended' | 'not_started' = 'running') => {
     const ctx = await sharedMission(me);
+    await setRun(ctx.db, M, run);
     useAccount.setState((st) => ({ user: st.user && { ...st.user, live_locations: true } }));
     return ctx;
   };
@@ -1015,12 +1017,25 @@ describe('TeamScreen: your location', () => {
     expect(open).toHaveBeenCalledTimes(1);
   });
 
-  it('no location permission: the map-open line and Open Settings (allowing it there fixes both)', async () => {
+  it('no location permission: not shared, allow location in Settings, and Open Settings', async () => {
     allow('denied');
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
     await openTeam(await asLive('member'));
     const card = within(await row());
-    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
-    expect(card.getByRole('button', { name: 'Open Settings' })).toBeTruthy();
+    expect(await card.findByText(NO_LOCATION)).toBeTruthy();
+    expect(card.queryByText(MAP_OPEN)).toBeNull();
+    await fireEvent.press(card.getByRole('button', { name: 'Open Settings' }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['stopped', 'ended', 'not_started'] as const)('a mission %s: the switch, but no status (nothing is shared while it isn\'t running)', async (run) => {
+    allow('always');
+    await openTeam(await asLive('member', run));
+    const card = within(await row());
+    await act(async () => {});
+    expect(card.getByLabelText('Your location').props.value).toBe(true);
+    for (const text of [BACKGROUND, MAP_OPEN, NO_LOCATION]) expect(card.queryByText(text)).toBeNull();
+    expect(card.queryByRole('button', { name: 'Open Settings' })).toBeNull();
   });
 
   it('shows no status until the permission is read: never a guess', async () => {
@@ -1062,8 +1077,14 @@ describe('TeamScreen: your location', () => {
     expect(useLocationSharing.getState().liveClearPending).toContain(M);
 
     await fireEvent(card.getByLabelText('Your location'), 'valueChange', true);
-    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
     expect(useLocationSharing.getState().byMission[M]?.on).toBe(true);
+    // The clear is still owed (nothing is sent until it goes through): no status until then.
+    await act(async () => {});
+    expect(card.getByLabelText('Your location').props.value).toBe(true);
+    expect(card.queryByText(MAP_OPEN)).toBeNull();
+    expect(card.queryByText('Not shared')).toBeNull();
+    await act(async () => useLocationSharing.getState().removeClearPending(M));
+    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
   });
 
   it('turning on acknowledges the owner stop already synced, so it stays on', async () => {

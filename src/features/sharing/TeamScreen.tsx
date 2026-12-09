@@ -7,7 +7,7 @@ import { Icon, type IconName } from '@/components/ui/Icon';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { nameAndRank } from '@/features/account/name-and-rank';
-import { useBackgroundPermission } from '@/features/live/background/permission';
+import { useBackgroundPermission, type BackgroundPermission } from '@/features/live/background/permission';
 import { OPEN_SETTINGS, YOUR_LOCATION, YOUR_LOCATION_STATUS } from '@/features/live/messages';
 import { setSharing } from '@/features/live/sharing-switch';
 import { useOwnerStop } from '@/features/live/use-owner-stop';
@@ -487,19 +487,25 @@ function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }
 
 /**
  * Your location: this device's location sharing switch for the mission (on by default), and what it does now: shared in
- * the background too (Always allowed), only while the map is open (with Open Settings to allow Always; also when
- * location isn't allowed at all, which Settings fixes too), or not shared. The status waits for the permission to be
- * read, and is read again whenever the app comes back to the front. Off owes the server a clear of this device's
- * position; on acknowledges the owner's stop already synced, so it stays on.
+ * the background too (Always allowed), only while the map is open (with Open Settings to allow Always), not shared
+ * because location isn't allowed at all (Open Settings), or not shared (off). While the mission isn't running, nothing
+ * is shared, so only the switch shows; likewise while a clear of this device's position is still owed (nothing is sent
+ * until it goes through). The status waits for the permission to be read, and is read again whenever the app comes back
+ * to the front. Off owes the server a clear of this device's position; on acknowledges the owner's stop already
+ * synced, so it stays on.
  */
 function YourLocationCard({ missionId }: { missionId: string }) {
   const { colors } = useTheme();
-  const run = useMissionRun(missionId)?.run ?? null;
+  const runInfo = useMissionRun(missionId);
+  const run = runInfo?.run ?? null;
+  const running = runInfo?.state === 'running';
   const createdAt = run?.createdAt ?? null;
   const on = useLocationSharing((s) => (createdAt === null ? null : sharingOnIn(s, missionId, createdAt)));
+  const clearOwed = useLocationSharing((s) => s.liveClearPending.includes(missionId));
   const permission = useBackgroundPermission();
   if (on === null || run === null) return null;
-  const status = !on ? YOUR_LOCATION_STATUS.off : permission === null ? null : permission === 'always' ? YOUR_LOCATION_STATUS.background : YOUR_LOCATION_STATUS.mapOpen;
+  const status = yourLocationStatus(on, running, clearOwed, permission);
+  const settings = status === YOUR_LOCATION_STATUS.mapOpen || status === YOUR_LOCATION_STATUS.noLocation;
   const change = (next: boolean) => {
     const knownStop = run.locationStoppedAt === null ? null : new Date(run.locationStoppedAt).toISOString();
     setSharing(missionId, next, knownStop);
@@ -522,7 +528,7 @@ function YourLocationCard({ missionId }: { missionId: string }) {
               ios_backgroundColor={colors.border}
             />
           </View>
-          {status === YOUR_LOCATION_STATUS.mapOpen ? (
+          {settings ? (
             <View className="items-start">
               <SmallButton label={OPEN_SETTINGS} text={OPEN_SETTINGS} onPress={() => void Linking.openSettings()} />
             </View>
@@ -531,6 +537,14 @@ function YourLocationCard({ missionId }: { missionId: string }) {
       </TeamCard>
     </View>
   );
+}
+
+/** Your location's status line; null for none (not running, a clear still owed, or the permission not read yet). */
+function yourLocationStatus(on: boolean, running: boolean, clearOwed: boolean, permission: BackgroundPermission | null): string | null {
+  if (!on) return YOUR_LOCATION_STATUS.off;
+  if (!running || clearOwed || permission === null) return null;
+  if (permission === 'always') return YOUR_LOCATION_STATUS.background;
+  return permission === 'whenInUse' ? YOUR_LOCATION_STATUS.mapOpen : YOUR_LOCATION_STATUS.noLocation;
 }
 
 /** A compact button on a person's row (Approve, Decline, Cancel). */

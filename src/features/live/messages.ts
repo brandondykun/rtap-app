@@ -15,6 +15,7 @@ export const YOUR_LOCATION_STATUS = {
   background: 'Shared, also in the background',
   mapOpen: 'Shared while the map is open. Allow Always in Settings to share in the background.',
   off: 'Not shared',
+  noLocation: 'Not shared. Allow location for RTAP in Settings to share it.',
 } as const;
 export const OPEN_SETTINGS = 'Open Settings';
 

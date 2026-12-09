@@ -25,7 +25,7 @@ type State = {
    * be reached): each gets a `DELETE /missions/{id}/position/` until it succeeds. Nothing is sent to them meanwhile.
    */
   liveClearPending: string[];
-  /** This device has shown the explanation before asking for Always (Continue or Not now): it never asks again. */
+  /** Set when the explanation sheet before asking for Always is shown (whatever the answer): it is never shown again. */
   askedForAlways: boolean;
   noteAskedForAlways: () => void;
   addClearPending: (missionId: string) => void;
