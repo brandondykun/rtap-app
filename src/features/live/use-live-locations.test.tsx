@@ -2,6 +2,8 @@ import { act, renderHook } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import type { MissionRole } from '@/features/sharing/roles';
+import * as Location from 'expo-location';
+
 import { api } from '@/lib/api/client';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_PRESENCE, usePresence, type SelfPosition } from '@/stores/presence';
@@ -9,6 +11,7 @@ import { useLocationSharing } from '@/stores/location-sharing';
 import { INITIAL_TEAMMATES, useTeammates } from '@/stores/teammates';
 import { useToast } from '@/stores/toast';
 
+import { BACKGROUND_TASK, readBackgroundJob, stopBackgroundSharing } from './background/controller';
 import type { LiveSocketOptions } from './live-socket';
 import { OWNER_STOP_DETAIL, OWNER_STOP_NOTICE } from './messages';
 import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
@@ -31,6 +34,9 @@ jest.mock('@/features/sharing/mission-run', () => ({
   }),
 }));
 jest.mock('@/lib/db/command-context-provider', () => ({ useCommandContext: () => ({ synced: mockState.synced }) }));
+jest.mock('@/features/account/op-passes', () => ({
+  observeMissionNames: (_db: unknown, ids: string[]) => jest.requireActual('rxjs').of(new Map(ids.map((id) => [id, `Mission ${id}`]))),
+}));
 /** The root stack the map screen sits in: route names bottom to top, and the screen's navigation events. */
 type Route = { key: string; name: string };
 const MAP_KEY = 'map-1';
@@ -617,5 +623,88 @@ describe("useLiveLocations: the owner's stop", () => {
     useToast.setState({ toast: null });
     await render();
     expect(useToast.getState().toast).toBeNull();
+  });
+});
+
+describe('useLiveLocations: background sharing hand-over', () => {
+  const start = Location.startLocationUpdatesAsync as jest.Mock;
+  const stop = Location.stopLocationUpdatesAsync as jest.Mock;
+  const hasStarted = Location.hasStartedLocationUpdatesAsync as jest.Mock;
+  const backgroundPermission = Location.getBackgroundPermissionsAsync as jest.Mock;
+  let updating = false;
+
+  beforeEach(async () => {
+    start.mockReset().mockImplementation(async () => void (updating = true));
+    stop.mockReset().mockImplementation(async () => void (updating = false));
+    hasStarted.mockReset().mockImplementation(async () => updating);
+    backgroundPermission.mockReset().mockResolvedValue({ status: 'granted', granted: true });
+    await stopBackgroundSharing();
+    updating = false;
+    start.mockClear();
+  });
+  afterEach(() => backgroundPermission.mockReset().mockResolvedValue({ status: 'denied', granted: false }));
+
+  const toBackground = () => act(async () => appStateCb?.('background'));
+
+  it('starts the background updates when the app goes to the background with the map open, and stops them when it returns', async () => {
+    await render();
+    await flush();
+    expect(start).not.toHaveBeenCalled();
+    await toBackground();
+    expect(start).toHaveBeenCalledWith(BACKGROUND_TASK, expect.objectContaining({ foregroundService: expect.objectContaining({ notificationBody: `With Mission ${MISSION}. Open RTAP to stop.` }) }));
+    expect(readBackgroundJob()).toEqual({ missionId: MISSION, missionName: `Mission ${MISSION}`, missionCreatedAtMs: CREATED, accountId: user().id, role: 'member' });
+    await act(async () => appStateCb?.('active'));
+    expect(updating).toBe(false);
+    expect(readBackgroundJob()).toBeNull();
+  });
+
+  it('keeps the socket on a brief iOS inactive, and starts nothing', async () => {
+    await render();
+    await act(async () => appStateCb?.('inactive'));
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => void]>([
+    ['only While Using permission', () => backgroundPermission.mockResolvedValue({ status: 'denied', granted: false })],
+    ['a local mission', () => (mockState.role = 'local')],
+    ['a mission that is not running', () => (mockState.running = false)],
+    ['a file that does not sync', () => (mockState.synced = false)],
+    ['signed out', () => useAccount.setState({ user: null })],
+    ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
+    ["the mission's switch off", () => useLocationSharing.setState({ byMission: { [MISSION]: { on: false, ackStop: null, lastStop: null } } })],
+  ])('starts nothing in the background with %s', async (_name, arrange) => {
+    arrange();
+    await render();
+    await toBackground();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, () => Promise<void> | void]>([
+    ['the mission stops running', () => (mockState.running = false)],
+    ["the mission's switch turns off", () => setSharing(MISSION, false)],
+    ['sign-out', () => useAccount.setState({ user: null })],
+  ])('stops the background updates when %s', async (_name, change) => {
+    const hook = await render();
+    await toBackground();
+    expect(updating).toBe(true);
+    await act(async () => {
+      await change();
+      hook.rerender({ missionId: MISSION });
+    });
+    expect(updating).toBe(false);
+  });
+
+  it('stops when the map closes, and when another mission opens over it', async () => {
+    const hook = await render();
+    await toBackground();
+    await act(async () => hook.unmount());
+    expect(updating).toBe(false);
+
+    await act(async () => appStateCb?.('active'));
+    await render();
+    await toBackground();
+    expect(updating).toBe(true);
+    await pushRoute('missions/[missionId]');
+    expect(updating).toBe(false);
   });
 });

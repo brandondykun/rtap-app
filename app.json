@@ -61,8 +61,11 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "RTAP uses your location while you use the app to show your position and heading on the map and the distance and bearing from you to points you plot.",
-          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysAndWhenInUsePermission": "RTAP shares your location with your mission's team while it runs in the background, so they can still see you with your device in your pocket.",
           "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true,
           "motionUsagePermission": "RTAP uses motion to notice when you move while it averages your GPS position."
         }
       ],

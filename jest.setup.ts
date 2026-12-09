@@ -47,7 +47,23 @@ jest.mock('expo-location', () => ({
   getForegroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', granted: false })),
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
   watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
+  getBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', granted: false })),
+  startLocationUpdatesAsync: jest.fn(async () => {}),
+  stopLocationUpdatesAsync: jest.fn(async () => {}),
+  hasStartedLocationUpdatesAsync: jest.fn(async () => false),
 }));
+
+// Tasks are kept by name; a test runs one with `__run(name, body)`.
+jest.mock('expo-task-manager', () => {
+  const mockTasks = new Map<string, (mockBody: unknown) => Promise<unknown>>();
+  return {
+    defineTask: jest.fn((name: string, mockExecutor: (mockBody: unknown) => Promise<unknown>) => void mockTasks.set(name, mockExecutor)),
+    isTaskDefined: (name: string) => mockTasks.has(name),
+    isTaskRegisteredAsync: jest.fn(async () => false),
+    unregisterTaskAsync: jest.fn(async () => {}),
+    __run: (name: string, mockBody: unknown) => mockTasks.get(name)?.(mockBody),
+  };
+});
 
 jest.mock('expo-haptics', () => ({
   notificationAsync: jest.fn(async () => {}),
