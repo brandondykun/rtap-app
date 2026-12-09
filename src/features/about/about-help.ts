@@ -73,3 +73,27 @@ export const MISSIONS_HELP: readonly OverlayHelp[] = [
     help: 'Open Menu and tap Back to missions to see them all. Tap one to open it, or New to start one. Search by name, or sort by Recent, Name or Most items. Swipe a mission left to Edit its name or Delete it.',
   },
 ];
+
+/** Team locations, for the About page: who sees you, the markers, background sharing and how to stop it. */
+export const LOCATIONS_HELP: readonly OverlayHelp[] = [
+  {
+    title: 'Who sees you',
+    help: 'Only the members of a shared mission, and only while that mission is running. Your location is set for each mission: turn Your location on or off on its Team screen. It is on by default.',
+  },
+  {
+    title: 'The markers',
+    help: 'A solid disc is a teammate with the map open. A hollow disc is a teammate sharing from the background. The cone shows the direction they face on a solid disc, and the direction they are moving on a hollow one (no cone when they are still). A marker with no update for over a minute is dimmed and shows its age.',
+  },
+  {
+    title: 'Sharing in the background',
+    help: 'With Your location on and Always allowed for RTAP, your location keeps sharing after you lock the device or open another app. It starts while the mission map is open. Android shows a notification while it shares, and iOS shows its location indicator.',
+  },
+  {
+    title: 'Stopping it',
+    help: 'Turn off Your location on the Team screen, leave the mission, open another mission or sign out. Swiping RTAP away stops it too. If you only allow location while using the app, your team sees you while the map is open.',
+  },
+  {
+    title: "The owner's stop",
+    help: "The owner can tap Stop everyone's location sharing on the Team screen. It turns everyone's Your location off. Members see a notice, and can turn theirs back on.",
+  },
+];

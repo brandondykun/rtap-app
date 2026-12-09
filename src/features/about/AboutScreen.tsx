@@ -18,7 +18,7 @@ import { HELP_GROUPS, TOOLBAR_HELP, type ToolbarHelp } from '@/features/toolbar/
 import { useTheme } from '@/theme/ThemeProvider';
 import { VALUE_COLOR_GUIDE, type ValueColorGuide } from '@/theme/value-colors';
 
-import { IDENTITY_HELP, ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
+import { IDENTITY_HELP, ITEMS_HELP, LOCATIONS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
 import { updateLabel } from './update-label';
 
 const APP_ICON = require('../../../assets/images/icon.png');
@@ -33,6 +33,7 @@ export const ABOUT_CONTENTS = [
   { id: 'items', title: 'Working with items', summary: 'Adding, viewing and editing units, points, lines and polygons' },
   { id: 'missions', title: 'Missions', summary: 'Switching, creating and managing missions' },
   { id: 'identity', title: 'Callsign and rank', summary: 'Your defaults, and a different callsign or rank in each mission' },
+  { id: 'locations', title: 'Team locations', summary: 'Who can see you, background sharing and the markers' },
   { id: 'overlays', title: 'Overlays', summary: 'Grouping items to show and hide them together' },
   { id: 'average', title: 'Average mode', summary: 'A steadier, more accurate position' },
   { id: 'colors', title: 'Reading the colors', summary: 'What each value color means' },
@@ -156,6 +157,11 @@ export function AboutScreen() {
           <View className="gap-2" onLayout={at('identity')}>
             <SectionTitle section="identity" />
             <HelpList testID="about-callsign-rank" itemTestID="identity-help" items={IDENTITY_HELP} />
+          </View>
+
+          <View className="gap-2" onLayout={at('locations')}>
+            <SectionTitle section="locations" />
+            <HelpList testID="about-locations" itemTestID="locations-help" items={LOCATIONS_HELP} />
           </View>
 
           <View className="gap-2" onLayout={at('overlays')}>
