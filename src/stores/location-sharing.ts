@@ -23,7 +23,7 @@ type State = {
   sharingOn: (missionId: string, missionCreatedAtMs: number) => boolean;
   setMissionSharing: (missionId: string, on: boolean, knownStop: string | null) => void;
   /** Returns true when this stop turned sharing off (the caller shows the notice). */
-  noteStop: (missionId: string, stoppedAt: string) => boolean;
+  noteStop: (missionId: string, stoppedAt: string, missionCreatedAtMs: number) => boolean;
 };
 
 const NAME = 'location-sharing';
@@ -114,14 +114,14 @@ export const useLocationSharing = create<State>()(
           : { on, ackStop: entry?.ackStop ?? null, lastStop: latest(knownStop, entry?.lastStop ?? null) };
         set({ byMission: { ...get().byMission, [missionId]: next } });
       },
-      noteStop: (missionId, stoppedAt) => {
+      noteStop: (missionId, stoppedAt, missionCreatedAtMs) => {
         const stopMs = parseServerTime(stoppedAt);
         if (stopMs === null) return false;
         const entry = get().byMission[missionId];
         const lastStop = latest(stoppedAt, entry?.lastStop ?? null);
         const ackMs = parseServerTime(entry?.ackStop);
         const isNew = ackMs === null || stopMs > ackMs;
-        const wasOn = get().sharingOn(missionId, Infinity);
+        const wasOn = get().sharingOn(missionId, missionCreatedAtMs);
         const turnOff = isNew && wasOn;
         set({
           byMission: {

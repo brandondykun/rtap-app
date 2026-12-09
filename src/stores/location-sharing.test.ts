@@ -24,34 +24,43 @@ describe('location sharing store', () => {
     expect(useLocationSharing.getState().sharingOn('old', 4999)).toBe(true);
   });
 
+  it('noteStop leaves a legacy-off mission off without a notice, but still records the stop', () => {
+    useLocationSharing.setState({ legacyOffBefore: 5000 });
+    expect(useLocationSharing.getState().noteStop('old', T1, 4999)).toBe(false);
+    expect(useLocationSharing.getState().sharingOn('old', 4999)).toBe(false);
+    expect(useLocationSharing.getState().byMission.old.lastStop).toBe(T1);
+    expect(useLocationSharing.getState().noteStop('new', T1, 5000)).toBe(true);
+    expect(useLocationSharing.getState().byMission.new.lastStop).toBe(T1);
+  });
+
   it('noteStop turns sharing off once and returns true once', () => {
     const s = useLocationSharing.getState();
-    expect(s.noteStop('m1', T1)).toBe(true);
+    expect(s.noteStop('m1', T1, 0)).toBe(true);
     expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(false);
-    expect(useLocationSharing.getState().noteStop('m1', T1)).toBe(false);
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0)).toBe(false);
     expect(useLocationSharing.getState().byMission.m1.lastStop).toBe(T1);
   });
 
   it('turning on after a stop acknowledges it, whatever the device clock says', () => {
     jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2025-01-01T00:00:00Z'));
-    useLocationSharing.getState().noteStop('m1', T1);
+    useLocationSharing.getState().noteStop('m1', T1, 0);
     useLocationSharing.getState().setMissionSharing('m1', true, null);
     expect(useLocationSharing.getState().byMission.m1.ackStop).toBe(T1);
-    expect(useLocationSharing.getState().noteStop('m1', T1)).toBe(false);
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0)).toBe(false);
     expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(true);
   });
 
   it('a newer stop turns it off again', () => {
-    useLocationSharing.getState().noteStop('m1', T1);
+    useLocationSharing.getState().noteStop('m1', T1, 0);
     useLocationSharing.getState().setMissionSharing('m1', true, null);
-    expect(useLocationSharing.getState().noteStop('m1', T2)).toBe(true);
+    expect(useLocationSharing.getState().noteStop('m1', T2, 0)).toBe(true);
     expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(false);
     expect(useLocationSharing.getState().byMission.m1.ackStop).toBe(T1);
   });
 
   it('an older stop does not replace the newest one seen', () => {
-    useLocationSharing.getState().noteStop('m1', T2);
-    useLocationSharing.getState().noteStop('m1', T1);
+    useLocationSharing.getState().noteStop('m1', T2, 0);
+    useLocationSharing.getState().noteStop('m1', T1, 0);
     expect(useLocationSharing.getState().byMission.m1.lastStop).toBe(T2);
   });
 
@@ -66,12 +75,12 @@ describe('location sharing store', () => {
 
   it('noteStop while already off just remembers the time', () => {
     useLocationSharing.getState().setMissionSharing('m1', false, null);
-    expect(useLocationSharing.getState().noteStop('m1', T1)).toBe(false);
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0)).toBe(false);
     expect(useLocationSharing.getState().byMission.m1.lastStop).toBe(T1);
   });
 
   it('persists under its own key', () => {
-    useLocationSharing.getState().noteStop('m1', T1);
+    useLocationSharing.getState().noteStop('m1', T1, 0);
     expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.byMission.m1.lastStop).toBe(T1);
   });
 });
