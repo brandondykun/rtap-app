@@ -1,12 +1,16 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { nameAndRank } from '@/features/account/name-and-rank';
+import { useBackgroundPermission } from '@/features/live/background/permission';
+import { OPEN_SETTINGS, YOUR_LOCATION, YOUR_LOCATION_STATUS } from '@/features/live/messages';
+import { setSharing } from '@/features/live/sharing-switch';
+import { useOwnerStop } from '@/features/live/use-owner-stop';
 import { isLandscape } from '@/features/map/layout';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { observeMissionShared } from '@/features/sync/repository';
@@ -14,6 +18,7 @@ import { useRememberedObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
+import { sharingOnIn, useLocationSharing } from '@/stores/location-sharing';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -28,6 +33,7 @@ import {
   type SharingAction,
 } from './messages';
 import { takeInvitesChanged } from './invites-changed';
+import { useMissionRun } from './mission-run';
 import { openScanner } from './open-scanner';
 import { memberName, observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
@@ -51,6 +57,7 @@ const MAX_CONTENT_WIDTH = 720;
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
  * Requests, invites and the code come from the server (on open, every 15 s and, on Android, on pull-to-refresh); the members and the
  * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
+ * An owner or member also sets whether this device shares its location in the mission (Your location).
  * Landscape puts the people on the left and inviting and joining on the right.
  */
 export function TeamScreen({ missionId }: { missionId: string }) {
@@ -61,6 +68,8 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   const phoneAccount = usePhoneAccounts((s) => openAccount(s));
   const myPublicId = user?.public_id ?? null;
   const [openedAt] = useState(Date.now);
+  // An owner's stop synced while the app was closed turns Your location off, with the notice, without waiting for the map.
+  useOwnerStop(missionId);
   // Each starts from what it read last time Team was open (null the first time, until read): no flash of a wrong state.
   const access = useRememberedObservable<MissionAccess | null>(
     ctx.db,
@@ -418,6 +427,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       </TeamSection>
     ) : null;
   const invite = approver ? <InviteSection missionId={missionId} /> : null;
+  const liveOn = useAccount((s) => s.user?.live_locations === true);
   // Only the owner sets whether members can add people; everyone else just sees what it allows (Invite someone or not).
   const membersCanInviteCard = owner ? (
     <TeamCard>
@@ -429,6 +439,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   return frame(
     <View className="gap-6">
       <SharingSection missionId={missionId} host={owner} personal={false} players={access.members.length} name={missionName} />
+      {liveOn ? <YourLocationCard missionId={missionId} /> : null}
       {error}
       {invite}
       {membersCanInviteCard}
@@ -470,6 +481,54 @@ function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }
         thumbColor={colors.text}
         ios_backgroundColor={colors.border}
       />
+    </View>
+  );
+}
+
+/**
+ * Your location: this device's location sharing switch for the mission (on by default), and what it does now: shared in
+ * the background too (Always allowed), only while the map is open (with Open Settings to allow Always; also when
+ * location isn't allowed at all, which Settings fixes too), or not shared. The status waits for the permission to be
+ * read, and is read again whenever the app comes back to the front. Off owes the server a clear of this device's
+ * position; on acknowledges the owner's stop already synced, so it stays on.
+ */
+function YourLocationCard({ missionId }: { missionId: string }) {
+  const { colors } = useTheme();
+  const run = useMissionRun(missionId)?.run ?? null;
+  const createdAt = run?.createdAt ?? null;
+  const on = useLocationSharing((s) => (createdAt === null ? null : sharingOnIn(s, missionId, createdAt)));
+  const permission = useBackgroundPermission();
+  if (on === null || run === null) return null;
+  const status = !on ? YOUR_LOCATION_STATUS.off : permission === null ? null : permission === 'always' ? YOUR_LOCATION_STATUS.background : YOUR_LOCATION_STATUS.mapOpen;
+  const change = (next: boolean) => {
+    const knownStop = run.locationStoppedAt === null ? null : new Date(run.locationStoppedAt).toISOString();
+    setSharing(missionId, next, knownStop);
+  };
+  return (
+    <View testID="team-your-location">
+      <TeamCard>
+        <View className="min-h-[72px] gap-3 px-3 py-3">
+          <View className="flex-row items-center gap-4">
+            <View className="flex-1">
+              <Text className="text-lg font-bold text-text">{YOUR_LOCATION}</Text>
+              {status ? <Text className="text-base text-text-muted">{status}</Text> : null}
+            </View>
+            <Switch
+              accessibilityLabel={YOUR_LOCATION}
+              value={on}
+              onValueChange={change}
+              trackColor={{ false: colors.border, true: colors.accent }}
+              thumbColor={colors.text}
+              ios_backgroundColor={colors.border}
+            />
+          </View>
+          {status === YOUR_LOCATION_STATUS.mapOpen ? (
+            <View className="items-start">
+              <SmallButton label={OPEN_SETTINGS} text={OPEN_SETTINGS} onPress={() => void Linking.openSettings()} />
+            </View>
+          ) : null}
+        </View>
+      </TeamCard>
     </View>
   );
 }

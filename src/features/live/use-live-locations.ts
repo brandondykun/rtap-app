@@ -1,5 +1,4 @@
-import * as Location from 'expo-location';
-import { useNavigation, useRoute } from 'expo-router';
+import { router, useNavigation, useRoute } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
@@ -16,6 +15,7 @@ import { useTeammates } from '@/stores/teammates';
 
 import { backgroundController, type BackgroundMission } from './background/controller';
 import type { BackgroundInputs } from './background/decide';
+import { useBackgroundPermissionWhile } from './background/permission';
 import { openLiveSocket, type LiveSocket } from './live-socket';
 import { shouldSend, type LiveFix, type SentFix } from './send-policy';
 import { retryPendingLiveClearsWhenDue, runPendingLiveClears } from './sharing-switch';
@@ -44,52 +44,32 @@ function useAppStateNow(): AppStateNow {
   return state;
 }
 
-/** Location permission as the background task needs it: read when the map opens and whenever the app comes back. */
-function useLocationPermission(appState: AppStateNow): BackgroundInputs['permission'] {
-  const [permission, setPermission] = useState<BackgroundInputs['permission']>('denied');
-  const active = appState === 'active';
-  useEffect(() => {
-    if (!active) return;
-    let live = true;
-    void (async () => {
-      try {
-        const always = await Location.getBackgroundPermissionsAsync();
-        const next = always.granted ? 'always' : (await Location.getForegroundPermissionsAsync()).granted ? 'whenInUse' : 'denied';
-        if (live) setPermission(next);
-      } catch {
-        // Unknown: kept as read last.
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [active]);
-  return permission;
-}
-
 /** The mission map's route in the root stack (src/app/missions/[missionId].tsx). */
 const MAP_ROUTE = 'missions/[missionId]';
 
 /**
- * Another mission's map has opened over this one (directly, or from a sheet over it such as Team's copy), so this map
- * gives up its socket: one open map at a time. Sheets and pages over the map (menu, Settings, Team) don't count: the
- * map is still open under them, and its teammates stay live.
+ * Where the map is in the stack. `covered`: another mission's map has opened over this one (directly, or from a sheet
+ * over it such as Team's copy), so this map gives up its socket: one open map at a time. Sheets and pages over the map
+ * (menu, Settings, Team) don't count: the map is still open under them, and its teammates stay live. `onTop`: nothing
+ * is over it at all.
  */
-function useCoveredByAnotherMap(): boolean {
+function useMapPlace(): { covered: boolean; onTop: boolean } {
   const navigation = useNavigation();
   const { key } = useRoute();
   const [covered, setCovered] = useState(false);
+  const [onTop, setOnTop] = useState(false);
   useEffect(() => {
     const check = () => {
       const routes = navigation.getState()?.routes ?? [];
       const at = routes.findIndex((route) => route.key === key);
       setCovered(at >= 0 && routes.slice(at + 1).some((route) => route.name === MAP_ROUTE));
+      setOnTop(at >= 0 && at === routes.length - 1);
     };
     check();
     const stops = [navigation.addListener('state', check), navigation.addListener('blur', check), navigation.addListener('focus', check)];
     return () => stops.forEach((stop) => stop());
   }, [navigation, key]);
-  return covered;
+  return { covered, onTop };
 }
 
 type CurrentFix = { kind: 'none' } | { kind: 'manual' } | { kind: 'gps'; fix: LiveFix & { accuracy: number } };
@@ -121,7 +101,8 @@ function currentFix(): CurrentFix {
  * Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS position goes out
  * with the mission's location sharing switch on, as `shouldSend` allows, never while a DELETE for it is still owed.
  * Also follows the owner's stop (`useOwnerStop`, and the socket's `location_stopped`), and keeps background sharing
- * (`backgroundController`) running while this map is open, so it carries on when the app goes to the background.
+ * (`backgroundController`) running while this map is open, so it carries on when the app goes to the background, and
+ * asks once for Always (the explanation sheet) when only While Using is allowed.
  */
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
@@ -137,7 +118,7 @@ export function useLiveLocations(missionId: string): void {
   useOwnerStop(missionId);
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
-  const covered = useCoveredByAnotherMap();
+  const { covered, onTop } = useMapPlace();
   const appState = useAppStateNow();
   const foreground = appState !== 'background';
   const connect = publicId !== null && liveOn && ctx.synced && sharesIn(role) && running === true && !covered && foreground;
@@ -258,7 +239,8 @@ export function useLiveLocations(missionId: string): void {
   const sharingOn = useLocationSharing(
     (s) => createdAt !== null && sharingOnIn(s, missionId, createdAt) && !s.liveClearPending.includes(missionId),
   );
-  const permission = useLocationPermission(appState);
+  // Read when the map opens and whenever the app comes back (it may have changed in Settings); unknown counts as none.
+  const permission = useBackgroundPermissionWhile(appState === 'active');
   const names = useObservable(() => observeMissionNames(ctx.db, [missionId]), new Map<string, string>(), [ctx.db, missionId]);
   const name = names.get(missionId) ?? null;
   const synced = ctx.synced;
@@ -272,13 +254,33 @@ export function useLiveLocations(missionId: string): void {
       running: running === true,
       liveAvailable: liveOn && synced,
       sharingOn,
-      permission,
+      permission: permission ?? 'denied',
       mapOpen: !covered,
     };
     const mission: BackgroundMission | null = name !== null && createdAt !== null ? { name, createdAtMs: createdAt } : null;
     background.current = { inputs, mission };
     void backgroundController.sync(inputs, mission);
   }, [publicId, accountId, missionId, role, running, liveOn, synced, sharingOn, permission, covered, name, createdAt]);
+  // Asked once on this device, at the first moment Always is useful: this running shared mission's map on top, in front,
+  // its switch on, and only While Using allowed. The explanation sheet opens over the map; whatever the answer, it isn't
+  // asked again (Team says how to allow Always later).
+  const askedForAlways = useLocationSharing((s) => s.askedForAlways);
+  const askForAlways =
+    !askedForAlways &&
+    permission === 'whenInUse' &&
+    publicId !== null &&
+    liveOn &&
+    synced &&
+    sharesIn(role) &&
+    running === true &&
+    sharingOn &&
+    onTop &&
+    appState === 'active';
+  useEffect(() => {
+    if (!askForAlways) return;
+    useLocationSharing.getState().noteAskedForAlways();
+    router.push({ pathname: '/team/background/[missionId]', params: { missionId } });
+  }, [askForAlways, missionId]);
   // The map closing: its mission's background sharing (if any) stops.
   useEffect(
     () => () => {

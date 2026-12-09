@@ -52,7 +52,8 @@ const mockNav = {
   },
   emit: (type: string) => mockNav.listeners.get(type)?.forEach((cb) => cb()),
 };
-jest.mock('expo-router', () => ({ useNavigation: () => mockNav, useRoute: () => ({ key: MAP_KEY }) }));
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useNavigation: () => mockNav, useRoute: () => ({ key: MAP_KEY }), router: { push: (to: unknown) => mockPush(to) } }));
 /** Opens a route over the stack's top, as the root stack would: the map blurs and the stack's state changes. */
 const pushRoute = (name: string, key = `${name}-${mockNav.routes.length}`) =>
   act(async () => {
@@ -148,7 +149,8 @@ beforeEach(() => {
     appStateCb = cb as (s: AppStateStatus) => void;
     return { remove: () => (appStateCb = null) } as never;
   });
-  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], askedForAlways: false });
+  mockPush.mockReset();
   useToast.setState({ toast: null });
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: user() });
   usePresence.setState(INITIAL_PRESENCE);
@@ -700,5 +702,64 @@ describe('useLiveLocations: background sharing', () => {
     expect(updating).toBe(true);
     await pushRoute('missions/[missionId]');
     expect(updating).toBe(false);
+  });
+});
+
+describe('useLiveLocations: asking for Always', () => {
+  const backgroundPermission = Location.getBackgroundPermissionsAsync as jest.Mock;
+  const foregroundPermission = Location.getForegroundPermissionsAsync as jest.Mock;
+  const GRANTED = { status: 'granted', granted: true };
+  const DENIED = { status: 'denied', granted: false };
+  const EXPLAIN = { pathname: '/team/background/[missionId]', params: { missionId: MISSION } };
+
+  beforeEach(() => {
+    backgroundPermission.mockReset().mockResolvedValue(DENIED);
+    foregroundPermission.mockReset().mockResolvedValue(GRANTED);
+  });
+  afterEach(() => {
+    backgroundPermission.mockReset().mockResolvedValue(DENIED);
+    foregroundPermission.mockReset().mockResolvedValue(DENIED);
+  });
+
+  it('with only While Using, opens the explanation over the running shared mission, once on this device', async () => {
+    const first = await render();
+    await flush();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    expect(mockPush).toHaveBeenCalledWith(EXPLAIN);
+    expect(useLocationSharing.getState().askedForAlways).toBe(true);
+    await act(async () => appStateCb?.('background'));
+    await act(async () => appStateCb?.('active'));
+    await act(async () => first.unmount());
+    await render();
+    await flush();
+    expect(mockPush).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, () => Promise<void> | void]>([
+    ['Always already allowed', () => void backgroundPermission.mockResolvedValue(GRANTED)],
+    ['no location permission', () => void foregroundPermission.mockResolvedValue(DENIED)],
+    ['asked before', () => useLocationSharing.getState().noteAskedForAlways()],
+    ["the mission's switch off", () => useLocationSharing.setState({ byMission: { [MISSION]: { on: false, ackStop: null, lastStop: null } } })],
+    ['a mission that is not running', () => (mockState.running = false)],
+    ['a local mission', () => (mockState.role = 'local')],
+    ['a file that does not sync', () => (mockState.synced = false)],
+    ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
+    ['Team open over the map', () => void (mockNav.routes = [...mockNav.routes, { key: 'team-2', name: 'team/[missionId]' }])],
+  ])('asks nothing with %s', async (_name, arrange) => {
+    await arrange();
+    await render();
+    await flush();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(useLocationSharing.getState().askedForAlways).toBe(_name === 'asked before');
+  });
+
+  it('asks once the map is back on top', async () => {
+    mockNav.routes = [...mockNav.routes, { key: 'team-2', name: 'team/[missionId]' }];
+    await render();
+    await flush();
+    expect(mockPush).not.toHaveBeenCalled();
+    await popRoute();
+    await flush();
+    expect(mockPush).toHaveBeenCalledWith(EXPLAIN);
   });
 });

@@ -48,6 +48,7 @@ jest.mock('expo-location', () => ({
   watchPositionAsync: jest.fn(async () => ({ remove: jest.fn() })),
   watchHeadingAsync: jest.fn(async () => ({ remove: jest.fn() })),
   getBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', granted: false })),
+  requestBackgroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', granted: false })),
   startLocationUpdatesAsync: jest.fn(async () => {}),
   stopLocationUpdatesAsync: jest.fn(async () => {}),
   hasStartedLocationUpdatesAsync: jest.fn(async () => false),

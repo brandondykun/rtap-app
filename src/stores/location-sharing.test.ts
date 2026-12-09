@@ -6,7 +6,7 @@ const T1 = '2026-12-01T10:00:00.000000Z';
 const T2 = '2026-12-01T11:00:00.000000Z';
 
 beforeEach(() => {
-  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], askedForAlways: false });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -90,6 +90,13 @@ describe('location sharing store', () => {
     expect(useLocationSharing.getState().liveClearPending).toEqual(['b']);
   });
 
+  it('remembers, on this device, that it asked for Always (asked once)', () => {
+    expect(useLocationSharing.getState().askedForAlways).toBe(false);
+    useLocationSharing.getState().noteAskedForAlways();
+    expect(useLocationSharing.getState().askedForAlways).toBe(true);
+    expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.askedForAlways).toBe(true);
+  });
+
   it('persists under its own key', () => {
     useLocationSharing.getState().noteStop('m1', T1, 0);
     expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.byMission.m1.lastStop).toBe(T1);
@@ -138,5 +145,6 @@ describe('migration from the old setting', () => {
     expect(s.byMission.a).toEqual({ on: true, ackStop: null, lastStop: T1 });
     expect(s.byMission.b).toBeUndefined();
     expect(s.liveClearPending).toEqual(['m1', 'm2']);
+    expect(s.askedForAlways).toBe(false);
   });
 });

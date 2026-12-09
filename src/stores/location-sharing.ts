@@ -25,6 +25,9 @@ type State = {
    * be reached): each gets a `DELETE /missions/{id}/position/` until it succeeds. Nothing is sent to them meanwhile.
    */
   liveClearPending: string[];
+  /** This device has shown the explanation before asking for Always (Continue or Not now): it never asks again. */
+  askedForAlways: boolean;
+  noteAskedForAlways: () => void;
   addClearPending: (missionId: string) => void;
   removeClearPending: (missionId: string) => void;
   sharingOn: (missionId: string, missionCreatedAtMs: number) => boolean;
@@ -105,6 +108,7 @@ function mergePersisted(persisted: unknown, current: State): State {
     ...current,
     byMission,
     liveClearPending: [...new Set(pending)],
+    askedForAlways: p.askedForAlways === true,
     legacyOffBefore:
       typeof legacy === 'number' && Number.isFinite(legacy)
         ? legacy
@@ -122,6 +126,8 @@ export const useLocationSharing = create<State>()(
       byMission: {},
       legacyOffBefore: null,
       liveClearPending: [],
+      askedForAlways: false,
+      noteAskedForAlways: () => set({ askedForAlways: true }),
       addClearPending: (missionId) => {
         const pending = get().liveClearPending;
         if (!pending.includes(missionId)) set({ liveClearPending: [...pending, missionId] });
@@ -162,7 +168,8 @@ export const useLocationSharing = create<State>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: (persisted, current) => mergePersisted(persisted, current),
-      partialize: ({ byMission, legacyOffBefore, liveClearPending }) => ({ byMission, legacyOffBefore, liveClearPending }) as State,
+      partialize: ({ byMission, legacyOffBefore, liveClearPending, askedForAlways }) =>
+        ({ byMission, legacyOffBefore, liveClearPending, askedForAlways }) as State,
     },
   ),
 );

@@ -1,9 +1,11 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import * as Location from 'expo-location';
 import { create } from 'zustand';
-import { Platform } from 'react-native';
+import { AppState, Linking, Platform, type AppStateStatus } from 'react-native';
 
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useLocationSharing } from '@/stores/location-sharing';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import type { components } from '@/lib/api/schema';
@@ -55,6 +57,11 @@ function TeamWithSheet() {
 let mockFocused = true;
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useIsFocused: () => mockFocused }));
 jest.mock('./open-scanner', () => ({ openScanner: jest.fn() }));
+// Turning Your location off owes the server a DELETE: here it fails with a server error, so it stays owed.
+jest.mock('@/lib/api/client', () => ({
+  ...jest.requireActual('@/lib/api/client'),
+  api: { ...jest.requireActual('@/lib/api/client').api, DELETE: jest.fn(async () => ({ error: {}, response: new Response(null, { status: 500 }) })) },
+}));
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
   const ok = (value: unknown) => jest.fn(async () => ({ ok: true, value }));
@@ -956,5 +963,137 @@ describe('TeamScreen seats', () => {
     await screen.findByRole('button', { name: 'Start sharing' });
     await act(async () => useSharingAnswers.getState().publish(M, { ...mockSharing('running'), seats: 30, op_pass_plan: 'platoon' }));
     expect(await screen.findByLabelText('Live · 2/30 members')).toBeTruthy();
+  });
+});
+
+describe('TeamScreen: your location', () => {
+  const getBackground = Location.getBackgroundPermissionsAsync as jest.Mock;
+  const getForeground = Location.getForegroundPermissionsAsync as jest.Mock;
+  const GRANTED = { status: 'granted', granted: true };
+  const DENIED = { status: 'denied', granted: false };
+  const BACKGROUND = 'Shared, also in the background';
+  const MAP_OPEN = 'Shared while the map is open. Allow Always in Settings to share in the background.';
+  const allow = (permission: 'always' | 'whenInUse' | 'denied') => {
+    getBackground.mockResolvedValue(permission === 'always' ? GRANTED : DENIED);
+    getForeground.mockResolvedValue(permission === 'denied' ? DENIED : GRANTED);
+  };
+  /** A member (or the owner) of the shared mission, with live locations on for the account. */
+  const asLive = async (me: 'owner' | 'member') => {
+    const ctx = await sharedMission(me);
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, live_locations: true } }));
+    return ctx;
+  };
+  const row = () => screen.findByTestId('team-your-location');
+
+  beforeEach(() => {
+    useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], askedForAlways: false });
+    allow('whenInUse');
+  });
+  afterEach(() => {
+    getBackground.mockReset().mockResolvedValue(DENIED);
+    getForeground.mockReset().mockResolvedValue(DENIED);
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    ['always', BACKGROUND],
+    ['whenInUse', MAP_OPEN],
+  ] as const)('on, with %s: says how it is shared', async (permission, status) => {
+    allow(permission);
+    await openTeam(await asLive('member'));
+    const card = within(await row());
+    expect(card.getByText('Your location')).toBeTruthy();
+    expect(await card.findByText(status)).toBeTruthy();
+    expect(card.getByLabelText('Your location').props.value).toBe(true);
+    expect(card.queryByRole('button', { name: 'Open Settings' }) === null).toBe(permission === 'always');
+  });
+
+  it('only While Using: Open Settings opens the app\'s Settings page', async () => {
+    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
+    await openTeam(await asLive('owner'));
+    await fireEvent.press(await within(await row()).findByRole('button', { name: 'Open Settings' }));
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('no location permission: the map-open line and Open Settings (allowing it there fixes both)', async () => {
+    allow('denied');
+    await openTeam(await asLive('member'));
+    const card = within(await row());
+    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
+    expect(card.getByRole('button', { name: 'Open Settings' })).toBeTruthy();
+  });
+
+  it('shows no status until the permission is read: never a guess', async () => {
+    let answer: (v: typeof GRANTED) => void = () => {};
+    getBackground.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    await openTeam(await asLive('member'));
+    const card = within(await row());
+    expect(card.queryByText(BACKGROUND)).toBeNull();
+    expect(card.queryByText(MAP_OPEN)).toBeNull();
+    expect(card.queryByText('Not shared')).toBeNull();
+    await act(async () => answer(GRANTED));
+    expect(await card.findByText(BACKGROUND)).toBeTruthy();
+  });
+
+  it('reads the permission again when the app comes back (Always allowed in Settings)', async () => {
+    let appStateCb: ((s: AppStateStatus) => void) | null = null;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, cb) => {
+      appStateCb = cb as (s: AppStateStatus) => void;
+      return { remove: () => {} } as never;
+    });
+    await openTeam(await asLive('member'));
+    const card = within(await row());
+    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
+    allow('always');
+    await act(async () => appStateCb?.('background'));
+    await act(async () => appStateCb?.('active'));
+    expect(await card.findByText(BACKGROUND)).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+  });
+
+  it('turned off: Not shared, and the server is told to clear it; on again, shared again', async () => {
+    const ctx = await asLive('member');
+    await openTeam(ctx);
+    const card = within(await row());
+    await fireEvent(card.getByLabelText('Your location'), 'valueChange', false);
+    expect(await card.findByText('Not shared')).toBeTruthy();
+    expect(card.queryByRole('button', { name: 'Open Settings' })).toBeNull();
+    expect(useLocationSharing.getState().byMission[M]?.on).toBe(false);
+    expect(useLocationSharing.getState().liveClearPending).toContain(M);
+
+    await fireEvent(card.getByLabelText('Your location'), 'valueChange', true);
+    expect(await card.findByText(MAP_OPEN)).toBeTruthy();
+    expect(useLocationSharing.getState().byMission[M]?.on).toBe(true);
+  });
+
+  it('turning on acknowledges the owner stop already synced, so it stays on', async () => {
+    const ctx = await asLive('member');
+    const stop = '2026-12-01T10:00:00.000Z';
+    await ctx.db.execute('UPDATE missions SET location_stopped_at = ? WHERE id = ?', [stop, M]);
+    await openTeam(ctx);
+    const card = within(await row());
+    // Synced while the app was closed: the switch turned off when Team opened, with the notice.
+    await waitFor(() => expect(card.getByLabelText('Your location').props.value).toBe(false));
+    expect(useToast.getState().toast?.message).toBe('The mission owner stopped location sharing for everyone.');
+    await fireEvent(card.getByLabelText('Your location'), 'valueChange', true);
+    expect(useLocationSharing.getState().byMission[M]).toEqual({ on: true, ackStop: stop, lastStop: stop });
+    await act(async () => {});
+    expect(card.getByLabelText('Your location').props.value).toBe(true);
+  });
+
+  it('is not there for a mission not shared (a personal one)', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    signIn(ME);
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, live_locations: true } }));
+    await openTeam(ctx);
+    await screen.findByRole('button', { name: 'Start sharing' });
+    expect(screen.queryByTestId('team-your-location')).toBeNull();
+  });
+
+  it('is not there while live locations are off for the account (nothing is shared)', async () => {
+    await openTeam(await sharedMission('member'));
+    await screen.findByTestId('team-members');
+    expect(screen.queryByTestId('team-your-location')).toBeNull();
   });
 });
