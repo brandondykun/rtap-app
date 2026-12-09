@@ -8,12 +8,12 @@ export type ServerMember = {
   publicId: string;
   lat: number;
   lon: number;
-  /** True degrees, or null when that phone had no heading. */
+  /** True degrees, or null when that device had no heading. */
   heading: number | null;
   /** Meters. */
   accuracy: number;
   ageMs: number;
-  /** `background` when it came from the other phone's background task (the server sends `live` when absent). */
+  /** `background` when it came from the other device's background task (the server sends `live` when absent). */
   source: 'live' | 'background';
 };
 
@@ -67,8 +67,8 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === 'nu
 
 function memberOf(data: Json): ServerMember | null {
   const { publicId, lat, lon, heading, accuracy, ageMs } = data;
-  const source = data.source ?? 'live';
-  if (source !== 'live' && source !== 'background') return null;
+  // Never fail a member (or a whole snapshot) over `source`: anything but `background` reads as live.
+  const source = data.source === 'background' ? 'background' : 'live';
   if (typeof publicId !== 'string') return null;
   if (!isFiniteNumber(lat) || !isFiniteNumber(lon) || !isFiniteNumber(accuracy) || !isFiniteNumber(ageMs)) return null;
   if (heading !== null && !isFiniteNumber(heading)) return null;

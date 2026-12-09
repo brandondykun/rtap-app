@@ -22,7 +22,15 @@ describe('parseServerMessage', () => {
     const { source: _s, ...bare } = member;
     expect(parseServerMessage(JSON.stringify({ type: 'position', ...bare }))).toEqual({ type: 'position', ...member, source: 'live' });
     expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, source: 'background' }))).toMatchObject({ source: 'background' });
-    expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, source: 'odd' }))).toBeNull();
+    expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, source: 'odd' }))).toMatchObject({ source: 'live' });
+  });
+
+  it('reads an unknown source as live without dropping the snapshot', () => {
+    const odd = { ...member, publicId: 'p2', source: 'manual' };
+    expect(parseServerMessage(JSON.stringify({ type: 'snapshot', members: [member, odd] }))).toEqual({
+      type: 'snapshot',
+      members: [member, { ...odd, source: 'live' }],
+    });
   });
 
   it('parses location_stopped', () => {
