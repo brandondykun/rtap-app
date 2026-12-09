@@ -3,7 +3,7 @@ import createClient from 'openapi-fetch';
 import { getApiUrl } from './config';
 import { OfflineError, ServerError, UnavailableError } from './errors';
 import type { paths } from './schema';
-import { clearTokens, loadTokens, saveTokens, type TokenPair } from './tokens';
+import { clearTokens, loadTokens, migrateTokenAccessibility, saveTokens, type TokenPair } from './tokens';
 
 /** How the shared refresh ended: a new pair saved, the session over (401), or the server not reached. */
 /** `server_error`: the server was reached but didn't answer properly (a 5xx, 429 or a proxy page); the session is kept. */
@@ -73,7 +73,20 @@ export function logout(access: string): void {
   void plain.POST('/api/v1/auth/logout/', { headers: { Authorization: `Bearer ${access}` } }).catch(() => {});
 }
 
+/** Held while a token migration rewrites the stored pair: a refresh waits for it, so it can't be overwritten by it. */
+let migration: Promise<void> | null = null;
+
+/** Runs the one-time token re-save with no refresh out and none starting until it is done. Never throws. */
+export async function migrateTokens(): Promise<void> {
+  while (inflight) await inflight.catch(() => {});
+  migration = migrateTokenAccessibility().finally(() => {
+    migration = null;
+  });
+  await migration;
+}
+
 async function runRefresh(): Promise<RefreshResult> {
+  while (migration) await migration;
   if (!getApiUrl()) return 'offline';
   const startEpoch = epoch;
   const sent = await loadTokens();

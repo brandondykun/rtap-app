@@ -1,4 +1,6 @@
-import { api, forgetTokens, onRequestSucceeded, onSessionEnded, refreshOnce } from './client';
+import Storage from 'expo-sqlite/kv-store';
+
+import { api, forgetTokens, migrateTokens, onRequestSucceeded, onSessionEnded, refreshOnce } from './client';
 import { failureMessage, NO_CONNECTION, SERVER_DETAIL, toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
@@ -74,6 +76,44 @@ beforeEach(async () => {
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   sessionEndedHandler.mockClear();
   onSessionEnded(sessionEndedHandler);
+});
+
+describe('token migration and refresh', () => {
+  const secure = jest.requireMock('expo-secure-store') as { __accessible: Map<string, string> };
+  beforeEach(async () => {
+    secure.__accessible.clear();
+    await Storage.removeItem('tokens.afterFirstUnlock');
+  });
+
+  it('keeps the pair a refresh saved while the migration waited', async () => {
+    await saveTokens(pair(1));
+    secure.__accessible.set('auth.access', 'WHEN_UNLOCKED');
+    secure.__accessible.set('auth.refresh', 'WHEN_UNLOCKED');
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    server = {
+      refresh: async () => {
+        await gate;
+        return jsonResponse(200, pair(2));
+      },
+      resource: () => jsonResponse(200, USER),
+    };
+    const refreshing = refreshOnce();
+    const migrating = migrateTokens();
+    release();
+    await Promise.all([refreshing, migrating]);
+    expect((await loadTokens())?.refresh).toBe('refresh-2');
+    expect(secure.__accessible.get('auth.refresh')).toBe('AFTER_FIRST_UNLOCK');
+  });
+
+  it('holds a refresh back until the migration is done', async () => {
+    await saveTokens(pair(1));
+    server = { refresh: () => jsonResponse(200, pair(2)), resource: () => jsonResponse(200, USER) };
+    const migrating = migrateTokens();
+    const refreshing = refreshOnce();
+    await Promise.all([migrating, refreshing]);
+    expect((await loadTokens())?.refresh).toBe('refresh-2');
+  });
 });
 
 describe('api client', () => {

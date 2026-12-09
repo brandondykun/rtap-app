@@ -123,12 +123,22 @@ jest.mock('@sentry/react-native', () => ({
 // The keychain/keystore as an in-memory map. `__store` lets tests inspect or seed it.
 jest.mock('expo-secure-store', () => {
   const store = new Map<string, string>();
+  // iOS: a set on an existing key only updates its value, keeping the accessibility it was created with.
+  const accessible = new Map<string, string>();
   return {
     __store: store,
+    __accessible: accessible,
     AFTER_FIRST_UNLOCK: 'AFTER_FIRST_UNLOCK',
+    WHEN_UNLOCKED: 'WHEN_UNLOCKED',
     getItemAsync: jest.fn(async (key: string) => store.get(key) ?? null),
-    setItemAsync: jest.fn(async (key: string, value: string) => void store.set(key, value)),
-    deleteItemAsync: jest.fn(async (key: string) => void store.delete(key)),
+    setItemAsync: jest.fn(async (key: string, value: string, options?: { keychainAccessible?: string }) => {
+      if (!store.has(key)) accessible.set(key, options?.keychainAccessible ?? 'WHEN_UNLOCKED');
+      store.set(key, value);
+    }),
+    deleteItemAsync: jest.fn(async (key: string) => {
+      store.delete(key);
+      accessible.delete(key);
+    }),
   };
 });
 

@@ -21,7 +21,7 @@ import { useAppCommandContext } from '@/lib/db/app-command-context';
 import { setInitialDatabaseFile } from '@/lib/db/app-database';
 import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { initMonitoring, wrapRoot } from '@/lib/monitoring/sentry';
-import { migrateTokenAccessibility } from '@/lib/api/tokens';
+import { migrateTokens } from '@/lib/api/client';
 import { useAccount } from '@/stores/account';
 import { adoptSignedIn, fileOnLaunch, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useProfile } from '@/stores/profile';
@@ -130,7 +130,7 @@ function RootLayout() {
     startCallsignFollowsAccount();
     account.initAccountsNote(useProfile.getState().landingSeen);
     // Then, for whoever is still signed in, make their tokens readable while the device is locked (once).
-    void account.forgetOrphanTokens().then(migrateTokenAccessibility);
+    void account.forgetOrphanTokens().then(migrateTokens);
   }, []);
 
   if (!ready) return null;
