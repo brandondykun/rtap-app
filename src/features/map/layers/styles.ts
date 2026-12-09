@@ -401,7 +401,7 @@ export function makeGridAreaLabelStyle(grid: GridColors): SymbolLayerStyle {
   };
 }
 
-const teammateIconBase = (image: string, scale: number): SymbolLayerStyle => ({
+const teammateIconBase = (image: SymbolLayerStyle['iconImage'], scale: number): SymbolLayerStyle => ({
   iconImage: image,
   iconSize: scale,
   iconOpacity: ['case', ['get', 'stale'], 0.5, 1],
@@ -409,9 +409,12 @@ const teammateIconBase = (image: string, scale: number): SymbolLayerStyle => ({
   iconIgnorePlacement: true,
 });
 
-/** A teammate's disc (live locations): your own icon's, smaller and without the arrow; dimmed while the position is old. */
+/**
+ * A teammate's disc (live locations): your own icon's, smaller and without the arrow; dimmed while the position is old.
+ * Hollow when the last position came from the background.
+ */
 export function makeTeammateIconStyle(scale: number): SymbolLayerStyle {
-  return teammateIconBase(MAP_IMAGE_IDS.teammate, scale);
+  return teammateIconBase(['case', ['get', 'background'], MAP_IMAGE_IDS.teammateHollow, MAP_IMAGE_IDS.teammate], scale);
 }
 
 /** A teammate's direction cone, like your own, under the disc: turns to their heading, with the map. */

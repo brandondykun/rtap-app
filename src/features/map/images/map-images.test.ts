@@ -11,8 +11,13 @@ describe('map images', () => {
     expect(Object.keys(MAP_IMAGES).sort()).toEqual(Object.values(MAP_IMAGE_IDS).sort());
   });
 
+  it('registers the hollow teammate marker', () => {
+    expect(MAP_IMAGE_IDS.teammateHollow).toBe('teammate-hollow');
+    expect(MAP_IMAGES['teammate-hollow']).toBeDefined();
+  });
+
   it('has the generated files on disk', () => {
-    for (const name of ['self', 'self-no-heading', 'self-manual', 'self-averaged', 'self-averaged-no-heading', 'teammate', 'teammate-heading']) {
+    for (const name of ['self', 'self-no-heading', 'self-manual', 'self-averaged', 'self-averaged-no-heading', 'teammate', 'teammate-hollow', 'teammate-heading']) {
       for (const suffix of ['', '@2x', '@3x']) expect(existsSync(join(ASSETS, `${name}${suffix}.png`))).toBe(true);
     }
     for (const suffix of ['', '@2x', '@3x']) expect(existsSync(join(ASSETS, `draft-ring${suffix}.png`))).toBe(true);

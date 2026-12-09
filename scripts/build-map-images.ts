@@ -71,6 +71,10 @@ const TS = TEAMMATE_ICON_SIZE;
 const TC = TS / 2;
 const mateSvg = (body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${TS}" height="${TS}" viewBox="0 0 ${TS} ${TS}">${body}</svg>`;
 writeScaled('teammate', mateSvg(selfDisc(TC, TEAMMATE_ICON_SCALE)));
+// A teammate whose last position came from the background: the same disc with a transparent centre (a mask, so the map
+// shows through; not a dark fill). Hole radius 5 at the full 11/9 disc size, scaled with it.
+const hollowMask = `<mask id="hole"><rect width="${TS}" height="${TS}" fill="white"/><circle cx="${TC}" cy="${TC}" r="${5 * TEAMMATE_ICON_SCALE}" fill="black"/></mask>`;
+writeScaled('teammate-hollow', mateSvg(hollowMask + `<g mask="url(#hole)">${selfDisc(TC, TEAMMATE_ICON_SCALE)}</g>`));
 writeScaled('teammate-heading', mateSvg(viewCone(TC, SELF_CONE_RADIUS * TEAMMATE_ICON_SCALE)));
 
 // Chips are drawn at 3× and saved under their @3x name (see LABEL_CHIP_SPEC for why there is no scale option).

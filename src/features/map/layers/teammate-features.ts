@@ -10,14 +10,14 @@ export type TeammateFeatureCollection = {
     type: 'Feature';
     id: string;
     geometry: { type: 'Point'; coordinates: [number, number] };
-    properties: { hasHeading: boolean; heading: number; label: string; stale: boolean };
+    properties: { hasHeading: boolean; heading: number; label: string; stale: boolean; background: boolean };
   }[];
 };
 
 /**
  * One feature per teammate with a member row (`names`: public ID to the callsign Team shows; someone not synced yet
  * isn't drawn). The direction cone turns to the heading, or is left out when there is none; a stale one is dimmed and has its
- * age under the callsign.
+ * age under the callsign. A position from the background gets a hollow disc.
  */
 export function teammateFeatures(byPublicId: Record<string, Teammate>, names: ReadonlyMap<string, string>, nowMs: number): TeammateFeatureCollection {
   const features: TeammateFeatureCollection['features'] = [];
@@ -35,6 +35,7 @@ export function teammateFeatures(byPublicId: Record<string, Teammate>, names: Re
         heading: t.heading ?? 0,
         label: stale ? `${name}\n${formatAge(age)}` : name,
         stale,
+        background: t.source === 'background',
       },
     });
   }

@@ -42,4 +42,15 @@ describe('teammateFeatures', () => {
     const { features } = teammateFeatures({ a: mate('a', { seenAtMs: NOW + 2_000 }) }, names, NOW);
     expect(features[0].properties.stale).toBe(false);
   });
+
+  it('marks a teammate whose last position came from the background, and keeps that when stale', () => {
+    const { features } = teammateFeatures(
+      { a: mate('a', { source: 'background' }), b: mate('b', { source: 'background', seenAtMs: NOW - 300_000 }), c: mate('c') },
+      new Map([...names, ['c', 'CHARLIE']]),
+      NOW,
+    );
+    expect(features[0].properties).toMatchObject({ background: true, stale: false });
+    expect(features[1].properties).toMatchObject({ background: true, stale: true });
+    expect(features[2].properties.background).toBe(false);
+  });
 });
