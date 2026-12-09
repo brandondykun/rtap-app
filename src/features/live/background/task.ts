@@ -1,5 +1,6 @@
 import type { LocationObject } from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { AppState } from 'react-native';
 
 import { request } from '@/features/account/request';
 import { api } from '@/lib/api/client';
@@ -8,7 +9,7 @@ import { useAccount } from '@/stores/account';
 import { useLocationSharing } from '@/stores/location-sharing';
 
 import { noteOwnerStop } from '../use-owner-stop';
-import { BACKGROUND_TASK, readBackgroundJob, readBackgroundSent, stopBackgroundSharing, writeBackgroundSent, type BackgroundJob } from './controller';
+import { BACKGROUND_TASK, jobInThisProcess, readBackgroundSent, stopBackgroundSharing, writeBackgroundSent, type BackgroundJob } from './controller';
 import { backgroundFix, shouldSendBackground } from './decide';
 
 type Body = TaskManager.TaskManagerTaskBody<{ locations?: LocationObject[] } | null>;
@@ -38,19 +39,21 @@ function refusedForGood(failure: ApiFailure, job: BackgroundJob): boolean {
 let sending = false;
 
 /**
- * Each batch of background fixes: sends the newest as a `background` position (it never counts as mission activity)
- * when the cadence allows, or stops the updates when they shouldn't run any more. Sending stops once the job is gone,
- * its account isn't the one signed in, or the mission's switch is off. Nothing goes out while the app is in front:
- * the live socket sends then.
+ * Each batch of fixes: sends the newest as a `background` position (it never counts as mission activity) when the
+ * cadence allows, or stops the updates when they shouldn't run any more: this process didn't start them (the system
+ * started the app again without its map), the account that did isn't signed in, or the mission's switch is off.
+ * Nothing goes out unless the app is in the background: the live socket sends while it's in front. The app's own
+ * state, not `executionInfo.appState`, which Android never sets.
  */
-export async function runBackgroundTask({ data, error, executionInfo }: Body): Promise<void> {
-  if (error || executionInfo?.appState === 'active') return;
-  const locations = data?.locations ?? [];
-  if (locations.length === 0 || sending) return;
-  const job = readBackgroundJob();
+export async function runBackgroundTask({ data, error }: Body): Promise<void> {
+  if (error) return;
+  const job = jobInThisProcess();
   if (!job || useAccount.getState().user?.id !== job.accountId) return stopBackgroundSharing();
   const sharing = useLocationSharing.getState();
   if (!sharing.sharingOn(job.missionId, job.missionCreatedAtMs)) return stopBackgroundSharing();
+  if (AppState.currentState !== 'background') return;
+  const locations = data?.locations ?? [];
+  if (locations.length === 0 || sending) return;
   // A DELETE of this device's position there is still owed: nothing goes out until the app has sent it.
   if (sharing.liveClearPending.includes(job.missionId)) return;
 

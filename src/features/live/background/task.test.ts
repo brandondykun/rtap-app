@@ -1,5 +1,6 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
+import { AppState } from 'react-native';
 
 import { api } from '@/lib/api/client';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -30,7 +31,6 @@ const RUN: BackgroundInputs = {
   sharingOn: true,
   permission: 'always',
   mapOpen: true,
-  appState: 'background',
 };
 
 type Coords = { latitude: number; longitude: number; accuracy: number | null; heading: number | null; speed: number | null };
@@ -38,7 +38,9 @@ const loc = (over: Partial<Coords> = {}, timestamp = Date.now()) => ({
   timestamp,
   coords: { latitude: 45, longitude: -75, altitude: null, altitudeAccuracy: null, accuracy: 5, heading: 90, speed: 2, ...over },
 });
-const batch = (...locations: ReturnType<typeof loc>[]) => ({ data: { locations }, error: null, executionInfo: { eventId: '1', taskName: BACKGROUND_TASK, appState: 'background' } });
+// Android's task service never sets `executionInfo.appState`: the task goes by the app's own state.
+const batch = (...locations: ReturnType<typeof loc>[]) => ({ data: { locations }, error: null, executionInfo: { eventId: '1', taskName: BACKGROUND_TASK } });
+const setAppState = (state: string) => Object.defineProperty(AppState, 'currentState', { value: state, configurable: true, writable: true });
 // About 1.1 m per 0.00001 degree of latitude.
 const north = (m: number) => 45 + m / 111_132;
 
@@ -59,6 +61,7 @@ beforeEach(async () => {
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: ACCOUNT } as never });
   useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
   useToast.setState({ toast: null });
+  setAppState('background');
   await stopBackgroundSharing();
   await backgroundController.sync(RUN, { name: 'Ridgeline', createdAtMs: CREATED });
   expect(running).toBe(true);
@@ -112,9 +115,14 @@ describe('the background location task', () => {
     expect(running).toBe(true);
   });
 
-  it('sends nothing while the app is in front (the live socket does)', async () => {
-    await runTask({ ...batch(loc()), executionInfo: { eventId: '1', taskName: BACKGROUND_TASK, appState: 'active' } });
+  it.each(['active', 'inactive'])('sends nothing while the app is %s (the live socket does), and keeps running', async (state) => {
+    setAppState(state);
+    await runTask(batch(loc()));
     expect(mockPost).not.toHaveBeenCalled();
+    expect(running).toBe(true);
+    setAppState('background');
+    await runTask(batch(loc()));
+    expect(mockPost).toHaveBeenCalledTimes(1);
   });
 
   it('ignores an error from the system and an empty batch', async () => {
@@ -144,7 +152,8 @@ describe('the background location task', () => {
       expectStopped();
     });
 
-    it('when there is no job (stopped meanwhile, or left over from before)', async () => {
+    it('when this process has no job (stopped meanwhile), even with the app in front', async () => {
+      setAppState('active');
       await stopBackgroundSharing();
       running = true;
       await runTask(batch(loc()));
@@ -189,5 +198,36 @@ describe('the background location task', () => {
     await runTask(batch(loc()));
     expect(running).toBe(true);
     expect(readBackgroundJob()).not.toBeNull();
+  });
+});
+
+describe('the background location task in a new process', () => {
+  it('stops the updates and sends nothing, though a job is still stored (the system started the app again without its map)', async () => {
+    let left = true;
+    let post!: jest.Mock;
+    let run!: (body: unknown) => Promise<unknown>;
+    let stopNative!: jest.Mock;
+    let storeJob!: () => void;
+    jest.isolateModules(() => {
+      // A new process: new stores, storage and native mocks. The job and the signed-in account are still there.
+      const Storage = jest.requireMock<{ default: { setItemSync: (k: string, v: string) => void } }>('expo-sqlite/kv-store').default;
+      storeJob = () => Storage.setItemSync('background-location-job', JSON.stringify({ missionId: 'm-1', missionName: 'Ridgeline', missionCreatedAtMs: CREATED, accountId: ACCOUNT, role: 'member' }));
+      const loc = jest.requireMock<typeof import('expo-location')>('expo-location');
+      (loc.hasStartedLocationUpdatesAsync as jest.Mock).mockImplementation(async () => left);
+      stopNative = (loc.stopLocationUpdatesAsync as jest.Mock).mockImplementation(async () => void (left = false));
+      post = (jest.requireMock<{ api: { POST: jest.Mock } }>('@/lib/api/client').api.POST).mockResolvedValue(response(204));
+      jest.requireActual<typeof import('@/stores/account')>('@/stores/account').useAccount.setState({ user: { id: ACCOUNT } as never });
+      jest.requireActual('./task');
+      const tasks = jest.requireMock<{ __run: (name: string, body: unknown) => Promise<unknown> }>('expo-task-manager');
+      run = (body) => tasks.__run(BACKGROUND_TASK, body);
+    });
+    // Past the launch's own stop: the fix still finds the job stored (the task may run before or after it).
+    await new Promise((resolve) => setImmediate(resolve));
+    storeJob();
+    left = true;
+    await run(batch(loc()));
+    expect(post).not.toHaveBeenCalled();
+    expect(stopNative).toHaveBeenCalledWith(BACKGROUND_TASK);
+    expect(left).toBe(false);
   });
 });

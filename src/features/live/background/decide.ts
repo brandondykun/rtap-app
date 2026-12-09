@@ -22,14 +22,14 @@ export type BackgroundInputs = {
   permission: 'always' | 'whenInUse' | 'denied';
   /** The mission's map is open (sheets and pages over it don't matter; another mission's map over it does). */
   mapOpen: boolean;
-  appState: 'active' | 'background' | 'inactive';
 };
 
 /**
  * True only when signed in, a member or the owner of a running mission with live locations available, its sharing
- * switch on, Always permission, its map open and the app in the background. Anything else stops the background task:
- * the mission stopping, sign-out, an account switch, another mission's map opened, the switch turned off, the app back
- * in front (the live socket takes over).
+ * switch on, Always permission and its map open. Whether the app is in front doesn't matter: the updates start while it
+ * is (Android only lets a foreground service start then) and carry on in the background, and the task only sends while
+ * the app is in the background (the live socket sends while it's in front). Anything else stops the background task:
+ * the mission stopping, sign-out, an account switch, the map closed or another mission's map opened, the switch off.
  */
 export function shouldRunInBackground(i: BackgroundInputs): boolean {
   return (
@@ -41,8 +41,7 @@ export function shouldRunInBackground(i: BackgroundInputs): boolean {
     i.liveAvailable &&
     i.sharingOn &&
     i.permission === 'always' &&
-    i.mapOpen &&
-    i.appState === 'background'
+    i.mapOpen
   );
 }
 

@@ -10,7 +10,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 
 import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
-// Defines the background location task at module scope, so a launch by the system without the UI has it.
+// Defines the background location task at module scope, so a launch by the system without the UI has it (and stops
+// updates left running from before: only the process whose open map started them may send).
 import '@/features/live/background/task';
 import { startBackgroundSharingFollowsApp } from '@/features/live/background/controller';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
@@ -131,8 +132,7 @@ function RootLayout() {
     const account = useAccount.getState();
     adoptSignedIn(account.user);
     startCallsignFollowsAccount();
-    // Background location sharing stops whenever the app is in front (the live socket takes over), on sign-out and on
-    // an account switch, with or without a map open.
+    // Background location sharing stops on sign-out and on an account switch, with or without a map open.
     startBackgroundSharingFollowsApp();
     account.initAccountsNote(useProfile.getState().landingSeen);
     // Then, for whoever is still signed in, make their tokens readable while the device is locked (once).

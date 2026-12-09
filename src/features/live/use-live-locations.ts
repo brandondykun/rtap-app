@@ -27,7 +27,7 @@ import { noteOwnerStop, sharesIn, useOwnerStop } from './use-owner-stop';
  */
 const CHECK_MS = 1000;
 
-type AppStateNow = BackgroundInputs['appState'];
+type AppStateNow = 'active' | 'background' | 'inactive';
 const appStateOf = (state: AppStateStatus | null | undefined): AppStateNow =>
   state === 'background' ? 'background' : state === 'inactive' ? 'inactive' : 'active';
 
@@ -120,9 +120,8 @@ function currentFix(): CurrentFix {
  * matter; another mission's map over it does) and the app in the foreground, keeps one live socket open for it.
  * Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS position goes out
  * with the mission's location sharing switch on, as `shouldSend` allows, never while a DELETE for it is still owed.
- * Also follows the owner's stop (`useOwnerStop`, and the socket's `location_stopped`), and hands over to background
- * sharing (`backgroundController`) when the app goes to the background with this map open, taking back over when it
- * returns.
+ * Also follows the owner's stop (`useOwnerStop`, and the socket's `location_stopped`), and keeps background sharing
+ * (`backgroundController`) running while this map is open, so it carries on when the app goes to the background.
  */
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
@@ -253,8 +252,8 @@ export function useLiveLocations(missionId: string): void {
     };
   }, [connect, missionId, publicId]);
 
-  // Background sharing takes over from the socket when the app goes to the background with this map open, and hands
-  // back when it returns (see `shouldRunInBackground`).
+  // Background sharing: its updates start while the map is open in front (Android allows a foreground service to start
+  // only then) and carry on in the background, where the task sends instead of the socket (see `shouldRunInBackground`).
   const accountId = useAccount((s) => s.user?.id ?? null);
   const sharingOn = useLocationSharing(
     (s) => createdAt !== null && sharingOnIn(s, missionId, createdAt) && !s.liveClearPending.includes(missionId),
@@ -275,12 +274,11 @@ export function useLiveLocations(missionId: string): void {
       sharingOn,
       permission,
       mapOpen: !covered,
-      appState,
     };
     const mission: BackgroundMission | null = name !== null && createdAt !== null ? { name, createdAtMs: createdAt } : null;
     background.current = { inputs, mission };
     void backgroundController.sync(inputs, mission);
-  }, [publicId, accountId, missionId, role, running, liveOn, synced, sharingOn, permission, covered, appState, name, createdAt]);
+  }, [publicId, accountId, missionId, role, running, liveOn, synced, sharingOn, permission, covered, name, createdAt]);
   // The map closing: its mission's background sharing (if any) stops.
   useEffect(
     () => () => {

@@ -18,11 +18,10 @@ const RUN: BackgroundInputs = {
   sharingOn: true,
   permission: 'always',
   mapOpen: true,
-  appState: 'background',
 };
 
 describe('shouldRunInBackground', () => {
-  it('runs for a member or the owner of a running mission, sharing on, Always, the map open, the app in the background', () => {
+  it('runs for a member or the owner of a running mission, sharing on, Always, the map open (app in front or not)', () => {
     expect(shouldRunInBackground(RUN)).toBe(true);
     expect(shouldRunInBackground({ ...RUN, role: 'owner' })).toBe(true);
   });
@@ -39,8 +38,6 @@ describe('shouldRunInBackground', () => {
     ['permission only while in use', { permission: 'whenInUse' }],
     ['permission denied', { permission: 'denied' }],
     ['the map closed, or another mission opened over it', { mapOpen: false }],
-    ['the app in front', { appState: 'active' }],
-    ['the app briefly inactive (Control Center, a prompt)', { appState: 'inactive' }],
   ])('stops when %s', (_name, change) => {
     expect(shouldRunInBackground({ ...RUN, ...change })).toBe(false);
   });

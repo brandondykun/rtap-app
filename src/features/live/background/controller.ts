@@ -1,20 +1,21 @@
 import * as Location from 'expo-location';
 import Storage from 'expo-sqlite/kv-store';
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
 import { reportSuspect } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
 
 import { BACKGROUND_NOTIFICATION_TITLE, backgroundNotificationBody } from '../messages';
-import { BACKGROUND_KEEPALIVE_MS, BACKGROUND_MOVE_M, shouldRunInBackground, type BackgroundInputs, type BackgroundSent } from './decide';
+import { shouldRunInBackground, type BackgroundInputs, type BackgroundSent } from './decide';
 
 /** The background location task's name (`task.ts` defines it). */
 export const BACKGROUND_TASK = 'rtap-background-location';
 
 /**
- * What the background task needs to send, kept where it can read it when the system wakes the app without its UI: the
- * mission, its name (the notification), its creation time (its switch's default), the account that started it (signed
- * out or switched since: it stops) and the role (a member sees the owner's stop notice).
+ * What the background task needs to send: the mission, its name (the notification), its creation time (its switch's
+ * default), the account that started it (signed out or switched since: it stops) and the role (a member sees the
+ * owner's stop notice). Valid only in the process that started the updates (`jobInThisProcess`): kept in storage too,
+ * but a process the system starts again without the map stops them.
  */
 export type BackgroundJob = {
   missionId: string;
@@ -82,19 +83,23 @@ export function writeBackgroundSent(sent: BackgroundSent | null): void {
   }
 }
 
+/** How often the system hands the task fixes (Android's update interval; batched at most this often in the background). */
+export const BACKGROUND_UPDATE_INTERVAL_MS = 3000;
+
 /**
- * The updates the task gets: high accuracy every 15 m, never paused (iOS), with the blue indicator on iOS and the
- * notification on Android, whose service ends when the app is swiped away (as iOS's updates do). A still Android device
- * is also woken every 45 s for the keepalive.
+ * The updates the task gets: high accuracy, every fix however small the move (no distance filter, so a still device
+ * still wakes the task for the keepalive), Android's every 3 s, batched at most every 3 s in the background, never
+ * paused (iOS), with the blue indicator on iOS and the notification on Android, whose service ends when the app is
+ * swiped away (as iOS's updates do). The 15 m / 45 s / 2 s rules are the task's (`shouldSendBackground`).
  */
 export function backgroundUpdateOptions(job: BackgroundJob, os: typeof Platform.OS = Platform.OS): Location.LocationTaskOptions {
   return {
     accuracy: Location.Accuracy.High,
-    distanceInterval: BACKGROUND_MOVE_M,
-    deferredUpdatesInterval: 0,
+    distanceInterval: 0,
+    deferredUpdatesInterval: BACKGROUND_UPDATE_INTERVAL_MS,
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
-    ...(os === 'android' ? { timeInterval: BACKGROUND_KEEPALIVE_MS } : {}),
+    ...(os === 'android' ? { timeInterval: BACKGROUND_UPDATE_INTERVAL_MS } : {}),
     foregroundService: {
       notificationTitle: BACKGROUND_NOTIFICATION_TITLE,
       notificationBody: backgroundNotificationBody(job.missionName),
@@ -117,8 +122,16 @@ const sameJob = (a: BackgroundJob | null, b: BackgroundJob | null) =>
 let desired: BackgroundJob | null = null;
 /** Starts and stops run one after the other, so the last one asked for is the one that holds. */
 let queue: Promise<void> = Promise.resolve();
+/** The job this process started the updates for; null in a process that didn't (the system started it again). */
+let processJob: BackgroundJob | null = null;
+
+/** The job the updates run for, if this process started them; null means they must stop. */
+export function jobInThisProcess(): BackgroundJob | null {
+  return processJob;
+}
 
 async function apply(job: BackgroundJob | null): Promise<void> {
+  processJob = job;
   if (job) {
     try {
       Storage.setItemSync(JOB_KEY, JSON.stringify(job));
@@ -173,21 +186,14 @@ export function stopBackgroundSharing(): Promise<void> {
 
 export const backgroundController = { sync, stop: stopBackgroundSharing };
 
-/**
- * From the root layout, with or without a map open: stops the background updates whenever the app comes to the front
- * (the live socket takes over; the system keeps updates registered across launches, so also at a launch in front), and
- * on sign-out or an account switch.
- */
+/** From the root layout, with or without a map open: stops the background updates on sign-out or an account switch. */
 export function startBackgroundSharingFollowsApp(): () => void {
-  if (AppState.currentState === 'active') void stopBackgroundSharing();
-  const appState = AppState.addEventListener('change', (state) => {
-    if (state === 'active') void stopBackgroundSharing();
-  });
-  const account = useAccount.subscribe((s, prev) => {
+  return useAccount.subscribe((s, prev) => {
     if ((s.user?.id ?? null) !== (prev.user?.id ?? null)) void stopBackgroundSharing();
   });
-  return () => {
-    appState.remove();
-    account();
-  };
 }
+
+// Every launch (in front, or by the system without the UI) stops updates left running: the system keeps them
+// registered across launches, but only the process whose open map started them may send. Queued first, so an open
+// map's start comes after it.
+void stopBackgroundSharing();

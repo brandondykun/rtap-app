@@ -626,7 +626,7 @@ describe("useLiveLocations: the owner's stop", () => {
   });
 });
 
-describe('useLiveLocations: background sharing hand-over', () => {
+describe('useLiveLocations: background sharing', () => {
   const start = Location.startLocationUpdatesAsync as jest.Mock;
   const stop = Location.stopLocationUpdatesAsync as jest.Mock;
   const hasStarted = Location.hasStartedLocationUpdatesAsync as jest.Mock;
@@ -646,22 +646,16 @@ describe('useLiveLocations: background sharing hand-over', () => {
 
   const toBackground = () => act(async () => appStateCb?.('background'));
 
-  it('starts the background updates when the app goes to the background with the map open, and stops them when it returns', async () => {
+  it('starts the updates while the map is open in front (Android starts its service only then), and keeps them through the background and back', async () => {
     await render();
     await flush();
-    expect(start).not.toHaveBeenCalled();
-    await toBackground();
     expect(start).toHaveBeenCalledWith(BACKGROUND_TASK, expect.objectContaining({ foregroundService: expect.objectContaining({ notificationBody: `With Mission ${MISSION}. Open RTAP to stop.` }) }));
     expect(readBackgroundJob()).toEqual({ missionId: MISSION, missionName: `Mission ${MISSION}`, missionCreatedAtMs: CREATED, accountId: user().id, role: 'member' });
+    await toBackground();
     await act(async () => appStateCb?.('active'));
-    expect(updating).toBe(false);
-    expect(readBackgroundJob()).toBeNull();
-  });
-
-  it('keeps the socket on a brief iOS inactive, and starts nothing', async () => {
-    await render();
-    await act(async () => appStateCb?.('inactive'));
-    expect(start).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    expect(updating).toBe(true);
   });
 
   it.each<[string, () => void]>([
@@ -672,7 +666,7 @@ describe('useLiveLocations: background sharing hand-over', () => {
     ['signed out', () => useAccount.setState({ user: null })],
     ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
     ["the mission's switch off", () => useLocationSharing.setState({ byMission: { [MISSION]: { on: false, ackStop: null, lastStop: null } } })],
-  ])('starts nothing in the background with %s', async (_name, arrange) => {
+  ])('starts nothing with %s', async (_name, arrange) => {
     arrange();
     await render();
     await toBackground();
@@ -683,7 +677,7 @@ describe('useLiveLocations: background sharing hand-over', () => {
     ['the mission stops running', () => (mockState.running = false)],
     ["the mission's switch turns off", () => setSharing(MISSION, false)],
     ['sign-out', () => useAccount.setState({ user: null })],
-  ])('stops the background updates when %s', async (_name, change) => {
+  ])('stops the updates when %s, in the background too', async (_name, change) => {
     const hook = await render();
     await toBackground();
     expect(updating).toBe(true);
@@ -696,13 +690,13 @@ describe('useLiveLocations: background sharing hand-over', () => {
 
   it('stops when the map closes, and when another mission opens over it', async () => {
     const hook = await render();
-    await toBackground();
+    await flush();
+    expect(updating).toBe(true);
     await act(async () => hook.unmount());
     expect(updating).toBe(false);
 
-    await act(async () => appStateCb?.('active'));
     await render();
-    await toBackground();
+    await flush();
     expect(updating).toBe(true);
     await pushRoute('missions/[missionId]');
     expect(updating).toBe(false);

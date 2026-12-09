@@ -1,5 +1,4 @@
 import * as Location from 'expo-location';
-import { AppState, type AppStateStatus } from 'react-native';
 
 import * as sentry from '@/lib/monitoring/sentry';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -8,6 +7,7 @@ import {
   BACKGROUND_TASK,
   backgroundController,
   backgroundUpdateOptions,
+  jobInThisProcess,
   readBackgroundJob,
   readBackgroundSent,
   startBackgroundSharingFollowsApp,
@@ -31,7 +31,6 @@ const RUN: BackgroundInputs = {
   sharingOn: true,
   permission: 'always',
   mapOpen: true,
-  appState: 'background',
 };
 const MISSION = { name: 'Ridgeline', createdAtMs: 1_699_000_000_000 };
 const JOB: BackgroundJob = { missionId: 'm-1', missionName: 'Ridgeline', missionCreatedAtMs: 1_699_000_000_000, accountId: 'acct-1', role: 'member' };
@@ -50,11 +49,11 @@ beforeEach(async () => {
 });
 
 describe('backgroundUpdateOptions', () => {
-  it('asks for high accuracy every 15 m, unpaused, with the iOS indicator and the Android notification', () => {
+  it('asks for every high-accuracy fix (no distance filter: a still device still wakes), batched every 3 s, unpaused, with the iOS indicator and the Android notification', () => {
     expect(backgroundUpdateOptions(JOB, 'ios')).toEqual({
       accuracy: Location.Accuracy.High,
-      distanceInterval: 15,
-      deferredUpdatesInterval: 0,
+      distanceInterval: 0,
+      deferredUpdatesInterval: 3000,
       pausesUpdatesAutomatically: false,
       showsBackgroundLocationIndicator: true,
       foregroundService: {
@@ -65,17 +64,18 @@ describe('backgroundUpdateOptions', () => {
     });
   });
 
-  it('wakes a still Android device every 45 s', () => {
-    expect(backgroundUpdateOptions(JOB, 'android')).toEqual({ ...backgroundUpdateOptions(JOB, 'ios'), timeInterval: 45_000 });
+  it('asks Android for a fix every 3 s', () => {
+    expect(backgroundUpdateOptions(JOB, 'android')).toEqual({ ...backgroundUpdateOptions(JOB, 'ios'), timeInterval: 3000 });
   });
 });
 
 describe('backgroundController.sync', () => {
-  it('starts the updates and keeps the job for the task once the decision holds', async () => {
+  it('starts the updates and keeps the job for the task, in this process, once the decision holds', async () => {
     await backgroundController.sync(RUN, MISSION);
     expect(start).toHaveBeenCalledTimes(1);
     expect(start).toHaveBeenCalledWith(BACKGROUND_TASK, backgroundUpdateOptions(JOB, 'ios'));
     expect(readBackgroundJob()).toEqual(JOB);
+    expect(jobInThisProcess()).toEqual(JOB);
   });
 
   it('starts once for the same inputs, and again with a new mission name (the notification)', async () => {
@@ -102,7 +102,6 @@ describe('backgroundController.sync', () => {
     ['the mission stops running', { running: false }],
     ['the switch turns off', { sharingOn: false }],
     ['the map closes', { mapOpen: false }],
-    ['the app comes back in front', { appState: 'active' }],
     ['permission drops to while in use', { permission: 'whenInUse' }],
     ['sign-out', { signedIn: false, accountId: null }],
   ])('stops the updates and forgets the job when %s', async (_name, change) => {
@@ -111,6 +110,7 @@ describe('backgroundController.sync', () => {
     expect(stop).toHaveBeenCalledWith(BACKGROUND_TASK);
     expect(running).toBe(false);
     expect(readBackgroundJob()).toBeNull();
+    expect(jobInThisProcess()).toBeNull();
   });
 
   it('stops on an account switch, whichever mission reports it', async () => {
@@ -136,7 +136,7 @@ describe('backgroundController.sync', () => {
 
   it('runs the start and stop in order: a quick on-off leaves the updates off', async () => {
     const first = backgroundController.sync(RUN, MISSION);
-    const second = backgroundController.sync({ ...RUN, appState: 'active' }, MISSION);
+    const second = backgroundController.sync({ ...RUN, sharingOn: false }, MISSION);
     await Promise.all([first, second]);
     expect(running).toBe(false);
     expect(readBackgroundJob()).toBeNull();
@@ -154,7 +154,7 @@ describe('backgroundController.sync', () => {
   });
 
   it('does nothing when told to stop with nothing started', async () => {
-    await backgroundController.sync({ ...RUN, appState: 'active' }, MISSION);
+    await backgroundController.sync({ ...RUN, sharingOn: false }, MISSION);
     expect(stop).not.toHaveBeenCalled();
   });
 });
@@ -171,22 +171,11 @@ describe('stopBackgroundSharing', () => {
 });
 
 describe('startBackgroundSharingFollowsApp', () => {
-  let appStateCb: ((s: AppStateStatus) => void) | null = null;
   let unfollow: () => void = () => {};
   const user = (id: string) => ({ ...({} as NonNullable<ReturnType<typeof useAccount.getState>['user']>), id });
 
-  beforeEach(() => {
-    Object.defineProperty(AppState, 'currentState', { value: 'background', configurable: true, writable: true });
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, cb) => {
-      appStateCb = cb as (s: AppStateStatus) => void;
-      return { remove: () => (appStateCb = null) } as never;
-    });
-    useAccount.setState({ ...DEFAULT_ACCOUNT, user: user('acct-1') });
-  });
-  afterEach(() => {
-    unfollow();
-    jest.restoreAllMocks();
-  });
+  beforeEach(() => useAccount.setState({ ...DEFAULT_ACCOUNT, user: user('acct-1') }));
+  afterEach(() => unfollow());
   const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
   it('stops on sign-out, even with no map open', async () => {
@@ -212,28 +201,39 @@ describe('startBackgroundSharingFollowsApp', () => {
     await settle();
     expect(running).toBe(true);
   });
+});
 
-  it('stops whenever the app comes to the front (the live socket takes over), with or without a map', async () => {
-    await backgroundController.sync(RUN, MISSION);
-    unfollow = startBackgroundSharingFollowsApp();
-    appStateCb?.('active');
-    await settle();
-    expect(running).toBe(false);
+describe('a cold launch', () => {
+  /** Loads the controller as a new process would, with native updates still running from before. */
+  function launch(): { fresh: typeof import('./controller'); native: { start: jest.Mock; stop: jest.Mock }; isRunning: () => boolean } {
+    let left = true;
+    let fresh!: typeof import('./controller');
+    let native!: { start: jest.Mock; stop: jest.Mock };
+    jest.isolateModules(() => {
+      // The registry is new: so are the native mocks.
+      const loc = jest.requireMock<typeof import('expo-location')>('expo-location');
+      native = { start: loc.startLocationUpdatesAsync as jest.Mock, stop: loc.stopLocationUpdatesAsync as jest.Mock };
+      native.start.mockImplementation(async () => void (left = true));
+      native.stop.mockImplementation(async () => void (left = false));
+      (loc.hasStartedLocationUpdatesAsync as jest.Mock).mockImplementation(async () => left);
+      fresh = jest.requireActual<typeof import('./controller')>('./controller');
+    });
+    return { fresh, native, isRunning: () => left };
+  }
+
+  it('stops updates left running from before (the system keeps them registered), before an open map starts them', async () => {
+    const { fresh, native, isRunning } = launch();
+    expect(fresh.jobInThisProcess()).toBeNull();
+    await fresh.backgroundController.sync(RUN, MISSION);
+    expect(native.stop).toHaveBeenCalledWith(BACKGROUND_TASK);
+    expect(native.stop.mock.invocationCallOrder[0]).toBeLessThan(native.start.mock.invocationCallOrder[0]);
+    expect(isRunning()).toBe(true);
   });
 
-  it('stops updates left from before a launch in front (the system keeps them registered)', async () => {
-    running = true;
-    Object.defineProperty(AppState, 'currentState', { value: 'active', configurable: true, writable: true });
-    unfollow = startBackgroundSharingFollowsApp();
-    await settle();
-    expect(stop).toHaveBeenCalledWith(BACKGROUND_TASK);
-    expect(running).toBe(false);
-  });
-
-  it('leaves them alone at a launch in the background (the task woke the app)', async () => {
-    running = true;
-    unfollow = startBackgroundSharingFollowsApp();
-    await settle();
-    expect(running).toBe(true);
+  it('with no map open, leaves them stopped', async () => {
+    const { native, isRunning } = launch();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(native.stop).toHaveBeenCalledWith(BACKGROUND_TASK);
+    expect(isRunning()).toBe(false);
   });
 });
