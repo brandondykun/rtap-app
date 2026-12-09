@@ -5,20 +5,31 @@ import type { MissionRole } from '@/features/sharing/roles';
 import { api } from '@/lib/api/client';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_PRESENCE, usePresence, type SelfPosition } from '@/stores/presence';
-import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { useLocationSharing } from '@/stores/location-sharing';
 import { INITIAL_TEAMMATES, useTeammates } from '@/stores/teammates';
+import { useToast } from '@/stores/toast';
 
 import type { LiveSocketOptions } from './live-socket';
+import { OWNER_STOP_DETAIL, OWNER_STOP_NOTICE } from './messages';
 import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
-import { resetLiveDeleteBackoff, setSharing } from './sharing-switch';
+import { resetLiveClearBackoff, setSharing } from './sharing-switch';
 import { useLiveLocations } from './use-live-locations';
 
-const mockState = { role: 'member' as MissionRole, synced: true, running: true };
+const CREATED = 1_699_000_000_000;
+const STOP = '2023-11-14T22:00:00.000Z';
+const mockState = { role: 'member' as MissionRole, synced: true, running: true, locationStoppedAt: null as number | null };
 
 jest.mock('@/features/sharing/use-mission-access', () => ({
   useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false }),
 }));
-jest.mock('@/features/sharing/mission-run', () => ({ useMissionRunning: () => mockState.running }));
+jest.mock('@/features/sharing/mission-run', () => ({
+  ...jest.requireActual('@/features/sharing/mission-run'),
+  useMissionRun: () => ({
+    run: { startedAt: 1, endedAt: null, runsUntil: null, locationStoppedAt: mockState.locationStoppedAt, createdAt: 1_699_000_000_000 },
+    state: mockState.running ? 'running' : 'stopped',
+    now: 0,
+  }),
+}));
 jest.mock('@/lib/db/command-context-provider', () => ({ useCommandContext: () => ({ synced: mockState.synced }) }));
 /** The root stack the map screen sits in: route names bottom to top, and the screen's navigation events. */
 type Route = { key: string; name: string };
@@ -116,9 +127,9 @@ const response = (status: number, body?: object) =>
 
 beforeEach(() => {
   jest.useFakeTimers({ now: 1_700_000_000_000 });
-  resetLiveDeleteBackoff();
+  resetLiveClearBackoff();
   mockSockets.length = 0;
-  Object.assign(mockState, { role: 'member', synced: true, running: true });
+  Object.assign(mockState, { role: 'member', synced: true, running: true, locationStoppedAt: null });
   mockNav.routes = [
     { key: 'index-0', name: 'index' },
     { key: MAP_KEY, name: 'missions/[missionId]' },
@@ -131,7 +142,8 @@ beforeEach(() => {
     appStateCb = cb as (s: AppStateStatus) => void;
     return { remove: () => (appStateCb = null) } as never;
   });
-  useSettings.setState(DEFAULT_SETTINGS);
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
+  useToast.setState({ toast: null });
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: user() });
   usePresence.setState(INITIAL_PRESENCE);
   useTeammates.setState(INITIAL_TEAMMATES);
@@ -367,8 +379,21 @@ describe('useLiveLocations: what it sends', () => {
     expect(positionsSent(live)).toEqual([]);
   });
 
-  it('sends nothing while Share my location is off, and the current fix at once when turned on', async () => {
-    useSettings.setState({ shareLocation: false });
+  it('sends the ackStop this device holds for the mission', async () => {
+    useLocationSharing.setState({ byMission: { [MISSION]: { on: true, ackStop: STOP, lastStop: STOP } } });
+    usePresence.setState({ selfPosition: fix() });
+    await render();
+    await act(async () => latest().receive({ type: 'snapshot', members: [] }));
+    expect(positionsSent(latest())).toEqual([expect.objectContaining({ source: 'live', ackStop: STOP })]);
+  });
+});
+
+describe('useLiveLocations: the mission switch', () => {
+  const clearPath = '/api/v1/missions/{mission_id}/position/';
+  const clearOf = (missionId: string) => [clearPath, { params: { path: { mission_id: missionId } } }];
+
+  it('sends nothing while sharing is off for this mission, and the current fix at once when turned on', async () => {
+    useLocationSharing.setState({ byMission: { [MISSION]: { on: false, ackStop: null, lastStop: null } } });
     usePresence.setState({ selfPosition: fix() });
     await render();
     const live = latest();
@@ -377,11 +402,40 @@ describe('useLiveLocations: what it sends', () => {
     expect(positionsSent(live)).toEqual([]);
     await act(async () => usePresence.getState().setSelfPosition(fix()));
     expect(positionsSent(live)).toEqual([]);
-    await act(async () => setSharing(true));
+    await act(async () => setSharing(MISSION, true));
     expect(positionsSent(live)).toHaveLength(1);
   });
 
-  it('turning it off sends stop, then the DELETE, and clears the flag on 204', async () => {
+  it('a mission created before the old all-missions setting was turned off starts off', async () => {
+    useLocationSharing.setState({ legacyOffBefore: CREATED + 1 });
+    usePresence.setState({ selfPosition: fix() });
+    await render();
+    await act(async () => latest().receive({ type: 'snapshot', members: [] }));
+    await act(async () => jest.advanceTimersByTime(30_000));
+    expect(positionsSent(latest())).toEqual([]);
+  });
+
+  it('turning it off in mission A stops A at once and keeps sharing in B (Review Focus 3)', async () => {
+    usePresence.setState({ selfPosition: fix() });
+    await render();
+    const a = latest();
+    await renderHook(() => useLiveLocations('m-2'));
+    const b = latest();
+    await act(async () => a.receive({ type: 'snapshot', members: [] }));
+    await act(async () => b.receive({ type: 'snapshot', members: [] }));
+    await act(async () => setSharing(MISSION, false));
+    await flush();
+    expect(a.sent.map((m) => m.type)).toEqual(['position', 'stop']);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(mockDelete).toHaveBeenCalledWith(...clearOf(MISSION));
+    expect(useLocationSharing.getState().sharingOn('m-2', CREATED)).toBe(true);
+    await act(async () => jest.advanceTimersByTime(15_000));
+    expect(positionsSent(a)).toHaveLength(1);
+    expect(positionsSent(b)).toHaveLength(2);
+    expect(b.sent.some((m) => m.type === 'stop')).toBe(false);
+  });
+
+  it('turning it off sends stop, then the mission DELETE, and clears the pending entry on 204', async () => {
     usePresence.setState({ selfPosition: fix() });
     const order: string[] = [];
     mockDelete.mockImplementation(async () => {
@@ -397,13 +451,13 @@ describe('useLiveLocations: what it sends', () => {
       return originalPush(...m);
     };
     await act(async () => {
-      setSharing(false);
-      expect(useSettings.getState().liveDeletePending).toBe(true);
+      setSharing(MISSION, false);
+      expect(useLocationSharing.getState().liveClearPending).toEqual([MISSION]);
     });
     await flush();
     expect(order).toEqual(['stop', 'DELETE']);
-    expect(mockDelete).toHaveBeenCalledWith('/api/v1/live/position/');
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(mockDelete).toHaveBeenCalledWith(...clearOf(MISSION));
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
     await act(async () => jest.advanceTimersByTime(30_000));
     expect(positionsSent(live)).toHaveLength(1);
   });
@@ -413,12 +467,12 @@ describe('useLiveLocations: what it sends', () => {
     mockDelete.mockRejectedValue(new TypeError('Network request failed'));
     const hook = await render();
     await act(async () => latest().receive({ type: 'snapshot', members: [] }));
-    await act(async () => setSharing(false));
+    await act(async () => setSharing(MISSION, false));
     await flush();
-    expect(useSettings.getState().liveDeletePending).toBe(true);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([MISSION]);
     // Offline: the socket drops away. Sharing goes back on before it's back.
     await act(async () => appStateCb?.('background'));
-    await act(async () => setSharing(true));
+    await act(async () => setSharing(MISSION, true));
     await flush();
     // Back online: the DELETE now works, but the reconnect and the DELETE race; nothing goes out until it answered.
     let answer: (v: unknown) => void = () => {};
@@ -432,27 +486,36 @@ describe('useLiveLocations: what it sends', () => {
     await act(async () => usePresence.getState().setSelfPosition(fix()));
     expect(positionsSent(live)).toEqual([]);
     await act(async () => answer(response(204)));
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
     expect(positionsSent(live)).toHaveLength(1);
     await hook.unmount();
   });
 
-  it('keeps the flag on offline and 5xx, and clears it on 503 live_unavailable and 401', async () => {
+  it('keeps it pending offline and on 5xx; settles on 204, 404, 503 live_unavailable and 401', async () => {
     await render();
     const offAgain = async (answer: () => Promise<unknown>) => {
       mockDelete.mockReset().mockImplementation(answer);
-      await act(async () => setSharing(false));
+      await act(async () => setSharing(MISSION, false));
       await flush();
-      return useSettings.getState().liveDeletePending;
+      return useLocationSharing.getState().liveClearPending.includes(MISSION);
     };
     expect(await offAgain(() => Promise.reject(new TypeError('Network request failed')))).toBe(true);
     expect(await offAgain(async () => response(500, { code: 'server_error', detail: 'x' }))).toBe(true);
+    expect(await offAgain(async () => response(404, { code: 'not_found', detail: 'x' }))).toBe(false);
     expect(await offAgain(async () => response(503, { code: 'live_unavailable', detail: 'x' }))).toBe(false);
     expect(await offAgain(async () => response(401, { code: 'not_authenticated', detail: 'x' }))).toBe(false);
   });
 
+  it('clears every pending mission, one DELETE each', async () => {
+    useLocationSharing.setState({ liveClearPending: ['m-a', 'm-b'] });
+    await render();
+    await flush();
+    expect(mockDelete.mock.calls).toEqual([clearOf('m-a'), clearOf('m-b')]);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
+  });
+
   it('retries a pending DELETE when the app becomes active', async () => {
-    useSettings.setState({ liveDeletePending: true, shareLocation: false });
+    useLocationSharing.setState({ liveClearPending: [MISSION], byMission: { [MISSION]: { on: false, ackStop: null, lastStop: null } } });
     mockDelete.mockRejectedValue(new TypeError('Network request failed'));
     await render();
     await flush();
@@ -462,7 +525,7 @@ describe('useLiveLocations: what it sends', () => {
     await act(async () => appStateCb?.('active'));
     await flush();
     expect(mockDelete).toHaveBeenCalledTimes(1);
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
   });
 
   it.each<[string, () => Promise<unknown>]>([
@@ -472,7 +535,7 @@ describe('useLiveLocations: what it sends', () => {
   ])('while the map is open, retries an owed DELETE after %s, backing off 2, 5, 10, then every 30 s', async (_name, fail) => {
     mockDelete.mockImplementation(fail);
     await render();
-    await act(async () => setSharing(false));
+    await act(async () => setSharing(MISSION, false));
     await flush();
     expect(mockDelete).toHaveBeenCalledTimes(1);
     const callsAfter = async (ms: number) => {
@@ -491,14 +554,14 @@ describe('useLiveLocations: what it sends', () => {
     expect(await callsAfter(30_000)).toBe(6); // and 30 s from then on
     mockDelete.mockReset().mockResolvedValue(response(204));
     expect(await callsAfter(30_000)).toBe(1);
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
     expect(await callsAfter(120_000)).toBe(1);
   });
 
   it('does not retry on the tick with the app in the background', async () => {
     mockDelete.mockRejectedValue(new TypeError('Network request failed'));
     await render();
-    await act(async () => setSharing(false));
+    await act(async () => setSharing(MISSION, false));
     await flush();
     await act(async () => appStateCb?.('background'));
     await act(async () => jest.advanceTimersByTime(60_000));
@@ -508,9 +571,51 @@ describe('useLiveLocations: what it sends', () => {
 
   it('does not try the DELETE signed out', async () => {
     useAccount.setState({ user: null });
-    useSettings.setState({ liveDeletePending: true });
+    useLocationSharing.setState({ liveClearPending: [MISSION] });
     await render();
     await flush();
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+});
+
+describe("useLiveLocations: the owner's stop", () => {
+  it('a location_stopped message turns the switch off, shows the notice, and nothing more is sent', async () => {
+    usePresence.setState({ selfPosition: fix() });
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [] }));
+    expect(positionsSent(live)).toHaveLength(1);
+    await act(async () => live.receive({ type: 'location_stopped', at: STOP }));
+    expect(useLocationSharing.getState().sharingOn(MISSION, CREATED)).toBe(false);
+    expect(useLocationSharing.getState().byMission[MISSION].lastStop).toBe(STOP);
+    expect(useToast.getState().toast).toMatchObject({ kind: 'info', message: OWNER_STOP_NOTICE, detail: OWNER_STOP_DETAIL });
+    expect(live.closed).toBe(false);
+    await act(async () => jest.advanceTimersByTime(30_000));
+    expect(positionsSent(live)).toHaveLength(1);
+    // The server already took the position down: no DELETE is owed.
+    expect(mockDelete).not.toHaveBeenCalled();
+    // Turned back on: positions acknowledge the stop.
+    await act(async () => setSharing(MISSION, true));
+    expect(positionsSent(live).at(-1)).toMatchObject({ ackStop: STOP });
+  });
+
+  it("on the owner's own device: off, with no member notice", async () => {
+    mockState.role = 'owner';
+    await render();
+    await act(async () => latest().receive({ type: 'snapshot', members: [] }));
+    await act(async () => latest().receive({ type: 'location_stopped', at: STOP }));
+    expect(useLocationSharing.getState().sharingOn(MISSION, CREATED)).toBe(false);
+    expect(useToast.getState().toast).toBeNull();
+  });
+
+  it('a stop synced while the app was closed: off and the notice when the map opens, once (Review Focus 2)', async () => {
+    mockState.locationStoppedAt = Date.parse(STOP);
+    const first = await render();
+    expect(useLocationSharing.getState().sharingOn(MISSION, CREATED)).toBe(false);
+    expect(useToast.getState().toast?.message).toBe(OWNER_STOP_NOTICE);
+    await first.unmount();
+    useToast.setState({ toast: null });
+    await render();
+    expect(useToast.getState().toast).toBeNull();
   });
 });

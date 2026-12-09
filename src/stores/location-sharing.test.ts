@@ -6,7 +6,7 @@ const T1 = '2026-12-01T10:00:00.000000Z';
 const T2 = '2026-12-01T11:00:00.000000Z';
 
 beforeEach(() => {
-  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null });
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -79,6 +79,17 @@ describe('location sharing store', () => {
     expect(useLocationSharing.getState().byMission.m1.lastStop).toBe(T1);
   });
 
+  it('keeps a list of missions whose position is still owed a clear, each once, and persists it', () => {
+    const s = useLocationSharing.getState();
+    s.addClearPending('a');
+    s.addClearPending('b');
+    s.addClearPending('a');
+    expect(useLocationSharing.getState().liveClearPending).toEqual(['a', 'b']);
+    expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.liveClearPending).toEqual(['a', 'b']);
+    useLocationSharing.getState().removeClearPending('a');
+    expect(useLocationSharing.getState().liveClearPending).toEqual(['b']);
+  });
+
   it('persists under its own key', () => {
     useLocationSharing.getState().noteStop('m1', T1, 0);
     expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.byMission.m1.lastStop).toBe(T1);
@@ -118,7 +129,7 @@ describe('migration from the old setting', () => {
     Storage.setItemSync(
       'location-sharing',
       JSON.stringify({
-        state: { byMission: { a: { on: 'x', ackStop: 5, lastStop: T1 }, b: 3 }, legacyOffBefore: 'z' },
+        state: { byMission: { a: { on: 'x', ackStop: 5, lastStop: T1 }, b: 3 }, legacyOffBefore: 'z', liveClearPending: ['m1', 4, 'm1', 'm2'] },
         version: 1,
       }),
     );
@@ -126,5 +137,6 @@ describe('migration from the old setting', () => {
     expect(s.legacyOffBefore).toBeNull();
     expect(s.byMission.a).toEqual({ on: true, ackStop: null, lastStop: T1 });
     expect(s.byMission.b).toBeUndefined();
+    expect(s.liveClearPending).toEqual(['m1', 'm2']);
   });
 });

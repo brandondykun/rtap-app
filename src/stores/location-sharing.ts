@@ -20,6 +20,13 @@ type State = {
   byMission: Record<string, MissionSharing>;
   /** ms; set once when the old all-missions setting was off: missions created before it start off. */
   legacyOffBefore: number | null;
+  /**
+   * Missions whose position this device still has to clear on the server (sharing turned off there while it couldn't
+   * be reached): each gets a `DELETE /missions/{id}/position/` until it succeeds. Nothing is sent to them meanwhile.
+   */
+  liveClearPending: string[];
+  addClearPending: (missionId: string) => void;
+  removeClearPending: (missionId: string) => void;
   sharingOn: (missionId: string, missionCreatedAtMs: number) => boolean;
   setMissionSharing: (missionId: string, on: boolean, knownStop: string | null) => void;
   /** Returns true when this stop turned sharing off (the caller shows the notice). */
@@ -27,6 +34,21 @@ type State = {
 };
 
 const NAME = 'location-sharing';
+
+/**
+ * Whether sharing is on in a mission, in a given state (the store's `sharingOn` reads the current one; a subscriber
+ * compares the previous one with this): the entry's `on`; with none, off only for a mission created before the old
+ * all-missions setting was found off.
+ */
+export function sharingOnIn(
+  state: Pick<State, 'byMission' | 'legacyOffBefore'>,
+  missionId: string,
+  missionCreatedAtMs: number,
+): boolean {
+  const entry = state.byMission[missionId];
+  if (entry) return entry.on;
+  return !(state.legacyOffBefore !== null && missionCreatedAtMs < state.legacyOffBefore);
+}
 
 const syncStorage: StateStorage = {
   getItem: (key) => Storage.getItemSync(key),
@@ -78,9 +100,11 @@ function mergePersisted(persisted: unknown, current: State): State {
     }
   }
   const legacy = p.legacyOffBefore;
+  const pending = Array.isArray(p.liveClearPending) ? p.liveClearPending.filter((id): id is string => typeof id === 'string') : [];
   return {
     ...current,
     byMission,
+    liveClearPending: [...new Set(pending)],
     legacyOffBefore:
       typeof legacy === 'number' && Number.isFinite(legacy)
         ? legacy
@@ -97,12 +121,13 @@ export const useLocationSharing = create<State>()(
     (set, get) => ({
       byMission: {},
       legacyOffBefore: null,
-      sharingOn: (missionId, missionCreatedAtMs) => {
-        const entry = get().byMission[missionId];
-        if (entry) return entry.on;
-        const { legacyOffBefore } = get();
-        return !(legacyOffBefore !== null && missionCreatedAtMs < legacyOffBefore);
+      liveClearPending: [],
+      addClearPending: (missionId) => {
+        const pending = get().liveClearPending;
+        if (!pending.includes(missionId)) set({ liveClearPending: [...pending, missionId] });
       },
+      removeClearPending: (missionId) => set({ liveClearPending: get().liveClearPending.filter((id) => id !== missionId) }),
+      sharingOn: (missionId, missionCreatedAtMs) => sharingOnIn(get(), missionId, missionCreatedAtMs),
       setMissionSharing: (missionId, on, knownStop) => {
         const entry = get().byMission[missionId];
         const next: MissionSharing = on
@@ -137,7 +162,7 @@ export const useLocationSharing = create<State>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: (persisted, current) => mergePersisted(persisted, current),
-      partialize: ({ byMission, legacyOffBefore }) => ({ byMission, legacyOffBefore }) as State,
+      partialize: ({ byMission, legacyOffBefore, liveClearPending }) => ({ byMission, legacyOffBefore, liveClearPending }) as State,
     },
   ),
 );

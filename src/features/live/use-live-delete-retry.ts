@@ -3,18 +3,18 @@ import { useEffect } from 'react';
 import { onRequestSucceeded } from '@/lib/api/client';
 import { useSyncConnection } from '@/stores/sync-connection';
 
-import { runPendingLiveDelete } from './sharing-switch';
+import { runPendingLiveClears } from './sharing-switch';
 
 /**
- * Runs a DELETE still owed (Share my location turned off while offline) as soon as the server looks reachable again,
- * with or without a map open: after any successful signed-in request and when the sync connection comes up. Mounted
- * once at the root. (An open map also retries on its own tick, and on the app coming back.)
+ * Runs the DELETEs still owed (sharing turned off in a mission while offline) as soon as the server looks reachable
+ * again, with or without a map open: after any successful signed-in request and when the sync connection comes up.
+ * Mounted once at the root. (An open map also retries on its own tick, and on the app coming back.)
  */
 export function useLiveDeleteRetry(): void {
   useEffect(() => {
-    const stopRequests = onRequestSucceeded(() => void runPendingLiveDelete());
+    const stopRequests = onRequestSucceeded(() => void runPendingLiveClears());
     const stopSync = useSyncConnection.subscribe((state, prev) => {
-      if (state.connected && !prev.connected) void runPendingLiveDelete();
+      if (state.connected && !prev.connected) void runPendingLiveClears();
     });
     return () => {
       stopRequests();

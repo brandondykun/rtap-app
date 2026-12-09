@@ -10,7 +10,7 @@ import { INITIAL_PRESENCE, usePresence } from '@/stores/presence';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
-import { LIVE_SWITCH_HINT, LIVE_SWITCH_LABEL } from '@/features/live/messages';
+import { LIVE_SETTINGS_LINE } from '@/features/live/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { SettingsScreen } from '../settings/SettingsScreen';
@@ -107,7 +107,7 @@ describe('Location in Settings', () => {
   });
 });
 
-describe('Share my location in Settings', () => {
+describe('Team location sharing in Settings', () => {
   const user = (live_locations: boolean) => ({
     id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
     email: 'viper1@ridgeline.team',
@@ -122,26 +122,20 @@ describe('Share my location in Settings', () => {
 
   it('is not shown when signed out', async () => {
     await renderSettings();
-    expect(screen.queryByLabelText(LIVE_SWITCH_LABEL)).toBeNull();
+    expect(screen.queryByText(LIVE_SETTINGS_LINE)).toBeNull();
   });
 
   it('is not shown when signed in but live locations are off for the account', async () => {
     useAccount.setState({ user: user(false) });
     await renderSettings();
-    expect(screen.queryByLabelText(LIVE_SWITCH_LABEL)).toBeNull();
-    expect(screen.queryByText(LIVE_SWITCH_HINT)).toBeNull();
+    expect(screen.queryByText(LIVE_SETTINGS_LINE)).toBeNull();
   });
 
-  it('shows the switch with its hint when signed in with live locations on, and toggling sets it', async () => {
+  it('says sharing is set per mission on its Team screen, with no switch', async () => {
     useAccount.setState({ user: user(true) });
     await renderSettings();
-    expect(LIVE_SWITCH_LABEL).toBe('Share my location');
-    expect(LIVE_SWITCH_HINT).toBe('Your team sees where you are while you have a shared mission open.');
-    expect(screen.getByText(LIVE_SWITCH_HINT)).toBeTruthy();
-    expect(screen.getByLabelText(LIVE_SWITCH_LABEL).props.value).toBe(true);
-    await fireEvent(screen.getByLabelText(LIVE_SWITCH_LABEL), 'valueChange', false);
-    expect(useSettings.getState().shareLocation).toBe(false);
-    // Off owes the server a DELETE of this phone's position (this build has no API, so it stays owed).
-    expect(useSettings.getState().liveDeletePending).toBe(true);
+    expect(LIVE_SETTINGS_LINE).toBe('Location sharing is set for each mission, on its Team screen.');
+    expect(screen.getByText(LIVE_SETTINGS_LINE)).toBeTruthy();
+    expect(screen.queryByLabelText('Share my location')).toBeNull();
   });
 });

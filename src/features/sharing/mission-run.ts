@@ -19,6 +19,8 @@ export type MissionRun = {
   runsUntil: number | null;
   /** When the owner last stopped everyone's location sharing; null if never. */
   locationStoppedAt: number | null;
+  /** When the mission was created (ms); per-mission location sharing defaults by it (`sharingOn`). */
+  createdAt?: number | null;
   planSeats?: number | null;
   passSeats?: number | null;
   passUntil?: number | null;
@@ -62,6 +64,7 @@ export function seatsAt(run: MissionRun, now: number): number | null {
 
 type Row = {
   id: string;
+  created_at?: number | null;
   started_at: string | null;
   ended_at: string | null;
   runs_until: string | null;
@@ -70,13 +73,14 @@ type Row = {
   pass_seats?: number | null;
   pass_until?: string | null;
 };
-const COLUMNS = 'id, started_at, ended_at, runs_until, location_stopped_at, plan_seats, pass_seats, pass_until';
+const COLUMNS = 'id, created_at, started_at, ended_at, runs_until, location_stopped_at, plan_seats, pass_seats, pass_until';
 
 const runOf = (r: Row): MissionRun => ({
   startedAt: parseServerTime(r.started_at),
   endedAt: parseServerTime(r.ended_at),
   runsUntil: parseServerTime(r.runs_until),
   locationStoppedAt: parseServerTime(r.location_stopped_at),
+  createdAt: typeof r.created_at === 'number' ? r.created_at : null,
   planSeats: r.plan_seats ?? null,
   passSeats: r.pass_seats ?? null,
   passUntil: parseServerTime(r.pass_until),
@@ -87,6 +91,7 @@ const sameRun = (a: MissionRun, b: MissionRun) =>
   a.endedAt === b.endedAt &&
   a.runsUntil === b.runsUntil &&
   a.locationStoppedAt === b.locationStoppedAt &&
+  (a.createdAt ?? null) === (b.createdAt ?? null) &&
   (a.planSeats ?? null) === (b.planSeats ?? null) &&
   (a.passSeats ?? null) === (b.passSeats ?? null) &&
   (a.passUntil ?? null) === (b.passUntil ?? null);

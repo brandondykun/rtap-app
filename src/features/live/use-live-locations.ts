@@ -1,19 +1,20 @@
 import { useNavigation, useRoute } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
-import { useMissionRunning } from '@/features/sharing/mission-run';
+import { useMissionRun } from '@/features/sharing/mission-run';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { normalizeDeg } from '@/lib/geo/units/angle';
 import { useAccount } from '@/stores/account';
 import { usePresence } from '@/stores/presence';
-import { useSettings } from '@/stores/settings';
+import { sharingOnIn, useLocationSharing } from '@/stores/location-sharing';
 import { useTeammates } from '@/stores/teammates';
 
 import { openLiveSocket, type LiveSocket } from './live-socket';
 import { shouldSend, type LiveFix, type SentFix } from './send-policy';
-import { retryPendingLiveDeleteWhenDue, runPendingLiveDelete } from './sharing-switch';
+import { retryPendingLiveClearsWhenDue, runPendingLiveClears } from './sharing-switch';
+import { noteOwnerStop, sharesIn, useOwnerStop } from './use-owner-stop';
 
 /**
  * How often a connected map checks whether a send is due (a turn held back by the 2 s limit, the 15 s keepalive), and
@@ -80,41 +81,55 @@ function currentFix(): CurrentFix {
 
 /**
  * Live locations for the open mission's map: while it's a shared mission (owner or member), the file syncs, the
- * mission runs (as synced, see `useMissionRunning`), the server has live locations on, the map screen is open (sheets and pages over it don't
+ * mission runs (as synced, see `useMissionRun`), the server has live locations on, the map screen is open (sheets and pages over it don't
  * matter; another mission's map over it does) and the app in the foreground, keeps one live socket open for it.
  * Teammates go into `useTeammates` (cleared whenever the socket closes); this phone's GPS position goes out
- * with Share my location on, as `shouldSend` allows, never while a DELETE is still owed.
+ * with the mission's location sharing switch on, as `shouldSend` allows, never while a DELETE for it is still owed.
+ * Also follows the owner's stop (`useOwnerStop`, and the socket's `location_stopped`).
  */
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
   const { role } = useMissionAccess(missionId);
-  const running = useMissionRunning(missionId);
+  const runInfo = useMissionRun(missionId);
+  const running = runInfo === null ? null : runInfo.state === 'running';
+  const createdAt = runInfo?.run.createdAt ?? null;
+  // Read by the socket's handlers: the latest without reopening it (updated before the socket's effect runs).
+  const missionRef = useRef({ role, createdAt });
+  useEffect(() => {
+    missionRef.current = { role, createdAt };
+  }, [role, createdAt]);
+  useOwnerStop(missionId);
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
   const covered = useCoveredByAnotherMap();
   const foreground = useAppInForeground();
-  const connect = publicId !== null && liveOn && ctx.synced && (role === 'owner' || role === 'member') && running === true && !covered && foreground;
+  const connect = publicId !== null && liveOn && ctx.synced && sharesIn(role) && running === true && !covered && foreground;
 
-  // A DELETE still owed: tried when the map opens, the app comes back, or someone signs in, and then on the 1 s tick
-  // once the backoff after its last failure has passed.
-  const deletePending = useSettings((s) => s.liveDeletePending);
+  // DELETEs still owed (any mission): tried when the map opens, the app comes back, or someone signs in, and then on
+  // the 1 s tick once the backoff after the last failure has passed.
+  const clearPending = useLocationSharing((s) => s.liveClearPending.length > 0);
   useEffect(() => {
-    if (foreground && publicId !== null) void runPendingLiveDelete();
+    if (foreground && publicId !== null) void runPendingLiveClears();
   }, [foreground, publicId]);
   useEffect(() => {
-    if (!foreground || publicId === null || !deletePending) return;
-    const timer = setInterval(retryPendingLiveDeleteWhenDue, CHECK_MS);
+    if (!foreground || publicId === null || !clearPending) return;
+    const timer = setInterval(retryPendingLiveClearsWhenDue, CHECK_MS);
     return () => clearInterval(timer);
-  }, [foreground, publicId, deletePending]);
+  }, [foreground, publicId, clearPending]);
 
   useEffect(() => {
     if (!connect) return;
     let socket: LiveSocket | null = null;
     let last: SentFix | null = null;
 
+    /** This mission's switch is on and no DELETE for it is owed; false while its creation time isn't read. */
+    const mayShare = (s: ReturnType<typeof useLocationSharing.getState>) => {
+      const { createdAt: created } = missionRef.current;
+      return created !== null && sharingOnIn(s, missionId, created) && !s.liveClearPending.includes(missionId);
+    };
     const trySend = () => {
-      const settings = useSettings.getState();
-      if (!socket || !settings.shareLocation || settings.liveDeletePending) return;
+      const sharing = useLocationSharing.getState();
+      if (!socket || !mayShare(sharing)) return;
       const now = Date.now();
       const current = currentFix();
       if (current.kind === 'manual') {
@@ -126,19 +141,24 @@ export function useLiveLocations(missionId: string): void {
       if (current.kind === 'none') return;
       const { fix } = current;
       if (!shouldSend(last, fix, now)) return;
-      if (socket.send({ type: 'position', ...fix, source: 'live', ackStop: null })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
+      const ackStop = sharing.byMission[missionId]?.ackStop ?? null;
+      if (socket.send({ type: 'position', ...fix, source: 'live', ackStop })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
     };
 
     const timer = setInterval(trySend, CHECK_MS);
     const stopWatching = [
       usePresence.subscribe(trySend),
-      useSettings.subscribe((s, prev) => {
-        if (prev.shareLocation && !s.shareLocation) {
+      useLocationSharing.subscribe((s, prev) => {
+        const { createdAt: created } = missionRef.current;
+        if (created === null) return;
+        // Only this mission's switch: another mission's leaves this socket alone. (Not the state's `sharingOn`: it
+        // reads the current state, so `prev`'s would too.)
+        if (sharingOnIn(prev, missionId, created) && !sharingOnIn(s, missionId, created)) {
           socket?.send({ type: 'stop' });
           last = null;
         }
-        // Turned on, or the owed DELETE went through (the server has nothing of this phone): the current fix at once.
-        const fresh = (!prev.shareLocation && s.shareLocation) || (prev.liveDeletePending && !s.liveDeletePending);
+        // Turned on, or its owed DELETE went through (the server has nothing of this device): the current fix at once.
+        const fresh = mayShare(s) && !mayShare(prev);
         if (!fresh) return;
         last = null;
         trySend();
@@ -159,7 +179,7 @@ export function useLiveLocations(missionId: string): void {
             teammates.replace(missionId, message.members, Date.now());
             // A new connection: the server may have nothing of this phone. An owed DELETE goes first.
             last = null;
-            void runPendingLiveDelete();
+            void runPendingLiveClears();
             trySend();
             return;
           case 'position': {
@@ -170,6 +190,13 @@ export function useLiveLocations(missionId: string): void {
           case 'gone':
             teammates.remove(message.publicId);
             return;
+          case 'location_stopped': {
+            // The owner stopped everyone's sharing (now, or before a position this device sent without acknowledging
+            // it): the switch turns off, which sends `stop`. The socket stays open; teammates stay shown.
+            const { role: currentRole, createdAt: created } = missionRef.current;
+            if (created !== null && sharesIn(currentRole)) noteOwnerStop(missionId, message.at, created, currentRole);
+            return;
+          }
         }
       },
       // Refused for good (removed, the mission stopped, live off): stays closed until something here changes. A stopped

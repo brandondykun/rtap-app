@@ -2,10 +2,10 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import { api, onRequestSucceeded } from '@/lib/api/client';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
-import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { useLocationSharing } from '@/stores/location-sharing';
 import { useSyncConnection } from '@/stores/sync-connection';
 
-import { resetLiveDeleteBackoff } from './sharing-switch';
+import { resetLiveClearBackoff } from './sharing-switch';
 import { useLiveDeleteRetry } from './use-live-delete-retry';
 
 jest.mock('@/lib/api/client', () => ({
@@ -32,10 +32,10 @@ const flush = () => act(async () => {});
 const requestSucceeded = () => act(async () => mockOnSucceeded.mock.calls.at(-1)?.[0]());
 
 beforeEach(() => {
-  resetLiveDeleteBackoff();
+  resetLiveClearBackoff();
   mockDelete.mockReset().mockResolvedValue(ok());
   mockOnSucceeded.mockClear();
-  useSettings.setState(DEFAULT_SETTINGS);
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
   useAccount.setState({ ...DEFAULT_ACCOUNT, user });
   useSyncConnection.setState({ connected: false });
 });
@@ -43,21 +43,21 @@ beforeEach(() => {
 describe('useLiveDeleteRetry (no map open)', () => {
   it('runs an owed DELETE once a signed-in request succeeds', async () => {
     await renderHook(() => useLiveDeleteRetry());
-    useSettings.setState({ liveDeletePending: true });
+    useLocationSharing.setState({ liveClearPending: ['m-1'] });
     await requestSucceeded();
-    expect(mockDelete).toHaveBeenCalledWith('/api/v1/live/position/');
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(mockDelete).toHaveBeenCalledWith('/api/v1/missions/{mission_id}/position/', { params: { path: { mission_id: 'm-1' } } });
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
   });
 
   it('runs an owed DELETE when the sync connection comes up', async () => {
     await renderHook(() => useLiveDeleteRetry());
-    useSettings.setState({ liveDeletePending: true });
+    useLocationSharing.setState({ liveClearPending: ['m-1'] });
     await act(async () => useSyncConnection.setState({ connected: true }));
     await flush();
     expect(mockDelete).toHaveBeenCalledTimes(1);
-    expect(useSettings.getState().liveDeletePending).toBe(false);
+    expect(useLocationSharing.getState().liveClearPending).toEqual([]);
     // Staying connected isn't a new signal.
-    useSettings.setState({ liveDeletePending: true });
+    useLocationSharing.setState({ liveClearPending: ['m-1'] });
     await act(async () => useSyncConnection.setState({ connected: true }));
     expect(mockDelete).toHaveBeenCalledTimes(1);
   });
@@ -75,7 +75,7 @@ describe('useLiveDeleteRetry (no map open)', () => {
     const hook = await renderHook(() => useLiveDeleteRetry());
     await hook.unmount();
     expect(stop).toHaveBeenCalled();
-    useSettings.setState({ liveDeletePending: true });
+    useLocationSharing.setState({ liveClearPending: ['m-1'] });
     await act(async () => useSyncConnection.setState({ connected: true }));
     expect(mockDelete).not.toHaveBeenCalled();
   });

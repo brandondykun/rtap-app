@@ -3,7 +3,7 @@ import { api } from '@/lib/api/client';
 import type { ApiFailure } from '@/lib/api/errors';
 import { reportSuspect } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
-import { useSettings } from '@/stores/settings';
+import { useLocationSharing } from '@/stores/location-sharing';
 
 let inflight: Promise<void> | null = null;
 
@@ -16,39 +16,44 @@ let failures = 0;
 let retryAtMs = 0;
 
 /** Starts the backoff over: the next retry on the tick is due at once. */
-export function resetLiveDeleteBackoff(): void {
+export function resetLiveClearBackoff(): void {
   failures = 0;
   retryAtMs = 0;
 }
 
 /**
- * Whether a failed DELETE is settled anyway: 503 `live_unavailable` (nothing is shared), a 401 (the session ended, and
- * its positions with it) or any other refusal, which a retry wouldn't change. No connection, a rate limit and a
- * server error are tried again later.
+ * Whether a failed DELETE is settled anyway: 404 (not a member: nothing of this device is there), 503
+ * `live_unavailable` (nothing is shared), a 401 (the session ended, and its positions with it) or any other refusal,
+ * which a retry wouldn't change. No connection, a rate limit and a server error are tried again later.
  */
 function settled(failure: ApiFailure): boolean {
   if (failure.kind !== 'api' || failure.status === 0 || failure.status === 429) return false;
   if (failure.status >= 500) return failure.status === 503 && failure.code === 'live_unavailable';
-  if (failure.status !== 401) reportSuspect('[live] DELETE position refused', { status: failure.status, code: failure.code });
+  if (failure.status !== 401 && failure.status !== 404) reportSuspect('[live] DELETE position refused', { status: failure.status, code: failure.code });
   return true;
 }
 
 /**
- * Runs the DELETE this phone still owes the server after Share my location was turned off: clears its position in
- * every mission, then the flag. Only while signed in; one at a time (a call while one is out waits for that one).
+ * Runs the DELETEs this device still owes the server after sharing was turned off in a mission: clears its position in
+ * each such mission, in turn, taking each off the list once done. Stops at the first that may work later (the backoff
+ * applies). Only while signed in; one run at a time (a call while one is out waits for that one).
  */
-export function runPendingLiveDelete(): Promise<void> {
+export function runPendingLiveClears(): Promise<void> {
   if (inflight) return inflight;
-  if (!useSettings.getState().liveDeletePending || useAccount.getState().user === null) return Promise.resolve();
+  if (useLocationSharing.getState().liveClearPending.length === 0 || useAccount.getState().user === null) return Promise.resolve();
   inflight = (async () => {
-    const result = await request(() => api.DELETE('/api/v1/live/position/'));
-    if ('data' in result || settled(result.failure)) {
-      useSettings.getState().setLiveDeletePending(false);
-      resetLiveDeleteBackoff();
-      return;
+    for (;;) {
+      const missionId = useLocationSharing.getState().liveClearPending[0];
+      if (missionId === undefined) break;
+      const result = await request(() => api.DELETE('/api/v1/missions/{mission_id}/position/', { params: { path: { mission_id: missionId } } }));
+      if (!('data' in result) && !settled(result.failure)) {
+        retryAtMs = Date.now() + RETRY_BACKOFF_MS[Math.min(failures, RETRY_BACKOFF_MS.length - 1)];
+        failures += 1;
+        return;
+      }
+      useLocationSharing.getState().removeClearPending(missionId);
     }
-    retryAtMs = Date.now() + RETRY_BACKOFF_MS[Math.min(failures, RETRY_BACKOFF_MS.length - 1)];
-    failures += 1;
+    resetLiveClearBackoff();
   })().finally(() => {
     inflight = null;
   });
@@ -56,24 +61,26 @@ export function runPendingLiveDelete(): Promise<void> {
 }
 
 /**
- * For an open map's 1 s tick: runs the owed DELETE once the backoff after its last failure has passed. The back-online
- * signals (the app coming back, a request succeeding, sync connecting) call `runPendingLiveDelete` directly instead.
+ * For an open map's 1 s tick: runs the owed DELETEs once the backoff after the last failure has passed. The back-online
+ * signals (the app coming back, a request succeeding, sync connecting) call `runPendingLiveClears` directly instead.
  */
-export function retryPendingLiveDeleteWhenDue(): void {
+export function retryPendingLiveClearsWhenDue(): void {
   if (Date.now() < retryAtMs) return;
-  void runPendingLiveDelete();
+  void runPendingLiveClears();
 }
 
 /**
- * The Share my location switch. Off also owes the server a DELETE (remembered across restarts until it succeeds);
- * nothing is sent until it has. An open map's live socket sends `stop` first, as soon as the setting changes.
+ * One mission's location sharing switch. Off also owes the server a DELETE of this device's position in that mission
+ * (remembered across restarts until it succeeds); nothing is sent to that mission until it has. An open map's live
+ * socket sends `stop` first, as soon as the switch changes. On acknowledges the newest owner's stop known
+ * (`knownStop`, or one already seen), so the server takes positions again.
  */
-export function setSharing(on: boolean): void {
-  useSettings.getState().setShareLocation(on);
+export function setSharing(missionId: string, on: boolean, knownStop: string | null = null): void {
+  useLocationSharing.getState().setMissionSharing(missionId, on, knownStop);
   // On with a DELETE still owed (off while offline) tries it again: the first position waits for it.
   if (!on) {
-    useSettings.getState().setLiveDeletePending(true);
-    resetLiveDeleteBackoff();
+    useLocationSharing.getState().addClearPending(missionId);
+    resetLiveClearBackoff();
   }
-  void runPendingLiveDelete();
+  void runPendingLiveClears();
 }

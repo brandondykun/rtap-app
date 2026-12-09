@@ -32,10 +32,10 @@ describe('runState', () => {
   });
 });
 
-it('observeMissionRun reads the synced fields, and a mission not there never started', async () => {
+it('observeMissionRun reads the synced fields and the creation time, and a mission not there never started', async () => {
   const { db } = makeTestContext({ synced: true });
-  await db.execute('INSERT INTO missions (id, name, started_at, runs_until, location_stopped_at) VALUES (?, ?, ?, ?, ?)', ['m1', 'Op', '2026-11-30T11:00:00Z', '2026-12-01 12:00:00.5Z', '2026-11-30T11:30:00Z']);
-  expect(await firstValueFrom(observeMissionRun(db, 'm1'))).toEqual({ startedAt: NOW - HOUR, endedAt: null, runsUntil: NOW + 24 * HOUR + 500, locationStoppedAt: NOW - HOUR / 2, planSeats: null, passSeats: null, passUntil: null });
+  await db.execute('INSERT INTO missions (id, name, created_at, started_at, runs_until, location_stopped_at) VALUES (?, ?, ?, ?, ?, ?)', ['m1', 'Op', NOW - 2 * HOUR, '2026-11-30T11:00:00Z', '2026-12-01 12:00:00.5Z', '2026-11-30T11:30:00Z']);
+  expect(await firstValueFrom(observeMissionRun(db, 'm1'))).toEqual({ startedAt: NOW - HOUR, endedAt: null, runsUntil: NOW + 24 * HOUR + 500, locationStoppedAt: NOW - HOUR / 2, createdAt: NOW - 2 * HOUR, planSeats: null, passSeats: null, passUntil: null });
   expect(await firstValueFrom(observeMissionRun(db, 'other'))).toEqual(NOT_STARTED);
 });
 

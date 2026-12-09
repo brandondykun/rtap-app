@@ -1,3 +1,6 @@
-/** The Settings switch for sharing your live position with the team. */
-export const LIVE_SWITCH_LABEL = 'Share my location';
-export const LIVE_SWITCH_HINT = 'Your team sees where you are while you have a shared mission open.';
+/** Settings > Location > Team: sharing is no longer one switch for every mission. */
+export const LIVE_SETTINGS_LINE = 'Location sharing is set for each mission, on its Team screen.';
+
+/** A member's notice when the mission's owner stopped everyone's location sharing (their switch there turned off). */
+export const OWNER_STOP_NOTICE = 'The mission owner stopped location sharing for everyone.';
+export const OWNER_STOP_DETAIL = "To share yours again, turn on Your location on this mission's Team screen.";

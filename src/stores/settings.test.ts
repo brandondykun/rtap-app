@@ -86,20 +86,6 @@ describe('settings store', () => {
     expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ keyboardSuggestions: true });
   });
 
-  it('shares my location by default, and persists turning it off', () => {
-    expect(useSettings.getState().shareLocation).toBe(true);
-    useSettings.getState().setShareLocation(false);
-    expect(useSettings.getState().shareLocation).toBe(false);
-    expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ shareLocation: false });
-  });
-
-  it('has no live delete pending by default, and persists setting it', () => {
-    expect(useSettings.getState().liveDeletePending).toBe(false);
-    useSettings.getState().setLiveDeletePending(true);
-    expect(useSettings.getState().liveDeletePending).toBe(true);
-    expect(JSON.parse(Storage.getItemSync('settings') ?? '{}').state).toMatchObject({ liveDeletePending: true });
-  });
-
   it('sets and persists long-press to add unit (off by default)', () => {
     expect(useSettings.getState().longPressAddUnit).toBe(false);
     useSettings.getState().setLongPressAddUnit(true);
@@ -241,6 +227,14 @@ describe('settings store', () => {
       seed({ declinationOverrideDeg: -180 });
       await useSettings.persist.rehydrate();
       expect(useSettings.getState().declinationOverrideDeg).toBe(-180);
+    });
+
+    it('drops the old all-missions location sharing keys (now per mission)', async () => {
+      seed({ shareLocation: false, liveDeletePending: true, basemap: 'dark' });
+      await useSettings.persist.rehydrate();
+      expect(useSettings.getState()).not.toHaveProperty('shareLocation');
+      expect(useSettings.getState()).not.toHaveProperty('liveDeletePending');
+      expect(useSettings.getState().basemap).toBe('dark');
     });
 
     it('falls back per field for corrupt values', async () => {
