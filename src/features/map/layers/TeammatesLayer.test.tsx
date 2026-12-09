@@ -19,7 +19,7 @@ jest.mock('@rnmapbox/maps');
 type Shape = { features: { id: string; properties: { label: string; stale: boolean; heading: number } }[] };
 
 const NOW = 2_000_000;
-const mate = (publicId: string, over = {}) => ({ publicId, lat: 38.9, lon: -77, heading: 45, accuracy: 4, seenAtMs: NOW - 1_000, ...over });
+const mate = (publicId: string, over = {}) => ({ publicId, lat: 38.9, lon: -77, heading: 45, accuracy: 4, seenAtMs: NOW - 1_000, source: 'live' as const, ...over });
 const member = (publicId: string, callsign: string): members.Member => ({
   publicId, callsign, firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
 });

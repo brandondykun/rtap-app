@@ -1,6 +1,6 @@
 import { closeReasonOf, liveUrl, parseServerMessage } from './protocol';
 
-const member = { publicId: 'p1', lat: 38.9, lon: -77, heading: 90, accuracy: 5, ageMs: 1200 };
+const member = { publicId: 'p1', lat: 38.9, lon: -77, heading: 90, accuracy: 5, ageMs: 1200, source: 'live' as const };
 
 describe('parseServerMessage', () => {
   it('parses a snapshot', () => {
@@ -16,6 +16,18 @@ describe('parseServerMessage', () => {
 
   it('parses a position and keeps only the protocol fields', () => {
     expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, extra: 1 }))).toEqual({ type: 'position', ...member });
+  });
+
+  it('treats an absent source as live and keeps background', () => {
+    const { source: _s, ...bare } = member;
+    expect(parseServerMessage(JSON.stringify({ type: 'position', ...bare }))).toEqual({ type: 'position', ...member, source: 'live' });
+    expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, source: 'background' }))).toMatchObject({ source: 'background' });
+    expect(parseServerMessage(JSON.stringify({ type: 'position', ...member, source: 'odd' }))).toBeNull();
+  });
+
+  it('parses location_stopped', () => {
+    expect(parseServerMessage('{"type":"location_stopped","at":"2026-12-09T10:00:00Z"}')).toEqual({ type: 'location_stopped', at: '2026-12-09T10:00:00Z' });
+    expect(parseServerMessage('{"type":"location_stopped"}')).toBeNull();
   });
 
   it('parses gone', () => {

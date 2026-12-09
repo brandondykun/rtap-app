@@ -103,7 +103,7 @@ const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
   ...over,
 });
 
-const mate = (publicId: string): ServerMember => ({ publicId, lat: 45.1, lon: -75.1, heading: 10, accuracy: 4, ageMs: 1000 });
+const mate = (publicId: string): ServerMember => ({ publicId, lat: 45.1, lon: -75.1, heading: 10, accuracy: 4, ageMs: 1000, source: 'live' });
 const fix = (over: Partial<SelfPosition> = {}): SelfPosition => ({ position: { lat: 45, lon: -75 }, accuracyM: 5, timestamp: Date.now(), ...over });
 
 let appStateCb: ((s: AppStateStatus) => void) | null = null;
@@ -284,7 +284,7 @@ describe('useLiveLocations: what it sends', () => {
     usePresence.setState({ selfPosition: fix(), selfHeading: 123 });
     await render();
     await act(async () => latest().receive({ type: 'snapshot', members: [] }));
-    expect(positionsSent(latest())).toEqual([{ type: 'position', lat: 45, lon: -75, heading: 123, accuracy: 5, at: 1_700_000_000_000 }]);
+    expect(positionsSent(latest())).toEqual([{ type: 'position', lat: 45, lon: -75, heading: 123, accuracy: 5, at: 1_700_000_000_000, source: 'live', ackStop: null }]);
   });
 
   it('follows the send policy for new fixes, and keeps a still device fresh every 15 s', async () => {

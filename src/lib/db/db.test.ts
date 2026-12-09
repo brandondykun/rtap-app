@@ -60,6 +60,7 @@ describe('database', () => {
       pass_until: null,
       sync_only: null,
       uncovered_since: null,
+      location_stopped_at: null,
     });
   });
 

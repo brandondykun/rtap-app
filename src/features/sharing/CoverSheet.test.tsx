@@ -19,7 +19,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esM
 
 type OpPass = components['schemas']['OpPass'];
 type Sharing = api.MissionSharing;
-const SHARING: Sharing = { state: 'running', running: true, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 30, op_pass_expires_at: null, op_pass_plan: 'platoon', op_pass_ends_sharing: false };
+const SHARING: Sharing = { state: 'running', running: true, started_at: null, ended_at: null, runs_until: null, location_stopped_at: null, players: 2, seats: 30, op_pass_expires_at: null, op_pass_plan: 'platoon', op_pass_ends_sharing: false };
 jest.mock('./start-mission', () => ({ startMission: jest.fn() }));
 jest.mock('./api', () => ({ ...jest.requireActual('./api'), addOpPassOnServer: jest.fn() }));
 

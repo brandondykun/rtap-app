@@ -86,6 +86,7 @@ function mockSharing(state: 'not_started' | 'running' | 'ended' | 'idle' | 'laps
     started_at: state === 'not_started' ? null : '2026-11-30T10:00:00Z',
     ended_at: state === 'ended' ? '2026-11-30T12:00:00Z' : null,
     runs_until: state === 'running' ? '2026-12-01T10:00:00Z' : null,
+    location_stopped_at: null,
     players: 2,
     seats: 9,
     op_pass_expires_at: null,

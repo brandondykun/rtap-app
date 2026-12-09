@@ -78,7 +78,7 @@ function authenticate() {
   latest().receive({ type: 'snapshot', members: [] });
 }
 
-const position = { type: 'position', lat: 1, lon: 2, heading: null, accuracy: 3, at: 4 } as const;
+const position = { type: 'position', lat: 1, lon: 2, heading: null, accuracy: 3, at: 4, source: 'live', ackStop: null } as const;
 
 beforeEach(() => {
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });

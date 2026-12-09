@@ -725,6 +725,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/missions/{mission_id}/stop-locations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop everyone's location sharing in a mission
+         * @description Owner only (`not_mission_owner`). Running or not: sets `location_stopped_at` (it syncs with the mission), clears every member's live position and sends each open live socket `location_stopped` (it stays connected). From then on a phone's positions are refused with 409 `location_stopped` (the socket: a `location_stopped` message) until it sends `location_stopped_at` back as `ack_stop`, which the app does once its person turns sharing on again.
+         */
+        post: operations["v1_missions_stop_locations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/missions/{mission_id}/keep-on-device/": {
         parameters: {
             query?: never;
@@ -1103,10 +1123,14 @@ export interface paths {
         put?: never;
         /**
          * Send this phone's live position to a mission
-         * @description Same checks and rules as the live socket's `position` message. 204 when accepted. A fix more than 30 seconds ahead of the server's clock is stored at the server's time. 404 when not an active member, 409 `mission_not_running`, 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off or unavailable.
+         * @description Same checks and rules as the live socket's `position` message. 204 when accepted. A fix more than 30 seconds ahead of the server's clock is stored at the server's time. 404 when not an active member, 409 `mission_not_running`, 409 `location_stopped` when the owner stopped everyone's location sharing at a time (`data.stopped_at`, the mission's `location_stopped_at`) this position's `ack_stop` isn't at or after (the position is dropped), 429 `rate_limited` when sending faster than once a second per mission, 503 `live_unavailable` when live locations are off or unavailable. A `background` position (sent while the app is not in use) does not count as mission activity.
          */
         post: operations["v1_missions_position_create"];
-        delete?: never;
+        /**
+         * Stop sharing this phone's position in this mission
+         * @description Clears the calling session's live position in this mission only and tells its members. Needs no subscription. 404 when not an active member, 503 `live_unavailable` when live locations are off or unavailable.
+         */
+        delete: operations["v1_missions_position_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1231,6 +1255,7 @@ export interface components {
          *     * `join_code_invalid` - join_code_invalid
          *     * `already_requested` - already_requested
          *     * `owner_cannot_leave` - owner_cannot_leave
+         *     * `location_stopped` - location_stopped
          *     * `batch_too_large` - batch_too_large
          *     * `invalid_operation` - invalid_operation
          *     * `forbidden_operation` - forbidden_operation
@@ -1245,7 +1270,7 @@ export interface components {
          *     * `throttled` - throttled
          * @enum {string}
          */
-        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "subscription_required" | "callsign_required" | "not_allowed_to_invite" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "join_code_invalid" | "already_requested" | "owner_cannot_leave" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "sync_unavailable" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
+        ErrorCodeEnum: "invalid" | "invalid_credentials" | "token_invalid" | "session_revoked" | "not_authenticated" | "email_not_confirmed" | "account_pending_deletion" | "account_disabled" | "permission_denied" | "sharing_disabled" | "not_mission_owner" | "subscription_required" | "callsign_required" | "not_allowed_to_invite" | "invalid_code" | "code_expired" | "too_many_attempts" | "email_taken" | "already_confirmed" | "not_pending_deletion" | "terms_unavailable" | "user_not_found" | "cannot_invite_self" | "already_member" | "already_invited" | "mission_full" | "join_code_invalid" | "already_requested" | "owner_cannot_leave" | "location_stopped" | "batch_too_large" | "invalid_operation" | "forbidden_operation" | "operation_too_large" | "mission_departing" | "sync_unavailable" | "not_found" | "method_not_allowed" | "not_acceptable" | "unsupported_media_type" | "parse_error" | "throttled";
         ErrorData: {
             /**
              * Format: date-time
@@ -1256,6 +1281,11 @@ export interface components {
             retry_after?: number;
             /** @description With a refused upload (422): the position of the refused operation, when known. */
             index?: number;
+            /**
+             * Format: date-time
+             * @description With location_stopped: when the owner stopped everyone's location sharing; send it back as `ack_stop` once sharing is turned on again.
+             */
+            stopped_at?: string;
             /**
              * @description With mission_departing: why the user is departing. With force_removed the device keeps no copy.
              *
@@ -1404,6 +1434,12 @@ export interface components {
              */
             readonly published_at: string | null;
         };
+        /**
+         * @description * `live` - live
+         *     * `background` - background
+         * @enum {string}
+         */
+        LivePositionSourceEnum: "live" | "background";
         LoginRequest: {
             /** Format: email */
             email: string;
@@ -1696,6 +1732,11 @@ export interface components {
              * @description While running: when it stops on its own (idle, or the host's plan ending). The same value syncs with the mission.
              */
             runs_until: string | null;
+            /**
+             * Format: date-time
+             * @description When the owner last stopped everyone's location sharing; a phone's positions are refused (409 `location_stopped`) until it sends this time as `ack_stop`. The same value syncs with the mission.
+             */
+            location_stopped_at: string | null;
             /** @description Active members, the host included. */
             players: number;
             /** @description Players the host's subscription or Op Pass allows; empty when neither covers the mission. */
@@ -1899,6 +1940,16 @@ export interface components {
             accuracy: number;
             /** @description When the fix was taken, ms since epoch. */
             at: number;
+            /**
+             * @description `live` or `background`. `background` is sent while the app is not in use and does not count as mission activity. Defaults to `live`.
+             *
+             *     * `live` - live
+             *     * `background` - background
+             * @default live
+             */
+            source: components["schemas"]["LivePositionSourceEnum"];
+            /** @description The mission's `location_stopped_at` this phone has acknowledged (ISO 8601), or null. While the owner has stopped everyone's location sharing, positions without one at or after that time are refused with 409 `location_stopped`. */
+            ack_stop?: string | null;
         };
         PublicUser: {
             readonly public_id: string;
@@ -3862,6 +3913,51 @@ export interface operations {
             };
         };
     };
+    v1_missions_stop_locations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionSharing"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     v1_missions_keep_on_device_create: {
         parameters: {
             query?: never;
@@ -4949,6 +5045,50 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_missions_position_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mission_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

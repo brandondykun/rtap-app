@@ -59,6 +59,8 @@ const missions: TableDef = {
      */
     sync_only: column.integer,
     uncovered_since: column.text,
+    /** Server-owned too: when the owner last stopped everyone's location sharing (ISO text); null if never. */
+    location_stopped_at: column.text,
   },
 };
 
@@ -363,7 +365,7 @@ type SharedTable = keyof typeof SHARED;
  * changed through the API, never uploaded (the connector strips them) nor copied.
  */
 export const SERVER_OWNED_COLUMNS: Partial<Record<SharedTable, readonly string[]>> = {
-  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until', 'sync_only', 'uncovered_since'],
+  [Tables.missions]: ['members_can_invite', 'owner_public_id', 'join_code', 'started_at', 'ended_at', 'runs_until', 'plan_seats', 'pass_seats', 'pass_until', 'sync_only', 'uncovered_since', 'location_stopped_at'],
 };
 
 /**

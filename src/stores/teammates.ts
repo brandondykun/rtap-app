@@ -10,6 +10,7 @@ export type Teammate = {
   heading: number | null;
   accuracy: number;
   seenAtMs: number;
+  source: 'live' | 'background';
 };
 
 type TeammatesValues = {
@@ -30,9 +31,9 @@ type TeammatesActions = {
 export const INITIAL_TEAMMATES: TeammatesValues = { byPublicId: {}, missionId: null };
 
 function teammateOf(member: ServerMember, nowMs: number): Teammate {
-  const { publicId, lat, lon, heading, accuracy, ageMs } = member;
+  const { publicId, lat, lon, heading, accuracy, ageMs, source } = member;
   // ageMs, not a server timestamp, so the two phones' clocks never need to agree.
-  return { publicId, lat, lon, heading, accuracy, seenAtMs: nowMs - ageMs };
+  return { publicId, lat, lon, heading, accuracy, seenAtMs: nowMs - ageMs, source };
 }
 
 /** Teammates' live positions in the open mission. In memory only: never stored on the phone. */

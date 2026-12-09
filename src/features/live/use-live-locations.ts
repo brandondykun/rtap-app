@@ -126,7 +126,7 @@ export function useLiveLocations(missionId: string): void {
       if (current.kind === 'none') return;
       const { fix } = current;
       if (!shouldSend(last, fix, now)) return;
-      if (socket.send({ type: 'position', ...fix })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
+      if (socket.send({ type: 'position', ...fix, source: 'live', ackStop: null })) last = { lat: fix.lat, lon: fix.lon, heading: fix.heading, at: fix.at, sentAtMs: now };
     };
 
     const timer = setInterval(trySend, CHECK_MS);

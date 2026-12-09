@@ -1,6 +1,6 @@
 import { INITIAL_TEAMMATES, useTeammates } from './teammates';
 
-const member = { publicId: 'p1', lat: 38.9, lon: -77, heading: 90, accuracy: 5, ageMs: 0 };
+const member = { publicId: 'p1', lat: 38.9, lon: -77, heading: 90, accuracy: 5, ageMs: 0, source: 'live' as const };
 
 beforeEach(() => useTeammates.setState(INITIAL_TEAMMATES));
 
@@ -22,9 +22,15 @@ describe('teammates store', () => {
       heading: 90,
       accuracy: 5,
       seenAtMs: 96_000,
+      source: 'live',
     });
     useTeammates.getState().upsert('m1', { ...member, lat: 39, heading: null, ageMs: 250 }, 200_000);
     expect(useTeammates.getState().byPublicId.p1).toMatchObject({ lat: 39, heading: null, seenAtMs: 199_750 });
+  });
+
+  it('keeps a member\'s source', () => {
+    useTeammates.getState().replace('m1', [{ ...member, source: 'background' }], 1_000);
+    expect(useTeammates.getState().byPublicId.p1.source).toBe('background');
   });
 
   it('upserts a new person beside the others', () => {

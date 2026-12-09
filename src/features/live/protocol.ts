@@ -13,17 +13,21 @@ export type ServerMember = {
   /** Meters. */
   accuracy: number;
   ageMs: number;
+  /** `background` when it came from the other phone's background task (the server sends `live` when absent). */
+  source: 'live' | 'background';
 };
 
 export type ServerMessage =
   | { type: 'snapshot'; members: ServerMember[] }
   | ({ type: 'position' } & ServerMember)
-  | { type: 'gone'; publicId: string };
+  | { type: 'gone'; publicId: string }
+  /** The owner stopped everyone's location sharing at `at` (ISO text, the mission's `location_stopped_at`). */
+  | { type: 'location_stopped'; at: string };
 
 export type ClientMessage =
   | { type: 'auth'; token: string }
   /** `at` is the fix time, int ms since epoch. */
-  | { type: 'position'; lat: number; lon: number; heading: number | null; accuracy: number; at: number }
+  | { type: 'position'; lat: number; lon: number; heading: number | null; accuracy: number; at: number; source: 'live'; ackStop: string | null }
   | { type: 'stop' };
 
 /** The close code for each reason the server closes with; the reason string is sent as the close reason. */
@@ -63,10 +67,12 @@ const isFiniteNumber = (value: unknown): value is number => typeof value === 'nu
 
 function memberOf(data: Json): ServerMember | null {
   const { publicId, lat, lon, heading, accuracy, ageMs } = data;
+  const source = data.source ?? 'live';
+  if (source !== 'live' && source !== 'background') return null;
   if (typeof publicId !== 'string') return null;
   if (!isFiniteNumber(lat) || !isFiniteNumber(lon) || !isFiniteNumber(accuracy) || !isFiniteNumber(ageMs)) return null;
   if (heading !== null && !isFiniteNumber(heading)) return null;
-  return { publicId, lat, lon, heading, accuracy, ageMs };
+  return { publicId, lat, lon, heading, accuracy, ageMs, source };
 }
 
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -97,6 +103,8 @@ export function parseServerMessage(raw: string): ServerMessage | null {
     }
     case 'gone':
       return typeof data.publicId === 'string' ? { type: 'gone', publicId: data.publicId } : null;
+    case 'location_stopped':
+      return typeof data.at === 'string' ? { type: 'location_stopped', at: data.at } : null;
     default:
       return null;
   }

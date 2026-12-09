@@ -498,7 +498,7 @@ const EMPTY_PROMPTED: readonly MissionKind[] = ['hosting', 'joined'];
 
 /** None started. The same map every time, so an empty answer never re-renders the list. */
 const NO_RUNS: ReadonlyMap<string, MissionRun> = new Map();
-const NOT_STARTED_RUN: MissionRun = { startedAt: null, endedAt: null, runsUntil: null };
+const NOT_STARTED_RUN: MissionRun = { startedAt: null, endedAt: null, runsUntil: null, locationStoppedAt: null };
 const logNoticeError = (error: unknown) => console.error('[sharing] dismiss failed', error);
 
 /**

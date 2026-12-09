@@ -3,7 +3,7 @@ import type { Teammate } from '@/stores/teammates';
 import { STALE_AFTER_MS, teammateFeatures } from './teammate-features';
 
 const NOW = 1_000_000;
-const mate = (publicId: string, over: Partial<Teammate> = {}): Teammate => ({ publicId, lat: 38.9, lon: -77, heading: 90, accuracy: 5, seenAtMs: NOW - 5_000, ...over });
+const mate = (publicId: string, over: Partial<Teammate> = {}): Teammate => ({ publicId, lat: 38.9, lon: -77, heading: 90, accuracy: 5, seenAtMs: NOW - 5_000, source: 'live', ...over });
 const names = new Map([
   ['a', 'ALPHA'],
   ['b', 'BRAVO'],

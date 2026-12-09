@@ -17,6 +17,8 @@ export type MissionRun = {
   startedAt: number | null;
   endedAt: number | null;
   runsUntil: number | null;
+  /** When the owner last stopped everyone's location sharing; null if never. */
+  locationStoppedAt: number | null;
   planSeats?: number | null;
   passSeats?: number | null;
   passUntil?: number | null;
@@ -25,7 +27,7 @@ export type MissionRun = {
 /** Whether it runs at `now`, or why not: `stopped` is past `runsUntil` (idle, or the host's plan ended). */
 export type RunState = 'not_started' | 'ended' | 'stopped' | 'running';
 
-export const NOT_STARTED: MissionRun = { startedAt: null, endedAt: null, runsUntil: null };
+export const NOT_STARTED: MissionRun = { startedAt: null, endedAt: null, runsUntil: null, locationStoppedAt: null };
 
 /**
  * A synced timestamp (ISO text, as PowerSync sends Postgres times) as ms, or null. Normalised first: a space for the
@@ -41,7 +43,7 @@ export function parseServerTime(text: string | null | undefined): number | null 
   return Number.isNaN(ms) ? null : ms;
 }
 
-export function runState(run: MissionRun, now: number): RunState {
+export function runState(run: Pick<MissionRun, 'startedAt' | 'endedAt' | 'runsUntil'>, now: number): RunState {
   if (run.startedAt === null) return 'not_started';
   if (run.endedAt !== null) return 'ended';
   if (run.runsUntil === null || now >= run.runsUntil) return 'stopped';
@@ -63,16 +65,18 @@ type Row = {
   started_at: string | null;
   ended_at: string | null;
   runs_until: string | null;
+  location_stopped_at: string | null;
   plan_seats?: number | null;
   pass_seats?: number | null;
   pass_until?: string | null;
 };
-const COLUMNS = 'id, started_at, ended_at, runs_until, plan_seats, pass_seats, pass_until';
+const COLUMNS = 'id, started_at, ended_at, runs_until, location_stopped_at, plan_seats, pass_seats, pass_until';
 
 const runOf = (r: Row): MissionRun => ({
   startedAt: parseServerTime(r.started_at),
   endedAt: parseServerTime(r.ended_at),
   runsUntil: parseServerTime(r.runs_until),
+  locationStoppedAt: parseServerTime(r.location_stopped_at),
   planSeats: r.plan_seats ?? null,
   passSeats: r.pass_seats ?? null,
   passUntil: parseServerTime(r.pass_until),
@@ -82,6 +86,7 @@ const sameRun = (a: MissionRun, b: MissionRun) =>
   a.startedAt === b.startedAt &&
   a.endedAt === b.endedAt &&
   a.runsUntil === b.runsUntil &&
+  a.locationStoppedAt === b.locationStoppedAt &&
   (a.planSeats ?? null) === (b.planSeats ?? null) &&
   (a.passSeats ?? null) === (b.passSeats ?? null) &&
   (a.passUntil ?? null) === (b.passUntil ?? null);
