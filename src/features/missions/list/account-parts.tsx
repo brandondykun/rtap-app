@@ -90,7 +90,18 @@ function badgeLabel(badge: AvatarBadge, user: User, now: number): string {
  * Initials (or a person icon) with a badge in the corner: a red ! while the email is not confirmed, else an amber star for
  * a subscription or an amber ticket for an Op Pass; no badge without either. Read against the time it was drawn.
  */
-export function Avatar({ text, user, size }: { text: string; user: User; size: keyof typeof AVATAR }) {
+export function Avatar({
+  text,
+  user,
+  size,
+  ring = 'border-surface-sunken',
+}: {
+  text: string;
+  user: User;
+  size: keyof typeof AVATAR;
+  /** The badge's ring: the colour behind the avatar, so the badge looks cut out of its corner (Account's card: surface). */
+  ring?: string;
+}) {
   const { colors } = useTheme();
   const [now] = useState(Date.now);
   const s = AVATAR[size];
@@ -109,7 +120,7 @@ export function Avatar({ text, user, size }: { text: string; user: User; size: k
       {b ? (
         <View
           testID={`account-badge-${badge}`}
-          className={`absolute ${s.badge} items-center justify-center rounded-full border-surface-sunken ${b.fill}`}>
+          className={`absolute ${s.badge} items-center justify-center rounded-full ${ring} ${b.fill}`}>
           {s.glyph > 0 ? <Icon name={b.icon} size={s.glyph} color={colors[b.glyph]} /> : null}
         </View>
       ) : null}

@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { BackHandler } from 'react-native';
 
 import { NO_CONNECTION } from '@/lib/api/errors';
@@ -91,7 +91,9 @@ describe('ChangePasswordScreen', () => {
     await renderWithProviders(<ChangePasswordScreen />);
     expect(screen.getByTestId('auth-portrait')).toBeTruthy();
     expect(screen.getByText('◆ ACCOUNT')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Change password' })).toBeTruthy();
+    // The name in the top bar (in place of RTAP), and as the page's title.
+    expect(within(screen.getByTestId('auth-top')).getByText('Change password')).toBeTruthy();
+    expect(screen.getAllByRole('header', { name: 'Change password' })).toHaveLength(2);
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
     expect(current().props.textContentType).toBe('password');

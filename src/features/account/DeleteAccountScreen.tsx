@@ -102,6 +102,7 @@ export function DeleteAccountScreen() {
   return (
     <AuthScreen
       tone="warning"
+      topTitle="Delete account"
       eyebrow="Danger zone"
       title="Delete account"
       subtitle={address}

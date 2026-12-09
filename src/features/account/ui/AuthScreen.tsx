@@ -11,7 +11,10 @@ import { isLandscape } from '@/features/map/layout';
 type Props = {
   /** The amber line over the title in portrait ("Welcome back"), written in capitals after a ◆. Left out, the title sits higher. */
   eyebrow?: string;
-  /** In place of RTAP in the pinned top bar (Help names itself there, so it needs no eyebrow). */
+  /**
+   * In place of RTAP in the pinned top bar: the screens reached from inside the app (Account, Change password, Delete
+   * account, Plans, Help). Sign in and the first-run screens keep RTAP.
+   */
   topTitle?: string;
   title: string;
   /** Under the title (text, or text with a link: the address and Change). In landscape the aside takes its place. */
@@ -248,7 +251,7 @@ let openOnIOS = 0;
  * field, and with iOS's Passwords bar the keyboard blinked a moment after a password field was focused. The account
  * screens don't use it on iOS (FormScroll); the map's keyboard bar gets it back when they close.
  */
-function useNoKeyboardTrackingOnIOS() {
+export function useNoKeyboardTrackingOnIOS() {
   const { setEnabled } = useKeyboardController();
   useEffect(() => {
     if (Platform.OS !== 'ios') return;

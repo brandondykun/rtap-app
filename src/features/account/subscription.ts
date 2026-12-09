@@ -32,12 +32,12 @@ export function formatDateTime(ts: number): string {
 }
 
 /**
- * The Subscription row's words: "No subscription", or the tier ("Platoon · 30 players"; a store one with its period,
+ * The Plan row's words: "Free", or the tier ("Platoon · 30 players"; a store one with its period,
  * "Platoon Annual · 30 players") with when it ends: a test one
  * is on until turned off, a lifetime grant never ends.
  */
 export function subscriptionText(sub: Subscription | null, now: number): { title: string; detail: string | null } {
-  if (!sub || !running(sub, now)) return { title: 'No subscription', detail: null };
+  if (!sub || !running(sub, now)) return { title: 'Free', detail: null };
   const name = sub.period ? `${PLAN_NAMES[sub.plan]} ${PERIOD_NAMES[sub.period]}` : PLAN_NAMES[sub.plan];
   const title = `${name} · ${sub.seats} members`;
   const ends = sub.expires_at === null ? null : Date.parse(sub.expires_at);

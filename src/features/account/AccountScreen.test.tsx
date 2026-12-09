@@ -12,10 +12,9 @@ import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useToast } from '@/stores/toast';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
-import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { AccountScreen } from './AccountScreen';
+import { AccountScreen, PROFILE_NOTE } from './AccountScreen';
 import { saveCallsign } from './callsign-sync';
 
 const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), dismiss: jest.fn() };
@@ -75,32 +74,47 @@ beforeEach(async () => {
 });
 
 describe('AccountScreen', () => {
-  it('in portrait: the callsign card, then email with CONFIRMED, the public ID, No subscription, the actions, and Delete pinned low', async () => {
+  it('in portrait: ACCOUNT across the top; Profile (callsign, name and rank, ID, note), Sign-in & plan, then Sign out and Delete', async () => {
     await renderWithProviders(<AccountScreen />);
-    expect(screen.getByTestId('auth-portrait')).toBeTruthy();
-    expect(screen.getByText('◆ SIGNED IN')).toBeTruthy();
+    expect(screen.getByTestId('account-portrait')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Account' })).toBeTruthy();
-    expect(screen.getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
-    const callsignCard = screen.getByTestId('callsign-card');
-    expect(within(callsignCard).getByText('VIPER 1')).toBeTruthy();
-    expect(within(callsignCard).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
-    expect(within(callsignCard).getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
+    expect(screen.queryByText('◆ SIGNED IN')).toBeNull();
+    expect(screen.queryByText('RTAP')).toBeNull();
+    expect(screen.getByRole('header', { name: 'Profile' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Sign-in & plan' })).toBeTruthy();
+    const profile = screen.getByTestId('profile-card');
+    expect(within(profile).getByText('VIPER 1')).toBeTruthy();
+    // The avatar: initials, with the plan's badge (none on Free).
+    expect(within(profile).getByText('V1')).toBeTruthy();
+    expect(within(profile).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
+    expect(within(profile).getByText('VPR123')).toBeTruthy();
+    expect(within(profile).getByRole('button', { name: 'Copy public ID' })).toBeTruthy();
+    expect(within(profile).getByText(PROFILE_NOTE)).toBeTruthy();
     const details = screen.getByTestId('account-details');
     expect(within(details).getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(within(details).getByText('CONFIRMED')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirm email' })).toBeNull();
-    expect(within(details).getByText('VPR123')).toBeTruthy();
-    expect(within(details).getByText('Teammates use it to find you.')).toBeTruthy();
-    expect(within(details).getByRole('button', { name: 'Copy public ID' })).toBeTruthy();
-    expect(within(details).getByText('No subscription')).toBeTruthy();
-    expect(screen.queryByText('UPGRADE')).toBeNull();
+    expect(within(details).getByText('Free')).toBeTruthy();
+    expect(within(details).getByRole('button', { name: 'Change password' })).toBeTruthy();
     const actions = screen.getByTestId('account-actions');
-    expect(within(actions).getByRole('button', { name: 'Change password' })).toBeTruthy();
     expect(within(actions).getByRole('button', { name: 'Sign out' })).toBeTruthy();
-    // Delete sits outside the form, pinned at the foot of the page.
-    expect(within(screen.getByTestId('auth-form')).queryByRole('button', { name: 'Delete account' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Delete account' })).toBeTruthy();
+    expect(within(actions).getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
+    expect(within(actions).getByRole('button', { name: 'Delete account' })).toBeTruthy();
     await waitFor(() => expect(calls()).toHaveLength(1));
+  });
+
+  it('the plan row opens Plans', async () => {
+    await renderWithProviders(<AccountScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Plan: Free. See plans' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/plans');
+  });
+
+  it('the avatar shows an amber star for a subscription, as on Missions', async () => {
+    const withSub = { ...USER, subscription: { plan: 'squad' as const, source: 'admin' as const, expires_at: null, seats: 9, period: null } };
+    useAccount.setState({ user: withSub });
+    fetchMock.mockImplementation(async () => json(200, withSub));
+    await renderWithProviders(<AccountScreen />);
+    expect(within(screen.getByTestId('profile-card')).getByTestId('account-badge-subscription')).toBeTruthy();
   });
 
   it.each([false, true])('My code opens in its sheet from the QR button at the top right, as on Team (landscape: %p)', async (landscape) => {
@@ -160,24 +174,19 @@ describe('AccountScreen', () => {
     expect(screen.queryByTestId('account-passes')).toBeNull();
   });
 
-  it('in landscape: the callsign card on the left; details, actions and Delete on the right', async () => {
+  it('in landscape: Profile on the left under the top bar; Sign-in & plan, Sign out and Delete on the right', async () => {
     Object.assign(mockDims, { width: 844, height: 390 });
     await renderWithProviders(<AccountScreen />);
-    expect(screen.getByTestId('auth-landscape')).toBeTruthy();
-    const left = screen.getByTestId('auth-aside');
-    expect(within(left).getByText('Your maps stay on this device when you sign out.')).toBeTruthy();
-    expect(within(left).getByTestId('callsign-card')).toBeTruthy();
-    // The callsign card takes the RTAP mark's place.
-    expect(screen.queryByTestId('auth-mark')).toBeNull();
-    const form = screen.getByTestId('auth-form');
-    expect(within(form).queryByTestId('callsign-card')).toBeNull();
-    expect(within(form).getByText('CONFIRMED')).toBeTruthy();
-    expect(within(within(form).getByTestId('account-details')).getByText('VPR123')).toBeTruthy();
-    // The public ID's hint follows its label.
-    expect(within(form).getByText('PUBLIC ID · teammates use it to find you')).toBeTruthy();
-    expect(within(form).getByText('No subscription')).toBeTruthy();
-    expect(within(form).getByRole('button', { name: 'Sign out' })).toBeTruthy();
-    expect(within(form).getByRole('button', { name: 'Delete account' })).toBeTruthy();
+    expect(screen.getByTestId('account-landscape')).toBeTruthy();
+    const left = screen.getByTestId('account-left');
+    expect(within(left).getByRole('header', { name: 'Account' })).toBeTruthy();
+    expect(within(left).getByTestId('profile-card')).toBeTruthy();
+    expect(within(left).queryByTestId('account-details')).toBeNull();
+    const right = screen.getByTestId('account-right-scroll');
+    expect(within(right).getByText('CONFIRMED')).toBeTruthy();
+    expect(within(right).getByText('Free')).toBeTruthy();
+    expect(within(right).getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    expect(within(right).getByRole('button', { name: 'Delete account' })).toBeTruthy();
     await waitFor(() => expect(calls()).toHaveLength(1));
   });
 
@@ -188,7 +197,7 @@ describe('AccountScreen', () => {
     useProfile.setState({ callsign: null });
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
-    const card = screen.getByTestId('callsign-card');
+    const card = screen.getByTestId('profile-card');
     expect(within(card).getByText('Not set')).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Edit callsign' })).toBeTruthy();
   });
@@ -199,7 +208,7 @@ describe('AccountScreen', () => {
     fetchMock.mockImplementation(async () => json(200, named));
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
-    const details = screen.getByTestId('account-details');
+    const details = screen.getByTestId('profile-card');
     expect(within(details).getByText('NAME AND RANK')).toBeTruthy();
     expect(within(details).getByText('SGT John Smith')).toBeTruthy();
     await fireEvent.press(within(details).getByRole('button', { name: 'Edit name and rank' }));
@@ -209,14 +218,14 @@ describe('AccountScreen', () => {
   it('with no name or rank set, invites adding them', async () => {
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
-    expect(within(screen.getByTestId('account-details')).getByText('Add your name and rank')).toBeTruthy();
+    expect(within(screen.getByTestId('profile-card')).getByText('Add your name and rank')).toBeTruthy();
   });
 
   it('opening it fetches me/ and keeps the newer user', async () => {
     fetchMock.mockImplementation(async () => json(200, { ...USER, email_confirmed: false, public_id: 'VPR999' }));
     useAccount.setState({ user: USER });
     await renderWithProviders(<AccountScreen />);
-    expect(await within(screen.getByTestId('account-details')).findByText('VPR999')).toBeTruthy();
+    expect(await within(screen.getByTestId('profile-card')).findByText('VPR999')).toBeTruthy();
     const req = calls()[0];
     expect(req.method).toBe('GET');
     expect(req.url).toBe('http://api.test/api/v1/me/');
@@ -228,7 +237,7 @@ describe('AccountScreen', () => {
     fetchMock.mockImplementation(offline);
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
-    expect(within(screen.getByTestId('account-details')).getByText('VPR123')).toBeTruthy();
+    expect(within(screen.getByTestId('profile-card')).getByText('VPR123')).toBeTruthy();
     expect(screen.getByText('CONFIRMED')).toBeTruthy();
     expect(screen.queryByText(NO_CONNECTION)).toBeNull();
     expect(useAccount.getState().user).toEqual(USER);
@@ -309,7 +318,7 @@ describe('AccountScreen', () => {
       expect(saveCallsign).toHaveBeenCalledWith('  viper   2 ');
       expect(useProfile.getState().callsign).toBe('VIPER 2');
       expect(screen.queryByLabelText('Callsign')).toBeNull();
-      expect(within(screen.getByTestId('callsign-card')).getByText('VIPER 2')).toBeTruthy();
+      expect(within(screen.getByTestId('profile-card')).getByText('VIPER 2')).toBeTruthy();
     });
 
     it('Done on the keyboard saves it too', async () => {
@@ -327,7 +336,7 @@ describe('AccountScreen', () => {
       await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
       expect(saveCallsign).not.toHaveBeenCalled();
       expect(useProfile.getState().callsign).toBe('VIPER 1');
-      expect(within(screen.getByTestId('callsign-card')).getByText('VIPER 1')).toBeTruthy();
+      expect(within(screen.getByTestId('profile-card')).getByText('VIPER 1')).toBeTruthy();
       // Opened again, it starts from the stored one; leaving the screen saves nothing.
       expect((await edit()).props.value).toBe('VIPER 1');
       await screen.unmount();

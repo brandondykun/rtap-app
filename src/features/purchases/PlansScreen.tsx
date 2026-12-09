@@ -76,7 +76,7 @@ export function PlansScreen({ startMissionId = null }: { startMissionId?: string
   if (!user) {
     const signIn = () => router.replace('/account/sign-in?from=menu');
     return (
-      <AuthScreen modal eyebrow="Plans" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
+      <AuthScreen modal topTitle="Plans" eyebrow="Plans" title="Plans" subtitle="Sign in to buy a plan or an Op Pass." onBack={() => router.back()}>
         <AuthButton title="Sign in" variant="primary" onPress={signIn} />
       </AuthScreen>
     );
@@ -273,6 +273,7 @@ function SignedIn({ user, startMissionId }: { user: User; startMissionId: string
         <AuthScreen
           modal
           compact
+          topTitle="Plans"
           eyebrow="Plans"
           title={PLANS_TITLE}
           mark={false}
@@ -298,6 +299,7 @@ function SignedIn({ user, startMissionId }: { user: User; startMissionId: string
       <AuthScreen
         modal
         compact
+        topTitle="Plans"
         eyebrow="Plans"
         title={PLANS_TITLE}
         subtitle={startMissionId ? PLANS_SUBTITLE_TO_START : PLANS_SUBTITLE}

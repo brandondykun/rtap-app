@@ -13,8 +13,8 @@ const sub = (expires: Date | null, source: 'admin' | 'dev' = 'admin', plan: Sub[
 });
 const user = (subscription: components['schemas']['Subscription'] | null) => ({ subscription }) as components['schemas']['User'];
 
-it('says No subscription when there is none', () => {
-  expect(subscriptionText(null, NOW)).toEqual({ title: 'No subscription', detail: null });
+it('says Free when there is no subscription', () => {
+  expect(subscriptionText(null, NOW)).toEqual({ title: 'Free', detail: null });
 });
 
 it('names the tier and its players, and when an active one ends, in local time', () => {
@@ -46,7 +46,7 @@ it('says when a short test subscription ends', () => {
 });
 
 it('treats an expired one as none', () => {
-  expect(subscriptionText(sub(new Date(2026, 10, 23, 11, 0)), NOW)).toEqual({ title: 'No subscription', detail: null });
+  expect(subscriptionText(sub(new Date(2026, 10, 23, 11, 0)), NOW)).toEqual({ title: 'Free', detail: null });
 });
 
 it('activeSubscription is null when missing or ended', () => {

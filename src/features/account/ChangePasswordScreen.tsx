@@ -117,7 +117,7 @@ export function ChangePasswordScreen() {
   );
 
   return (
-    <AuthScreen eyebrow="Account" title="Change password" subtitle={subtitle} onBack={back}>
+    <AuthScreen topTitle="Change password" eyebrow="Account" title="Change password" subtitle={subtitle} onBack={back}>
       {done ? (
         <>
           <Text accessibilityLiveRegion="polite" className="font-mono text-base leading-6 text-success">

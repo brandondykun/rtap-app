@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { createMission } from '@/features/missions/commands';
 import { findMission } from '@/features/missions/repository';
@@ -68,7 +68,9 @@ describe('DeleteAccountScreen', () => {
     await renderWithProviders(<DeleteAccountScreen />);
     expect(screen.getByTestId('auth-portrait')).toBeTruthy();
     expect(screen.getByText('◆ DANGER ZONE')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Delete account' })).toBeTruthy();
+    // The name in the top bar (in place of RTAP), and as the page's title.
+    expect(within(screen.getByTestId('auth-top')).getByText('Delete account')).toBeTruthy();
+    expect(screen.getAllByRole('header', { name: 'Delete account' })).toHaveLength(2);
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(screen.getByText('TODAY')).toBeTruthy();
     expect(screen.getByText(/signed out everywhere/)).toBeTruthy();
