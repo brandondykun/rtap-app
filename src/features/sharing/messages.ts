@@ -31,6 +31,7 @@ export type SharingAction =
   | 'start'
   | 'addPass'
   | 'end'
+  | 'stopLocations'
   | 'sync'
   | 'keepOnDevice';
 
@@ -55,6 +56,7 @@ const AGAIN: Record<SharingAction, string> = {
   start: 'tap Start sharing again',
   addPass: 'tap Use pass again',
   end: 'tap End sharing again',
+  stopLocations: 'tap Stop sharing again',
   sync: 'tap Sync to cloud again',
   keepOnDevice: 'tap Keep on device again',
 };
@@ -267,6 +269,17 @@ export const END_SHARING = 'End sharing';
 /** Team's sharing card, for a personal mission: it's on this phone only until its host starts sharing it. */
 export const PERSONAL_MISSION = 'Only on this device. Start sharing to bring your team in.';
 /** Exact. */
+/** Exact: the owner's button on Team, its confirm sheet, and the toast after. */
+export const STOP_LOCATIONS = {
+  button: "Stop everyone's location sharing",
+  title: "Stop everyone's location sharing?",
+  points: (mission: string): SheetPoint[] => [
+    { icon: 'map-marker-off-outline', text: `Everyone's location sharing in ${mission} will turn off. They can turn it back on themselves.` },
+  ],
+  confirm: 'Stop sharing',
+  done: "Everyone's location sharing is off.",
+};
+
 export const END_CONFIRM = {
   title: 'End sharing?',
   /** Team's dialog says it in one line; the ⋯ sheet lists `points`. */

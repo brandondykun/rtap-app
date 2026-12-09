@@ -28,6 +28,7 @@ import {
   DEPARTING,
   MEMBERS_CAN_INVITE_HINT,
   sharingMessage,
+  STOP_LOCATIONS,
   TRY_AGAIN,
   UPDATING_INVITES,
   type SharingAction,
@@ -307,7 +308,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const accountCallsign = useAccount((s) => s.user?.preferred_callsign) ?? '';
   const approver = access.canInvite;
   // Force remove and Leave ask first, in a sheet over Team, which then does it (Leave closes Team for Missions).
-  const askConfirm = (kind: 'leave' | 'remove', member?: Member) =>
+  const askConfirm = (kind: 'leave' | 'remove' | 'stop_locations', member?: Member) =>
     router.push({
       pathname: '/team/confirm/[missionId]',
       params: { missionId, kind, name: missionName, ...(member ? { member: member.publicId, who: memberName(member) } : {}) },
@@ -434,6 +435,11 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       <SwitchRow missionId={missionId} synced={membersCanInvite} />
     </TeamCard>
   ) : null;
+  // The owner's: turns every member's location sharing off (asks first). Only while live locations are on for the account.
+  const stopLocations =
+    owner && liveOn ? (
+      <WideButton label={STOP_LOCATIONS.button} text={STOP_LOCATIONS.button} icon="map-marker-off-outline" onPress={() => askConfirm('stop_locations')} />
+    ) : null;
   const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
   // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
@@ -444,6 +450,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       {invite}
       {membersCanInviteCard}
       {invites}
+      {stopLocations}
     </View>,
     members,
   );

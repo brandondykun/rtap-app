@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 
 import { TeamConfirmSheet, type TeamConfirmKind } from '@/features/sharing/TeamConfirmSheet';
 
-const KINDS: readonly TeamConfirmKind[] = ['end', 'leave', 'remove'];
+const KINDS: readonly TeamConfirmKind[] = ['end', 'leave', 'remove', 'stop_locations'];
 
 /** End sharing, Leave or Force remove asked first, over Team: `kind`, the mission's `name`, and for Force remove the `member` and `who`. */
 export default function TeamConfirmRoute() {

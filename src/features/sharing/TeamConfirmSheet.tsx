@@ -7,14 +7,14 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 
-import { removeMember } from './api';
+import { removeMember, stopLocationsOnServer } from './api';
 import { leave } from './departures';
-import { END_CONFIRM, FORCE_REMOVE, KEEP_A_COPY, LEAVE_POINTS, LEAVE_WITHOUT_COPY, leaveMessages, leaveTitle, sharingMessage } from './messages';
+import { END_CONFIRM, FORCE_REMOVE, KEEP_A_COPY, LEAVE_POINTS, LEAVE_WITHOUT_COPY, STOP_LOCATIONS, leaveMessages, leaveTitle, sharingMessage } from './messages';
 import { useSharingAnswers } from './sharing-answers';
 import { endMission } from './start-mission';
 
-/** What Team asks first, in this sheet: End sharing (the host), Leave (a member), Force remove a member (the host). */
-export type TeamConfirmKind = 'end' | 'leave' | 'remove';
+/** What Team asks first, in this sheet: End sharing (the host), Leave (a member), Force remove a member (the host), Stop everyone's location sharing (the host). */
+export type TeamConfirmKind = 'end' | 'leave' | 'remove' | 'stop_locations';
 
 /**
  * A form sheet over Team (like Start with…) that asks before End sharing, Leave or Force remove, as points, then does
@@ -64,6 +64,15 @@ export function TeamConfirmSheet({
       close();
     });
 
+  // Turns everyone's location sharing off; the host's own switch follows through the synced stop.
+  const stopLocations = () =>
+    go(async () => {
+      const r = await stopLocationsOnServer(missionId).catch(() => null);
+      if (!r?.ok) return setError(sharingMessage(r?.error ?? { code: 'unknown', message: '' }, 'stopLocations'));
+      useToast.getState().show(STOP_LOCATIONS.done, 'info');
+      close();
+    });
+
   const forceRemove = () =>
     go(async () => {
       if (!member) return close();
@@ -102,7 +111,8 @@ export function TeamConfirmSheet({
       toMissions(r.value ?? null);
     });
 
-  const title = kind === 'end' ? END_CONFIRM.title : kind === 'leave' ? leaveTitle(mission) : FORCE_REMOVE.title;
+  const title =
+    kind === 'end' ? END_CONFIRM.title : kind === 'leave' ? leaveTitle(mission) : kind === 'stop_locations' ? STOP_LOCATIONS.title : FORCE_REMOVE.title;
   return (
     <FormSheet testID="team-confirm" title={title} onClose={close}>
       {kind === 'end' ? (
@@ -118,6 +128,14 @@ export function TeamConfirmSheet({
           points={LEAVE_POINTS}
           confirm={{ label: KEEP_A_COPY, tone: 'accent', icon: 'content-copy', onPress: () => void leaveIt(true) }}
           second={{ label: LEAVE_WITHOUT_COPY, icon: 'logout', onPress: () => void leaveIt(false) }}
+          onCancel={close}
+          error={error}
+          busy={busy}
+        />
+      ) : kind === 'stop_locations' ? (
+        <SheetConfirm
+          points={STOP_LOCATIONS.points(mission)}
+          confirm={{ label: STOP_LOCATIONS.confirm, tone: 'danger', icon: 'map-marker-off-outline', onPress: () => void stopLocations() }}
           onCancel={close}
           error={error}
           busy={busy}

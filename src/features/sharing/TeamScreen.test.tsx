@@ -82,6 +82,7 @@ jest.mock('./api', () => {
     startMissionOnServer: ok(mockSharing('running')),
     addOpPassOnServer: ok(mockSharing('running')),
     endMissionOnServer: ok(mockSharing('ended')),
+    stopLocationsOnServer: ok(mockSharing('running')),
   };
 });
 
@@ -1116,5 +1117,42 @@ describe('TeamScreen: your location', () => {
     await openTeam(await sharedMission('member'));
     await screen.findByTestId('team-members');
     expect(screen.queryByTestId('team-your-location')).toBeNull();
+  });
+  describe('Stop everyone\'s location sharing (the owner)', () => {
+    const STOP = "Stop everyone's location sharing";
+    it('asks first, with the exact copy, then stops it and says so in a toast', async () => {
+      await openTeam(await asLive('owner'));
+      await fireEvent.press(await screen.findByRole('button', { name: STOP }));
+      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: CONFIRM_ROUTE, params: { missionId: M, kind: 'stop_locations', name: 'Op Northfield' } });
+      expect(await screen.findByText("Stop everyone's location sharing?")).toBeTruthy();
+      expect(screen.getByText("Everyone's location sharing in Op Northfield will turn off. They can turn it back on themselves.")).toBeTruthy();
+      expect(api.stopLocationsOnServer).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByLabelText('Stop sharing'));
+      await waitFor(() => expect(api.stopLocationsOnServer).toHaveBeenCalledWith(M));
+      await waitFor(() => expect(screen.queryByText("Stop everyone's location sharing?")).toBeNull());
+      expect(useToast.getState().toast?.message).toBe("Everyone's location sharing is off.");
+      expect(useToast.getState().toast?.kind).toBe('info');
+    });
+
+    it('a failure shows under the points, with what to do, and the sheet stays', async () => {
+      jest.mocked(api.stopLocationsOnServer).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection.' } });
+      await openTeam(await asLive('owner'));
+      await fireEvent.press(await screen.findByRole('button', { name: STOP }));
+      await fireEvent.press(await screen.findByLabelText('Stop sharing'));
+      expect(await screen.findByText("You're offline, so nothing was sent. Connect to the internet, then tap Stop sharing again.")).toBeTruthy();
+      expect(screen.getByText("Stop everyone's location sharing?")).toBeTruthy();
+    });
+
+    it('is not there for a member', async () => {
+      await openTeam(await asLive('member'));
+      await screen.findByTestId('team-members');
+      expect(screen.queryByRole('button', { name: STOP })).toBeNull();
+    });
+
+    it('is not there while live locations are off for the account', async () => {
+      await openTeam(await sharedMission('owner'));
+      await screen.findByTestId('team-members');
+      expect(screen.queryByRole('button', { name: STOP })).toBeNull();
+    });
   });
 });

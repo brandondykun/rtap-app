@@ -145,6 +145,9 @@ export const startMissionOnServer = (missionId: string, opPass: string | null = 
 export const addOpPassOnServer = (missionId: string, opPass: string) =>
   call(() => api.POST('/api/v1/missions/{mission_id}/op-pass/', { ...missionPath(missionId), body: { op_pass: opPass } }));
 
+/** Owner only: turns every member's location sharing off (each can turn it back on). */
+export const stopLocationsOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/stop-locations/', missionPath(missionId)));
+
 export const endMissionOnServer = (missionId: string) => call(() => api.POST('/api/v1/missions/{mission_id}/end/', missionPath(missionId)));
 
 /**
