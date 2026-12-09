@@ -34,7 +34,7 @@ import {
   type SharingAction,
 } from './messages';
 import { takeInvitesChanged } from './invites-changed';
-import { useMissionRun } from './mission-run';
+import { useMissionRun, useMissionRunState } from './mission-run';
 import { openScanner } from './open-scanner';
 import { memberName, observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
@@ -437,9 +437,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   ) : null;
   // The owner's: turns every member's location sharing off (asks first). Only while live locations are on for the account.
   const stopLocations =
-    owner && liveOn ? (
-      <WideButton label={STOP_LOCATIONS.button} text={STOP_LOCATIONS.button} icon="map-marker-off-outline" onPress={() => askConfirm('stop_locations')} />
-    ) : null;
+    owner && liveOn ? <StopLocationsButton missionId={missionId} onPress={() => askConfirm('stop_locations')} /> : null;
   const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
   // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
@@ -454,6 +452,13 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
     </View>,
     members,
   );
+}
+
+/** The owner's Stop everyone's location sharing: only once the mission has been started, and nothing until that is read. */
+function StopLocationsButton({ missionId, onPress }: { missionId: string; onPress: () => void }) {
+  const state = useMissionRunState(missionId);
+  if (state === null || state === 'not_started') return null;
+  return <WideButton label={STOP_LOCATIONS.button} text={STOP_LOCATIONS.button} icon="map-marker-off-outline" onPress={onPress} />;
 }
 
 /** Under your callsign and rank here: why it changed, that you set it for this mission, or that it's your account's. */

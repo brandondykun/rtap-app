@@ -268,7 +268,6 @@ export const START_SHARING = 'Start sharing';
 export const END_SHARING = 'End sharing';
 /** Team's sharing card, for a personal mission: it's on this phone only until its host starts sharing it. */
 export const PERSONAL_MISSION = 'Only on this device. Start sharing to bring your team in.';
-/** Exact. */
 /** Exact: the owner's button on Team, its confirm sheet, and the toast after. */
 export const STOP_LOCATIONS = {
   button: "Stop everyone's location sharing",
@@ -280,6 +279,7 @@ export const STOP_LOCATIONS = {
   done: "Everyone's location sharing is off.",
 };
 
+/** Exact. */
 export const END_CONFIRM = {
   title: 'End sharing?',
   /** Team's dialog says it in one line; the ⋯ sheet lists `points`. */

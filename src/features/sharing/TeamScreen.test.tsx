@@ -1118,7 +1118,8 @@ describe('TeamScreen: your location', () => {
     await screen.findByTestId('team-members');
     expect(screen.queryByTestId('team-your-location')).toBeNull();
   });
-  describe('Stop everyone\'s location sharing (the owner)', () => {
+
+  describe("Stop everyone's location sharing (the owner)", () => {
     const STOP = "Stop everyone's location sharing";
     it('asks first, with the exact copy, then stops it and says so in a toast', async () => {
       await openTeam(await asLive('owner'));
@@ -1145,6 +1146,12 @@ describe('TeamScreen: your location', () => {
 
     it('is not there for a member', async () => {
       await openTeam(await asLive('member'));
+      await screen.findByTestId('team-members');
+      expect(screen.queryByRole('button', { name: STOP })).toBeNull();
+    });
+
+    it('is not there for a mission that has not been started', async () => {
+      await openTeam(await asLive('owner', 'not_started'));
       await screen.findByTestId('team-members');
       expect(screen.queryByRole('button', { name: STOP })).toBeNull();
     });
