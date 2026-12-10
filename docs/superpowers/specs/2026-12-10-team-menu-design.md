@@ -53,7 +53,7 @@ put the map on someone. Managing the team stays on the existing Team screen.
 - Map open and background first, then last seen, then not sharing; alphabetical by callsign within each group (the
   list doesn't jump as people move).
 - Search: a search icon in the header; tapping it shows a focused text field (the shared `TextField`) above the
-  list, filtering by callsign or rank as you type, case-insensitive. Tapping the icon again or clearing hides it.
+  list, filtering by callsign or rank as you type, case-insensitive. Search closes from its header button (now Close search), as Layers' search does, which also empties it; clearing only empties the field.
   No match: "No members match '…'".
 
 ## Approach
