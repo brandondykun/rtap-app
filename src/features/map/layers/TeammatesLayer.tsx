@@ -1,6 +1,7 @@
 import { ShapeSource, SymbolLayer } from '@rnmapbox/maps';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
+import { useAgeNow } from '@/features/live/age';
 import { memberName, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -14,9 +15,6 @@ import { makeTeammateHeadingStyle, makeTeammateIconStyle, makeTeammateLabelStyle
 import { teammateFeatures } from './teammate-features';
 import { useLabelTextSize } from './use-label-text-size';
 import { useSymbolScale } from './use-symbol-scale';
-
-/** How often the ages are worked out again. */
-export const AGE_TICK_MS = 10_000;
 
 const NO_ACCESS: MissionAccess = { role: 'local', canInvite: false, members: [], joinedAt: null };
 const NO_TEAMMATES = {};
@@ -34,11 +32,8 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   const names = useMemo(() => new Map(access.members.map((m) => [m.publicId, memberName(m)])), [access.members]);
   // Positions of another mission (the store is cleared by the socket's snapshot) are never drawn.
   const byPublicId = useTeammates((s) => (s.missionId === missionId ? s.byPublicId : NO_TEAMMATES));
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), AGE_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  // The ages tick on the clock the Team menu shares, so the two never disagree.
+  const now = useAgeNow();
   // A position arriving between ticks is drawn at once; it can't be from the future, so its age is just 0 until the tick.
   const shape = useMemo(() => teammateFeatures(byPublicId, names, now), [byPublicId, names, now]);
 

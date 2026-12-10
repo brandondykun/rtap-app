@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 
 import { MenuButton } from '@/components/menu/MenuButton';
@@ -8,8 +8,8 @@ import { MenuListItem } from '@/components/menu/MenuListItem';
 import { MenuSection } from '@/components/menu/MenuSection';
 import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { TextField } from '@/components/ui/TextField';
+import { useAgeNow } from '@/features/live/age';
 import { TEAM_MENU } from '@/features/live/messages';
-import { AGE_TICK_MS } from '@/features/map/layers/TeammatesLayer';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import { useMenuEntryState } from '@/features/menus/menu-entry-memory';
 import { useMissionRun } from '@/features/sharing/mission-run';
@@ -53,12 +53,8 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   const switchOn = useLocationSharing((s) => createdAt !== null && sharingOnIn(s, missionId, createdAt) && !s.liveClearPending.includes(missionId));
   const teammates = useTeammates((s) => s.byPublicId);
   const teammatesMissionId = useTeammates((s) => s.missionId);
-  // The ages tick as the map's labels do.
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), AGE_TICK_MS);
-    return () => clearInterval(timer);
-  }, []);
+  // The map's clock: the menu and the markers agree on who is stale and how long ago.
+  const now = useAgeNow();
 
   const [query, setQuery] = useMenuEntryState('query', '');
   const [searchOpen, setSearchOpen] = useMenuEntryState('searchOpen', false);
