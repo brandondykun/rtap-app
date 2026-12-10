@@ -26,8 +26,8 @@ import { filterRoster, matchesQuery, rosterRows, searchableOf, youSharing } from
 import { TeamMarkerIcon } from '../TeamMarkerIcon';
 
 /**
- * The mission's members as the map shows them: each with their marker and the map's words for it (Map open,
- * Background, last seen, Not sharing), you first. Tapping one with a position centers the map on them, keeping the
+ * The mission's members as the map shows them: each with their marker and a fuller wording of its state (Active · map
+ * open, Active · in the background, Last seen …, Not sharing their location), you first. Tapping one with a position centers the map on them, keeping the
  * zoom and the menu open. Search filters everyone, you included, by callsign, rank or name; Manage team opens the Team
  * screen.
  */
@@ -86,7 +86,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   // Search narrows your own row too: it stays only while it matches.
   const showMe = me !== null && matchesQuery(me, query);
   const trimmed = query.trim();
-  const youStatus = youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.notSharing;
+  const youStatus = youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.youNotSharing;
 
   return (
     <View className="pt-3">

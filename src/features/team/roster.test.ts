@@ -1,4 +1,4 @@
-import { formatAge } from '@/features/live/age';
+import { TEAM_MENU } from '@/features/live/messages';
 import type { Member } from '@/features/sharing/roles';
 import type { Teammate } from '@/stores/teammates';
 
@@ -33,12 +33,12 @@ const input = (over: Partial<RosterInput> = {}): RosterInput => ({
 describe('rosterRows', () => {
   it('shows a live position as Map open, with where they are', () => {
     const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a') } }));
-    expect(row).toMatchObject({ publicId: 'a', state: 'live', status: 'Map open', at: { lat: 38.9, lon: -77 } });
+    expect(row).toMatchObject({ publicId: 'a', state: 'live', status: 'Active · map open', at: { lat: 38.9, lon: -77 } });
   });
 
   it('shows a background position as Background', () => {
     const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a', { source: 'background' }) } }));
-    expect(row).toMatchObject({ state: 'background', status: 'Background' });
+    expect(row).toMatchObject({ state: 'background', status: 'Active · in the background' });
   });
 
   it('dims a position older than the stale limit and shows its age, keeping where it came from', () => {
@@ -48,8 +48,8 @@ describe('rosterRows', () => {
         teammates: { a: mate('a', { seenAtMs: NOW - 61_000 }), b: mate('b', { seenAtMs: NOW - 61_000, source: 'background' }) },
       }),
     );
-    expect(rows[0]).toMatchObject({ publicId: 'a', state: 'stale-live', status: formatAge(61_000) });
-    expect(rows[1]).toMatchObject({ publicId: 'b', state: 'stale-background', status: formatAge(61_000) });
+    expect(rows[0]).toMatchObject({ publicId: 'a', state: 'stale-live', status: 'Last seen 1 min ago' });
+    expect(rows[1]).toMatchObject({ publicId: 'b', state: 'stale-background', status: 'Last seen 1 min ago' });
   });
 
   it('is not stale at exactly the limit', () => {
@@ -59,7 +59,7 @@ describe('rosterRows', () => {
 
   it('shows Not sharing, with no position, when there is none', () => {
     const [row] = rosterRows(input({ members: [member('a')] }));
-    expect(row).toMatchObject({ state: 'none', status: 'Not sharing', at: null });
+    expect(row).toMatchObject({ state: 'none', status: 'Not sharing their location', at: null });
   });
 
   it('shows everyone as not sharing when locations are off', () => {
@@ -153,5 +153,15 @@ describe('searchableOf', () => {
   it("takes the map's name, the mission rank before the account's, and the full name", () => {
     const m = { publicId: 'p', callsign: 'HAWK', firstName: 'Pat', lastName: 'Doe', rank: 'SGT', missionCallsign: '', missionRank: 'SSG', callsignNote: '' as const, isOwner: false, joinedAt: '' };
     expect(searchableOf(m)).toEqual({ publicId: 'p', name: 'HAWK', rank: 'SSG', fullName: 'Pat Doe' });
+  });
+});
+
+describe('TEAM_MENU.lastSeen', () => {
+  it('says how long ago in minutes under an hour, then hours and minutes', () => {
+    expect(TEAM_MENU.lastSeen(61_000)).toBe('Last seen 1 min ago');
+    expect(TEAM_MENU.lastSeen(59 * 60_000 + 59_000)).toBe('Last seen 59 min ago');
+    expect(TEAM_MENU.lastSeen(60 * 60_000)).toBe('Last seen 1 hr ago');
+    expect(TEAM_MENU.lastSeen(80 * 60_000 + 30_000)).toBe('Last seen 1 hr 20 min ago');
+    expect(TEAM_MENU.lastSeen(5 * 3_600_000)).toBe('Last seen 5 hr ago');
   });
 });

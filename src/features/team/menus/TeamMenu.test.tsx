@@ -74,15 +74,15 @@ describe('TeamMenu', () => {
     const titles = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
     // You first, marked as you.
     expect(titles.filter((t: string) => ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'].includes(t))).toEqual(['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']);
-    expect(within(row('ME-SIX (you)')).getByText('Sharing')).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).getByText('Active · sharing your location')).toBeTruthy();
     expect(within(row('ME-SIX (you)')).getByTestId('team-marker-you')).toBeTruthy();
-    expect(within(row('ALPHA')).getByText('Map open')).toBeTruthy();
+    expect(within(row('ALPHA')).getByText('Active · map open')).toBeTruthy();
     expect(within(row('ALPHA')).getByTestId('team-marker-live')).toBeTruthy();
-    expect(within(row('BRAVO')).getByText('Background')).toBeTruthy();
+    expect(within(row('BRAVO')).getByText('Active · in the background')).toBeTruthy();
     expect(within(row('BRAVO')).getByTestId('team-marker-background')).toBeTruthy();
-    expect(within(row('CHARLIE')).getByText('3 min ago')).toBeTruthy();
+    expect(within(row('CHARLIE')).getByText('Last seen 3 min ago')).toBeTruthy();
     expect(within(row('CHARLIE')).getByTestId('team-marker-stale-live')).toBeTruthy();
-    expect(within(row('DELTA')).getByText('Not sharing')).toBeTruthy();
+    expect(within(row('DELTA')).getByText('Not sharing their location')).toBeTruthy();
     expect(within(row('DELTA')).getByTestId('team-marker-none')).toBeTruthy();
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
   });
@@ -92,14 +92,14 @@ describe('TeamMenu', () => {
     expect(row('ME-SIX (you)')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
     expect(row('ALPHA')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
     expect(row('BRAVO')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
-    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: '3 min ago' });
+    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: 'Last seen 3 min ago' });
     expect(row('DELTA')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
   });
 
   it('shows You as not sharing when your switch is off, and the You row is not pressable', async () => {
     useLocationSharing.setState({ byMission: { m1: { on: false, ackStop: null, lastStop: null } } });
     await openTeam();
-    expect(within(row('ME-SIX (you)')).getByText('Not sharing')).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).getByText('Not sharing your location')).toBeTruthy();
     expect(row('ME-SIX (you)')).toBeDisabled();
   });
 
@@ -149,7 +149,8 @@ describe('TeamMenu', () => {
     mockRun.running = false;
     await openTeam();
     expect(screen.getByText(TEAM_MENU.notRunning)).toBeTruthy();
-    for (const name of ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText('Not sharing')).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).getByText('Not sharing your location')).toBeTruthy();
+    for (const name of ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText('Not sharing their location')).toBeTruthy();
     expect(row('ALPHA')).toBeDisabled();
   });
 
@@ -157,7 +158,8 @@ describe('TeamMenu', () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: { public_id: 'me', live_locations: false } as never });
     await openTeam();
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
-    for (const name of ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText(TEAM_MENU.notSharing)).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).getByText(TEAM_MENU.youNotSharing)).toBeTruthy();
+    for (const name of ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText(TEAM_MENU.notSharing)).toBeTruthy();
   });
 
   it('shows nothing below the header until whether the mission runs is read', async () => {

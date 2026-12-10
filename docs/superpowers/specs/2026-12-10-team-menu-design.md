@@ -30,18 +30,19 @@ put the map on someone. Managing the team stays on the existing Team screen.
 - A flash of a wrong state on open (the no-flash rule): rows render only once the member list is read.
 - Hiding members who aren't sharing, which would read as them not being on the team.
 
-## Status: same marker, same words
+## Status: same marker, fuller words
 
 | On the map | Menu icon | Menu status |
 |---|---|---|
-| Solid disc (`teammate` image) | the same image | **Map open** |
-| Disc with a dark centre (`teammate-hollow`) | the same image | **Background** |
-| Dimmed (opacity 0.5) after `STALE_AFTER_MS` (60 s), age under the callsign | the same image at 0.5, dark centre kept if last from the background | the map's age text: `formatAge` ("3 min ago") |
-| No marker | a grey outline disc (no marker to copy) | **Not sharing** |
+| Solid disc (`teammate` image) | the same image | **Active · map open** |
+| Disc with a dark centre (`teammate-hollow`) | the same image | **Active · in the background** |
+| Dimmed (opacity 0.5) after `STALE_AFTER_MS` (60 s), age under the callsign | the same image at 0.5, dark centre kept if last from the background | **Last seen 3 min ago** / **Last seen 1 hr 20 min ago** (the map's label stays the short `formatAge`, "3 min ago") |
+| No marker | a grey outline disc (no marker to copy) | **Not sharing their location** |
 
 - The menu reads the same source and rules as `TeammatesLayer`: `useTeammates` positions, `STALE_AFTER_MS`,
-  `formatAge`, the member names from mission access (`memberName`), and the same image assets. Shared helpers, not
-  copies, so the two can't drift.
+  the member names from mission access (`memberName`), the shared age clock, and the same image assets. Shared helpers,
+  not copies, so the two can't drift. The menu has room for fuller words than the map's labels (owner's choice,
+  2026-12-10); the states and their thresholds are the map's.
 - The age ticks while the menu is open, as the map's label does.
 - **You** row first, titled with your callsign and "(you)": your own marker as the map draws it, disc and arrow (a
   `self-arrow` image built with the map's images, without the view cone), "Sharing" or "Not sharing" from this

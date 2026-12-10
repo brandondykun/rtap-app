@@ -38,12 +38,22 @@ export const TEAM_MENU = {
   noMatch: (q: string) => `No members match "${q}".`,
   manage: 'Manage team',
   searchPlaceholder: 'Search members',
-  /** A row's status, as the map shows them: their app is open, or sharing from the background. */
-  mapOpen: 'Map open',
-  background: 'Background',
-  notSharing: 'Not sharing',
-  /** The You row while your position goes out. */
-  sharing: 'Sharing',
+  /** A row's status, a fuller wording of the map's marker states: their app is open, or sharing from the background. */
+  mapOpen: 'Active · map open',
+  background: 'Active · in the background',
+  /** No position: no marker on the map. */
+  notSharing: 'Not sharing their location',
+  /** Dimmed on the map: no update for over a minute. `ageMs` is over a minute; e.g. "Last seen 1 hr 20 min ago". */
+  lastSeen: (ageMs: number) => {
+    const min = Math.floor(ageMs / 60_000);
+    if (min < 60) return `Last seen ${min} min ago`;
+    const hr = Math.floor(min / 60);
+    const rest = min % 60;
+    return `Last seen ${hr} hr${rest ? ` ${rest} min` : ''} ago`;
+  },
+  /** The You row while your position goes out, and while it doesn't. */
+  sharing: 'Active · sharing your location',
+  youNotSharing: 'Not sharing your location',
   /** Your own row's title: your callsign, marked as you. */
   you: (name: string) => `${name} (you)`,
 } as const;

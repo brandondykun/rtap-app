@@ -1,4 +1,3 @@
-import { formatAge } from '@/features/live/age';
 import { TEAM_MENU } from '@/features/live/messages';
 import { STALE_AFTER_MS } from '@/features/map/layers/teammate-features';
 import { memberName, type Member } from '@/features/sharing/roles';
@@ -58,7 +57,7 @@ function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): 
   const age = Math.max(0, nowMs - teammate.seenAtMs);
   const at = { lat: teammate.lat, lon: teammate.lon };
   const background = teammate.source === 'background';
-  if (age > STALE_AFTER_MS) return { ...base, state: background ? 'stale-background' : 'stale-live', status: formatAge(age), at };
+  if (age > STALE_AFTER_MS) return { ...base, state: background ? 'stale-background' : 'stale-live', status: TEAM_MENU.lastSeen(age), at };
   return { ...base, state: background ? 'background' : 'live', status: background ? TEAM_MENU.background : TEAM_MENU.mapOpen, at };
 }
 
