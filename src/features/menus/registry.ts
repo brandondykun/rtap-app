@@ -9,6 +9,7 @@ import { editUnitMenu } from '@/features/map-items/menus/EditUnitMenu';
 import { layersMenu } from '@/features/map-items/menus/LayersMenu';
 import { overlaysMenu } from '@/features/overlays/OverlaysMenu';
 import { activityMenu } from '@/features/sync/menus/ActivityMenu';
+import { teamMenu } from '@/features/team/menus/TeamMenu';
 
 import type { MenuDefinition } from './define-menu';
 import { appRootMenu } from './menus/AppRootMenu';
@@ -21,6 +22,7 @@ export const MENU_REGISTRY: MenuRegistry = {
   'app.root': appRootMenu,
   activity: activityMenu,
   layers: layersMenu,
+  team: teamMenu,
   overlays: overlaysMenu,
   'line.add': addLineMenu,
   'line.edit': editLineMenu,

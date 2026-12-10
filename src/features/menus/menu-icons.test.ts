@@ -9,6 +9,7 @@ describe('menu icons', () => {
       'app.root': 'menu',
       activity: 'history',
       layers: 'layers-outline',
+      team: 'account-group-outline',
       overlays: 'layers-triple-outline',
       'line.add': 'vector-polyline',
       'line.edit': 'vector-polyline',

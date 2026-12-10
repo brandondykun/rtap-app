@@ -31,3 +31,11 @@ export const BACKGROUND_EXPLAIN = {
 export function backgroundExplainStep(os: string): string {
   return os === 'android' ? 'On the next screen, choose Allow all the time.' : 'Next, choose Change to Always Allow. If Settings opens instead, tap Location, then Always.';
 }
+
+/** The map's Team menu: who is on the mission and where they show. */
+export const TEAM_MENU = {
+  notRunning: 'Locations show while the mission is running.',
+  noMatch: (q: string) => `No members match "${q}".`,
+  manage: 'Manage team',
+  searchPlaceholder: 'Search members',
+} as const;
