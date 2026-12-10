@@ -1,0 +1,137 @@
+import { formatAge } from '@/features/live/age';
+import type { Member } from '@/features/sharing/roles';
+import type { Teammate } from '@/stores/teammates';
+
+import { filterRoster, rosterRows, youSharing, type RosterInput } from './roster';
+
+const NOW = 1_000_000;
+const member = (publicId: string, over: Partial<Member> = {}): Member => ({
+  publicId,
+  callsign: publicId.toUpperCase(),
+  firstName: '',
+  lastName: '',
+  rank: '',
+  missionCallsign: '',
+  missionRank: '',
+  callsignNote: '',
+  isOwner: false,
+  joinedAt: '',
+  ...over,
+});
+const mate = (publicId: string, over: Partial<Teammate> = {}): Teammate => ({ publicId, lat: 38.9, lon: -77, heading: 90, accuracy: 5, seenAtMs: NOW - 5_000, source: 'live', ...over });
+const input = (over: Partial<RosterInput> = {}): RosterInput => ({
+  members: [],
+  teammates: {},
+  teammatesMissionId: 'm1',
+  missionId: 'm1',
+  myPublicId: 'me',
+  nowMs: NOW,
+  locationsOn: true,
+  ...over,
+});
+
+describe('rosterRows', () => {
+  it('shows a live position as Map open, with where they are', () => {
+    const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a') } }));
+    expect(row).toMatchObject({ publicId: 'a', state: 'live', status: 'Map open', at: { lat: 38.9, lon: -77 } });
+  });
+
+  it('shows a background position as Background', () => {
+    const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a', { source: 'background' }) } }));
+    expect(row).toMatchObject({ state: 'background', status: 'Background' });
+  });
+
+  it('dims a position older than the stale limit and shows its age, keeping where it came from', () => {
+    const rows = rosterRows(
+      input({
+        members: [member('a'), member('b')],
+        teammates: { a: mate('a', { seenAtMs: NOW - 61_000 }), b: mate('b', { seenAtMs: NOW - 61_000, source: 'background' }) },
+      }),
+    );
+    expect(rows[0]).toMatchObject({ publicId: 'a', state: 'stale-live', status: formatAge(61_000) });
+    expect(rows[1]).toMatchObject({ publicId: 'b', state: 'stale-background', status: formatAge(61_000) });
+  });
+
+  it('is not stale at exactly the limit', () => {
+    const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a', { seenAtMs: NOW - 60_000 }) } }));
+    expect(row.state).toBe('live');
+  });
+
+  it('shows Not sharing, with no position, when there is none', () => {
+    const [row] = rosterRows(input({ members: [member('a')] }));
+    expect(row).toMatchObject({ state: 'none', status: 'Not sharing', at: null });
+  });
+
+  it('shows everyone as not sharing when locations are off', () => {
+    const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a') }, locationsOn: false }));
+    expect(row).toMatchObject({ state: 'none', at: null });
+  });
+
+  it('ignores positions that belong to another mission', () => {
+    const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a') }, teammatesMissionId: 'other' }));
+    expect(row.state).toBe('none');
+  });
+
+  it('leaves out my own row and positions with no member row', () => {
+    const rows = rosterRows(input({ members: [member('me'), member('a')], teammates: { me: mate('me'), a: mate('a'), ghost: mate('ghost') } }));
+    expect(rows.map((r) => r.publicId)).toEqual(['a']);
+  });
+
+  it('names the row as the map does and carries rank and full name', () => {
+    const rows = rosterRows(
+      input({
+        members: [member('a', { callsign: 'HAWK 2', firstName: 'Ann', lastName: 'Lee', rank: 'CPL', missionRank: 'SGT' }), member('b', { callsign: '', rank: 'CPL' })],
+      }),
+    );
+    expect(rows.find((r) => r.publicId === 'a')).toMatchObject({ name: 'HAWK 2', rank: 'SGT', fullName: 'Ann Lee' });
+    expect(rows.find((r) => r.publicId === 'b')).toMatchObject({ name: 'b', rank: 'CPL', fullName: '' });
+  });
+
+  it('orders map open and background, then last seen, then not sharing, alphabetically within each', () => {
+    const rows = rosterRows(
+      input({
+        members: [member('n1', { callsign: 'zulu' }), member('s1', { callsign: 'Bravo' }), member('l1', { callsign: 'Yankee' }), member('b1', { callsign: 'alpha' }), member('n2', { callsign: 'Echo' }), member('l2', { callsign: 'Charlie' })],
+        teammates: {
+          s1: mate('s1', { seenAtMs: NOW - 120_000 }),
+          l1: mate('l1'),
+          b1: mate('b1', { source: 'background' }),
+          l2: mate('l2'),
+        },
+      }),
+    );
+    expect(rows.map((r) => r.name)).toEqual(['alpha', 'Charlie', 'Yankee', 'Bravo', 'Echo', 'zulu']);
+  });
+});
+
+describe('youSharing', () => {
+  it('is true only when locations are on and the switch is on', () => {
+    expect(youSharing({ locationsOn: true, switchOn: true })).toBe(true);
+    expect(youSharing({ locationsOn: true, switchOn: false })).toBe(false);
+    expect(youSharing({ locationsOn: false, switchOn: true })).toBe(false);
+  });
+});
+
+describe('filterRoster', () => {
+  const rows = rosterRows(
+    input({
+      members: [member('a', { callsign: 'HAWK 2', rank: 'SGT', firstName: 'Ann', lastName: 'Lee' }), member('b', { callsign: 'OWL', rank: 'CPL', firstName: 'Bo', lastName: 'Kim' })],
+    }),
+  );
+
+  it('matches the callsign, ignoring case and surrounding spaces', () => {
+    expect(filterRoster(rows, '  hawk ').map((r) => r.publicId)).toEqual(['a']);
+  });
+  it('matches the rank', () => {
+    expect(filterRoster(rows, 'sgt').map((r) => r.publicId)).toEqual(['a']);
+  });
+  it('matches a first name', () => {
+    expect(filterRoster(rows, 'bo').map((r) => r.publicId)).toEqual(['b']);
+  });
+  it('returns everyone, in order, for an empty query', () => {
+    expect(filterRoster(rows, '')).toEqual(rows);
+    expect(filterRoster(rows, '   ')).toEqual(rows);
+  });
+  it('returns nothing when nothing matches', () => {
+    expect(filterRoster(rows, 'zzz')).toEqual([]);
+  });
+});
