@@ -109,7 +109,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
                 <MenuListItem
                   leading={<TeamMarkerIcon state="you" />}
                   title={memberName(me)}
-                  subtitle={youSharing({ locationsOn, switchOn }) ? 'Sharing' : 'Not sharing'}
+                  subtitle={youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.notSharing}
                   disabled
                 />
               ) : null}

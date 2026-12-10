@@ -1,4 +1,5 @@
 import { formatAge } from '@/features/live/age';
+import { TEAM_MENU } from '@/features/live/messages';
 import { STALE_AFTER_MS } from '@/features/map/layers/teammate-features';
 import { memberName, type Member } from '@/features/sharing/roles';
 import type { Teammate } from '@/stores/teammates';
@@ -40,12 +41,12 @@ function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): 
     rank: member.missionRank || member.rank,
     fullName: `${member.firstName} ${member.lastName}`.trim(),
   };
-  if (!teammate) return { ...base, state: 'none', status: 'Not sharing', at: null };
+  if (!teammate) return { ...base, state: 'none', status: TEAM_MENU.notSharing, at: null };
   const age = Math.max(0, nowMs - teammate.seenAtMs);
   const at = { lat: teammate.lat, lon: teammate.lon };
   const background = teammate.source === 'background';
   if (age > STALE_AFTER_MS) return { ...base, state: background ? 'stale-background' : 'stale-live', status: formatAge(age), at };
-  return { ...base, state: background ? 'background' : 'live', status: background ? 'Background' : 'Map open', at };
+  return { ...base, state: background ? 'background' : 'live', status: background ? TEAM_MENU.background : TEAM_MENU.mapOpen, at };
 }
 
 /** The other members of the mission with their marker state, ordered: map open and background, last seen, not sharing; by name within each. */

@@ -38,4 +38,10 @@ export const TEAM_MENU = {
   noMatch: (q: string) => `No members match "${q}".`,
   manage: 'Manage team',
   searchPlaceholder: 'Search members',
+  /** A row's status, as the map shows them: their app is open, or sharing from the background. */
+  mapOpen: 'Map open',
+  background: 'Background',
+  notSharing: 'Not sharing',
+  /** The You row while your position goes out. */
+  sharing: 'Sharing',
 } as const;
