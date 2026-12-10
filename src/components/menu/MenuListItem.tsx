@@ -19,6 +19,7 @@ export function MenuListItem({
   subtitleContent,
   leading,
   onPress,
+  disabled = false,
   secondary,
   trailing,
   dimmed = false,
@@ -29,14 +30,17 @@ export function MenuListItem({
   /** Shown in place of `subtitle`, for one with its values in their value colors. */
   subtitleContent?: ReactNode;
   leading?: ReactNode;
-  onPress: () => void;
   secondary?: Column | null;
   trailing?: Column;
   dimmed?: boolean;
-}) {
+} & (
+  | { onPress: () => void; disabled?: false }
+  /** A row that reads as information: no press, no pressed dimming. */
+  | { onPress?: () => void; disabled: true }
+)) {
   return (
     <View className="flex-row items-center border-t border-border">
-      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} onPress={onPress} className={`active:opacity-60 flex-1 flex-row items-center gap-3 py-2.5 ${dimmed ? 'opacity-50' : ''}`}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={disabled ? { disabled: true } : undefined} disabled={disabled} onPress={onPress} className={`${disabled ? '' : 'active:opacity-60 '}flex-1 flex-row items-center gap-3 py-2.5 ${dimmed ? 'opacity-50' : ''}`}>
         {leading}
         <View className="flex-1">
           <Text numberOfLines={1} className="font-mono text-base text-text">

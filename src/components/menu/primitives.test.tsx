@@ -151,6 +151,21 @@ describe('menu primitives', () => {
     expect(screen.getByLabelText('HOS-1').props.accessibilityHint).toBe('Hidden · 18S UJ 1 2');
   });
 
+  it('MenuListItem disabled ignores presses, reports disabled and needs no onPress', async () => {
+    const onPress = jest.fn();
+    await renderWithProviders(<MenuListItem title="HOS-1" subtitle="Not sharing" disabled onPress={onPress} />);
+    const row = screen.getByLabelText('HOS-1');
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(row);
+    expect(onPress).not.toHaveBeenCalled();
+    await renderWithProviders(<MenuListItem title="HOS-2" disabled />);
+  });
+
+  it('MenuListItem without disabled still needs onPress', () => {
+    // @ts-expect-error onPress is required unless the row is disabled
+    void (<MenuListItem title="HOS-1" />);
+  });
+
   it('MenuListItem keeps an empty column when its secondary is null, so columns line up', async () => {
     const eye = { icon: 'eye-outline' as const, label: 'Hide HOS-1', onPress: jest.fn() };
     const first = await renderWithProviders(<MenuListItem title="HOS-1" onPress={jest.fn()} secondary={null} trailing={eye} />);
