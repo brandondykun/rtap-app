@@ -662,6 +662,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         onAverage={toggleAveraging}
         onLayers={toggleLayers}
         onTeam={sharesIn(role) ? toggleTeam : undefined}
+        // TEAM depends on the access: no tool shows until it is read, so none pops in after the rest.
+        toolsReady={accessKnown}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
         onActivity={toggleActivity}

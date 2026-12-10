@@ -52,6 +52,12 @@ type Props = {
   onOp?: () => void;
   /** Landscape: the width of the menu drawer open on the left (0 when closed or minimized); the toolbar narrows to its right. */
   panelInset?: number;
+  /**
+   * False while which tools show isn't known yet (TEAM waits for the mission's access): the tools stay laid out but
+   * unseen, so none pops in after the others. Landscape: the whole bar waits, since its width (and where Menu sits) comes
+   * from the tools.
+   */
+  toolsReady?: boolean;
 };
 
 /** The drawer's slide, so the toolbar narrows and widens with it. */
@@ -71,7 +77,7 @@ export function landscapeToolbarWidth({ natural, windowWidth, insetRight, panelI
  * covers it. Tools scroll horizontally in portrait if they overflow. In landscape, while the menu drawer is open, the
  * bar narrows to the space right of it (with the drawer's slide) and its tools scroll there if they no longer fit.
  */
-export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onTeam, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
+export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onTeam, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0, toolsReady = true }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const height = useToolbarHeight();
@@ -84,8 +90,17 @@ export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActi
   // animates on the UI thread alone. The scroller's view is worked out from the bar's target width, not measured, so
   // the bar is not re-rendered on every frame of the animation.
   const [leadWidth, setLeadWidth] = useState(0);
-  const [contentWidth, setContentWidth] = useState(0);
-  const natural = leadWidth > 0 && contentWidth > 0 ? TOOL_INSET + leadWidth + contentWidth : 0;
+  // The tools' width, and which tools it was measured with: TEAM is the one that comes and goes.
+  const toolSet = onTeam ? 'with-team' : 'without-team';
+  const [content, setContent] = useState({ width: 0, toolSet });
+  const contentWidth = content.width;
+  // The bar first takes its width once the tools are known and measured as they are: TEAM joins in the same render the
+  // tools become known, and the scroller reports the new width only after it, so the bar would show at one width and
+  // then grow. Once shown, a later change (TEAM going) animates from the shown width as any other does.
+  const [sized, setSized] = useState(false);
+  const canSize = sized || (toolsReady && content.toolSet === toolSet);
+  const natural = canSize && leadWidth > 0 && contentWidth > 0 ? TOOL_INSET + leadWidth + contentWidth : 0;
+  if (natural > 0 && !sized) setSized(true);
   const target = landscapeToolbarWidth({ natural, windowWidth, insetRight: insets.right, panelInset });
   const overflow = useOverflow(landscape ? Math.max(0, target - TOOL_INSET - leadWidth) : null);
   // Portrait: the full width between the screen's edges.
@@ -166,7 +181,7 @@ export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActi
         {onActivity ? <BarIcon icon="history" label="Activity" onPress={onActivity} dot={activity ? ACTIVITY_DOTS[activity] : null} /> : null}
         <Divider flush lit={overflow.hiddenStart} />
       </View>
-      <ToolScroller overflow={overflow} onContentWidth={setContentWidth}>
+      <ToolScroller overflow={overflow} onContentWidth={(width) => setContent({ width, toolSet })} hidden={!toolsReady}>
         {tools}
       </ToolScroller>
     </Animated.View>
@@ -223,7 +238,7 @@ function useOverflow(viewport: number | null) {
  * The tools, scrolling sideways when they do not fit. While tools are scrolled out of sight behind a divider, a shade
  * fades them out against that divider (which also lightens) to show more are hidden there.
  */
-function ToolScroller({ overflow, onContentWidth, children }: { overflow: Overflow; onContentWidth?: (width: number) => void; children: ReactNode }) {
+function ToolScroller({ overflow, onContentWidth, hidden = false, children }: { overflow: Overflow; onContentWidth?: (width: number) => void; hidden?: boolean; children: ReactNode }) {
   const { colors } = useTheme();
   const { hiddenStart, hiddenEnd, setWidth, setContentWidth, onScroll, scroller, fits } = overflow;
   const shade = (side: 'start' | 'end') => (
@@ -241,7 +256,13 @@ function ToolScroller({ overflow, onContentWidth, children }: { overflow: Overfl
     />
   );
   return (
-    <View style={{ flex: 1 }}>
+    // Hidden, not unmounted: the tools are still measured. Nor touchable or read out while unseen.
+    <View
+      testID="toolbar-tools-frame"
+      style={{ flex: 1, opacity: hidden ? 0 : 1 }}
+      pointerEvents={hidden ? 'none' : 'auto'}
+      accessibilityElementsHidden={hidden}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}>
       <ScrollView
         ref={scroller as RefObject<ScrollView>}
         testID="toolbar-tools"

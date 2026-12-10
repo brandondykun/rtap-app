@@ -197,6 +197,27 @@ describe('Toolbar', () => {
     expect(lit()).toBe(true);
   });
 
+  it('keeps the tools unseen (still laid out) until they are known, Menu and Activity showing all along', async () => {
+    let ready: (on: boolean) => void = () => {};
+    function Later() {
+      const [toolsReady, setReady] = useState(false);
+      ready = setReady;
+      return <Toolbar landscape={false} activeTool={null} onMenu={() => {}} onActivity={() => {}} onLayers={() => {}} toolsReady={toolsReady} />;
+    }
+    await renderWithProviders(<Later />);
+    const frame = () => StyleSheet.flatten(screen.getByTestId('toolbar-tools-frame', { includeHiddenElements: true }).props.style);
+    expect(frame().opacity).toBe(0);
+    // Laid out, but neither seen, touched nor read out.
+    expect(screen.getByLabelText('LAYERS', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByLabelText('LAYERS')).toBeNull();
+    expect(screen.getByLabelText('Menu')).toBeTruthy();
+    expect(screen.getByLabelText('Activity')).toBeTruthy();
+    expect(style().opacity).toBeUndefined();
+    await act(async () => ready(true));
+    expect(frame().opacity).toBe(1);
+    expect(screen.getByLabelText('LAYERS')).toBeTruthy();
+  });
+
   it('anchors top-right and sizes to content in landscape', async () => {
     await renderWithProviders(<Toolbar landscape activeTool={null} />);
     expect(style().left).toBeUndefined();
@@ -294,6 +315,29 @@ describe('Toolbar', () => {
       await fireEvent(screen.getByTestId('toolbar-lead'), 'layout', { nativeEvent: { layout: { x: 4, y: 0, width: LEAD, height: 48 } } });
       await fireEvent(screen.getByTestId('toolbar-tools'), 'contentSizeChange', 500, 40);
       expect(style().opacity).toBeUndefined();
+    });
+
+    it('waits for its tools to be known, then takes its width at once (no growing as TEAM joins)', async () => {
+      let ready: (on: boolean) => void = () => {};
+      function Later() {
+        const [toolsReady, setReady] = useState(false);
+        ready = setReady;
+        // As the map: TEAM comes in the same render the tools become known.
+        return <Toolbar landscape activeTool={null} panelInset={0} toolsReady={toolsReady} onTeam={toolsReady ? () => {} : undefined} />;
+      }
+      await renderWithProviders(<Later />);
+      await fireEvent(screen.getByTestId('toolbar-lead'), 'layout', { nativeEvent: { layout: { x: 4, y: 0, width: LEAD, height: 48 } } });
+      await fireEvent(screen.getByTestId('toolbar-tools', { includeHiddenElements: true }), 'contentSizeChange', 500, 40);
+      // Its width would come from tools that may still change: the whole bar waits.
+      expect(style().opacity).toBe(0);
+      const timing = jest.spyOn(Reanimated, 'withTiming');
+      await act(async () => ready(true));
+      // Measured without TEAM: not its width yet.
+      expect(style().opacity).toBe(0);
+      await fireEvent(screen.getByTestId('toolbar-tools'), 'contentSizeChange', 580, 40);
+      expect(style().opacity).toBeUndefined();
+      expect(timing).not.toHaveBeenCalledWith(expect.any(Number), expect.anything());
+      timing.mockRestore();
     });
 
     /** Opens the drawer beside a bar too wide for the room left; returns its own width. */
