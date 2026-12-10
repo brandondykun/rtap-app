@@ -22,6 +22,7 @@ export const TOOLBAR_HELP: readonly ToolbarHelp[] = [
   { group: 'read', label: 'MEASURE', icon: 'ruler', help: 'Distance and bearing from point 1 to point 2. Tap the map or press Set at CTR to set each one (tapping a unit or point snaps to it). Once both are set, tap either point to move it.' },
   { group: 'read', label: 'AVG', icon: 'crosshairs-gps', help: 'Average your GPS position while you stay still, for a steadier, more accurate ME. If you move, or tap AVG again, it pauses, holding the average until you Resume or Stop it under the grids.' },
   { group: 'read', label: 'LAYERS', icon: 'layers-outline', help: 'List every item in the mission, by type or by name search: tap one to open it, or show and hide them one at a time. Turn whole overlays (groups of items, like the phases of an operation) on and off.' },
+  { group: 'read', label: 'TEAM', icon: 'account-group-outline', help: 'See who is on the team and whether each can be seen, as their map markers show. Tap one to center the map on them.' },
   { group: 'read', label: 'LABELS', icon: 'label-outline', help: 'Turn the names on map items on or off.' },
   { group: 'read', label: '3D', icon: 'video-3d', help: 'Tilt the map to see hills and valleys in 3D.' },
   { group: 'read', label: 'OP', icon: 'binoculars', help: 'See the 3D map as you would standing on the ground. Tap the map or press CTR to pick your spot, then drag to look around. The slider sets your eye height.' },

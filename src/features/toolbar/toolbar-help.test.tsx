@@ -8,7 +8,7 @@ import { HELP_GROUPS, TOOLBAR_HELP } from './toolbar-help';
 describe('TOOLBAR_HELP', () => {
   it('describes every toolbar button exactly once', async () => {
     // With Activity, which shows only on a file that syncs or has problems.
-    await renderWithProviders(<Toolbar landscape activeTool={null} onActivity={() => {}} />);
+    await renderWithProviders(<Toolbar landscape activeTool={null} onActivity={() => {}} onTeam={() => {}} />);
     const buttons = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     expect(TOOLBAR_HELP.map((h) => h.label).sort()).toEqual([...buttons].sort());
   });
@@ -17,7 +17,7 @@ describe('TOOLBAR_HELP', () => {
     const byGroup = (g: string) => TOOLBAR_HELP.filter((h) => h.group === g).map((h) => h.label);
     expect(HELP_GROUPS.map((g) => g.title)).toEqual(['Plot on the map', 'Read the map', 'App']);
     expect(byGroup('plot')).toEqual(['UNIT', 'POINT', 'LINE', 'POLYGON', 'PLOT']);
-    expect(byGroup('read')).toEqual(['MEASURE', 'AVG', 'LAYERS', 'LABELS', '3D', 'OP']);
+    expect(byGroup('read')).toEqual(['MEASURE', 'AVG', 'LAYERS', 'TEAM', 'LABELS', '3D', 'OP']);
     expect(TOOLBAR_HELP.find((h) => h.label === 'OP')?.help).toBe('See the 3D map as you would standing on the ground. Tap the map or press CTR to pick your spot, then drag to look around. The slider sets your eye height.');
     expect(byGroup('app')).toEqual(['Menu', 'Activity']);
   });

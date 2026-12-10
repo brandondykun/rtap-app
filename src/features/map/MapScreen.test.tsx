@@ -603,6 +603,15 @@ describe('MapScreen', () => {
     expect(screen.queryByTestId('menu-panel')).toBeNull();
   });
 
+  it('has no TEAM tool on a mission that is not shared', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    await screen.findByLabelText('LAYERS');
+    expect(screen.queryByLabelText('TEAM')).toBeNull();
+  });
+
   it('keeps LAYERS lit while an item opened from Layers is shown; pressing it closes both', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'Op Iron' });

@@ -26,6 +26,7 @@ import { useKeepItemViewStateAtHand } from '@/features/map-items/use-item-view-s
 import { useKeepOverlaysAtHand } from '@/features/overlays/use-mission-overlays';
 import { QuickPlotCard } from '@/features/quick-plot/QuickPlotCard';
 import { QuickPlotEntry } from '@/features/quick-plot/QuickPlotEntry';
+import { sharesIn } from '@/features/live/use-owner-stop';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import { observeMissionBadge, type SyncMark } from '@/features/sync/repository';
 import type { ItemRef } from '@/features/symbology/categories';
@@ -114,7 +115,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   useKeepItemViewStateAtHand();
   // A shared mission the user can only look at (a member's, while it isn't running): nothing on the map adds or
   // changes items (a toast says so if it stops while open; Missions offers Make a copy).
-  const { viewOnly } = useMissionAccess(missionId);
+  const { viewOnly, role, known: accessKnown } = useMissionAccess(missionId);
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
   const toolbar = useToolbarHeight();
@@ -173,6 +174,10 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const topId = useMenu((s) => topMenu(s)?.id ?? null);
   // The menu the stack started from: Layers stays the open tool while an item drilled into from it shows.
   const rootId = useMenu((s) => s.stack[0]?.id ?? null);
+  // The mission stopped being shared (left, removed, unshared) while Team is open: there is no team to show.
+  useEffect(() => {
+    if (accessKnown && rootId === 'team' && !sharesIn(role)) useMenu.getState().closeMenu();
+  }, [accessKnown, role, rootId]);
   // Everything in Activity is seen once it closes (and the mission's history before its first open here).
   useActivitySeen(ctx, missionId, rootId === 'activity');
   const editingId = useDraft((s) => (s.mode === 'edit' ? s.itemId : null));
@@ -422,6 +427,10 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
     useOp.getState().startPicking();
   };
 
+  const toggleTeam = () => {
+    if (rootId === 'team') useMenu.getState().closeMenu();
+    else useMenu.getState().openMenu('team', {});
+  };
   const toggleLayers = () => {
     if (rootId === 'layers') useMenu.getState().closeMenu();
     else useMenu.getState().openMenu('layers', {});
@@ -638,7 +647,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         panelInset={panel?.side === 'left' ? panel.size : 0}
         activeTool={
           // A tool running inside OP mode is the one lit; OP is lit otherwise while picking or at an OP.
-          (quickPlotting ? 'plot' : measuring ? 'measure' : placing ?? (topId === 'unit.add' ? 'unit' : topId === 'point.add' ? 'point' : topId === 'line.add' ? 'line' : topId === 'polygon.add' ? 'polygon' : rootId === 'layers' ? 'layers' : null)) ??
+          (quickPlotting ? 'plot' : measuring ? 'measure' : placing ?? (topId === 'unit.add' ? 'unit' : topId === 'point.add' ? 'point' : topId === 'line.add' ? 'line' : topId === 'polygon.add' ? 'polygon' : rootId === 'layers' ? 'layers' : rootId === 'team' ? 'team' : null)) ??
           (opPhase !== 'off' ? 'op' : null)
         }
         // View-only: the add tools are off (no handler: shown disabled).
@@ -652,6 +661,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         averageHeld={averageHeld}
         onAverage={toggleAveraging}
         onLayers={toggleLayers}
+        onTeam={sharesIn(role) ? toggleTeam : undefined}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
         onActivity={toggleActivity}

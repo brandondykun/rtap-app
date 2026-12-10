@@ -13,7 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { useToolbarHeight } from './use-toolbar-height';
 import { ToolButton } from './ToolButton';
 
-export type ToolId = 'unit' | 'point' | 'line' | 'polygon' | 'measure' | 'layers' | 'plot' | 'op';
+export type ToolId = 'unit' | 'point' | 'line' | 'polygon' | 'measure' | 'layers' | 'team' | 'plot' | 'op';
 
 type Props = {
   landscape: boolean;
@@ -34,6 +34,8 @@ type Props = {
   onPolygon?: () => void;
   onMeasure?: () => void;
   onLayers?: () => void;
+  /** Given only on a mission that is shared. */
+  onTeam?: () => void;
   onPlot?: () => void;
   /** The AVG toggle, after PLOT: lit while the position is being averaged. */
   averageOn?: boolean;
@@ -69,7 +71,7 @@ export function landscapeToolbarWidth({ natural, windowWidth, insetRight, panelI
  * covers it. Tools scroll horizontally in portrait if they overflow. In landscape, while the menu drawer is open, the
  * bar narrows to the space right of it (with the drawer's slide) and its tools scroll there if they no longer fit.
  */
-export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
+export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onTeam, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0 }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const height = useToolbarHeight();
@@ -130,6 +132,7 @@ export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActi
   );
   const tools = [
     tool('layers', <ToolButton icon="layers-outline" label="LAYERS" active={activeTool === 'layers'} onPress={onLayers} />),
+    ...(onTeam ? [tool('team', <ToolButton icon="account-group-outline" label="TEAM" active={activeTool === 'team'} onPress={onTeam} />)] : []),
     tool('unit', <ToolButton icon="rhombus-outline" label="UNIT" active={activeTool === 'unit'} onPress={onUnit} />),
     tool('point', <ToolButton icon="map-marker-outline" label="POINT" active={activeTool === 'point'} onPress={onPoint} />),
     tool('line', <ToolButton icon="vector-polyline" label="LINE" active={activeTool === 'line'} onPress={onLine} />),

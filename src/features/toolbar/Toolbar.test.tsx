@@ -45,6 +45,21 @@ describe('Toolbar', () => {
     expect(onActivity).toHaveBeenCalled();
   });
 
+  it('has no TEAM button unless given one (the mission is shared)', async () => {
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} />);
+    expect(screen.queryByLabelText('TEAM')).toBeNull();
+  });
+
+  it('puts TEAM right after LAYERS, opening it on a tap and lighting it while active', async () => {
+    const onTeam = jest.fn();
+    await renderWithProviders(<Toolbar landscape={false} activeTool="team" onLayers={() => {}} onTeam={onTeam} />);
+    const labels = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    expect(labels.indexOf('TEAM')).toBe(labels.indexOf('LAYERS') + 1);
+    expect(screen.getByLabelText('TEAM')).toBeSelected();
+    await fireEvent.press(screen.getByLabelText('TEAM'));
+    expect(onTeam).toHaveBeenCalled();
+  });
+
   it('badges Activity amber while changes wait, red while one needs fixing, blue with new changes, none once synced', async () => {
     const colors = themeColors('dark');
     const dot = () => StyleSheet.flatten(screen.getByTestId('activity-dot').props.style).backgroundColor;
