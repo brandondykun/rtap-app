@@ -5,8 +5,11 @@ import { useAccount } from '@/stores/account';
 import { useMissionRunning } from './mission-run';
 import { isViewOnly, observeMissionAccess, type MissionAccess, type MissionRole } from './roles';
 
-/** `known`: the members and whether it runs have been read; until then it's `local` and editable, never a guess at a lock. */
-export type MissionAccessState = { role: MissionRole; viewOnly: boolean; canInvite: boolean; known: boolean };
+/**
+ * `known`: the members and whether it runs have been read; until then it's `local` and editable, never a guess at a lock.
+ * `joinedAt`: when the user joined (ISO text, as synced); null until read or without a member row of theirs.
+ */
+export type MissionAccessState = { role: MissionRole; viewOnly: boolean; canInvite: boolean; known: boolean; joinedAt: string | null };
 
 /**
  * The user's place in a mission and what it lets them do: `viewOnly` while they're a member (not its host) and it isn't
@@ -24,6 +27,7 @@ export function useMissionAccess(missionId: string): MissionAccessState {
     [ctx, missionId, myPublicId],
   );
   const running = useMissionRunning(missionId);
-  if (access === null || running === null) return { role: access?.role ?? 'local', viewOnly: false, canInvite: access?.canInvite ?? false, known: false };
-  return { role: access.role, viewOnly: isViewOnly(access.role, running), canInvite: access.canInvite, known: true };
+  const joinedAt = access?.joinedAt ?? null;
+  if (access === null || running === null) return { role: access?.role ?? 'local', viewOnly: false, canInvite: access?.canInvite ?? false, known: false, joinedAt };
+  return { role: access.role, viewOnly: isViewOnly(access.role, running), canInvite: access.canInvite, known: true, joinedAt };
 }

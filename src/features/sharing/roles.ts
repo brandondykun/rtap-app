@@ -28,7 +28,8 @@ export type Member = {
   joinedAt: string;
 };
 
-export type MissionAccess = { role: MissionRole; canInvite: boolean; members: Member[] };
+/** `joinedAt`: when the user joined (ISO text, as synced); null without a member row of theirs. */
+export type MissionAccess = { role: MissionRole; canInvite: boolean; members: Member[]; joinedAt: string | null };
 
 type Row = {
   public_id: string;
@@ -76,10 +77,10 @@ function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
       isOwner: r.is_owner === 1,
       joinedAt: r.joined_at,
     }));
-  if (!mine) return { role: 'local', canInvite: false, members: [] };
+  if (!mine) return { role: 'local', canInvite: false, members: [], joinedAt: null };
   const role: MissionRole = mine.state === 'departing' ? 'departing' : mine.is_owner === 1 ? 'owner' : 'member';
   const canInvite = role === 'owner' || (role === 'member' && mine.members_can_invite === 1);
-  return { role, canInvite, members };
+  return { role, canInvite, members, joinedAt: mine.joined_at };
 }
 
 /**

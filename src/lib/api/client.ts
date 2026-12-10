@@ -155,6 +155,12 @@ async function authFetch(request: Request): Promise<Response> {
   // Kept unsent for the retry: a request's body can only be read once.
   const retry = request.clone();
   let tokens = await loadTokens();
+  // None stored while a refresh or the migration re-saves the pair (each entry is deleted, then set): read again once
+  // it's done, rather than send without the session (a 401 that looks like being signed out).
+  while (!tokens && (inflight || migration)) {
+    await (inflight ?? migration)?.catch(() => {});
+    tokens = await loadTokens();
+  }
   if (tokens && isExpiring(tokens)) {
     const refreshed = await refreshIfStale(tokens);
     if (refreshed === 'offline') throw new OfflineError();

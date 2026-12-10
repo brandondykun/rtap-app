@@ -7,7 +7,7 @@ export const OWNER_STOP_DETAIL = "To share yours again, turn on Your location on
 
 /** Android's notification while this device shares its location from the background (the foreground service's). */
 export const BACKGROUND_NOTIFICATION_TITLE = 'Sharing your location';
-export const backgroundNotificationBody = (missionName: string) => `With ${missionName}. Open RTAP to stop.`;
+export const backgroundNotificationBody = (missionName: string) => `With ${missionName}. Turn it off on the mission's Team screen.`;
 
 /** Team's row for this device's location sharing in the mission: its label, and what it does now. */
 export const YOUR_LOCATION = 'Your location';

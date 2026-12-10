@@ -1,4 +1,5 @@
 import * as Location from 'expo-location';
+import { AppState } from 'react-native';
 
 import * as sentry from '@/lib/monitoring/sentry';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -38,7 +39,10 @@ const JOB: BackgroundJob = { missionId: 'm-1', missionName: 'Ridgeline', mission
 /** Native updates as the mocks see them: started by `start`, ended by `stop`. */
 let running = false;
 
+const setAppState = (state: string) => Object.defineProperty(AppState, 'currentState', { value: state, configurable: true, writable: true });
+
 beforeEach(async () => {
+  setAppState('active');
   start.mockReset().mockImplementation(async () => void (running = true));
   stop.mockReset().mockImplementation(async () => void (running = false));
   hasStarted.mockReset().mockImplementation(async () => running);
@@ -58,7 +62,7 @@ describe('backgroundUpdateOptions', () => {
       showsBackgroundLocationIndicator: true,
       foregroundService: {
         notificationTitle: 'Sharing your location',
-        notificationBody: 'With Ridgeline. Open RTAP to stop.',
+        notificationBody: "With Ridgeline. Turn it off on the mission's Team screen.",
         killServiceOnDestroy: true,
       },
     });
@@ -91,6 +95,41 @@ describe('backgroundController.sync', () => {
     writeBackgroundSent({ lat: 45, lon: -75, sentAtMs: 1 });
     await backgroundController.sync(RUN, MISSION);
     expect(readBackgroundSent()).toBeNull();
+  });
+
+  it.each<[string, Partial<BackgroundInputs>, { name?: string }]>([
+    ['the owner renames the mission', {}, { name: 'Ridgeline 2' }],
+    ['the role changes', { role: 'owner' }, {}],
+  ])('in the background, keeps the running job when %s (Android refuses a start there), and refreshes it back in front', async (_name, change, mission) => {
+    await backgroundController.sync(RUN, MISSION);
+    setAppState('background');
+    const changed = { ...JOB, ...(change.role ? { role: change.role as BackgroundJob['role'] } : {}), ...(mission.name ? { missionName: mission.name } : {}) };
+    await backgroundController.sync({ ...RUN, ...change }, { ...MISSION, ...mission });
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    expect(running).toBe(true);
+    // The task reads the new fields at once (the role decides the member's notice).
+    expect(jobInThisProcess()).toEqual(changed);
+    expect(readBackgroundJob()).toEqual(changed);
+    // A refused start would have stopped sharing; nothing was attempted, so a sync in the background keeps it.
+    await backgroundController.sync({ ...RUN, ...change }, { ...MISSION, ...mission });
+    expect(start).toHaveBeenCalledTimes(1);
+    // Back in front: started again with the new notification text, once.
+    setAppState('active');
+    await backgroundController.sync({ ...RUN, ...change }, { ...MISSION, ...mission });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(start).toHaveBeenLastCalledWith(BACKGROUND_TASK, backgroundUpdateOptions(changed, 'ios'));
+    await backgroundController.sync({ ...RUN, ...change }, { ...MISSION, ...mission });
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(running).toBe(true);
+  });
+
+  it('in the background, still stops when the mission stops or the switch turns off', async () => {
+    await backgroundController.sync(RUN, MISSION);
+    setAppState('background');
+    await backgroundController.sync({ ...RUN, sharingOn: false }, { ...MISSION, name: 'Renamed' });
+    expect(running).toBe(false);
+    expect(jobInThisProcess()).toBeNull();
   });
 
   it('does not start before the mission name and creation time are read', async () => {

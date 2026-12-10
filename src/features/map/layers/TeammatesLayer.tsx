@@ -18,7 +18,7 @@ import { useSymbolScale } from './use-symbol-scale';
 /** How often the ages are worked out again. */
 export const AGE_TICK_MS = 10_000;
 
-const NO_ACCESS: MissionAccess = { role: 'local', canInvite: false, members: [] };
+const NO_ACCESS: MissionAccess = { role: 'local', canInvite: false, members: [], joinedAt: null };
 const NO_TEAMMATES = {};
 
 /** Teammates' live positions in this mission, named as Team names them. Not touchable. */

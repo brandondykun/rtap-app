@@ -7,7 +7,7 @@ import { loadTokens, saveTokens } from './tokens';
 
 type TokenPair = components['schemas']['TokenPair'];
 
-const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string>; getItemAsync: jest.Mock };
+const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string>; getItemAsync: jest.Mock; setItemAsync: jest.Mock };
 
 const USER: components['schemas']['User'] = {
   id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
@@ -148,6 +148,38 @@ describe('api client', () => {
     expect(handler).toHaveBeenCalledTimes(2);
     expect(other).toHaveBeenCalledTimes(1);
     stop();
+  });
+
+  it('a request sent while a refresh re-saves the pair (its delete-then-set) waits for it and goes with the new token', async () => {
+    await saveTokens(pair(1));
+    server = rotatingServer(1);
+    let reachedGap!: () => void;
+    const inGap = new Promise<void>((r) => (reachedGap = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const original = secureStore.setItemAsync.getMockImplementation()!;
+    secureStore.setItemAsync.mockImplementation(async (key: string, ...rest: unknown[]) => {
+      // The access entry has just been deleted: the stored pair reads as none until it is set.
+      if (key === 'auth.access') {
+        reachedGap();
+        await gate;
+      }
+      return original(key, ...rest);
+    });
+    try {
+      const refreshing = refreshOnce();
+      await inGap;
+      expect(await loadTokens()).toBeNull();
+      const request = api.GET('/api/v1/me/');
+      release();
+      await refreshing;
+      const { data, response } = await request;
+      expect(response.status).toBe(200);
+      expect(data).toEqual(USER);
+      expect(authOf(resourceCalls()[0])).toBe('Bearer access-2');
+    } finally {
+      secureStore.setItemAsync.mockImplementation(original);
+    }
   });
 
   it('sends no bearer header when signed out', async () => {

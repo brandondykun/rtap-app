@@ -11,7 +11,7 @@ import { useLocationSharing } from '@/stores/location-sharing';
 import { INITIAL_TEAMMATES, useTeammates } from '@/stores/teammates';
 import { useToast } from '@/stores/toast';
 
-import { BACKGROUND_TASK, readBackgroundJob, stopBackgroundSharing } from './background/controller';
+import { BACKGROUND_TASK, jobInThisProcess, readBackgroundJob, stopBackgroundSharing } from './background/controller';
 import type { LiveSocketOptions } from './live-socket';
 import { OWNER_STOP_DETAIL, OWNER_STOP_NOTICE } from './messages';
 import type { ClientMessage, ServerMember, ServerMessage } from './protocol';
@@ -20,10 +20,10 @@ import { useLiveLocations } from './use-live-locations';
 
 const CREATED = 1_699_000_000_000;
 const STOP = '2023-11-14T22:00:00.000Z';
-const mockState = { role: 'member' as MissionRole, synced: true, running: true, locationStoppedAt: null as number | null };
+const mockState = { role: 'member' as MissionRole, synced: true, running: true, locationStoppedAt: null as number | null, joinedAt: null as string | null };
 
 jest.mock('@/features/sharing/use-mission-access', () => ({
-  useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false }),
+  useMissionAccess: () => ({ role: mockState.role, viewOnly: false, canInvite: false, known: true, joinedAt: mockState.joinedAt }),
 }));
 jest.mock('@/features/sharing/mission-run', () => ({
   ...jest.requireActual('@/features/sharing/mission-run'),
@@ -136,7 +136,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: 1_700_000_000_000 });
   resetLiveClearBackoff();
   mockSockets.length = 0;
-  Object.assign(mockState, { role: 'member', synced: true, running: true, locationStoppedAt: null });
+  Object.assign(mockState, { role: 'member', synced: true, running: true, locationStoppedAt: null, joinedAt: null });
   mockNav.routes = [
     { key: 'index-0', name: 'index' },
     { key: MAP_KEY, name: 'missions/[missionId]' },
@@ -607,6 +607,21 @@ describe("useLiveLocations: the owner's stop", () => {
     expect(positionsSent(live).at(-1)).toMatchObject({ ackStop: STOP });
   });
 
+  it('a member who joined after the stop: a location_stopped keeps sharing on, with no notice, and the next position acknowledges it', async () => {
+    mockState.joinedAt = '2023-11-14T23:00:00Z';
+    usePresence.setState({ selfPosition: fix() });
+    await render();
+    const live = latest();
+    await act(async () => live.receive({ type: 'snapshot', members: [] }));
+    await act(async () => live.receive({ type: 'location_stopped', at: STOP }));
+    expect(useLocationSharing.getState().sharingOn(MISSION, CREATED)).toBe(true);
+    expect(useToast.getState().toast).toBeNull();
+    expect(live.sent.filter((m) => m.type === 'stop')).toHaveLength(0);
+    usePresence.setState({ selfPosition: fix({ position: { lat: 45.001, lon: -75 } }) });
+    await act(async () => jest.advanceTimersByTime(30_000));
+    expect(positionsSent(live).at(-1)).toMatchObject({ ackStop: STOP });
+  });
+
   it("on the owner's own device: off, with no member notice", async () => {
     mockState.role = 'owner';
     await render();
@@ -651,7 +666,7 @@ describe('useLiveLocations: background sharing', () => {
   it('starts the updates while the map is open in front (Android starts its service only then), and keeps them through the background and back', async () => {
     await render();
     await flush();
-    expect(start).toHaveBeenCalledWith(BACKGROUND_TASK, expect.objectContaining({ foregroundService: expect.objectContaining({ notificationBody: `With Mission ${MISSION}. Open RTAP to stop.` }) }));
+    expect(start).toHaveBeenCalledWith(BACKGROUND_TASK, expect.objectContaining({ foregroundService: expect.objectContaining({ notificationBody: `With Mission ${MISSION}. Turn it off on the mission's Team screen.` }) }));
     expect(readBackgroundJob()).toEqual({ missionId: MISSION, missionName: `Mission ${MISSION}`, missionCreatedAtMs: CREATED, accountId: user().id, role: 'member' });
     await toBackground();
     await act(async () => appStateCb?.('active'));
@@ -688,6 +703,26 @@ describe('useLiveLocations: background sharing', () => {
       hook.rerender({ missionId: MISSION });
     });
     expect(updating).toBe(false);
+  });
+
+  it('keeps sharing when the role changes in the background (no refused restart), and refreshes the notification back in front', async () => {
+    const setCurrent = (state: AppStateStatus) => Object.defineProperty(AppState, 'currentState', { value: state, configurable: true, writable: true });
+    const hook = await render();
+    await flush();
+    expect(start).toHaveBeenCalledTimes(1);
+    setCurrent('background');
+    await toBackground();
+    mockState.role = 'owner';
+    await act(async () => hook.rerender({ missionId: MISSION }));
+    await flush();
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(updating).toBe(true);
+    expect(jobInThisProcess()?.role).toBe('owner');
+    setCurrent('active');
+    await act(async () => appStateCb?.('active'));
+    await flush();
+    expect(start).toHaveBeenCalledTimes(2);
+    expect(updating).toBe(true);
   });
 
   it('stops when the map closes, and when another mission opens over it', async () => {

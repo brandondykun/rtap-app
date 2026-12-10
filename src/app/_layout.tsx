@@ -14,6 +14,7 @@ import { startCallsignFollowsAccount } from '@/features/account/phone-switch';
 // updates left running from before: only the process whose open map started them may send).
 import '@/features/live/background/task';
 import { startBackgroundSharingFollowsApp } from '@/features/live/background/controller';
+import { startStopNoticeFollowsApp } from '@/features/live/use-owner-stop';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
@@ -135,6 +136,8 @@ function RootLayout() {
     startCallsignFollowsAccount();
     // Background location sharing stops on sign-out and on an account switch, with or without a map open.
     startBackgroundSharingFollowsApp();
+    // An owner's stop that turned sharing off while the device was locked: its notice shows once the app is in front.
+    startStopNoticeFollowsApp();
     account.initAccountsNote(useProfile.getState().landingSeen);
     // Then, for whoever is still signed in, make their tokens readable while the device is locked (once).
     void account.forgetOrphanTokens().then(migrateTokens);

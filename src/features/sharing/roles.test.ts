@@ -64,6 +64,7 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({
       role: 'owner',
       canInvite: true,
+      joinedAt: '2026-11-22T00:00:00Z',
       members: [
         { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
         { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
@@ -121,6 +122,7 @@ describe('observeMissionAccess', () => {
     expect(await access(db)).toEqual({
       role: 'departing',
       canInvite: false,
+      joinedAt: '2026-11-22T00:00:00Z',
       members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' }],
     });
   });
@@ -149,14 +151,14 @@ describe('observeMissionAccess', () => {
     const db = createSqlTestDb();
     await insertRows(db, 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
 
-    expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [] });
+    expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [], joinedAt: null });
   });
 
   it('local: a mission of a syncing file the server has not sent members for yet', async () => {
     const db = createSqlTestDb({ synced: true });
     await insertRows(db, 'missions', [{ id: MISSION, name: 'Op Northfield', created_at: 1, updated_at: 1 }]);
 
-    expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [] });
+    expect(await access(db)).toEqual({ role: 'local', canInvite: false, members: [], joinedAt: null });
   });
 
   it('local: signed out (no public ID) even with member rows on the device', async () => {

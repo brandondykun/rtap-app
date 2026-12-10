@@ -82,11 +82,11 @@ export const LOCATIONS_HELP: readonly OverlayHelp[] = [
   },
   {
     title: 'The markers',
-    help: 'A solid disc is a teammate with the map open. A hollow disc is a teammate sharing from the background. The cone shows the direction they face on a solid disc, and the direction they are moving on a hollow one (no cone when they are still). A marker with no update for over a minute is dimmed and shows its age.',
+    help: 'A solid disc is a teammate with the map open. A hollow disc is a teammate sharing from the background. The cone shows the direction they face on a solid disc, and the direction they are moving on a hollow one (no cone when they are still). A marker with no update for over a minute is dimmed, shows its age and has no cone.',
   },
   {
     title: 'Sharing in the background',
-    help: 'With Your location on and Always allowed for RTAP, your location keeps sharing after you lock the device or open another app. It starts while the mission map is open. Android shows a notification while it shares, and iOS shows its location indicator.',
+    help: 'With Your location on and Always allowed for RTAP, your location keeps sharing after you lock the device or open another app. It starts while the mission map is open. Android shows a notification while it shares (also while the mission map is open), and iOS shows its location indicator.',
   },
   {
     title: 'Stopping it',

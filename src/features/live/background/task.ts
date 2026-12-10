@@ -9,7 +9,16 @@ import { useAccount } from '@/stores/account';
 import { useLocationSharing } from '@/stores/location-sharing';
 
 import { noteOwnerStop } from '../use-owner-stop';
-import { BACKGROUND_TASK, jobInThisProcess, readBackgroundSent, stopBackgroundSharing, writeBackgroundSent, type BackgroundJob } from './controller';
+import {
+  BACKGROUND_TASK,
+  jobInThisProcess,
+  readBackgroundFailed,
+  readBackgroundSent,
+  stopBackgroundSharing,
+  writeBackgroundFailed,
+  writeBackgroundSent,
+  type BackgroundJob,
+} from './controller';
 import { backgroundFix, shouldSendBackground } from './decide';
 
 type Body = TaskManager.TaskManagerTaskBody<{ locations?: LocationObject[] } | null>;
@@ -19,13 +28,15 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 /**
  * Whether a refused send means this device must stop sending there: not a member (404), the mission not running, the
  * owner's stop (the switch turns off, with the member's notice when the app is next in front), the session ended (a
- * 401 the client's refresh couldn't fix) or no API in this build. A rate limit, a server error or no connection only
+ * 401 that left no one signed in: the client's refresh couldn't fix it) or no API in this build. A 401 while still
+ * signed in (sent in the moment the tokens were being re-saved), a rate limit, a server error or no connection only
  * skips that fix.
  */
 function refusedForGood(failure: ApiFailure, job: BackgroundJob): boolean {
   if (failure.kind === 'unavailable') return true;
   if (failure.kind !== 'api') return false;
-  if (failure.status === 401 || failure.status === 404) return true;
+  if (failure.status === 401) return useAccount.getState().user === null;
+  if (failure.status === 404) return true;
   if (failure.status !== 409) return false;
   if (failure.code === 'location_stopped') {
     const stoppedAt = isRecord(failure.data) ? failure.data.stopped_at : undefined;
@@ -60,7 +71,7 @@ export async function runBackgroundTask({ data, error }: Body): Promise<void> {
   const newest = locations.reduce((a, b) => (b.timestamp > a.timestamp ? b : a));
   const fix = backgroundFix(newest);
   const now = Date.now();
-  if (!shouldSendBackground(readBackgroundSent(), fix, now)) return;
+  if (!shouldSendBackground(readBackgroundSent(), fix, now, readBackgroundFailed())) return;
 
   sending = true;
   try {
@@ -71,8 +82,12 @@ export async function runBackgroundTask({ data, error }: Body): Promise<void> {
         body: { ...fix, source: 'background', ack_stop: ackStop },
       }),
     );
-    if ('data' in result) writeBackgroundSent({ lat: fix.lat, lon: fix.lon, sentAtMs: now });
-    else if (refusedForGood(result.failure, job)) await stopBackgroundSharing();
+    if ('data' in result) {
+      writeBackgroundFailed(null);
+      writeBackgroundSent({ lat: fix.lat, lon: fix.lon, sentAtMs: now });
+    } else if (refusedForGood(result.failure, job)) await stopBackgroundSharing();
+    // Skipped: the next attempt waits (offline, or the server failing, isn't fixed by trying every batch).
+    else writeBackgroundFailed(now);
   } finally {
     sending = false;
   }

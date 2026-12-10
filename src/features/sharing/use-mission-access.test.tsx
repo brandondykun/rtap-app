@@ -37,8 +37,13 @@ async function shared(db: AppDb) {
 }
 
 function Probe() {
-  const { role, viewOnly, canInvite } = useMissionAccess(M);
-  return <Text testID="access">{`${role} ${viewOnly ? 'view-only' : 'editable'} ${canInvite ? 'invites' : 'no-invites'}`}</Text>;
+  const { role, viewOnly, canInvite, joinedAt } = useMissionAccess(M);
+  return (
+    <>
+      <Text testID="access">{`${role} ${viewOnly ? 'view-only' : 'editable'} ${canInvite ? 'invites' : 'no-invites'}`}</Text>
+      <Text testID="joined">{String(joinedAt)}</Text>
+    </>
+  );
 }
 
 /** Opens the probe as `publicId` (signed out when null), with the mission running or not, as synced. */
@@ -72,9 +77,15 @@ describe('useMissionAccess', () => {
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent('owner editable invites'));
   });
 
+  it("gives the user's own join time, as synced (null when not a member)", async () => {
+    await accessOf(ME, true);
+    await waitFor(() => expect(screen.getByTestId('joined')).toHaveTextContent('2026-11-20T00:00:00Z'));
+  });
+
   it('signed out: nothing shared, editable', async () => {
     await accessOf(null, false);
     await waitFor(() => expect(screen.getByTestId('access')).toHaveTextContent(/^local editable/));
+    expect(screen.getByTestId('joined')).toHaveTextContent('null');
   });
 
   it('turns view-only when sync says the mission ended while open', async () => {

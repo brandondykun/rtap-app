@@ -6,7 +6,7 @@ const T1 = '2026-12-01T10:00:00.000000Z';
 const T2 = '2026-12-01T11:00:00.000000Z';
 
 beforeEach(() => {
-  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], askedForAlways: false });
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], askedForAlways: false, stopNoticePending: [] });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -79,6 +79,39 @@ describe('location sharing store', () => {
     expect(useLocationSharing.getState().byMission.m1.lastStop).toBe(T1);
   });
 
+  it('a member who joined after the stop: acknowledged silently, the switch stays on', () => {
+    const joinedMs = Date.parse(T1) + 60_000;
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0, joinedMs)).toBe(false);
+    expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(true);
+    expect(useLocationSharing.getState().byMission.m1).toEqual({ on: true, ackStop: T1, lastStop: T1 });
+    // A later stop still turns it off.
+    expect(useLocationSharing.getState().noteStop('m1', T2, 0, joinedMs)).toBe(true);
+    expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(false);
+  });
+
+  it('a member who joined before the stop: turned off as before', () => {
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0, Date.parse(T1) - 1)).toBe(true);
+    expect(useLocationSharing.getState().sharingOn('m1', 0)).toBe(false);
+  });
+
+  it('joined after the stop with the switch already off: it stays off', () => {
+    useLocationSharing.getState().setMissionSharing('m1', false, null);
+    expect(useLocationSharing.getState().noteStop('m1', T1, 0, Date.parse(T2))).toBe(false);
+    expect(useLocationSharing.getState().byMission.m1).toEqual({ on: false, ackStop: T1, lastStop: T1 });
+  });
+
+  it('keeps the missions whose stop notice is still to be seen, each once, until taken', () => {
+    const s = useLocationSharing.getState();
+    s.addStopNotice('a');
+    s.addStopNotice('b');
+    s.addStopNotice('a');
+    expect(useLocationSharing.getState().stopNoticePending).toEqual(['a', 'b']);
+    expect(JSON.parse(Storage.getItemSync('location-sharing') ?? '{}').state.stopNoticePending).toEqual(['a', 'b']);
+    expect(useLocationSharing.getState().takeStopNotices()).toEqual(['a', 'b']);
+    expect(useLocationSharing.getState().stopNoticePending).toEqual([]);
+    expect(useLocationSharing.getState().takeStopNotices()).toEqual([]);
+  });
+
   it('keeps a list of missions whose position is still owed a clear, each once, and persists it', () => {
     const s = useLocationSharing.getState();
     s.addClearPending('a');
@@ -136,7 +169,7 @@ describe('migration from the old setting', () => {
     Storage.setItemSync(
       'location-sharing',
       JSON.stringify({
-        state: { byMission: { a: { on: 'x', ackStop: 5, lastStop: T1 }, b: 3 }, legacyOffBefore: 'z', liveClearPending: ['m1', 4, 'm1', 'm2'] },
+        state: { byMission: { a: { on: 'x', ackStop: 5, lastStop: T1 }, b: 3 }, legacyOffBefore: 'z', liveClearPending: ['m1', 4, 'm1', 'm2'], stopNoticePending: ['m3', 7, 'm3'] },
         version: 1,
       }),
     );
@@ -146,5 +179,6 @@ describe('migration from the old setting', () => {
     expect(s.byMission.b).toBeUndefined();
     expect(s.liveClearPending).toEqual(['m1', 'm2']);
     expect(s.askedForAlways).toBe(false);
+    expect(s.stopNoticePending).toEqual(['m3']);
   });
 });

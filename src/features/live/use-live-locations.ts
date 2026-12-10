@@ -4,7 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import { observeMissionNames } from '@/features/account/op-passes';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
-import { useMissionRun } from '@/features/sharing/mission-run';
+import { parseServerTime, useMissionRun } from '@/features/sharing/mission-run';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { normalizeDeg } from '@/lib/geo/units/angle';
@@ -106,15 +106,16 @@ function currentFix(): CurrentFix {
  */
 export function useLiveLocations(missionId: string): void {
   const ctx = useCommandContext();
-  const { role } = useMissionAccess(missionId);
+  const { role, joinedAt } = useMissionAccess(missionId);
   const runInfo = useMissionRun(missionId);
   const running = runInfo === null ? null : runInfo.state === 'running';
   const createdAt = runInfo?.run.createdAt ?? null;
+  const joinedAtMs = parseServerTime(joinedAt);
   // Read by the socket's handlers: the latest without reopening it (updated before the socket's effect runs).
-  const missionRef = useRef({ role, createdAt });
+  const missionRef = useRef({ role, createdAt, joinedAtMs });
   useEffect(() => {
-    missionRef.current = { role, createdAt };
-  }, [role, createdAt]);
+    missionRef.current = { role, createdAt, joinedAtMs };
+  }, [role, createdAt, joinedAtMs]);
   useOwnerStop(missionId);
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
@@ -211,8 +212,8 @@ export function useLiveLocations(missionId: string): void {
           case 'location_stopped': {
             // The owner stopped everyone's sharing (now, or before a position this device sent without acknowledging
             // it): the switch turns off, which sends `stop`. The socket stays open; teammates stay shown.
-            const { role: currentRole, createdAt: created } = missionRef.current;
-            if (created !== null && sharesIn(currentRole)) noteOwnerStop(missionId, message.at, created, currentRole);
+            const { role: currentRole, createdAt: created, joinedAtMs: joined } = missionRef.current;
+            if (created !== null && sharesIn(currentRole)) noteOwnerStop(missionId, message.at, created, currentRole, joined);
             return;
           }
         }
@@ -259,8 +260,10 @@ export function useLiveLocations(missionId: string): void {
     };
     const mission: BackgroundMission | null = name !== null && createdAt !== null ? { name, createdAtMs: createdAt } : null;
     background.current = { inputs, mission };
+    // Also on each change of the app's state: a new name or role while in the background is kept without a restart,
+    // and back in front the controller refreshes the notification with it.
     void backgroundController.sync(inputs, mission);
-  }, [publicId, accountId, missionId, role, running, liveOn, synced, sharingOn, permission, covered, name, createdAt]);
+  }, [publicId, accountId, missionId, role, running, liveOn, synced, sharingOn, permission, covered, name, createdAt, appState]);
   // Asked once on this device, at the first moment Always is useful: this running shared mission's map on top, in front,
   // its switch on, and only While Using allowed. The explanation sheet opens over the map; whatever the answer, it isn't
   // asked again (Team says how to allow Always later).

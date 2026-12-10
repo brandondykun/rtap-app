@@ -4,6 +4,7 @@ import {
   BACKGROUND_MOVE_M,
   backgroundFix,
   shouldRunInBackground,
+  BACKGROUND_RETRY_MS,
   shouldSendBackground,
   type BackgroundInputs,
 } from './decide';
@@ -71,6 +72,15 @@ describe('shouldSendBackground', () => {
     const last = { ...at, sentAtMs: T };
     expect(shouldSendBackground(last, north(100), T + BACKGROUND_MIN_INTERVAL_MS - 1)).toBe(false);
     expect(shouldSendBackground(last, north(100), T + BACKGROUND_MIN_INTERVAL_MS)).toBe(true);
+  });
+
+  it('waits 15 s after a failed attempt, whatever moved or how long since the last send', () => {
+    expect(BACKGROUND_RETRY_MS).toBe(15_000);
+    expect(shouldSendBackground(null, at, T + 14_999, T)).toBe(false);
+    expect(shouldSendBackground(null, at, T + 15_000, T)).toBe(true);
+    const last = { ...at, sentAtMs: T - 60_000 };
+    expect(shouldSendBackground(last, north(100), T + 14_999, T)).toBe(false);
+    expect(shouldSendBackground(last, north(100), T + 15_000, T)).toBe(true);
   });
 });
 

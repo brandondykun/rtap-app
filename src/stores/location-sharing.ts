@@ -25,6 +25,14 @@ type State = {
    * be reached): each gets a `DELETE /missions/{id}/position/` until it succeeds. Nothing is sent to them meanwhile.
    */
   liveClearPending: string[];
+  /**
+   * Missions whose owner's-stop notice this member hasn't seen yet: the stop turned their switch off while the app
+   * wasn't in front (a locked device), where a toast would time out unseen. Shown once when the app is next in front.
+   */
+  stopNoticePending: string[];
+  addStopNotice: (missionId: string) => void;
+  /** Returns the pending notices' missions and clears them. */
+  takeStopNotices: () => string[];
   /** Set when the explanation sheet before asking for Always is shown (whatever the answer): it is never shown again. */
   askedForAlways: boolean;
   noteAskedForAlways: () => void;
@@ -32,8 +40,11 @@ type State = {
   removeClearPending: (missionId: string) => void;
   sharingOn: (missionId: string, missionCreatedAtMs: number) => boolean;
   setMissionSharing: (missionId: string, on: boolean, knownStop: string | null) => void;
-  /** Returns true when this stop turned sharing off (the caller shows the notice). */
-  noteStop: (missionId: string, stoppedAt: string, missionCreatedAtMs: number) => boolean;
+  /**
+   * Returns true when this stop turned sharing off (the caller shows the notice). `joinedAtMs`: when this user joined
+   * the mission, if known; a stop before it was never theirs, so it is acknowledged silently and the switch is left as is.
+   */
+  noteStop: (missionId: string, stoppedAt: string, missionCreatedAtMs: number, joinedAtMs?: number | null) => boolean;
 };
 
 const NAME = 'location-sharing';
@@ -103,11 +114,12 @@ function mergePersisted(persisted: unknown, current: State): State {
     }
   }
   const legacy = p.legacyOffBefore;
-  const pending = Array.isArray(p.liveClearPending) ? p.liveClearPending.filter((id): id is string => typeof id === 'string') : [];
+  const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((id): id is string => typeof id === 'string'))] : []);
   return {
     ...current,
     byMission,
-    liveClearPending: [...new Set(pending)],
+    liveClearPending: ids(p.liveClearPending),
+    stopNoticePending: ids(p.stopNoticePending),
     askedForAlways: p.askedForAlways === true,
     legacyOffBefore:
       typeof legacy === 'number' && Number.isFinite(legacy)
@@ -127,6 +139,16 @@ export const useLocationSharing = create<State>()(
       legacyOffBefore: null,
       liveClearPending: [],
       askedForAlways: false,
+      stopNoticePending: [],
+      addStopNotice: (missionId) => {
+        const pending = get().stopNoticePending;
+        if (!pending.includes(missionId)) set({ stopNoticePending: [...pending, missionId] });
+      },
+      takeStopNotices: () => {
+        const pending = get().stopNoticePending;
+        if (pending.length > 0) set({ stopNoticePending: [] });
+        return pending;
+      },
       noteAskedForAlways: () => set({ askedForAlways: true }),
       addClearPending: (missionId) => {
         const pending = get().liveClearPending;
@@ -145,14 +167,21 @@ export const useLocationSharing = create<State>()(
           : { on, ackStop: entry?.ackStop ?? null, lastStop: latest(knownStop, entry?.lastStop ?? null) };
         set({ byMission: { ...get().byMission, [missionId]: next } });
       },
-      noteStop: (missionId, stoppedAt, missionCreatedAtMs) => {
+      noteStop: (missionId, stoppedAt, missionCreatedAtMs, joinedAtMs) => {
         const stopMs = parseServerTime(stoppedAt);
         if (stopMs === null) return false;
         const entry = get().byMission[missionId];
         const lastStop = latest(stoppedAt, entry?.lastStop ?? null);
+        const wasOn = get().sharingOn(missionId, missionCreatedAtMs);
+        if (joinedAtMs != null && joinedAtMs > stopMs) {
+          // Stopped before this user joined: not theirs. Acknowledged (the server takes any ack at or after the stop),
+          // so their positions go out; the switch stays as it is, with no notice.
+          const ackStop = latest(stoppedAt, entry?.ackStop ?? null);
+          set({ byMission: { ...get().byMission, [missionId]: { on: entry?.on ?? wasOn, ackStop, lastStop } } });
+          return false;
+        }
         const ackMs = parseServerTime(entry?.ackStop);
         const isNew = ackMs === null || stopMs > ackMs;
-        const wasOn = get().sharingOn(missionId, missionCreatedAtMs);
         const turnOff = isNew && wasOn;
         set({
           byMission: {
@@ -168,8 +197,8 @@ export const useLocationSharing = create<State>()(
       version: 1,
       storage: createJSONStorage(() => syncStorage),
       merge: (persisted, current) => mergePersisted(persisted, current),
-      partialize: ({ byMission, legacyOffBefore, liveClearPending, askedForAlways }) =>
-        ({ byMission, legacyOffBefore, liveClearPending, askedForAlways }) as State,
+      partialize: ({ byMission, legacyOffBefore, liveClearPending, askedForAlways, stopNoticePending }) =>
+        ({ byMission, legacyOffBefore, liveClearPending, askedForAlways, stopNoticePending }) as State,
     },
   ),
 );

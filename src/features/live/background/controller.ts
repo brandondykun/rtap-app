@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { reportSuspect } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
 
+import { appInFront } from '../app-in-front';
 import { BACKGROUND_NOTIFICATION_TITLE, backgroundNotificationBody } from '../messages';
 import { shouldRunInBackground, type BackgroundInputs, type BackgroundSent } from './decide';
 
@@ -83,6 +84,17 @@ export function writeBackgroundSent(sent: BackgroundSent | null): void {
   }
 }
 
+/** When the task's last attempt to send failed (this process only; cleared by a success, a start or a stop). */
+let failedAtMs: number | null = null;
+
+export function readBackgroundFailed(): number | null {
+  return failedAtMs;
+}
+
+export function writeBackgroundFailed(atMs: number | null): void {
+  failedAtMs = atMs;
+}
+
 /** How often the system hands the task fixes (Android's update interval; batched at most this often in the background). */
 export const BACKGROUND_UPDATE_INTERVAL_MS = 3000;
 
@@ -108,35 +120,44 @@ export function backgroundUpdateOptions(job: BackgroundJob, os: typeof Platform.
   };
 }
 
+/** The same mission, for the same account: a new name or role only changes the job's details. */
+const sameMission = (a: BackgroundJob, b: BackgroundJob) =>
+  a.missionId === b.missionId && a.missionCreatedAtMs === b.missionCreatedAtMs && a.accountId === b.accountId;
+
 const sameJob = (a: BackgroundJob | null, b: BackgroundJob | null) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    a.missionId === b.missionId &&
-    a.missionName === b.missionName &&
-    a.missionCreatedAtMs === b.missionCreatedAtMs &&
-    a.accountId === b.accountId &&
-    a.role === b.role);
+  a === b || (a !== null && b !== null && sameMission(a, b) && a.missionName === b.missionName && a.role === b.role);
 
 /** The job asked for last (what the queue ends in). */
 let desired: BackgroundJob | null = null;
 /** Starts and stops run one after the other, so the last one asked for is the one that holds. */
 let queue: Promise<void> = Promise.resolve();
-/** The job this process started the updates for; null in a process that didn't (the system started it again). */
+/**
+ * The job this process runs the updates for (the task reads it); null in a process that didn't start them (the system
+ * started it again). Its name and role may be newer than the running updates' (`started`).
+ */
 let processJob: BackgroundJob | null = null;
+/** The job the running updates were started with (their notification's text); null when none run. */
+let started: BackgroundJob | null = null;
 
 /** The job the updates run for, if this process started them; null means they must stop. */
 export function jobInThisProcess(): BackgroundJob | null {
   return processJob;
 }
 
+function storeJob(job: BackgroundJob): void {
+  Storage.setItemSync(JOB_KEY, JSON.stringify(job));
+}
+
 async function apply(job: BackgroundJob | null): Promise<void> {
   processJob = job;
+  started = null;
+  failedAtMs = null;
   if (job) {
     try {
-      Storage.setItemSync(JOB_KEY, JSON.stringify(job));
+      storeJob(job);
       writeBackgroundSent(null);
       await Location.startLocationUpdatesAsync(BACKGROUND_TASK, backgroundUpdateOptions(job));
+      started = job;
     } catch (error) {
       reportSuspect('[live] background updates did not start', { error: String(error) });
       // Not running: the next sync tries again.
@@ -154,8 +175,35 @@ async function apply(job: BackgroundJob | null): Promise<void> {
   }
 }
 
+/** A new name or role for the running mission, kept without restarting the updates. */
+function updateInPlace(job: BackgroundJob): void {
+  if (processJob === null || !sameMission(processJob, job)) {
+    // Its start failed meanwhile: nothing runs to update, and the next sync in front starts it.
+    if (desired === job) desired = null;
+    return;
+  }
+  processJob = job;
+  try {
+    storeJob(job);
+  } catch {
+    // Informational only: the task reads the job in memory.
+  }
+}
+
 function want(job: BackgroundJob | null): Promise<void> {
-  if (sameJob(desired, job)) return queue;
+  const inFront = appInFront();
+  // A new name or role while not in front (the owner renamed the mission, a role changed): a restart there would be
+  // refused on Android (a foreground service starts only in front) and end the sharing, so the running updates carry
+  // on with the new details; their notification's text is refreshed once the app is back in front.
+  if (job !== null && desired !== null && sameMission(desired, job) && !inFront) {
+    if (sameJob(desired, job)) return queue;
+    desired = job;
+    queue = queue.then(() => updateInPlace(job));
+    return queue;
+  }
+  // Back in front after such a change: started again, so the notification names the mission as it is now.
+  const stale = job !== null && started !== null && processJob !== null && !sameJob(started, processJob) && sameJob(processJob, job);
+  if (sameJob(desired, job) && !stale) return queue;
   desired = job;
   queue = queue.then(() => apply(job));
   return queue;

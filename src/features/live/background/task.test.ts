@@ -7,7 +7,6 @@ import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useLocationSharing } from '@/stores/location-sharing';
 import { useToast } from '@/stores/toast';
 
-import { OWNER_STOP_NOTICE } from '../messages';
 import { BACKGROUND_TASK, backgroundController, readBackgroundJob, stopBackgroundSharing } from './controller';
 import type { BackgroundInputs } from './decide';
 import './task';
@@ -59,7 +58,7 @@ beforeEach(async () => {
   hasStarted.mockReset().mockImplementation(async () => running);
   mockPost.mockReset().mockResolvedValue(response(204));
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: { id: ACCOUNT } as never });
-  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [] });
+  useLocationSharing.setState({ byMission: {}, legacyOffBefore: null, liveClearPending: [], stopNoticePending: [] });
   useToast.setState({ toast: null });
   setAppState('background');
   await stopBackgroundSharing();
@@ -106,12 +105,40 @@ describe('the background location task', () => {
     expect(mockPost).toHaveBeenCalledTimes(3);
   });
 
-  it('does not count a failed send: the next fix tries again', async () => {
+  it('does not count a failed send, but waits 15 s before trying again (not every batch)', async () => {
     mockPost.mockResolvedValueOnce(response(503, { code: 'live_unavailable', detail: 'Off.' }));
     await runTask(batch(loc()));
     jest.setSystemTime(T + 3000);
     await runTask(batch(loc()));
+    jest.setSystemTime(T + 14_999);
+    await runTask(batch(loc({ latitude: north(30) })));
+    expect(mockPost).toHaveBeenCalledTimes(1);
+    jest.setSystemTime(T + 15_000);
+    await runTask(batch(loc()));
     expect(mockPost).toHaveBeenCalledTimes(2);
+    expect(running).toBe(true);
+    // A success goes back to the usual cadence: moving 15 m sends again.
+    jest.setSystemTime(T + 18_000);
+    await runTask(batch(loc({ latitude: north(16) })));
+    expect(mockPost).toHaveBeenCalledTimes(3);
+  });
+
+  it.each<[string, () => unknown]>([
+    ['no connection', () => Promise.reject(new TypeError('Network request failed'))],
+    ['429', () => response(429, { code: 'rate_limited', detail: 'Slow down.' })],
+    ['500', () => response(500)],
+  ])('backs off after %s too', async (_name, answer) => {
+    mockPost.mockImplementationOnce(answer);
+    await runTask(batch(loc()));
+    jest.setSystemTime(T + 3000);
+    await runTask(batch(loc()));
+    expect(mockPost).toHaveBeenCalledTimes(1);
+  });
+
+  it('a member who joined after the stop sends the acknowledged stop', async () => {
+    useLocationSharing.getState().noteStop('m-1', STOP, CREATED, Date.parse(STOP) + 60_000);
+    await runTask(batch(loc()));
+    expect(sentBodies()[0]).toMatchObject({ ack_stop: STOP });
     expect(running).toBe(true);
   });
 
@@ -173,19 +200,31 @@ describe('the background location task', () => {
       expectStopped();
     });
 
-    it("on 409 location_stopped, turning the mission's switch off with the member's notice", async () => {
+    it("on 409 location_stopped, turning the mission's switch off, its member's notice kept for when the app is next in front", async () => {
       mockPost.mockResolvedValueOnce(response(409, { code: 'location_stopped', detail: 'Stopped.', data: { stopped_at: STOP } }));
       await runTask(batch(loc()));
       expectStopped();
       expect(useLocationSharing.getState().byMission['m-1']).toMatchObject({ on: false, lastStop: STOP });
-      expect(useToast.getState().toast?.message).toBe(OWNER_STOP_NOTICE);
+      // A toast now would time out on a locked screen.
+      expect(useToast.getState().toast).toBeNull();
+      expect(useLocationSharing.getState().stopNoticePending).toEqual(['m-1']);
     });
 
-    it('on a 401 the refresh could not fix (the session ended)', async () => {
-      mockPost.mockResolvedValueOnce(response(401, { code: 'not_authenticated', detail: 'Signed out.' }));
+    it('on a 401 the refresh could not fix (the session ended: signed out)', async () => {
+      mockPost.mockImplementationOnce(async () => {
+        useAccount.setState({ user: null });
+        return response(401, { code: 'not_authenticated', detail: 'Signed out.' });
+      });
       await runTask(batch(loc()));
       expectStopped();
     });
+  });
+
+  it('keeps running after a 401 while still signed in (the tokens were being re-saved), skipping that fix', async () => {
+    mockPost.mockResolvedValueOnce(response(401, { code: 'not_authenticated', detail: 'Token missing.' }));
+    await runTask(batch(loc()));
+    expect(running).toBe(true);
+    expect(readBackgroundJob()).not.toBeNull();
   });
 
   it.each<[string, () => unknown]>([

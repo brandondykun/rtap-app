@@ -52,11 +52,23 @@ export const BACKGROUND_KEEPALIVE_MS = 45_000;
 /** Never sooner than this after the last send (fast travel would otherwise post more than the server's one a second). */
 export const BACKGROUND_MIN_INTERVAL_MS = 2000;
 
+/** After a failed attempt (no connection, a server error, a rate limit), the next waits this long, not every batch. */
+export const BACKGROUND_RETRY_MS = 15_000;
+
 /** Where the last background position was sent from, and when (this device's clock). */
 export type BackgroundSent = { lat: number; lon: number; sentAtMs: number };
 
-/** Whether to send `fix` now: always the first; then after moving 15 m or 45 s after the last send, never within 2 s. */
-export function shouldSendBackground(last: BackgroundSent | null, fix: { lat: number; lon: number }, nowMs: number): boolean {
+/**
+ * Whether to send `fix` now: never within 15 s of a failed attempt (`failedAtMs`); else always the first, then after
+ * moving 15 m or 45 s after the last send, never within 2 s.
+ */
+export function shouldSendBackground(
+  last: BackgroundSent | null,
+  fix: { lat: number; lon: number },
+  nowMs: number,
+  failedAtMs: number | null = null,
+): boolean {
+  if (failedAtMs !== null && nowMs - failedAtMs < BACKGROUND_RETRY_MS) return false;
   if (!last) return true;
   const elapsed = nowMs - last.sentAtMs;
   if (elapsed < BACKGROUND_MIN_INTERVAL_MS) return false;
