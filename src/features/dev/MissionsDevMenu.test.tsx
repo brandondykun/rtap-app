@@ -6,6 +6,7 @@ import { refreshMe } from '@/features/account/refresh-me';
 import { createMission } from '@/features/missions/commands';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useLocationSharing } from '@/stores/location-sharing';
 import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -49,6 +50,14 @@ it('keeps the existing actions and adds the fixture ones', async () => {
   for (const name of ['Seed 5k', 'Reset callsign', 'Landing', 'Test subscription: Off (on)', 'Copy fixtures', 'Reset to fixtures', 'Empty', 'Fresh install', 'Info toast', 'Error toast', 'Average toast', 'Hide button']) {
     expect(screen.getByRole('button', { name })).toBeTruthy();
   }
+});
+
+it('Show background sharing sheet again lets the sheet be asked again', async () => {
+  useLocationSharing.setState({ askedForAlways: true });
+  await renderWithProviders(<MissionsDevMenu onOpenMission={jest.fn()} />);
+  await choose('Show background sharing sheet again');
+  expect(useLocationSharing.getState().askedForAlways).toBe(false);
+  expect(useToast.getState().toast?.message).toBe("It shows on a running shared mission's map when location is set to While Using.");
 });
 
 it('Copy fixtures copies the open account as fixture JSON and says how much', async () => {

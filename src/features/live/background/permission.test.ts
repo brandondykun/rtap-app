@@ -31,12 +31,44 @@ describe('askForAlways', () => {
   const request = Location.requestBackgroundPermissionsAsync as jest.Mock;
   beforeEach(() => request.mockClear());
 
+  let appStateCb: ((s: AppStateStatus) => void) | null = null;
+  let open: jest.SpyInstance;
+  beforeEach(() => {
+    appStateCb = null;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, cb) => {
+      appStateCb = cb as (s: AppStateStatus) => void;
+      return { remove: () => (appStateCb = null) } as ReturnType<typeof AppState.addEventListener>;
+    });
+    open = jest.spyOn(Linking, 'openSettings').mockClear().mockResolvedValue();
+  });
+  afterEach(() => jest.restoreAllMocks());
+
   it("asks the system on every platform (Android 11 and later: the app's Location permission page, not App info)", async () => {
-    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
-    await askForAlways();
+    request.mockResolvedValueOnce(DENIED);
+    await askForAlways('android');
     expect(request).toHaveBeenCalledTimes(1);
     expect(open).not.toHaveBeenCalled();
-    open.mockRestore();
+  });
+
+  it("iOS: the system's dialog showed (the app left the front), whatever the answer: Settings isn't opened", async () => {
+    request.mockImplementationOnce(async () => {
+      appStateCb?.('inactive');
+      return DENIED;
+    });
+    await askForAlways('ios');
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("iOS: no dialog (iOS shows it once per install) and no Always: opens RTAP's page in Settings", async () => {
+    request.mockResolvedValueOnce(DENIED);
+    await askForAlways('ios');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('iOS: already Always: Settings is not opened', async () => {
+    request.mockResolvedValueOnce(GRANTED);
+    await askForAlways('ios');
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('a request that fails is left (sharing goes on while the map is open)', async () => {

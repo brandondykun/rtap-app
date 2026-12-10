@@ -13,6 +13,7 @@ import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
+import { useLocationSharing } from '@/stores/location-sharing';
 import { useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
 
@@ -158,6 +159,16 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Shows the first-launch landing screen again (the missions route sends it there).
           { label: 'Landing', icon: 'rocket-launch-outline', onPress: () => useProfile.getState().resetLanding() },
+          {
+            // The background sharing sheet is asked once per install: this lets it show again. It opens over a running
+            // shared mission's map with the switch on and only While Using allowed (set that in Settings first).
+            label: 'Show background sharing sheet again',
+            icon: 'map-marker-radius-outline',
+            onPress: () => {
+              useLocationSharing.setState({ askedForAlways: false });
+              toast("It shows on a running shared mission's map when location is set to While Using.");
+            },
+          },
           // One row per tier (and Off), straight to it; the one on has a filled star and "(on)". Written out: a row
           // built in a loop trips the hooks lint over `once`'s ref.
           { label: testPlanLabel(null), icon: testPlanIcon(null), onPress: () => void once(() => setTestSubscription(null)) },

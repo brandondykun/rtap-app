@@ -82,7 +82,7 @@ export const LOCATIONS_HELP: readonly OverlayHelp[] = [
   },
   {
     title: 'The markers',
-    help: 'A solid disc is a teammate with the map open. A hollow disc is a teammate sharing from the background. The cone shows the direction they face on a solid disc, and the direction they are moving on a hollow one (no cone when they are still). A marker with no update for over a minute is dimmed, shows its age and has no cone.',
+    help: 'A solid disc is a teammate with the map open. A disc with a dark centre is a teammate sharing from the background. The cone shows the direction they face on a solid disc, and the direction they are moving on a dark-centred one (no cone when they are still). A marker with no update for over a minute is dimmed, shows its age and has no cone.',
   },
   {
     title: 'Sharing in the background',

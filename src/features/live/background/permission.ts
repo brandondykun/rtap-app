@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 /** Location permission as background sharing needs it: Always, only While Using, or none. */
 export type BackgroundPermission = 'always' | 'whenInUse' | 'denied';
@@ -15,14 +15,23 @@ export async function backgroundPermission(): Promise<BackgroundPermission> {
 /**
  * Asks for Always, after the explanation sheet: the system request. On iOS it's the "Change to Always Allow" prompt; on
  * Android 11 and later the system opens the app's Location permission page (the only place it offers "Allow all the
- * time"), not App info. Whatever the answer, sharing goes on while the map is open; the permission is read again when
+ * time"), not App info. iOS shows its prompt only once per install: when the app never left the front (no prompt
+ * appeared) and Always still isn't allowed, RTAP's page in Settings opens instead, where the sheet's step says to choose
+ * Location, then Always. Whatever the answer, sharing goes on while the map is open; the permission is read again when
  * the app comes back to the front.
  */
-export async function askForAlways(): Promise<void> {
+export async function askForAlways(os: typeof Platform.OS = Platform.OS): Promise<void> {
+  let dialogShown = false;
+  const sub = AppState.addEventListener('change', (state) => {
+    if (state !== 'active') dialogShown = true;
+  });
   try {
-    await Location.requestBackgroundPermissionsAsync();
+    const { granted } = await Location.requestBackgroundPermissionsAsync();
+    if (os === 'ios' && !granted && !dialogShown) await Linking.openSettings();
   } catch (e) {
     console.warn('[live] asking for Always', e);
+  } finally {
+    sub.remove();
   }
 }
 

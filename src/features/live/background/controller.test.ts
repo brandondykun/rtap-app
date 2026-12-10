@@ -9,10 +9,12 @@ import {
   backgroundController,
   backgroundUpdateOptions,
   jobInThisProcess,
+  readBackgroundFailed,
   readBackgroundJob,
   readBackgroundSent,
   startBackgroundSharingFollowsApp,
   stopBackgroundSharing,
+  writeBackgroundFailed,
   writeBackgroundSent,
   type BackgroundJob,
 } from './controller';
@@ -231,6 +233,22 @@ describe('startBackgroundSharingFollowsApp', () => {
     useAccount.setState({ user: user('acct-2') });
     await settle();
     expect(running).toBe(false);
+  });
+
+  it('back in front, forgets the last background send, so the first fix after the next lock goes out at once', async () => {
+    let onChange: (state: string) => void = () => {};
+    jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_type, cb) => {
+      onChange = cb as (state: string) => void;
+      return { remove: jest.fn() } as unknown as ReturnType<typeof AppState.addEventListener>;
+    });
+    unfollow = startBackgroundSharingFollowsApp();
+    writeBackgroundSent({ lat: 1, lon: 2, sentAtMs: 1000 });
+    writeBackgroundFailed(2000);
+    onChange('background');
+    expect(readBackgroundSent()).toEqual({ lat: 1, lon: 2, sentAtMs: 1000 });
+    onChange('active');
+    expect(readBackgroundSent()).toBeNull();
+    expect(readBackgroundFailed()).toBeNull();
   });
 
   it('keeps running when the same account is updated (a /me refresh)', async () => {

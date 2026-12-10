@@ -29,5 +29,5 @@ export const BACKGROUND_EXPLAIN = {
 
 /** The sheet's second point: the choice to make on the system's screen, in its own words. */
 export function backgroundExplainStep(os: string): string {
-  return os === 'android' ? 'On the next screen, choose Allow all the time.' : 'Next, choose Change to Always Allow.';
+  return os === 'android' ? 'On the next screen, choose Allow all the time.' : 'Next, choose Change to Always Allow. If Settings opens instead, tap Location, then Always.';
 }

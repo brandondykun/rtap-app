@@ -27,7 +27,7 @@ it('explains why, before the system asks', async () => {
   expect(
     screen.getByText("RTAP keeps sharing your location with your team when the app isn't in use, so they can still see you when your screen is locked."),
   ).toBeTruthy();
-  expect(screen.getByText('Next, choose Change to Always Allow.')).toBeTruthy();
+  expect(screen.getByText('Next, choose Change to Always Allow. If Settings opens instead, tap Location, then Always.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Not now' })).toBeTruthy();
 });
@@ -51,6 +51,6 @@ it('Not now just closes it, and it is not asked again', async () => {
 });
 
 it('says which choice to make on each platform', () => {
-  expect(backgroundExplainStep('ios')).toBe('Next, choose Change to Always Allow.');
+  expect(backgroundExplainStep('ios')).toBe('Next, choose Change to Always Allow. If Settings opens instead, tap Location, then Always.');
   expect(backgroundExplainStep('android')).toBe('On the next screen, choose Allow all the time.');
 });

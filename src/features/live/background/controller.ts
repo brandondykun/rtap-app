@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import Storage from 'expo-sqlite/kv-store';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { reportSuspect } from '@/lib/monitoring/sentry';
 import { useAccount } from '@/stores/account';
@@ -234,11 +234,24 @@ export function stopBackgroundSharing(): Promise<void> {
 
 export const backgroundController = { sync, stop: stopBackgroundSharing };
 
-/** From the root layout, with or without a map open: stops the background updates on sign-out or an account switch. */
+/**
+ * From the root layout, with or without a map open: stops the background updates on sign-out or an account switch, and
+ * forgets the last background send whenever the app is back in front (the live socket sends then), so the first fix
+ * after the device is next locked goes out at once instead of waiting out the 45 s keepalive from the last time.
+ */
 export function startBackgroundSharingFollowsApp(): () => void {
-  return useAccount.subscribe((s, prev) => {
+  const unsubscribe = useAccount.subscribe((s, prev) => {
     if ((s.user?.id ?? null) !== (prev.user?.id ?? null)) void stopBackgroundSharing();
   });
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state !== 'active') return;
+    writeBackgroundSent(null);
+    writeBackgroundFailed(null);
+  });
+  return () => {
+    unsubscribe();
+    appState.remove();
+  };
 }
 
 // Every launch (in front, or by the system without the UI) stops updates left running: the system keeps them
