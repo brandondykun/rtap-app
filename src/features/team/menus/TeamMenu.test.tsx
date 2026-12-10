@@ -86,6 +86,15 @@ describe('TeamMenu', () => {
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
   });
 
+  it("gives screen readers each row's status as its value", async () => {
+    await openTeam();
+    expect(row('ME-SIX')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
+    expect(row('ALPHA')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
+    expect(row('BRAVO')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
+    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: '3 min ago' });
+    expect(row('DELTA')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
+  });
+
   it('shows You as not sharing when your switch is off, and the You row is not pressable', async () => {
     useLocationSharing.setState({ byMission: { m1: { on: false, ackStop: null, lastStop: null } } });
     await openTeam();

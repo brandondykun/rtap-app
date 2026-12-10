@@ -82,6 +82,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   const shown = useMemo(() => filterRoster(rows, query), [rows, query]);
   const me = members?.find((m) => m.publicId === myPublicId) ?? null;
   const trimmed = query.trim();
+  const youStatus = youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.notSharing;
 
   return (
     <View className="pt-3">
@@ -113,16 +114,24 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
                 <MenuListItem
                   leading={<TeamMarkerIcon state="you" />}
                   title={memberName(me)}
-                  subtitle={youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.notSharing}
+                  subtitle={youStatus}
+                  accessibilityValue={{ text: youStatus }}
                   disabled
                 />
               ) : null}
               {shown.map(({ publicId, state, name, status, at }) =>
                 // No marker, nowhere to center: the row only reads.
                 at === null ? (
-                  <MenuListItem key={publicId} leading={<TeamMarkerIcon state={state} />} title={name} subtitle={status} disabled />
+                  <MenuListItem key={publicId} leading={<TeamMarkerIcon state={state} />} title={name} subtitle={status} accessibilityValue={{ text: status }} disabled />
                 ) : (
-                  <MenuListItem key={publicId} leading={<TeamMarkerIcon state={state} />} title={name} subtitle={status} onPress={() => useDraft.getState().lookAt(at)} />
+                  <MenuListItem
+                    key={publicId}
+                    leading={<TeamMarkerIcon state={state} />}
+                    title={name}
+                    subtitle={status}
+                    accessibilityValue={{ text: status }}
+                    onPress={() => useDraft.getState().lookAt(at)}
+                  />
                 ),
               )}
             </View>

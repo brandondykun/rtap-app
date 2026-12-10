@@ -166,6 +166,13 @@ describe('menu primitives', () => {
     void (<MenuListItem title="HOS-1" />);
   });
 
+  it('MenuListItem gives screen readers its value when given one, and no text otherwise', async () => {
+    await renderWithProviders(<MenuListItem title="HOS-1" subtitle="Map open" accessibilityValue={{ text: 'Map open' }} disabled />);
+    expect(screen.getByLabelText('HOS-1').props.accessibilityValue).toEqual({ text: 'Map open' });
+    await renderWithProviders(<MenuListItem title="HOS-2" subtitle="Hidden" onPress={jest.fn()} />);
+    expect(screen.getByLabelText('HOS-2').props.accessibilityValue?.text).toBeUndefined();
+  });
+
   it('MenuListItem keeps an empty column when its secondary is null, so columns line up', async () => {
     const eye = { icon: 'eye-outline' as const, label: 'Hide HOS-1', onPress: jest.fn() };
     const first = await renderWithProviders(<MenuListItem title="HOS-1" onPress={jest.fn()} secondary={null} trailing={eye} />);

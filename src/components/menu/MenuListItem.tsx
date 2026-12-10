@@ -23,6 +23,7 @@ export function MenuListItem({
   secondary,
   trailing,
   dimmed = false,
+  accessibilityValue,
 }: {
   title: string;
   /** Also the row's screen-reader hint. */
@@ -33,6 +34,8 @@ export function MenuListItem({
   secondary?: Column | null;
   trailing?: Column;
   dimmed?: boolean;
+  /** Read with the row's title by every screen reader (a hint, like `subtitle`, can be turned off): a state such as a status. */
+  accessibilityValue?: { text: string };
 } & (
   | { onPress: () => void; disabled?: false }
   /** A row that reads as information: no press, no pressed dimming. */
@@ -40,7 +43,7 @@ export function MenuListItem({
 )) {
   return (
     <View className="flex-row items-center border-t border-border">
-      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityState={disabled ? { disabled: true } : undefined} disabled={disabled} onPress={onPress} className={`${disabled ? '' : 'active:opacity-60 '}flex-1 flex-row items-center gap-3 py-2.5 ${dimmed ? 'opacity-50' : ''}`}>
+      <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={subtitle} accessibilityValue={accessibilityValue} accessibilityState={disabled ? { disabled: true } : undefined} disabled={disabled} onPress={onPress} className={`${disabled ? '' : 'active:opacity-60 '}flex-1 flex-row items-center gap-3 py-2.5 ${dimmed ? 'opacity-50' : ''}`}>
         {leading}
         <View className="flex-1">
           <Text numberOfLines={1} className="font-mono text-base text-text">
