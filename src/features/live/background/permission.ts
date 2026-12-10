@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useEffect, useState } from 'react';
-import { AppState, Linking, Platform } from 'react-native';
+import { AppState } from 'react-native';
 
 /** Location permission as background sharing needs it: Always, only While Using, or none. */
 export type BackgroundPermission = 'always' | 'whenInUse' | 'denied';
@@ -12,18 +12,15 @@ export async function backgroundPermission(): Promise<BackgroundPermission> {
   return (await Location.getForegroundPermissionsAsync()).granted ? 'whenInUse' : 'denied';
 }
 
-/** Android 11 (API 30) and later only offer Always on the app's Settings page, never in a dialog. */
-const SETTINGS_ONLY_FROM_API = 30;
-
 /**
- * Asks for Always, after the explanation sheet: the system request on iOS (and Android 10), the app's Settings page on
- * Android 11 and later. Whatever the answer, sharing goes on while the map is open; the permission is read again when
+ * Asks for Always, after the explanation sheet: the system request. On iOS it's the "Change to Always Allow" prompt; on
+ * Android 11 and later the system opens the app's Location permission page (the only place it offers "Allow all the
+ * time"), not App info. Whatever the answer, sharing goes on while the map is open; the permission is read again when
  * the app comes back to the front.
  */
-export async function askForAlways(os: typeof Platform.OS = Platform.OS, version: string | number = Platform.Version): Promise<void> {
+export async function askForAlways(): Promise<void> {
   try {
-    if (os === 'android' && Number(version) >= SETTINGS_ONLY_FROM_API) await Linking.openSettings();
-    else await Location.requestBackgroundPermissionsAsync();
+    await Location.requestBackgroundPermissionsAsync();
   } catch (e) {
     console.warn('[live] asking for Always', e);
   }

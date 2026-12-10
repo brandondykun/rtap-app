@@ -5,6 +5,7 @@ import { useLocationSharing } from '@/stores/location-sharing';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { BackgroundExplainSheet } from './BackgroundExplainSheet';
+import { backgroundExplainStep } from '../messages';
 import { askForAlways } from './permission';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
@@ -24,8 +25,9 @@ it('explains why, before the system asks', async () => {
   await show();
   expect(screen.getByText('Share in the background')).toBeTruthy();
   expect(
-    screen.getByText('Keep sharing your location when RTAP is in the background, so your team can still see you with your device in your pocket.'),
+    screen.getByText("RTAP keeps sharing your location with your team when the app isn't in use, so they can still see you when your screen is locked."),
   ).toBeTruthy();
+  expect(screen.getByText('Next, choose Change to Always Allow.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Not now' })).toBeTruthy();
 });
@@ -46,4 +48,9 @@ it('Not now just closes it, and it is not asked again', async () => {
   expect(mockRouter.back).toHaveBeenCalledTimes(1);
   expect(askForAlways).not.toHaveBeenCalled();
   expect(useLocationSharing.getState().askedForAlways).toBe(true);
+});
+
+it('says which choice to make on each platform', () => {
+  expect(backgroundExplainStep('ios')).toBe('Next, choose Change to Always Allow.');
+  expect(backgroundExplainStep('android')).toBe('On the next screen, choose Allow all the time.');
 });

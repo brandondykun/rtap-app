@@ -19,10 +19,15 @@ export const YOUR_LOCATION_STATUS = {
 } as const;
 export const OPEN_SETTINGS = 'Open Settings';
 
-/** Asked once, over the map, before the system asks for Always (Android 11 and later: before its Settings page opens). */
+/** Asked once, over the map, before the system asks for Always (Android 11 and later: its Location permission page). */
 export const BACKGROUND_EXPLAIN = {
   title: 'Share in the background',
-  message: 'Keep sharing your location when RTAP is in the background, so your team can still see you with your device in your pocket.',
+  message: "RTAP keeps sharing your location with your team when the app isn't in use, so they can still see you when your screen is locked.",
   confirm: 'Continue',
   cancel: 'Not now',
 } as const;
+
+/** The sheet's second point: the choice to make on the system's screen, in its own words. */
+export function backgroundExplainStep(os: string): string {
+  return os === 'android' ? 'On the next screen, choose Allow all the time.' : 'Next, choose Change to Always Allow.';
+}

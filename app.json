@@ -29,7 +29,8 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_FINE_LOCATION"
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
       ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -61,7 +62,7 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "RTAP uses your location while you use the app to show your position and heading on the map and the distance and bearing from you to points you plot.",
-          "locationAlwaysAndWhenInUsePermission": "RTAP shares your location with your mission's team while it runs in the background, so they can still see you with your device in your pocket.",
+          "locationAlwaysAndWhenInUsePermission": "RTAP shares your location with your mission's team even when the app isn't in use, so they can still see you when your screen is locked.",
           "locationAlwaysPermission": false,
           "isIosBackgroundLocationEnabled": true,
           "isAndroidBackgroundLocationEnabled": true,

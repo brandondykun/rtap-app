@@ -31,25 +31,9 @@ describe('askForAlways', () => {
   const request = Location.requestBackgroundPermissionsAsync as jest.Mock;
   beforeEach(() => request.mockClear());
 
-  it('iOS: the system request', async () => {
+  it("asks the system on every platform (Android 11 and later: the app's Location permission page, not App info)", async () => {
     const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
-    await askForAlways('ios', '18.0');
-    expect(request).toHaveBeenCalledTimes(1);
-    expect(open).not.toHaveBeenCalled();
-    open.mockRestore();
-  });
-
-  it("Android 11 and later: the app's Settings page (the system shows Always only there)", async () => {
-    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
-    await askForAlways('android', 30);
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(request).not.toHaveBeenCalled();
-    open.mockRestore();
-  });
-
-  it('Android 10: the system request', async () => {
-    const open = jest.spyOn(Linking, 'openSettings').mockResolvedValue();
-    await askForAlways('android', 29);
+    await askForAlways();
     expect(request).toHaveBeenCalledTimes(1);
     expect(open).not.toHaveBeenCalled();
     open.mockRestore();
@@ -58,7 +42,7 @@ describe('askForAlways', () => {
   it('a request that fails is left (sharing goes on while the map is open)', async () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     request.mockRejectedValueOnce(new Error('no'));
-    await expect(askForAlways('ios', '18.0')).resolves.toBeUndefined();
+    await expect(askForAlways()).resolves.toBeUndefined();
     warn.mockRestore();
   });
 });
