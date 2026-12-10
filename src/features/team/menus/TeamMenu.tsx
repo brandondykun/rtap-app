@@ -6,6 +6,7 @@ import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { MenuListItem } from '@/components/menu/MenuListItem';
 import { MenuSection } from '@/components/menu/MenuSection';
+import { usePanelReady } from '@/components/menu/panel-header-slot';
 import { TextField } from '@/components/ui/TextField';
 import { TEAM_MENU } from '@/features/live/messages';
 import { AGE_TICK_MS } from '@/features/map/layers/TeammatesLayer';
@@ -43,6 +44,8 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
     null,
     [ctx, missionId, myPublicId],
   );
+  // The panel opens once the members are read (`holdUntilReady`), so it sizes to the list once.
+  usePanelReady(access !== null);
   const runInfo = useMissionRun(missionId);
   const createdAt = runInfo?.run.createdAt ?? null;
   // As the live socket decides: the mission runs and live locations are available.
@@ -134,4 +137,4 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   );
 }
 
-export const teamMenu = defineMenu({ id: 'team', family: 'app', title: 'Team', icon: 'account-group-outline', component: TeamMenu });
+export const teamMenu = defineMenu({ id: 'team', family: 'app', title: 'Team', icon: 'account-group-outline', component: TeamMenu, holdUntilReady: true });
