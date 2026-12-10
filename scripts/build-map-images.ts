@@ -58,6 +58,8 @@ function writeScaled(name: string, source: string) {
 mkdirSync(OUT_DIR, { recursive: true });
 writeScaled('self', svg(cone + disc + arrow));
 writeScaled('self-no-heading', svg(disc + dot));
+// Your own icon for lists (the Team menu): the disc and arrow without the map's view cone, cropped to the disc there.
+writeScaled('self-arrow', svg(disc + arrow));
 writeScaled('self-averaged', svg(cone + disc + averagedArrow));
 writeScaled('self-averaged-no-heading', svg(disc + averagedDot));
 // Position set by hand: a dashed ring around a small dot, so it never passes for a live GPS fix (and has no heading).

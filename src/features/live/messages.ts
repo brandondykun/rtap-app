@@ -44,4 +44,6 @@ export const TEAM_MENU = {
   notSharing: 'Not sharing',
   /** The You row while your position goes out. */
   sharing: 'Sharing',
+  /** Your own row's title: your callsign, marked as you. */
+  you: (name: string) => `${name} (you)`,
 } as const;

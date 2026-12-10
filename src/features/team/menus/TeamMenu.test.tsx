@@ -72,9 +72,10 @@ describe('TeamMenu', () => {
   it("lists every other member with the map's marker and words, You first", async () => {
     await openTeam();
     const titles = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
-    expect(titles.filter((t: string) => ['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'].includes(t))).toEqual(['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']);
-    expect(within(row('ME-SIX')).getByText('Sharing')).toBeTruthy();
-    expect(within(row('ME-SIX')).getByTestId('team-marker-you')).toBeTruthy();
+    // You first, marked as you.
+    expect(titles.filter((t: string) => ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'].includes(t))).toEqual(['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']);
+    expect(within(row('ME-SIX (you)')).getByText('Sharing')).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).getByTestId('team-marker-you')).toBeTruthy();
     expect(within(row('ALPHA')).getByText('Map open')).toBeTruthy();
     expect(within(row('ALPHA')).getByTestId('team-marker-live')).toBeTruthy();
     expect(within(row('BRAVO')).getByText('Background')).toBeTruthy();
@@ -88,7 +89,7 @@ describe('TeamMenu', () => {
 
   it("gives screen readers each row's status as its value", async () => {
     await openTeam();
-    expect(row('ME-SIX')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
+    expect(row('ME-SIX (you)')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
     expect(row('ALPHA')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
     expect(row('BRAVO')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
     expect(row('CHARLIE')).toHaveAccessibilityValue({ text: '3 min ago' });
@@ -98,8 +99,8 @@ describe('TeamMenu', () => {
   it('shows You as not sharing when your switch is off, and the You row is not pressable', async () => {
     useLocationSharing.setState({ byMission: { m1: { on: false, ackStop: null, lastStop: null } } });
     await openTeam();
-    expect(within(row('ME-SIX')).getByText('Not sharing')).toBeTruthy();
-    expect(row('ME-SIX')).toBeDisabled();
+    expect(within(row('ME-SIX (you)')).getByText('Not sharing')).toBeTruthy();
+    expect(row('ME-SIX (you)')).toBeDisabled();
   });
 
   it('centers the map on a member with a position and keeps the menu open', async () => {
@@ -116,7 +117,7 @@ describe('TeamMenu', () => {
     expect(useDraft.getState().lookTarget).toBeNull();
   });
 
-  it('searches by callsign or rank, says when nothing matches, and closing clears it', async () => {
+  it('searches everyone, you included, by callsign or rank, says when nothing matches, and closing clears it', async () => {
     await openTeam();
     expect(screen.queryByLabelText('Search')).toBeNull();
     await fireEvent.press(screen.getByLabelText('Open search'));
@@ -125,14 +126,21 @@ describe('TeamMenu', () => {
     await fireEvent.changeText(field, 'sgt');
     expect(screen.getByText('ALPHA')).toBeTruthy();
     expect(screen.queryByText('BRAVO')).toBeNull();
-    // You stay listed: search filters the others.
-    expect(screen.getByText('ME-SIX')).toBeTruthy();
+    // Search narrows you too: CPT ME-SIX doesn't match "sgt".
+    expect(screen.queryByText('ME-SIX (you)')).toBeNull();
+    // You stay while you match, and then the list isn't empty: no no-match line.
+    await fireEvent.changeText(field, 'six');
+    expect(screen.getByText('ME-SIX (you)')).toBeTruthy();
+    expect(screen.queryByText('ALPHA')).toBeNull();
+    expect(screen.queryByText(TEAM_MENU.noMatch('six'))).toBeNull();
     await fireEvent.changeText(field, ' zulu ');
+    expect(screen.queryByText('ME-SIX (you)')).toBeNull();
     expect(screen.getByText(TEAM_MENU.noMatch('zulu'))).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Close search'));
     expect(screen.queryByLabelText('Search')).toBeNull();
     expect(screen.queryByText(TEAM_MENU.noMatch('zulu'))).toBeNull();
     expect(screen.getByText('DELTA')).toBeTruthy();
+    expect(screen.getByText('ME-SIX (you)')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Open search'));
     expect(screen.getByLabelText('Search').props.value).toBe('');
   });
@@ -141,7 +149,7 @@ describe('TeamMenu', () => {
     mockRun.running = false;
     await openTeam();
     expect(screen.getByText(TEAM_MENU.notRunning)).toBeTruthy();
-    for (const name of ['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText('Not sharing')).toBeTruthy();
+    for (const name of ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText('Not sharing')).toBeTruthy();
     expect(row('ALPHA')).toBeDisabled();
   });
 
@@ -149,7 +157,7 @@ describe('TeamMenu', () => {
     useAccount.setState({ ...DEFAULT_ACCOUNT, user: { public_id: 'me', live_locations: false } as never });
     await openTeam();
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
-    for (const name of ['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText(TEAM_MENU.notSharing)).toBeTruthy();
+    for (const name of ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText(TEAM_MENU.notSharing)).toBeTruthy();
   });
 
   it('shows nothing below the header until whether the mission runs is read', async () => {

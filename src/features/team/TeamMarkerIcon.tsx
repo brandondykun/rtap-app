@@ -22,6 +22,8 @@ export function markerImageSize(canvas: number, radius: number, ring: number): n
 
 const TEAMMATE_IMAGE = markerImageSize(TEAMMATE_ICON_SIZE, SELF_DISC.radius * TEAMMATE_ICON_SCALE, SELF_DISC.ring * TEAMMATE_ICON_SCALE);
 const SELF_IMAGE = markerImageSize(SELF_ICON_SIZE, SELF_DISC.radius, SELF_DISC.ring);
+/** Your own marker as the map draws it, disc and arrow, without the view cone (which wouldn't crop cleanly): built with the map's images. */
+export const SELF_ARROW: ImageSourcePropType = require('../../../assets/map/self-arrow.png');
 
 /** A teammate's map marker at list size, so the menu shows the same marker and state as the map. Decorative: the row reads the status. */
 export function TeamMarkerIcon({ state }: { state: MarkerState | 'you' }): ReactElement {
@@ -29,14 +31,15 @@ export function TeamMarkerIcon({ state }: { state: MarkerState | 'you' }): React
   if (state === 'none') {
     return <View testID={testID} accessible={false} importantForAccessibility="no" style={{ width: MARKER_DISC, height: MARKER_DISC }} className="rounded-full border-2 border-text-muted" />;
   }
-  const id = state === 'you' ? MAP_IMAGE_IDS.selfNoHeading : state === 'live' || state === 'stale-live' ? MAP_IMAGE_IDS.teammate : MAP_IMAGE_IDS.teammateHollow;
+  const source: ImageSourcePropType =
+    // MAP_IMAGES is typed for Mapbox, but every entry is a require()d asset, which an RN Image takes as is.
+    state === 'you' ? SELF_ARROW : (MAP_IMAGES[state === 'live' || state === 'stale-live' ? MAP_IMAGE_IDS.teammate : MAP_IMAGE_IDS.teammateHollow] as ImageSourcePropType);
   const size = state === 'you' ? SELF_IMAGE : TEAMMATE_IMAGE;
   const opacity = state === 'stale-live' || state === 'stale-background' ? STALE_OPACITY : 1;
   // The frame crops the image's empty margin (no rounded corners: Android clips late children of a rounded clip badly).
   return (
     <View accessible={false} importantForAccessibility="no" style={{ width: MARKER_DISC, height: MARKER_DISC }} className="items-center justify-center overflow-hidden">
-      {/* MAP_IMAGES is typed for Mapbox, but every entry is a require()d asset, which an RN Image takes as is. */}
-      <Image testID={testID} accessible={false} importantForAccessibility="no" source={MAP_IMAGES[id] as ImageSourcePropType} style={{ width: size, height: size, opacity }} />
+      <Image testID={testID} accessible={false} importantForAccessibility="no" source={source} style={{ width: size, height: size, opacity }} />
     </View>
   );
 }

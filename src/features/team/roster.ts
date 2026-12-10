@@ -34,13 +34,26 @@ export type RosterInput = {
 
 const GROUP: Record<MarkerState, number> = { live: 0, background: 0, 'stale-live': 1, 'stale-background': 1, none: 2 };
 
-function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): RosterRow {
-  const base = {
+/** What search matches a member by: the name the map shows, their rank (this mission's, else their account's), their full name. */
+export type Searchable = { name: string; rank: string; fullName: string };
+
+export function searchableOf(member: Member): Searchable & { publicId: string } {
+  return {
     publicId: member.publicId,
     name: memberName(member),
     rank: member.missionRank || member.rank,
     fullName: `${member.firstName} ${member.lastName}`.trim(),
   };
+}
+
+/** Whether `query` (trimmed, any case) is in the name, rank or full name. An empty query matches everyone. */
+export function matchesQuery(who: Searchable, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return !q || [who.name, who.rank, who.fullName].some((s) => s.toLowerCase().includes(q));
+}
+
+function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): RosterRow {
+  const base = searchableOf(member);
   if (!teammate) return { ...base, state: 'none', status: TEAM_MENU.notSharing, at: null };
   const age = Math.max(0, nowMs - teammate.seenAtMs);
   const at = { lat: teammate.lat, lon: teammate.lon };
@@ -65,7 +78,6 @@ export function youSharing({ locationsOn, switchOn }: { locationsOn: boolean; sw
 
 /** Rows whose callsign, rank or name contains the query (case-insensitive); an empty query keeps them all. */
 export function filterRoster(rows: RosterRow[], query: string): RosterRow[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return rows;
-  return rows.filter((r) => [r.name, r.rank, r.fullName].some((s) => s.toLowerCase().includes(q)));
+  if (!query.trim()) return rows;
+  return rows.filter((r) => matchesQuery(r, query));
 }

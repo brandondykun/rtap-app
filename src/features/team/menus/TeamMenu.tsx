@@ -13,7 +13,7 @@ import { TEAM_MENU } from '@/features/live/messages';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import { useMenuEntryState } from '@/features/menus/menu-entry-memory';
 import { useMissionRun } from '@/features/sharing/mission-run';
-import { memberName, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
+import { observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -22,13 +22,14 @@ import { sharingOnIn, useLocationSharing } from '@/stores/location-sharing';
 import { useMenu } from '@/stores/menu';
 import { useTeammates } from '@/stores/teammates';
 
-import { filterRoster, rosterRows, youSharing } from '../roster';
+import { filterRoster, matchesQuery, rosterRows, searchableOf, youSharing } from '../roster';
 import { TeamMarkerIcon } from '../TeamMarkerIcon';
 
 /**
  * The mission's members as the map shows them: each with their marker and the map's words for it (Map open,
- * Background, last seen, Not sharing), You first. Tapping one with a position centers the map on them, keeping the
- * zoom and the menu open. Search filters the others by callsign or rank; Manage team opens the Team screen.
+ * Background, last seen, Not sharing), you first. Tapping one with a position centers the map on them, keeping the
+ * zoom and the menu open. Search filters everyone, you included, by callsign, rank or name; Manage team opens the Team
+ * screen.
  */
 export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   const ctx = useCommandContext();
@@ -80,7 +81,10 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
     [members, teammates, teammatesMissionId, missionId, myPublicId, now, locationsOn],
   );
   const shown = useMemo(() => filterRoster(rows, query), [rows, query]);
-  const me = members?.find((m) => m.publicId === myPublicId) ?? null;
+  const meMember = members?.find((m) => m.publicId === myPublicId) ?? null;
+  const me = meMember ? searchableOf(meMember) : null;
+  // Search narrows your own row too: it stays only while it matches.
+  const showMe = me !== null && matchesQuery(me, query);
   const trimmed = query.trim();
   const youStatus = youSharing({ locationsOn, switchOn }) ? TEAM_MENU.sharing : TEAM_MENU.notSharing;
 
@@ -110,10 +114,10 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
             {/* Only when it isn't running: running with live locations unavailable, the rows' Not sharing says enough. */}
             {running ? null : <Text className="text-sm text-text-muted">{TEAM_MENU.notRunning}</Text>}
             <View>
-              {me ? (
+              {showMe ? (
                 <MenuListItem
                   leading={<TeamMarkerIcon state="you" />}
-                  title={memberName(me)}
+                  title={TEAM_MENU.you(me.name)}
                   subtitle={youStatus}
                   accessibilityValue={{ text: youStatus }}
                   disabled
@@ -135,7 +139,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
                 ),
               )}
             </View>
-            {trimmed && shown.length === 0 ? <Text className="text-sm text-text-muted">{TEAM_MENU.noMatch(trimmed)}</Text> : null}
+            {trimmed && shown.length === 0 && !showMe ? <Text className="text-sm text-text-muted">{TEAM_MENU.noMatch(trimmed)}</Text> : null}
           </MenuSection>
           <MenuSection>
             <MenuButton label={TEAM_MENU.manage} icon="account-cog-outline" onPress={() => router.push({ pathname: '/team/[missionId]', params: { missionId } })} />

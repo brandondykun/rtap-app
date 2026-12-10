@@ -43,8 +43,10 @@ put the map on someone. Managing the team stays on the existing Team screen.
   `formatAge`, the member names from mission access (`memberName`), and the same image assets. Shared helpers, not
   copies, so the two can't drift.
 - The age ticks while the menu is open, as the map's label does.
-- **You** row first: your own position marker, "Sharing" or "Not sharing" from this mission's location switch. Not
-  tappable (ME already centers on you).
+- **You** row first, titled with your callsign and "(you)": your own marker as the map draws it, disc and arrow (a
+  `self-arrow` image built with the map's images, without the view cone), "Sharing" or "Not sharing" from this
+  mission's location switch. Not tappable (ME already centers on you). Search narrows it like any row: it stays only
+  while it matches.
 - When the mission isn't running, every member shows **Not sharing** and one line says why (e.g. "Locations show
   while the mission is running.").
 
@@ -53,7 +55,7 @@ put the map on someone. Managing the team stays on the existing Team screen.
 - Map open and background first, then last seen, then not sharing; alphabetical by callsign within each group (the
   list doesn't jump as people move).
 - Search: a search icon in the header; tapping it shows a focused text field (the shared `TextField`) above the
-  list, filtering by callsign or rank as you type, case-insensitive. Search closes from its header button (now Close search), as Layers' search does, which also empties it; clearing only empties the field.
+  list, filtering everyone (you included) by callsign, rank or name as you type, case-insensitive. Search closes from its header button (now Close search), as Layers' search does, which also empties it; clearing only empties the field.
   No match: "No members match '…'".
 
 ## Approach

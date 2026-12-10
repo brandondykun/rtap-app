@@ -2,7 +2,7 @@ import { formatAge } from '@/features/live/age';
 import type { Member } from '@/features/sharing/roles';
 import type { Teammate } from '@/stores/teammates';
 
-import { filterRoster, rosterRows, youSharing, type RosterInput } from './roster';
+import { filterRoster, matchesQuery, rosterRows, searchableOf, youSharing, type RosterInput } from './roster';
 
 const NOW = 1_000_000;
 const member = (publicId: string, over: Partial<Member> = {}): Member => ({
@@ -133,5 +133,25 @@ describe('filterRoster', () => {
   });
   it('returns nothing when nothing matches', () => {
     expect(filterRoster(rows, 'zzz')).toEqual([]);
+  });
+});
+
+describe('matchesQuery', () => {
+  const who = { name: 'ME-SIX', rank: 'CPT', fullName: 'Pat Doe' };
+  it('matches the name, rank or full name, trimmed and in any case', () => {
+    expect(matchesQuery(who, ' six ')).toBe(true);
+    expect(matchesQuery(who, 'cpt')).toBe(true);
+    expect(matchesQuery(who, 'doe')).toBe(true);
+    expect(matchesQuery(who, 'sgt')).toBe(false);
+  });
+  it('matches everyone with an empty query', () => {
+    expect(matchesQuery(who, '  ')).toBe(true);
+  });
+});
+
+describe('searchableOf', () => {
+  it("takes the map's name, the mission rank before the account's, and the full name", () => {
+    const m = { publicId: 'p', callsign: 'HAWK', firstName: 'Pat', lastName: 'Doe', rank: 'SGT', missionCallsign: '', missionRank: 'SSG', callsignNote: '' as const, isOwner: false, joinedAt: '' };
+    expect(searchableOf(m)).toEqual({ publicId: 'p', name: 'HAWK', rank: 'SSG', fullName: 'Pat Doe' });
   });
 });
