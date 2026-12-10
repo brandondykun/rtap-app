@@ -2,12 +2,14 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-
 import * as Haptics from 'expo-haptics';
 import * as Location from 'expo-location';
 import { AppState, type AppStateStatus, StyleSheet } from 'react-native';
+import { BehaviorSubject } from 'rxjs';
 
 import { mgrsFieldsFor } from '@/components/menu/mgrs-fields';
 import { placeLine, placePoint, placePolygon } from '@/features/map-items/commands';
 import { hiddenFilter } from '@/features/map-items/selectors';
 import { createMission } from '@/features/missions/commands';
 import { addNotice } from '@/features/sharing/notices';
+import * as roles from '@/features/sharing/roles';
 import * as openMissionModule from '@/features/missions/open-mission';
 import { getMissionCamera } from '@/features/missions/repository';
 import { elevationAt } from '@/features/map/terrain/elevation';
@@ -610,6 +612,31 @@ describe('MapScreen', () => {
     await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
     await screen.findByLabelText('LAYERS');
     expect(screen.queryByLabelText('TEAM')).toBeNull();
+  });
+
+  it('has TEAM on a shared mission, and closes Team and drops TEAM once the mission stops being shared', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    const me: roles.Member = {
+      publicId: 'me', callsign: 'ME-SIX', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
+    };
+    const access = new BehaviorSubject<roles.MissionAccess>({ role: 'member', canInvite: false, members: [me], joinedAt: '2026-01-01' });
+    const spy = jest.spyOn(roles, 'observeMissionAccess').mockImplementation(() => access);
+    try {
+      await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+      await fireEvent.press(await screen.findByLabelText('TEAM'));
+      expect(await screen.findByRole('header')).toHaveTextContent('Team');
+      expect(screen.getByLabelText('TEAM')).toBeSelected();
+      // Left (or removed, or unshared): there is no team to show.
+      await act(async () => access.next({ role: 'local', canInvite: false, members: [], joinedAt: null }));
+      await waitFor(() => expect(screen.queryByTestId('menu-panel')).toBeNull());
+      expect(useMenu.getState().stack).toEqual([]);
+      expect(screen.queryByLabelText('TEAM')).toBeNull();
+      expect(screen.getByLabelText('LAYERS')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('keeps LAYERS lit while an item opened from Layers is shown; pressing it closes both', async () => {
