@@ -44,12 +44,15 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
     null,
     [ctx, missionId, myPublicId],
   );
-  // The panel opens once the members are read (`holdUntilReady`), so it sizes to the list once.
-  usePanelReady(access !== null);
   const runInfo = useMissionRun(missionId);
+  // The panel opens once the members and whether the mission runs are read (`holdUntilReady`), so it sizes to the list
+  // once, with or without the not-running line.
+  const ready = access !== null && runInfo !== null;
+  usePanelReady(ready);
   const createdAt = runInfo?.run.createdAt ?? null;
+  const running = runInfo?.state === 'running';
   // As the live socket decides: the mission runs and live locations are available.
-  const locationsOn = runInfo?.state === 'running' && liveOn && ctx.synced;
+  const locationsOn = running && liveOn && ctx.synced;
   const switchOn = useLocationSharing((s) => createdAt !== null && sharingOnIn(s, missionId, createdAt) && !s.liveClearPending.includes(missionId));
   const teammates = useTeammates((s) => s.byPublicId);
   const teammatesMissionId = useTeammates((s) => s.missionId);
@@ -87,7 +90,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
         leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
         trailing={{ label: searchOpen ? 'Close search' : 'Open search', icon: 'magnify', iconOnly: true, active: searchOpen, onPress: toggleSearch }}
       />
-      {access === null ? null : (
+      {!ready ? null : (
         <>
           <MenuSection>
             {searchOpen ? (
@@ -103,7 +106,8 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
                 autoCorrect={false}
               />
             ) : null}
-            {locationsOn ? null : <Text className="text-sm text-text-muted">{TEAM_MENU.notRunning}</Text>}
+            {/* Only when it isn't running: running with live locations unavailable, the rows' Not sharing says enough. */}
+            {running ? null : <Text className="text-sm text-text-muted">{TEAM_MENU.notRunning}</Text>}
             <View>
               {me ? (
                 <MenuListItem

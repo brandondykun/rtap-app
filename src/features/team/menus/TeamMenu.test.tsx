@@ -15,10 +15,10 @@ import { TEAM_MENU } from '@/features/live/messages';
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush, replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
 
-const mockRun = { running: true };
+const mockRun = { running: true, read: true };
 jest.mock('@/features/sharing/mission-run', () => ({
   ...jest.requireActual('@/features/sharing/mission-run'),
-  useMissionRun: () => ({
+  useMissionRun: () => (!mockRun.read ? null : {
     run: { startedAt: 1, endedAt: null, runsUntil: null, locationStoppedAt: null, createdAt: 1_699_000_000_000 },
     state: mockRun.running ? 'running' : 'stopped',
     now: 0,
@@ -34,6 +34,7 @@ const mate = (publicId: string, lat: number, over = {}) => ({ publicId, lat, lon
 beforeEach(() => {
   mockPush.mockClear();
   mockRun.running = true;
+  mockRun.read = true;
   useMenu.setState(INITIAL_MENU);
   useDraft.setState(INITIAL_DRAFT);
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: { public_id: 'me', live_locations: true } as never });
@@ -133,6 +134,23 @@ describe('TeamMenu', () => {
     expect(screen.getByText(TEAM_MENU.notRunning)).toBeTruthy();
     for (const name of ['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText('Not sharing')).toBeTruthy();
     expect(row('ALPHA')).toBeDisabled();
+  });
+
+  it('running with live locations off: no line, and everyone reads Not sharing', async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: { public_id: 'me', live_locations: false } as never });
+    await openTeam();
+    expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
+    for (const name of ['ME-SIX', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']) expect(within(row(name)).getByText(TEAM_MENU.notSharing)).toBeTruthy();
+  });
+
+  it('shows nothing below the header until whether the mission runs is read', async () => {
+    mockRun.read = false;
+    await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, makeTestContext({ synced: true }));
+    await act(async () => useMenu.getState().openMenu('team', {}));
+    await screen.findByText('Team');
+    expect(screen.queryByText('ALPHA')).toBeNull();
+    expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
+    expect(screen.queryByLabelText(TEAM_MENU.manage)).toBeNull();
   });
 
   it('opens the Team screen from Manage team', async () => {
