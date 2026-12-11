@@ -135,6 +135,8 @@ const dark = {
   neutral: 'green-300',
   unknown: 'yellow-300',
   self: 'sky-400',
+  /** Behind the YOU pill (the Team menu), as accent-subtle is to accent. */
+  'self-subtle': 'sky-950',
   /** New in Activity (someone else's change not seen yet): its rows' dots and the toolbar's. Not a value color. */
   unseen: 'sky-400',
   'map-label-bg': { color: 'neutral-950', alpha: 0.85 },

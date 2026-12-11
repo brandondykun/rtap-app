@@ -46,6 +46,25 @@ describe('menu primitives', () => {
     expect(height('Close')).toBe(height('Edit'));
   });
 
+  it('MenuHeader shows a muted count after the title, read with it, and a second icon button beside the trailing one', async () => {
+    const search = jest.fn();
+    const manage = jest.fn();
+    await renderWithProviders(
+      <MenuHeader
+        title="Team"
+        count={{ value: 5, label: '5 members' }}
+        secondary={{ label: 'Open search', icon: 'magnify', iconOnly: true, onPress: search }}
+        trailing={{ label: 'Manage team', icon: 'account-cog-outline', iconOnly: true, onPress: manage }}
+      />,
+    );
+    expect(screen.getByRole('header')).toHaveTextContent('Team 5');
+    expect(screen.getByRole('header').props.accessibilityLabel).toBe('Team, 5 members');
+    await fireEvent.press(screen.getByLabelText('Open search'));
+    await fireEvent.press(screen.getByLabelText('Manage team'));
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(manage).toHaveBeenCalledTimes(1);
+  });
+
   it('MenuHeader disables the primary action', async () => {
     const add = jest.fn();
     await renderWithProviders(<MenuHeader title="Add point" trailing={{ label: 'Add', onPress: add, disabled: true }} />);

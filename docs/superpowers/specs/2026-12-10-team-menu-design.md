@@ -16,7 +16,26 @@ put the map on someone. Managing the team stays on the existing Team screen.
    the map always agree (table below).
 4. Tapping a member with a known position **centers the map on them, keeping the zoom**; the menu stays open.
 5. A **search** button in the header opens a text field that filters the list by callsign or rank.
-6. A **Manage team** button opens the Team screen (`/team/[missionId]`).
+6. A **Manage team** icon button in the header, next to search, opens the Team screen (`/team/[missionId]`).
+
+## Layout (owner's mockups, 2026-12-11)
+
+- Header: Close on the left; **TEAM 5** in the middle, the count (everyone, you included, muted, read "Team, 5
+  members"; it stays the full count while searching); Search then Manage team (`account-cog-outline`) as outlined icon
+  buttons on the right. No Manage team button below the list.
+- **Your card** at the top: a darker rounded card (`surface-sunken`, bordered) with your arrow marker, your callsign and
+  a small **YOU** pill (the self blue on a dark blue fill) in place of "(you)".
+- **Team rows** below, separated by thin lines: the map marker, the callsign, and a status line led by a small mark:
+
+| State | Status line |
+|---|---|
+| Map open | solid green dot, **Active** (green, bold) · map open (muted) |
+| Background | green ring (the hollow marker), **Active** · in the background |
+| Last seen | grey dot (grey ring if last seen from the background), Last seen 2 hr 6 min ago |
+| Not sharing | location-off icon, Not sharing their location (muted) |
+
+  Your card uses the same: green dot **Active** · sharing your location, or the off icon and Not sharing your location.
+  The screen-reader wording is the full status, unchanged.
 
 ## Non-goals
 
@@ -44,8 +63,8 @@ put the map on someone. Managing the team stays on the existing Team screen.
   not copies, so the two can't drift. The menu has room for fuller words than the map's labels (owner's choice,
   2026-12-10); the states and their thresholds are the map's.
 - The age ticks while the menu is open, as the map's label does.
-- **You** row first, titled with your callsign and "(you)": your own marker as the map draws it, disc and arrow (a
-  `self-arrow` image built with the map's images, without the view cone), "Sharing" or "Not sharing" from this
+- **You** card first, titled with your callsign and a YOU pill (read "ME-SIX (you)"): your own marker as the map draws it, disc and arrow (a
+  `self-arrow` image built with the map's images, without the view cone), the sharing status from this
   mission's location switch. Not tappable (ME already centers on you). Search narrows it like any row: it stays only
   while it matches.
 - When the mission isn't running, every member shows **Not sharing** and one line says why (e.g. "Locations show

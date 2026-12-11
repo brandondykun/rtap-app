@@ -626,7 +626,7 @@ describe('MapScreen', () => {
     try {
       await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
       await fireEvent.press(await screen.findByLabelText('TEAM'));
-      expect(await screen.findByRole('header')).toHaveTextContent('Team');
+      expect(await screen.findByRole('header')).toHaveTextContent(/^Team/);
       expect(screen.getByLabelText('TEAM')).toBeSelected();
       // Left (or removed, or unshared): there is no team to show.
       await act(async () => access.next({ role: 'local', canInvite: false, members: [], joinedAt: null }));

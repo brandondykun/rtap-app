@@ -38,6 +38,11 @@ export const TEAM_MENU = {
   noMatch: (q: string) => `No members match "${q}".`,
   manage: 'Manage team',
   searchPlaceholder: 'Search members',
+  /** The green lead of an active status; the rest follows it, muted (the menu draws "Active" apart). */
+  active: 'Active',
+  mapOpenDetail: 'map open',
+  backgroundDetail: 'in the background',
+  sharingDetail: 'sharing your location',
   /** A row's status, a fuller wording of the map's marker states: their app is open, or sharing from the background. */
   mapOpen: 'Active · map open',
   background: 'Active · in the background',
@@ -54,6 +59,9 @@ export const TEAM_MENU = {
   /** The You row while your position goes out, and while it doesn't. */
   sharing: 'Active · sharing your location',
   youNotSharing: 'Not sharing your location',
-  /** Your own row's title: your callsign, marked as you. */
+  /** Your own row's screen-reader name: your callsign, marked as you (the card shows a YOU pill). */
   you: (name: string) => `${name} (you)`,
+  youPill: 'You',
+  /** The header's member count, read with the title. */
+  countLabel: (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`,
 } as const;

@@ -34,6 +34,10 @@ export type MenuHeaderProps = {
   title: string;
   leading?: MenuHeaderAction;
   trailing?: MenuHeaderAction;
+  /** A second icon-only button, left of an icon-only `trailing` (Team's search beside Manage team). */
+  secondary?: MenuHeaderAction;
+  /** A muted number after the title (Team's member count); `label` is read with the title ("Team, 5 members"). */
+  count?: { value: number; label: string };
   /** Amber text in the trailing place, not a button (the app's name on the main menu). */
   badge?: string;
   /** A state in the trailing place, when there is no trailing action (Activity's sync state). */
@@ -57,7 +61,7 @@ export function MenuHeader(props: MenuHeaderProps) {
 }
 
 /** The header row itself (in a portrait Panel it is also the sheet's drag area). */
-export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuHeaderProps) {
+export function MenuHeaderRow({ title, leading, trailing, secondary, count, badge, status }: MenuHeaderProps) {
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center px-4 py-2">
@@ -84,21 +88,18 @@ export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuH
           </Pressable>
         ) : null}
       </View>
-      <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-center text-base font-bold uppercase tracking-widest text-text">
+      <Text
+        accessibilityRole="header"
+        accessibilityLabel={count ? `${title}, ${count.label}` : undefined}
+        numberOfLines={1}
+        className="flex-1 text-center text-base font-bold uppercase tracking-widest text-text">
         {title}
+        {count ? <Text className="text-text-muted">{` ${count.value}`}</Text> : null}
       </Text>
-      <View className="min-w-20 items-end">
+      <View className="min-w-20 flex-row items-center justify-end gap-3">
+        {secondary?.icon ? <IconOnlyButton action={secondary} /> : null}
         {trailing?.iconOnly && trailing.icon ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={trailing.label}
-            accessibilityState={{ disabled: !!trailing.disabled, selected: !!trailing.active }}
-            disabled={trailing.disabled}
-            onPress={trailing.onPress}
-            hitSlop={8}
-            className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${trailing.active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${trailing.disabled ? 'opacity-40' : ''}`}>
-            <Icon name={trailing.icon} size={20} color={trailing.active ? colors.accent : colors.text} />
-          </Pressable>
+          <IconOnlyButton action={trailing} />
         ) : trailing ? (
           <Pressable
             accessibilityRole="button"
@@ -123,5 +124,22 @@ export function MenuHeaderRow({ title, leading, trailing, badge, status }: MenuH
         ) : null}
       </View>
     </View>
+  );
+}
+
+/** An outlined icon button (`label` is its screen-reader name); `active` shows it on (amber icon on an amber fill). */
+function IconOnlyButton({ action }: { action: MenuHeaderAction }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={action.label}
+      accessibilityState={{ disabled: !!action.disabled, selected: !!action.active }}
+      disabled={action.disabled}
+      onPress={action.onPress}
+      hitSlop={8}
+      className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${action.active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${action.disabled ? 'opacity-40' : ''}`}>
+      {action.icon ? <Icon name={action.icon} size={20} color={action.active ? colors.accent : colors.text} /> : null}
+    </Pressable>
   );
 }
