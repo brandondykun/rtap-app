@@ -9,7 +9,7 @@ function unit(sidc: string, o: Partial<MapItemSnapshot> = {}): MapItemSnapshot {
 
 describe('unitSubtitle', () => {
   it('joins affiliation, symbol set, type and echelon', () => {
-    expect(unitSubtitle(composeSidc('hostile', 'armor', 'platoon'))).toEqual({ affiliation: 'hostile', text: 'Hostile · Land · Armor · Platoon' });
+    expect(unitSubtitle(composeSidc('hostile', 'armor', 'platoon'))).toEqual({ affiliation: 'hostile', text: 'Hostile · Land · Armor · Platoon', head: 'Hostile · Land', detail: 'Armor · Platoon' });
   });
   it('includes Unspecified', () => {
     expect(unitSubtitle(composeSidc('friend', 'unspecified')).text).toBe('Friendly · Land · Unspecified · Unspecified');
@@ -19,8 +19,8 @@ describe('unitSubtitle', () => {
     expect(unitSubtitle(composeSidc('hostile', 'dismounted-medical')).text).toBe('Hostile · Dismounted · Medic');
   });
   it('is Unknown for an unreadable sidc', () => {
-    expect(unitSubtitle('nonsense')).toEqual({ affiliation: null, text: 'Unknown' });
-    expect(unitSubtitle(null)).toEqual({ affiliation: null, text: 'Unknown' });
+    expect(unitSubtitle('nonsense')).toEqual({ affiliation: null, text: 'Unknown', head: 'Unknown', detail: null });
+    expect(unitSubtitle(null)).toEqual({ affiliation: null, text: 'Unknown', head: 'Unknown', detail: null });
   });
 });
 

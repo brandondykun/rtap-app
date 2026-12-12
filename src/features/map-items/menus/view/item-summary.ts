@@ -11,15 +11,15 @@ const UNKNOWN = 'Unknown';
  * affiliation so the title can color its first word. The set comes second, so a long type never cuts it off: a hostile
  * dismounted individual's frame looks like a land unit's.
  */
-export function unitSubtitle(sidc: string | null): { affiliation: Affiliation | null; text: string } {
+export function unitSubtitle(sidc: string | null): { affiliation: Affiliation | null; text: string; head: string; detail: string | null } {
   const parts = sidc ? decomposeSidc(sidc) : null;
-  if (!parts) return { affiliation: null, text: UNKNOWN };
+  if (!parts) return { affiliation: null, text: UNKNOWN, head: UNKNOWN, detail: null };
   const type = UNIT_TYPES.find((t) => t.id === parts.unitType)?.label ?? UNKNOWN;
   const set = symbolSetOf(parts.unitType);
-  const text = `${AFFILIATION_LABELS[parts.affiliation]} · ${SYMBOL_SET_LABELS[set]} · ${type}`;
-  if (set !== 'land') return { affiliation: parts.affiliation, text };
-  const echelon = ECHELONS.find((e) => e.id === parts.echelon)?.label ?? UNKNOWN;
-  return { affiliation: parts.affiliation, text: `${text} · ${echelon}` };
+  // Shown as two lines, "Hostile · Dismounted" over "Special operations forces", so a long type wraps, never cut off.
+  const head = `${AFFILIATION_LABELS[parts.affiliation]} · ${SYMBOL_SET_LABELS[set]}`;
+  const detail = set === 'land' ? `${type} · ${ECHELONS.find((e) => e.id === parts.echelon)?.label ?? UNKNOWN}` : type;
+  return { affiliation: parts.affiliation, text: `${head} · ${detail}`, head, detail };
 }
 
 export function pointSubtitle(sidc: string | null): string {
