@@ -71,9 +71,15 @@ describe('createPointFeatureSelector', () => {
 });
 
 describe('unknown SIDCs', () => {
-  it('renders the default symbol for a SIDC outside the presets', () => {
+  it('draws a valid SIDC outside the presets as it is (a newer version\'s symbol)', () => {
     const select = createPointFeatureSelector();
     const fc = select([item('a', 1, { sidc: 'SFGPEVAT-------' })]);
+    expect(fc.features[0].properties.sidc).toBe('SFGPEVAT-------');
+  });
+
+  it('renders the default symbol for a SIDC the symbol library cannot draw', () => {
+    const select = createPointFeatureSelector();
+    const fc = select([item('a', 1, { sidc: 'nonsense' })]);
     expect(fc.features[0].properties.sidc).toBe(DEFAULT_SIDC);
   });
 });
