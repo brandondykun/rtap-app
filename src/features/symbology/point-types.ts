@@ -23,7 +23,11 @@ export type PointType =
   | 'supply-point'
   | 'ammunition-supply-point'
   | 'ambulance-exchange-point'
-  | 'mine';
+  | 'mine'
+  | 'vital-ground'
+  | 'detainee-collection-point'
+  | 'medevac-point'
+  | 'booby-trap';
 
 /** The app's landing-zone code: milsymbol has no LZ point, so render/symbol-svg.ts draws it. */
 export const LANDING_ZONE_SIDC = 'GFGPAAL-------X';
@@ -34,7 +38,8 @@ export const KEY_TERRAIN_SIDC = '10032500001321000000';
  * A point type. `drawAs`: another SIDC whose graphic the renderer draws for it (stand-in artwork). `ownColors`: drawn
  * in the standard's colors, not the app's one point color, where the color has meaning (key terrain is purple).
  */
-export type PointTypeInfo = { id: PointType; label: string; prefix: string; sidc: string; drawAs?: string; ownColors?: boolean };
+/** `keywords`: more it is found by when searching, besides its label and prefix. */
+export type PointTypeInfo = { id: PointType; label: string; prefix: string; sidc: string; drawAs?: string; ownColors?: boolean; keywords?: string };
 
 const TRP_SIDC = 'GFGPDPT-------X';
 
@@ -66,6 +71,12 @@ export const POINT_TYPES: readonly PointTypeInfo[] = [
   { id: 'ammunition-supply-point', label: 'Ammunition supply point', prefix: 'ASP', sidc: 'GFSPPAS-------X' },
   { id: 'ambulance-exchange-point', label: 'Ambulance exchange point', prefix: 'AXP', sidc: 'GFSPPX--------X' },
   { id: 'mine', label: 'Mine', prefix: 'MINE', sidc: 'GFMPOMU-------X' },
+  // 2525C has no vital ground: its APP-6 control measure code (132300), in the standard's purple like key terrain.
+  { id: 'vital-ground', label: 'Vital ground', prefix: 'VG', sidc: '10032500001323000000', ownColors: true },
+  { id: 'detainee-collection-point', label: 'Detainee collection point', prefix: 'DCP', sidc: 'GFSPPD--------X' },
+  // 2525C has no MEDEVAC point: 2525D's MEDEVAC pick-up point (control measure 321100), drawn "MEP".
+  { id: 'medevac-point', label: 'Medical evacuation point', prefix: 'MEP', sidc: '10032500003211000000', keywords: 'MEDEVAC CASEVAC pick-up' },
+  { id: 'booby-trap', label: 'Booby trap', prefix: 'BT', sidc: 'GFMPOB--------X' },
 ];
 
 export const POINT_SIDCS: readonly string[] = POINT_TYPES.map((t) => t.sidc);

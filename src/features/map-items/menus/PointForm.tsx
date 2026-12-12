@@ -15,7 +15,7 @@ import { useAutoName } from './form/use-auto-name';
 const TYPE_OPTIONS = POINT_TYPES.map((t) => ({
   value: t.id,
   label: t.label,
-  keywords: t.prefix,
+  keywords: t.keywords ? `${t.prefix} ${t.keywords}` : t.prefix,
   icon: <SymbolImage sidc={t.sidc} width={32} height={26} />,
   // A little smaller in the field, as Unit type's.
   fieldIcon: <SymbolImage sidc={t.sidc} width={26} height={20} />,

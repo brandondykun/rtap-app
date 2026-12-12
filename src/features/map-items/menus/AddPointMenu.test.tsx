@@ -153,11 +153,18 @@ describe('AddPointMenu', () => {
   });
 
 
+  it('finds the MEDEVAC point by "medevac"', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Point type: Checkpoint'));
+    await fireEvent.changeText(screen.getByLabelText('Search point type'), 'medevac');
+    expect(selectOptionLabels()).toEqual(['Medical evacuation point']);
+  });
+
   it('lists point types alphabetically', async () => {
     await open();
     await fireEvent.press(screen.getByLabelText('Point type: Checkpoint'));
     const labels = selectOptionLabels();
     expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
-    expect(labels).toHaveLength(24);
+    expect(labels).toHaveLength(28);
   });
 });

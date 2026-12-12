@@ -12,6 +12,16 @@ describe('point types', () => {
     expect(sidcForPointType('mine')).toBe('GFMPOMU-------X');
   });
 
+  it('uses the standard codes for vital ground, detainee collection, MEDEVAC and booby trap', () => {
+    // 2525C has neither vital ground nor a MEDEVAC point: their 2525D/APP-6 control measure codes, like key terrain.
+    expect(sidcForPointType('vital-ground')).toBe('10032500001323000000');
+    expect(sidcForPointType('medevac-point')).toBe('10032500003211000000');
+    expect(sidcForPointType('detainee-collection-point')).toBe('GFSPPD--------X');
+    expect(sidcForPointType('booby-trap')).toBe('GFMPOB--------X');
+    // Vital ground keeps the standard's purple, as key terrain does.
+    expect(POINT_TYPES.find((t) => t.id === 'vital-ground')?.ownColors).toBe(true);
+  });
+
 
   it('has the agreed types with their prefixes', () => {
     expect(POINT_TYPES.map((t) => [t.id, t.prefix])).toEqual([
@@ -39,6 +49,10 @@ describe('point types', () => {
       ['ammunition-supply-point', 'ASP'],
       ['ambulance-exchange-point', 'AXP'],
       ['mine', 'MINE'],
+      ['vital-ground', 'VG'],
+      ['detainee-collection-point', 'DCP'],
+      ['medevac-point', 'MEP'],
+      ['booby-trap', 'BT'],
     ]);
   });
 
