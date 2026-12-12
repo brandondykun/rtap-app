@@ -20,7 +20,7 @@ import { sharingOnIn, useLocationSharing } from '@/stores/location-sharing';
 import { useMenu } from '@/stores/menu';
 import { useTeammates } from '@/stores/teammates';
 
-import { filterRoster, type MarkerState, matchesQuery, rosterRows, searchableOf, youSharing } from '../roster';
+import { filterRoster, type MarkerState, matchesQuery, type RosterRow, rosterRows, type Searchable, searchableOf, youSharing } from '../roster';
 import { TeamMarkerIcon } from '../TeamMarkerIcon';
 import { statusMark, TeamStatus } from '../TeamStatus';
 
@@ -61,6 +61,50 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
 
   const [query, setQuery] = useMenuEntryState('query', '');
   const [searchOpen, setSearchOpen] = useMenuEntryState('searchOpen', false);
+
+  const members = access?.members ?? null;
+  const rows = useMemo(
+    () => (members ? rosterRows({ members, teammates, teammatesMissionId, missionId, myPublicId, nowMs: now, locationsOn }) : []),
+    [members, teammates, teammatesMissionId, missionId, myPublicId, now, locationsOn],
+  );
+  const meMember = members?.find((m) => m.publicId === myPublicId) ?? null;
+
+  return (
+    <TeamView
+      ready={ready}
+      memberCount={members?.length ?? null}
+      rows={rows}
+      me={meMember ? searchableOf(meMember) : null}
+      youOn={youSharing({ locationsOn, switchOn })}
+      running={running}
+      search={{ query, setQuery, open: searchOpen, setOpen: setSearchOpen }}
+      onClose={close}
+      onManage={() => router.push({ pathname: '/team/[missionId]', params: { missionId } })}
+      onCenter={(at) => useDraft.getState().lookAt(at)}
+    />
+  );
+}
+
+export type TeamViewProps = {
+  /** False until the members and whether the mission runs are read: only the header shows. */
+  ready: boolean;
+  /** Everyone on the mission, you included; null until read. */
+  memberCount: number | null;
+  /** The other members, ordered (rosterRows). */
+  rows: RosterRow[];
+  me: Searchable | null;
+  /** Your position goes out (youSharing). */
+  youOn: boolean;
+  running: boolean;
+  search: { query: string; setQuery: (q: string) => void; open: boolean; setOpen: (open: boolean) => void };
+  onClose: () => void;
+  onManage: () => void;
+  onCenter: (at: { lat: number; lon: number }) => void;
+};
+
+/** The Team menu as drawn, from its data: the menu reads the mission; the developer preview passes sample members. */
+export function TeamView({ ready, memberCount, rows, me, youOn, running, search, onClose, onManage, onCenter }: TeamViewProps) {
+  const { query, setQuery, open: searchOpen, setOpen: setSearchOpen } = search;
   // Focus only when the user opens search, not when the menu comes back with it still open.
   const [focusSearch, setFocusSearch] = useState(false);
   const toggleSearch = () => {
@@ -73,31 +117,20 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
       setSearchOpen(true);
     }
   };
-
-  const members = access?.members;
-  const rows = useMemo(
-    () => (members ? rosterRows({ members, teammates, teammatesMissionId, missionId, myPublicId, nowMs: now, locationsOn }) : []),
-    [members, teammates, teammatesMissionId, missionId, myPublicId, now, locationsOn],
-  );
   const shown = useMemo(() => filterRoster(rows, query), [rows, query]);
-  const meMember = members?.find((m) => m.publicId === myPublicId) ?? null;
-  const me = meMember ? searchableOf(meMember) : null;
   // Search narrows your own row too: it stays only while it matches.
   const showMe = me !== null && matchesQuery(me, query);
   const trimmed = query.trim();
-
-  const youOn = youSharing({ locationsOn, switchOn });
   const youStatus = youOn ? TEAM_MENU.sharing : TEAM_MENU.youNotSharing;
-  const manage = () => router.push({ pathname: '/team/[missionId]', params: { missionId } });
 
   return (
     <View className="pt-3">
       <MenuHeader
         title="Team"
-        count={members ? { value: members.length, label: TEAM_MENU.countLabel(members.length) } : undefined}
-        leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: close }}
+        count={memberCount !== null ? { value: memberCount, label: TEAM_MENU.countLabel(memberCount) } : undefined}
+        leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: onClose }}
         secondary={{ label: searchOpen ? 'Close search' : 'Open search', icon: 'magnify', iconOnly: true, active: searchOpen, onPress: toggleSearch }}
-        trailing={{ label: TEAM_MENU.manage, icon: 'account-cog-outline', iconOnly: true, onPress: manage }}
+        trailing={{ label: TEAM_MENU.manage, icon: 'account-cog-outline', iconOnly: true, onPress: onManage }}
       />
       {!ready ? null : (
         <MenuSection>
@@ -140,7 +173,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
                 line={<TeamStatus mark={statusMark(state)} detail={DETAIL[state]} text={status} />}
                 first={i === 0}
                 // No marker, nowhere to center: the row only reads.
-                onPress={at === null ? undefined : () => useDraft.getState().lookAt(at)}
+                onPress={at === null ? undefined : () => onCenter(at)}
               />
             ))}
           </View>

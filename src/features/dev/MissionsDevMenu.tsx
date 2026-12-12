@@ -205,6 +205,8 @@ export function MissionsDevMenu({ onOpenMission }: { onOpenMission: (missionId: 
           },
           // Activity in each of its states, on sample data (nothing read or written).
           { label: 'Activity preview', icon: 'history', onPress: () => router.push('/dev/activity') },
+          // The Team menu in each of its states, on sample members (nothing read or written).
+          { label: 'Team preview', icon: 'account-group-outline', onPress: () => router.push('/dev/team') },
           // One example of each kind of toast, held for EXAMPLE_TOAST_MS so its look can be checked.
           {
             label: 'Info toast',
