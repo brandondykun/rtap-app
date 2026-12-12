@@ -1,4 +1,4 @@
-import { itemCategory, isKnownSidc, typeLabel, type ItemCategory } from '@/features/symbology/categories';
+import { itemCategory, isDrawableSidc, typeLabel, type ItemCategory } from '@/features/symbology/categories';
 import { lineTypeInfo, lineTypeOf, type LineType } from '@/features/symbology/line-types';
 import { polygonStyleOf, polygonTypeInfo, type PolygonType } from '@/features/symbology/polygon-types';
 import { affiliationOf, DEFAULT_SIDC, type Affiliation } from '@/features/symbology/presets';
@@ -102,7 +102,7 @@ export function layerRow(i: MapItemSnapshot, hidden: ReadonlySet<string>, ringOn
     id: i.id,
     kind: i.kind,
     name: i.name,
-    sidc: !isLine && !isPolygon && i.sidc && isKnownSidc(i.sidc) ? i.sidc : DEFAULT_SIDC,
+    sidc: !isLine && !isPolygon && i.sidc && isDrawableSidc(i.sidc) ? i.sidc : DEFAULT_SIDC,
     hidden: hidden.has(i.id),
     coord: isLine || isPolygon ? null : pointCoord(i.geometry),
     lineType: isLine ? lineTypeOf(i.style) : null,

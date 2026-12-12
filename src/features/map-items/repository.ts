@@ -1,6 +1,6 @@
 import { distinctUntilChanged, map, type Observable, shareReplay, tap } from 'rxjs';
 
-import { isKnownSidc } from '@/features/symbology/categories';
+import { isDrawableSidc } from '@/features/symbology/categories';
 import { DEFAULT_SIDC } from '@/features/symbology/presets';
 import type { AppDb, AppDbTx } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
@@ -187,7 +187,7 @@ export function observeMissionItems(db: AppDb, missionId: string): Observable<Ma
  */
 export function observeMissionSidcs(db: AppDb, missionId: string): Observable<string[]> {
   return observeMissionItems(db, missionId).pipe(
-    map((items) => [...new Set(items.map((i) => (i.sidc && isKnownSidc(i.sidc) ? i.sidc : DEFAULT_SIDC)))].sort().join('|')),
+    map((items) => [...new Set(items.map((i) => (i.sidc && isDrawableSidc(i.sidc) ? i.sidc : DEFAULT_SIDC)))].sort().join('|')),
     distinctUntilChanged(),
     map((key) => (key ? key.split('|') : [])),
   );

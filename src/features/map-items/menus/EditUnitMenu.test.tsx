@@ -246,6 +246,45 @@ describe('EditUnitMenu', () => {
     await waitFor(() => expect(screen.getByText('40 m')).toBeTruthy());
   });
 
+  describe('a symbol from a newer version', () => {
+    // A dismounted taser: valid, not a type this app writes.
+    const NEWER = '10032700001104030000';
+    const NOTE = 'This symbol is from a newer version of RTAP. Changing its affiliation, symbol set, type or echelon replaces it.';
+
+    async function openNewer() {
+      const ctx = makeTestContext();
+      const r = await placePoint(ctx, { missionId: 'm1', coord: AT, sidc: composeSidc('friend', 'armor'), name: 'FRD-2' });
+      if (!r.ok) throw new Error('setup');
+      await ctx.db.execute('UPDATE map_items SET sidc = ? WHERE id = ?', [NEWER, r.value.id]);
+      await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
+      await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
+      await screen.findByTestId('item-title');
+      await fireEvent.press(screen.getByLabelText('Edit'));
+      return { ctx, id: r.value.id };
+    }
+
+    it('keeps an unrecognised symbol when only the name changes', async () => {
+      const { ctx, id } = await openNewer();
+      expect(screen.getByText(NOTE)).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText('Name'), 'OBJ IRON');
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(screen.getByLabelText('Edit')).toBeTruthy());
+      const item = await findItem(ctx.db, id);
+      expect(item?.name).toBe('OBJ IRON');
+      expect(item?.sidc).toBe(NEWER);
+    });
+
+    it('replaces an unrecognised symbol once its type is changed', async () => {
+      const { ctx, id } = await openNewer();
+      await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+      await fireEvent.press(screen.getByText('Infantry'));
+      expect(screen.queryByText(NOTE)).toBeNull();
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(screen.getByLabelText('Edit')).toBeTruthy());
+      expect((await findItem(ctx.db, id))?.sidc).toBe(composeSidc('unknown', 'infantry'));
+    });
+  });
+
   it('Save stores the new echelon in the symbol', async () => {
     const { ctx, id } = await openEditor();
     await fireEvent.press(screen.getByLabelText('Edit'));

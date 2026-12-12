@@ -67,6 +67,11 @@ export type DraftValues = {
   /** A point the map was asked to center on (tapping a point in the polygon view); `lookRev` increments with each request. */
   lookTarget: LatLon | null;
   lookRev: number;
+  /**
+   * A saved unit's symbol the app cannot edit (from a newer version): saved as it is until Affiliation, Symbol set, Unit
+   * type or Echelon is changed, which replaces it. Null otherwise.
+   */
+  keptSidc: string | null;
   /** Last affiliation and types used for adding (rapid entry, and the next time Add opens). */
   remembered: { affiliation: Affiliation; unitType: UnitType; pointType: PointType; lineType: LineType; polygonType: PolygonType };
 };
@@ -81,6 +86,8 @@ type DraftActions = {
     affiliation: Affiliation;
     unitType: UnitType;
     echelon: Echelon;
+    /** The saved symbol when the app cannot edit it (see `keptSidc`); none otherwise. */
+    keptSidc?: string | null;
     pointType: PointType;
     name: string;
     notes: string;
@@ -151,6 +158,7 @@ export const INITIAL_DRAFT: DraftValues = {
   affiliation: 'hostile',
   unitType: 'unspecified',
   echelon: 'unspecified',
+  keptSidc: null,
   pointType: 'checkpoint',
   name: '',
   nameEdited: false,
@@ -240,7 +248,7 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
       focusRev: s.focusRev,
       lookRev: s.lookRev,
     })),
-  startEdit: ({ itemId, coord, category, affiliation, unitType, echelon, pointType, name, notes, elevationM, ranges }) =>
+  startEdit: ({ itemId, coord, category, affiliation, unitType, echelon, keptSidc, pointType, name, notes, elevationM, ranges }) =>
     set((s) => ({
       ...INITIAL_DRAFT,
       remembered: s.remembered,
@@ -256,6 +264,7 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
       affiliation,
       unitType,
       echelon,
+      keptSidc: keptSidc ?? null,
       name,
       nameEdited: true,
       notes,
@@ -278,12 +287,13 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
   setAffiliation: (affiliation) =>
     set((s) => ({
       affiliation,
+      keptSidc: null,
       name: s.nameEdited ? s.name : '',
       remembered: s.mode === 'add' ? { ...s.remembered, affiliation } : s.remembered,
     })),
-  setEchelon: (echelon) => set({ echelon }),
+  setEchelon: (echelon) => set({ echelon, keptSidc: null }),
   setUnitType: (unitType) =>
-    set((s) => ({ unitType, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered })),
+    set((s) => ({ unitType, keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered })),
   setPointType: (pointType) =>
     set((s) => ({
       pointType,

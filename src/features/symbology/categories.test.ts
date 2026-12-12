@@ -1,4 +1,4 @@
-import { isKnownSidc, itemCategory, typeLabel } from './categories';
+import { isDrawableSidc, isKnownSidc, itemCategory, typeLabel } from './categories';
 import { POINT_TYPES } from './point-types';
 import { composeSidc, PRESET_SIDCS } from './presets';
 
@@ -24,5 +24,15 @@ describe('itemCategory', () => {
     expect(typeLabel('GFGPGPPK------X')).toBe('Checkpoint');
     expect(typeLabel(composeSidc('hostile', 'infantry'))).toBe('Infantry');
     expect(typeLabel(null)).toBeNull();
+  });
+});
+
+describe('isDrawableSidc', () => {
+  it('draws a valid code it cannot edit, but not a broken one', () => {
+    // An air bomber: a valid 2525D code no unit type writes.
+    expect(isKnownSidc('10030100001101030000')).toBe(false);
+    expect(isDrawableSidc('10030100001101030000')).toBe(true);
+    expect(isDrawableSidc(composeSidc('friend', 'armor'))).toBe(true);
+    expect(isDrawableSidc('nonsense')).toBe(false);
   });
 });

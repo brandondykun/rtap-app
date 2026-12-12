@@ -56,6 +56,8 @@ const symbolAdapter: ItemAdapter = {
       affiliation: unit.affiliation,
       unitType: unit.unitType,
       echelon: unit.echelon,
+      // A symbol from a newer version of the app is kept as it is, until the form changes it.
+      keptSidc: item.sidc && !decomposeSidc(item.sidc) && !pointTypeForSidc(item.sidc) ? item.sidc : null,
       pointType: pointTypeForSidc(item.sidc) ?? 'checkpoint',
       name: item.name,
       notes: item.notes ?? '',

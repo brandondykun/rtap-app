@@ -1,3 +1,5 @@
+import ms from 'milsymbol';
+
 import { POINT_SIDCS, POINT_TYPES, pointTypeForSidc } from './point-types';
 import { decomposeSidc, UNIT_TYPES } from './presets';
 
@@ -18,6 +20,22 @@ const POINT_SIDC_SET: ReadonlySet<string> = new Set(POINT_SIDCS);
 /** A SIDC the app can draw and edit: any composable ground unit (any echelon) or a point type; anything else draws as DEFAULT_SIDC. */
 export function isKnownSidc(sidc: string): boolean {
   return POINT_SIDC_SET.has(sidc) || decomposeSidc(sidc) !== null;
+}
+
+const drawable = new Map<string, boolean>();
+
+/**
+ * A SIDC to draw as it is: one the app can edit, or any other the symbol library finds valid (a unit from a newer
+ * version of the app). Anything else draws as DEFAULT_SIDC.
+ */
+export function isDrawableSidc(sidc: string): boolean {
+  if (isKnownSidc(sidc)) return true;
+  let valid = drawable.get(sidc);
+  if (valid === undefined) {
+    valid = new ms.Symbol(sidc).isValid() === true;
+    drawable.set(sidc, valid);
+  }
+  return valid;
 }
 
 /** The type's display label ("Checkpoint", "Infantry"), or null when the code is unknown. */

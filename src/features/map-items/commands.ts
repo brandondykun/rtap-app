@@ -147,11 +147,12 @@ export async function updateItem(
   patch: UpdateItemPatch,
 ): Promise<Result<void, 'not_found' | 'invalid_coordinate' | 'invalid_name' | 'invalid_symbol' | 'invalid_range' | 'write_failed'>> {
   if (patch.coord && !isValidLatLon(patch.coord)) return err('invalid_coordinate', 'Coordinate is out of range');
-  if (patch.sidc !== undefined && !isKnownSidc(patch.sidc)) return err('invalid_symbol', `Unknown symbol ${patch.sidc}`);
   if (patch.name !== undefined && !patch.name.trim()) return err('invalid_name', 'Name is required');
   try {
     const item = await findItem(ctx.db, id);
     if (!item) return err('not_found', `No item ${id}`);
+    // A symbol the app cannot edit (from a newer version) may be saved back unchanged.
+    if (patch.sidc !== undefined && patch.sidc !== item.sidc && !isKnownSidc(patch.sidc)) return err('invalid_symbol', `Unknown symbol ${patch.sidc}`);
     const sidc = patch.sidc ?? item.sidc;
     const stored: UnitRanges = { threatRangeM: item.threatRangeM ?? null, horizontalRangeM: item.horizontalRangeM ?? null, verticalRangeFt: item.verticalRangeFt ?? null };
     const merged = { ...stored };

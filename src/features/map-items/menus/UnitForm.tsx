@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { MenuSection } from '@/components/menu/MenuSection';
 import { MenuSegmented } from '@/components/menu/MenuSegmented';
@@ -32,6 +32,7 @@ export function UnitForm({ missionId, mode }: { missionId: string; mode: DraftMo
   const echelon = useDraft((s) => s.echelon);
   const name = useDraft((s) => s.name);
   const locked = useDraft((s) => s.locked);
+  const kept = useDraft((s) => s.keptSidc !== null);
   const setAffiliation = useDraft((s) => s.setAffiliation);
   const setUnitType = useDraft((s) => s.setUnitType);
   const setEchelon = useDraft((s) => s.setEchelon);
@@ -61,6 +62,11 @@ export function UnitForm({ missionId, mode }: { missionId: string; mode: DraftMo
         <TextField mono clearable editable={!locked} accessibilityLabel="Name" value={name} onChangeText={setName} autoCapitalize="characters" autoCorrect={false} maxLength={40} />
       </MenuSection>
       <LocationSection />
+      {kept ? (
+        <Text className="px-4 pb-4 text-sm text-text-muted">
+          This symbol is from a newer version of RTAP. Changing its affiliation, symbol set, type or echelon replaces it.
+        </Text>
+      ) : null}
       {/* Its own row: beside Name the four symbols were squeezed. */}
       <MenuSection label="Affiliation">
         <MenuSegmented<Affiliation>

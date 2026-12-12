@@ -216,6 +216,18 @@ describe('map items', () => {
     expect(await updateItem(ctx, r.value.id, { sidc: 'garbage' })).toMatchObject({ ok: false, error: 'invalid_symbol' });
   });
 
+  it('updates an item whose stored symbol is unrecognised when the patch keeps it', async () => {
+    // A dismounted taser: valid, from a newer app, not a type this one writes.
+    const newer = '10032700001104030000';
+    const ctx = makeTestContext();
+    const r = await placePoint(ctx, { missionId: 'm1', coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    if (!r.ok) throw new Error('setup');
+    await ctx.db.execute('UPDATE map_items SET sidc = ? WHERE id = ?', [newer, r.value.id]);
+    expect(await updateItem(ctx, r.value.id, { sidc: newer, name: 'HOS-2' })).toMatchObject({ ok: true });
+    expect((await findItem(ctx.db, r.value.id))?.sidc).toBe(newer);
+    expect(await updateItem(ctx, r.value.id, { sidc: '10030100001101030000' })).toMatchObject({ ok: false, error: 'invalid_symbol' });
+  });
+
   describe('lines', () => {
     const P = [at, { lat: at.lat + 0.01, lon: at.lon }];
 
