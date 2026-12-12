@@ -1,7 +1,7 @@
-import { act, fireEvent, render as rtlRender, screen } from '@testing-library/react-native';
+import { act, fireEvent, render as rtlRender, screen, within } from '@testing-library/react-native';
 import { useContext, useEffect } from 'react';
 import type { ReactElement, ReactNode } from 'react';
-import { Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
+import { BackHandler, Dimensions, Platform, ScrollView, StyleSheet, Text, TextInput } from 'react-native';
 import { KeyboardController, KeyboardEvents } from 'react-native-keyboard-controller';
 import * as Reanimated from 'react-native-reanimated';
 import * as SafeArea from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { ThemeProvider } from '@/theme/ThemeProvider';
 
 import { KEYBOARD_BAR_HEIGHT } from './KeyboardBar';
 import { MenuHeader } from './MenuHeader';
+import { MenuSelect } from './MenuSelect';
 import { HEADER_SHADOW, Panel } from './Panel';
 import { PanelScrollContext, PanelScrollerContext, usePanelReady } from './panel-header-slot';
 import { detentHeights, drawerWidth, FOCUSED_FIELD_MARGIN, MINIMIZED_BAR_HEIGHT, minimizedBarSize, SHEET_CHROME_HEIGHT, SHEET_EDGE_HEIGHT } from './panel-geometry';
@@ -142,6 +143,131 @@ describe('Panel', () => {
     const group = screen.getByTestId('menu-panel-fields');
     expect(group.type).toBe('KeyboardToolbar.Group');
     expect(group).toContainElement(screen.getByText('content'));
+  });
+
+  it("shows a dropdown's choices as a page over the menu, at the same height, and Back returns to the menu as it was", async () => {
+    const onFrameChange = jest.fn();
+    const onChange = jest.fn();
+    const close = jest.fn();
+    const letters = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'].map((label) => ({ value: label.toLowerCase(), label }));
+    await render(
+      <Panel landscape={false} detents={['peek', 'half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={onFrameChange}>
+        <MenuHeader title="Add unit" leading={{ label: 'Close', onPress: close }} />
+        <MenuSelect label="Echelon" options={letters} value="alpha" onChange={onChange} />
+      </Panel>,
+    );
+    await measure(300);
+    const frame = onFrameChange.mock.lastCall;
+    await fireEvent.press(screen.getByLabelText('Echelon: Alpha'));
+    const page = screen.getByTestId('menu-panel-page');
+    expect(page).toContainElement(screen.getByText('Hotel'));
+    // The search box shows only once its header button is pressed.
+    expect(screen.queryByLabelText('Search echelon')).toBeNull();
+    // Its own header row (Back, the field's name) in place of the menu's; the menu stays mounted under it.
+    expect(screen.getByText('Echelon', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.queryByText('Add unit')).toBeNull();
+    expect(screen.getByTestId('menu-panel-content', { includeHiddenElements: true })).toBeTruthy();
+    expect(onFrameChange.mock.lastCall).toEqual(frame);
+    await fireEvent.press(screen.getByLabelText('Back'));
+    expect(screen.queryByTestId('menu-panel-page')).toBeNull();
+    expect(screen.getByText('Add unit')).toBeTruthy();
+    expect(onChange).not.toHaveBeenCalled();
+    // Picking one goes back too, and the next opening starts with the whole list, its search closed.
+    await fireEvent.press(screen.getByLabelText('Echelon: Alpha'));
+    await fireEvent.press(screen.getByLabelText('Open search'));
+    await fireEvent.changeText(screen.getByLabelText('Search echelon'), 'ch');
+    await fireEvent.press(screen.getByText('Charlie'));
+    expect(onChange).toHaveBeenCalledWith('charlie');
+    expect(screen.queryByTestId('menu-panel-page')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Echelon: Alpha'));
+    expect(screen.queryByLabelText('Search echelon')).toBeNull();
+    expect(screen.getByText('Bravo')).toBeTruthy();
+  });
+
+  it("opens a dropdown page's search from its header, focused, and closes and clears it the same way", async () => {
+    const letters = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'].map((label) => ({ value: label.toLowerCase(), label }));
+    await render(
+      <Panel landscape={false} detents={['half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={jest.fn()}>
+        <MenuHeader title="Add unit" />
+        <MenuSelect label="Echelon" options={letters} value="alpha" onChange={jest.fn()} />
+        <MenuSelect label="Type" options={letters.slice(0, 3)} value="alpha" onChange={jest.fn()} />
+      </Panel>,
+    );
+    await fireEvent.press(screen.getByLabelText('Echelon: Alpha'));
+    const button = screen.getByLabelText('Open search');
+    expect(button).not.toBeSelected();
+    await fireEvent.press(button);
+    const field = screen.getByLabelText('Search echelon');
+    expect(field).toHaveProp('autoFocus', true);
+    expect(screen.getByLabelText('Close search')).toBeSelected();
+    await fireEvent.changeText(field, 'ot');
+    expect(screen.queryByText('Bravo')).toBeNull();
+    expect(screen.getByText('Hotel')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Close search'));
+    expect(screen.queryByLabelText('Search echelon')).toBeNull();
+    expect(screen.getByText('Bravo')).toBeTruthy();
+    // Reopened, it starts empty.
+    await fireEvent.press(screen.getByLabelText('Open search'));
+    expect(screen.getByLabelText('Search echelon')).toHaveProp('value', '');
+    await fireEvent.press(screen.getByLabelText('Back'));
+    // A short list has no search button.
+    await fireEvent.press(screen.getByLabelText('Type: Alpha'));
+    expect(screen.queryByLabelText('Open search')).toBeNull();
+  });
+
+  it("keeps a dropdown's whole page drawn, its background too, until it has slid out", async () => {
+    let finish: ((done: boolean) => void) | undefined;
+    const timing = jest.spyOn(Reanimated, 'withTiming').mockImplementation(((to: number, _config: unknown, callback?: (done: boolean) => void) => {
+      if (callback) finish = callback;
+      return to;
+    }) as typeof Reanimated.withTiming);
+    try {
+      await render(
+        <Panel landscape={false} detents={['half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={jest.fn()}>
+          <MenuHeader title="Add unit" />
+          <MenuSelect label="Type" options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Bravo' }]} value="a" onChange={jest.fn()} />
+        </Panel>,
+      );
+      await fireEvent.press(screen.getByLabelText('Type: Alpha'));
+      await fireEvent.press(screen.getByLabelText('Back'));
+      // Sliding out: the menu's header is back, the page is still drawn on its background and takes no touches.
+      expect(screen.getByText('Add unit')).toBeTruthy();
+      const leaving = screen.getByTestId('menu-panel-page-leaving', { includeHiddenElements: true });
+      expect(leaving).toHaveProp('pointerEvents', 'none');
+      expect(StyleSheet.flatten(leaving.props.style)).toMatchObject({ backgroundColor: expect.any(String) });
+      expect(within(leaving).getByText('Bravo', { includeHiddenElements: true })).toBeTruthy();
+      await act(() => finish?.(true));
+      expect(screen.queryByTestId('menu-panel-page-leaving', { includeHiddenElements: true })).toBeNull();
+    } finally {
+      timing.mockRestore();
+    }
+  });
+
+  it("goes back from a dropdown's page with Android's back button", async () => {
+    const listeners: (() => boolean)[] = [];
+    const add = jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_e, fn) => {
+      listeners.push(fn as () => boolean);
+      return { remove: () => listeners.splice(listeners.indexOf(fn as () => boolean), 1) };
+    });
+    try {
+      await render(
+        <Panel landscape={false} detents={['half', 'full']} initialDetent="half" topReserved={TOP_RESERVED} onFrameChange={jest.fn()}>
+          <MenuHeader title="Add unit" />
+          <MenuSelect label="Type" options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Bravo' }]} value="a" onChange={jest.fn()} />
+        </Panel>,
+      );
+      expect(listeners).toHaveLength(0);
+      await fireEvent.press(screen.getByLabelText('Type: Alpha'));
+      expect(screen.getByTestId('menu-panel-page')).toBeTruthy();
+      expect(listeners).toHaveLength(1);
+      await act(() => {
+        expect(listeners[0]()).toBe(true);
+      });
+      expect(screen.queryByTestId('menu-panel-page')).toBeNull();
+      expect(listeners).toHaveLength(0);
+    } finally {
+      add.mockRestore();
+    }
   });
 
   it('keeps its content mounted when the orientation changes', async () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { KeyboardController, KeyboardEvents, useKeyboardHandler } from 'react-native-keyboard-controller';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -30,7 +30,24 @@ import {
 } from './panel-geometry';
 import { KEYBOARD_BAR_HEIGHT, KeyboardBarGroup } from './KeyboardBar';
 import { MenuHeaderRow, type MenuHeaderProps } from './MenuHeader';
-import { PanelHeaderSlot, PanelReadyContext, PanelScrollContext, PanelScrollerContext, type PanelScroll, type PanelScrollable, type PanelScroller } from './panel-header-slot';
+import {
+  PanelHeaderSlot,
+  PanelPageContext,
+  PanelPageKeyboardRoom,
+  PanelReadyContext,
+  PanelScrollContext,
+  PanelScrollerContext,
+  type PanelPage,
+  type PanelScroll,
+  type PanelScrollable,
+  type PanelScroller,
+} from './panel-header-slot';
+
+/** A dropdown's page slides in over the menu, easing out like the sheet, and back out a little quicker. */
+const PAGE_IN = { duration: 240, easing: Easing.out(Easing.cubic) };
+const PAGE_OUT = { duration: 200, easing: Easing.in(Easing.cubic) };
+/** Where a page rests off to the right between openings: past any panel, whatever its width by the next one. */
+const PAGE_AWAY = 100_000;
 
 type Props = {
   landscape: boolean;
@@ -140,6 +157,56 @@ export function Panel({
     if (height <= 0) return;
     setHeaderHeight((prev) => (prev !== null && Math.abs(prev - height) < MEASURE_SLACK ? prev : height));
   }, []);
+  // A page over the content (a dropdown's choices), and whose it is: only its owner takes it down.
+  const [page, setPage] = useState<{ owner: string; page: PanelPage } | null>(null);
+  const pageRef = useRef(page);
+  // A page taken down stays drawn while it slides out (the whole page, its background too), then goes.
+  const [leaving, setLeaving] = useState<ReactNode>(null);
+  const showPage = useCallback((owner: string, next: PanelPage | null) => {
+    if (next) {
+      pageRef.current = { owner, page: next };
+      setPage(pageRef.current);
+      setLeaving(null);
+      return;
+    }
+    const prev = pageRef.current;
+    if (prev?.owner !== owner) return;
+    pageRef.current = null;
+    setPage(null);
+    setLeaving(prev.page.content);
+  }, []);
+  // The page's slide, by the width of the space it covers (the drawer's in landscape, not the screen's).
+  const pageX = useSharedValue(PAGE_AWAY);
+  const pageWidth = useSharedValue(0);
+  const pageOpen = page !== null;
+  const pageLeaving = leaving !== null;
+  useEffect(() => {
+    if (pageOpen) {
+      // From where a page still sliding out has got to, or from just off the right edge.
+      pageX.set(Math.min(pageX.get(), pageWidth.get()));
+      pageX.set(withTiming(0, PAGE_IN));
+    } else if (pageLeaving) {
+      pageX.set(
+        withTiming(pageWidth.get(), PAGE_OUT, (done) => {
+          'worklet';
+          if (!done) return;
+          pageX.set(PAGE_AWAY);
+          runOnJS(setLeaving)(null);
+        }),
+      );
+    }
+  }, [pageOpen, pageLeaving, pageX, pageWidth]);
+  const pageSlide = useAnimatedStyle(() => ({ transform: [{ translateX: pageX.get() }] }));
+  // Android's back button goes back from the page to the menu, as its Back does.
+  const pageBack = page?.page.header.leading?.onPress;
+  useEffect(() => {
+    if (!pageBack) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      pageBack();
+      return true;
+    });
+    return () => sub.remove();
+  }, [pageBack]);
   // Whether content is scrolled under the header (its hairline and shadow), for the content it was reported by. A report
   // for other content counts for nothing: iOS hands React a scroll after the tap that opened the next menu, so the last
   // menu's "scrolled" can land after the switch. New content opens at the top, or where it was left.
@@ -211,19 +278,11 @@ export function Panel({
       top();
     });
   }, [setScrolled]);
-  /** Focused fields that bring something else to the panel's top (a dropdown's search box: the dropdown). */
-  const focusAnchors = useRef(new Map<object, View>());
-  const anchorFocus = useCallback((field: object, anchor: View) => {
-    focusAnchors.current.set(field, anchor);
-    return () => {
-      if (focusAnchors.current.get(field) === anchor) focusAnchors.current.delete(field);
-    };
-  }, []);
   // Calls through a ref: `scrollFocusedToTop` is defined further down, with the keyboard handling.
   const scrollFocusedRef = useRef<() => void>(() => {});
   const panelScroll = useMemo<PanelScroll>(
-    () => ({ scrollToEnd, scrollToTop, anchorFocus, scrollFocusedToTop: () => scrollFocusedRef.current() }),
-    [scrollToEnd, scrollToTop, anchorFocus],
+    () => ({ scrollToEnd, scrollToTop, scrollFocusedToTop: () => scrollFocusedRef.current() }),
+    [scrollToEnd, scrollToTop],
   );
   const viewportHeight = useRef(0);
   const scrollY = useRef(0);
@@ -350,9 +409,8 @@ export function Panel({
   // scrolls there again once it is up: the first scroll can fall short (the room not laid out yet, or iOS moving a
   // multiline field to its cursor at the same time); when it did not, the second goes nowhere.
   const scrollFocusedToTop = useCallback(() => {
-    const focused = TextInput.State.currentlyFocusedInput() as View | null;
-    if (!focused) return;
-    const field = focusAnchors.current.get(focused) ?? focused;
+    const field = TextInput.State.currentlyFocusedInput() as View | null;
+    if (!field) return;
     // Where the field sits in the content does not move with the sheet or the scroll, unlike where it is on screen.
     const content = (scroller.current as { getInnerViewRef?: () => View | null } | null)?.getInnerViewRef?.();
     if (content) {
@@ -463,6 +521,9 @@ export function Panel({
   );
 
   const headerless = header === null;
+  // A page's header row takes the menu's place while it shows; the page scrolls on its own, so the menu's hairline goes.
+  const shownHeader = page?.page.header ?? header;
+  const headerScrolled = page ? false : scrolled;
   const scrollerProps = useMemo<PanelScroller>(() => {
     const settleHairline = (e: NativeSyntheticEvent<NativeScrollEvent>) => setScrolled(e.nativeEvent.contentOffset.y > SCROLLED_MIN);
     return {
@@ -495,9 +556,11 @@ export function Panel({
   const contentPadding = { paddingBottom: insets.bottom + 16, paddingTop: landscape && headerless ? 12 : 0 };
   const content = (
     <PanelHeaderSlot.Provider value={setHeader}>
-      <PanelScrollContext.Provider value={panelScroll}>
-        <PanelReadyContext.Provider value={holdUntilReady ? markReady : null}>{children}</PanelReadyContext.Provider>
-      </PanelScrollContext.Provider>
+      <PanelPageContext.Provider value={showPage}>
+        <PanelScrollContext.Provider value={panelScroll}>
+          <PanelReadyContext.Provider value={holdUntilReady ? markReady : null}>{children}</PanelReadyContext.Provider>
+        </PanelScrollContext.Provider>
+      </PanelPageContext.Provider>
     </PanelHeaderSlot.Provider>
   );
 
@@ -538,7 +601,7 @@ export function Panel({
             ) : null}
           </>
         )}
-        {header !== null ? (
+        {shownHeader !== null ? (
           // Pinned: Close / Back and the primary action stay in reach however far the content scrolls. In portrait the
           // row is also the drag area, so the sheet needs no separate handle row.
           // Above the content, so its shadow falls over the rows sliding under it. A real (blurred) shadow, not a
@@ -554,34 +617,54 @@ export function Panel({
               <View
                 testID="menu-panel-header"
                 onLayout={onHeaderLayout}
-                style={{ paddingTop: landscape ? 4 : 0, backgroundColor: colors.surface, boxShadow: scrolled ? HEADER_SHADOW : undefined }}>
-                <MenuHeaderRow {...header} />
+                style={{ paddingTop: landscape ? 4 : 0, backgroundColor: colors.surface, boxShadow: headerScrolled ? HEADER_SHADOW : undefined }}>
+                <MenuHeaderRow {...shownHeader} />
                 {/* A hairline once content scrolls under the header. */}
-                <View testID="menu-panel-hairline" className={`h-px bg-border-subtle ${scrolled ? '' : 'opacity-0'}`} />
+                <View testID="menu-panel-hairline" className={`h-px bg-border-subtle ${headerScrolled ? '' : 'opacity-0'}`} />
               </View>
             </GestureDetector>
           </View>
         ) : null}
-        {/* The keyboard bar's previous / next stay among this menu's fields. */}
-        <KeyboardBarGroup testID="menu-panel-fields" style={{ flex: 1 }}>
-          {ownScroll ? (
-            // The content is its own scroller (a virtualized list inside a scroll view would draw every row).
-            <View ref={viewport} testID="menu-panel-scroll-host" style={{ flex: 1 }}>
-              <PanelScrollerContext.Provider value={scrollerProps}>{content}</PanelScrollerContext.Provider>
-            </View>
-          ) : (
-            <View ref={viewport} testID="menu-panel-viewport" collapsable={false} style={{ flex: 1 }}>
-              <ScrollView {...ownScrollerProps}>
-                {/* Measured on its own, without the keyboard room after it: that room changes every frame as the keyboard
-                    closes, and the sheet must not refit to it. */}
-                <View testID="menu-panel-content" style={contentPadding} onLayout={(e) => onContentSizeChange(0, e.nativeEvent.layout.height)}>
-                  {content}
+        {/* Clips a page sliding in or out, which would otherwise pass over the drawer's edge and the map beside it. */}
+        <View style={{ flex: 1, overflow: 'hidden' }} onLayout={(e) => pageWidth.set(e.nativeEvent.layout.width)}>
+          {/* Under a page the menu is hidden from screen readers too (it stays laid out, to come back as it was). */}
+          <View style={{ flex: 1 }} accessibilityElementsHidden={page !== null} importantForAccessibility={page ? 'no-hide-descendants' : 'auto'}>
+            {/* The keyboard bar's previous / next stay among this menu's fields. */}
+            <KeyboardBarGroup testID="menu-panel-fields" style={{ flex: 1 }}>
+              {ownScroll ? (
+                // The content is its own scroller (a virtualized list inside a scroll view would draw every row).
+                <View ref={viewport} testID="menu-panel-scroll-host" style={{ flex: 1 }}>
+                  <PanelScrollerContext.Provider value={scrollerProps}>{content}</PanelScrollerContext.Provider>
                 </View>
-                <Animated.View testID="menu-panel-keyboard-room" style={keyboardRoomStyle} />
-              </ScrollView>
-            </View>
-          )}
-        </KeyboardBarGroup>
+              ) : (
+                <View ref={viewport} testID="menu-panel-viewport" collapsable={false} style={{ flex: 1 }}>
+                  <ScrollView {...ownScrollerProps}>
+                    {/* Measured on its own, without the keyboard room after it: that room changes every frame as the keyboard
+                        closes, and the sheet must not refit to it. */}
+                    <View testID="menu-panel-content" style={contentPadding} onLayout={(e) => onContentSizeChange(0, e.nativeEvent.layout.height)}>
+                      {content}
+                    </View>
+                    <Animated.View testID="menu-panel-keyboard-room" style={keyboardRoomStyle} />
+                  </ScrollView>
+                </View>
+              )}
+            </KeyboardBarGroup>
+          </View>
+          {page || pageLeaving ? (
+            // Over the menu's content, in its place, sliding in from the right and back out (Back, or a pick); sliding out,
+            // it no longer takes touches. A group of its own: the keyboard bar never moves to the menu's fields.
+            <Animated.View
+              testID={page ? 'menu-panel-page' : 'menu-panel-page-leaving'}
+              pointerEvents={page ? 'auto' : 'none'}
+              style={[StyleSheet.absoluteFill, { backgroundColor: colors.surface }, pageSlide]}>
+              <KeyboardBarGroup style={{ flex: 1 }}>
+                <PanelPageKeyboardRoom.Provider value={<Animated.View testID="menu-panel-page-keyboard-room" style={keyboardRoomStyle} />}>
+                  {page ? page.page.content : leaving}
+                </PanelPageKeyboardRoom.Provider>
+              </KeyboardBarGroup>
+            </Animated.View>
+          ) : null}
+        </View>
       </View>
       {landscape ? (
         // The whole right edge hides the drawer; the menu content gives up this width.

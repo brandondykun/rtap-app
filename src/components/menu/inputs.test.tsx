@@ -7,7 +7,6 @@ import { renderWithProviders } from '@/test-utils/render';
 
 import { MenuSegmented } from './MenuSegmented';
 import { filterOptions, MenuSelect, SEARCH_MIN_OPTIONS } from './MenuSelect';
-import { PanelScrollContext } from './panel-header-slot';
 
 describe('menu inputs', () => {
   it('gives no iPhone number pad a return key, which would add React Native\'s own Done toolbar under the KeyboardBar', async () => {
@@ -142,6 +141,17 @@ describe('menu inputs', () => {
   });
 
 
+  it('MenuSelect shows the chosen option\'s field icon in the field, its list icon in the list', async () => {
+    await renderWithProviders(
+      <MenuSelect label="Type" options={[{ value: 'a', label: 'Alpha', icon: <Text>BIG-A</Text>, fieldIcon: <Text>SMALL-A</Text> }, { value: 'b', label: 'Bravo' }]} value="a" onChange={jest.fn()} />,
+    );
+    expect(screen.getByText('SMALL-A')).toBeTruthy();
+    expect(screen.queryByText('BIG-A')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Type: Alpha'));
+    expect(screen.getByText('BIG-A')).toBeTruthy();
+    expect(screen.getAllByText('SMALL-A')).toHaveLength(1);
+  });
+
   const LETTERS = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel'].map((label) => ({ value: label.toLowerCase(), label, keywords: label.slice(0, 2).toUpperCase() + 'X' }));
 
   it('filters options by label or keywords, ignoring case and spaces', () => {
@@ -171,22 +181,6 @@ describe('menu inputs', () => {
     await renderWithProviders(<MenuSelect label="Short" options={LETTERS.slice(0, SEARCH_MIN_OPTIONS - 1)} value="alpha" onChange={jest.fn()} />);
     await fireEvent.press(screen.getByLabelText('Short: Alpha'));
     expect(screen.queryByLabelText('Search short')).toBeNull();
-  });
-
-  it('MenuSelect keeps itself at the panel top while its search has the keyboard, until it closes', async () => {
-    const undo = jest.fn();
-    const anchorFocus = jest.fn(() => undo);
-    await renderWithProviders(
-      <PanelScrollContext.Provider value={{ scrollToEnd: jest.fn(), scrollToTop: jest.fn(), anchorFocus, scrollFocusedToTop: jest.fn() }}>
-        <MenuSelect label="Letter" options={LETTERS} value="alpha" onChange={jest.fn()} />
-      </PanelScrollContext.Provider>,
-    );
-    expect(anchorFocus).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Letter: Alpha'));
-    expect(anchorFocus).toHaveBeenCalledTimes(1);
-    expect(undo).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByLabelText('Letter: Alpha'));
-    expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it('TextField never switches Android to full-screen text editing in landscape', async () => {

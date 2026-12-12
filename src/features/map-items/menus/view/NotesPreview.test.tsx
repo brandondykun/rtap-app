@@ -29,7 +29,7 @@ async function openInPlace() {
   });
   const scrollFocusedToTop = jest.fn();
   await renderWithProviders(
-    <PanelScrollContext.Provider value={{ scrollToEnd: jest.fn(), scrollToTop: jest.fn(), anchorFocus: jest.fn(), scrollFocusedToTop }}>
+    <PanelScrollContext.Provider value={{ scrollToEnd: jest.fn(), scrollToTop: jest.fn(), scrollFocusedToTop }}>
       <NotesPreview notes={null} onEdit={() => useDraft.getState().editNotes()} />
     </PanelScrollContext.Provider>,
   );

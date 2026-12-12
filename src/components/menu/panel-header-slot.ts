@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect } from 'react';
-import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent, View } from 'react-native';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import type { LayoutChangeEvent, NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
 
 import type { MenuHeaderProps } from './MenuHeader';
 
@@ -11,14 +11,25 @@ export type PanelScroll = {
   scrollToEnd: () => void;
   /** Jumps back to the top (a menu swapping a long form for a short view). */
   scrollToTop: () => void;
-  /**
-   * While `field` has the keyboard, the panel brings `anchor` to its top instead of the field (a dropdown's search box
-   * keeps the dropdown above it in view). Returns the undo.
-   */
-  anchorFocus: (field: object, anchor: View) => () => void;
   /** Brings the focused field to the panel's top, as when the keyboard opens (for when no keyboard shows: a hardware one). */
   scrollFocusedToTop: () => void;
 };
+
+/**
+ * A page shown over the menu's content, in the same place (a dropdown's choices): its own header row in place of the
+ * menu's, and its content filling the space the menu's content scrolls in. The menu stays mounted under it, where it was
+ * scrolled to, and the sheet keeps its height.
+ */
+export type PanelPage = { header: MenuHeaderProps; content: ReactNode };
+
+/**
+ * Set by the Panel: shows `page` over the menu for `owner` (a stable id), or with null takes down `owner`'s page (another
+ * owner's stays). Null outside a Panel.
+ */
+export const PanelPageContext = createContext<((owner: string, page: PanelPage | null) => void) | null>(null);
+
+/** Set by the Panel around a shown page: the room for the keyboard, to end the page's scroll content with. */
+export const PanelPageKeyboardRoom = createContext<ReactNode>(null);
 
 /** Set by the Panel. Null outside a Panel. */
 export const PanelScrollContext = createContext<PanelScroll | null>(null);

@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { mgrsFieldsFor } from '@/components/menu/mgrs-fields';
 import { setElevationSource } from '@/features/map/terrain/elevation';
 import { composeSidc } from '@/features/symbology/presets';
+import { getSymbolImage } from '@/features/symbology/render/get-symbol-image';
 import { makeTestContext } from '@/lib/db/test-database';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_INTERACTION, useInteraction } from '@/stores/interaction';
@@ -266,10 +267,25 @@ describe('AddUnitMenu', () => {
     expect((await items(ctx))[0].elevationM).toBe(50);
   });
 
-  it('lists unit types alphabetically', async () => {
+  it('shows each unit type with its symbol in the chosen affiliation', async () => {
+    const draw = jest.mocked(getSymbolImage);
+    const none = draw.getMockImplementation();
+    draw.mockImplementation(async (sidc) => ({ uri: `file:///s/${sidc}.png`, scale: 3 }));
+    try {
+      await open();
+      await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+      const list = screen.getByTestId('menu-select-options');
+      await waitFor(() => expect(within(list).getByTestId(`symbol-${composeSidc('hostile', 'armor')}`)).toBeTruthy());
+    } finally {
+      draw.mockImplementation(none);
+    }
+  });
+
+  it('lists Unspecified first, as Echelon does, then unit types alphabetically', async () => {
     await open();
     await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
     expect(selectOptionLabels()).toEqual([
+      'Unspecified',
       'Air defense',
       'Anti-armor',
       'Armor',
@@ -285,7 +301,6 @@ describe('AddUnitMenu', () => {
       'Motorized infantry',
       'Reconnaissance',
       'Sniper',
-      'Unspecified',
     ]);
   });
 });

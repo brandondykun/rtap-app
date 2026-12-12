@@ -17,6 +17,8 @@ const TYPE_OPTIONS = POINT_TYPES.map((t) => ({
   label: t.label,
   keywords: t.prefix,
   icon: <SymbolImage sidc={t.sidc} width={32} height={26} />,
+  // A little smaller in the field, as Unit type's.
+  fieldIcon: <SymbolImage sidc={t.sidc} width={26} height={20} />,
 })).sort((a, b) => a.label.localeCompare(b.label));
 
 /** Add/Edit point form: name and point type, location, notes. Edits only the draft store. */
