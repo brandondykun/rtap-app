@@ -14,6 +14,10 @@ describe('unitSubtitle', () => {
   it('includes Unspecified', () => {
     expect(unitSubtitle(composeSidc('friend', 'unspecified')).text).toBe('Friendly · Unspecified · Unspecified');
   });
+  it('leaves echelon out for air and dismounted units', () => {
+    expect(unitSubtitle(composeSidc('friend', 'air-drone')).text).toBe('Friendly · Drone');
+    expect(unitSubtitle(composeSidc('hostile', 'dismounted-medical')).text).toBe('Hostile · Medic');
+  });
   it('is Unknown for an unreadable sidc', () => {
     expect(unitSubtitle('nonsense')).toEqual({ affiliation: null, text: 'Unknown' });
     expect(unitSubtitle(null)).toEqual({ affiliation: null, text: 'Unknown' });

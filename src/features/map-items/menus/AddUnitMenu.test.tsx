@@ -281,6 +281,42 @@ describe('AddUnitMenu', () => {
     }
   });
 
+  it('offers Land, Air and Dismounted, each with its own types', async () => {
+    await open();
+    expect(screen.getByLabelText('Land')).toBeSelected();
+    expect(screen.getByTestId('menu-section-Echelon')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Air'));
+    expect(screen.getByLabelText('Air')).toBeSelected();
+    expect(screen.queryByTestId('menu-section-Echelon')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+    expect(selectOptionLabels()).toEqual(['Unspecified', 'Civilian drone', 'Drone', 'Fixed wing', 'Rotary wing']);
+    await fireEvent.press(within(screen.getByTestId('menu-select-options')).getByText('Unspecified'));
+    await fireEvent.press(screen.getByLabelText('Land'));
+    expect(screen.getByTestId('menu-section-Echelon')).toBeTruthy();
+  });
+
+  it('saves a dismounted unit', async () => {
+    const ctx = await open();
+    await fireEvent.press(screen.getByLabelText('Dismounted'));
+    await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+    await fireEvent.press(screen.getByText('Sniper'));
+    await fireEvent.press(screen.getByLabelText('Add'));
+    await waitFor(async () => expect(await items(ctx)).toHaveLength(1));
+    expect((await items(ctx))[0].sidc).toBe(composeSidc('hostile', 'dismounted-sniper'));
+  });
+
+  it("drops a mortar's range when the unit becomes an air unit", async () => {
+    const ctx = await open();
+    await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+    await fireEvent.press(screen.getByText('Mortar'));
+    await fireEvent.changeText(screen.getByLabelText('Threat range'), '3000');
+    await fireEvent.press(screen.getByLabelText('Air'));
+    expect(screen.queryByLabelText('Threat range')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Add'));
+    await waitFor(async () => expect(await items(ctx)).toHaveLength(1));
+    expect((await items(ctx))[0].threatRangeM).toBeNull();
+  });
+
   it('lists Unspecified first, as Echelon does, then unit types alphabetically', async () => {
     await open();
     await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));

@@ -8,7 +8,7 @@ import type { ItemCategory } from '@/features/symbology/categories';
 import type { LineType } from '@/features/symbology/line-types';
 import { DEFAULT_POLYGON_FILL, MAX_RADIUS_M, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
 import type { PointType } from '@/features/symbology/point-types';
-import type { Affiliation, Echelon, UnitType } from '@/features/symbology/presets';
+import { symbolSetOf, UNSPECIFIED_UNIT, type Affiliation, type Echelon, type SymbolSet, type UnitType } from '@/features/symbology/presets';
 import { inverse } from '@/lib/geo/measure/geodesic';
 import type { LatLon } from '@/lib/geo/types';
 
@@ -110,6 +110,8 @@ type DraftActions = {
   setCoordInputValid: (valid: boolean) => void;
   setAffiliation: (affiliation: Affiliation) => void;
   setUnitType: (unitType: UnitType) => void;
+  /** Another set starts at its Unspecified type and echelon; the set already chosen changes nothing. */
+  setSymbolSet: (set: SymbolSet) => void;
   setEchelon: (echelon: Echelon) => void;
   setPointType: (pointType: PointType) => void;
   setName: (name: string) => void;
@@ -294,6 +296,12 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
   setEchelon: (echelon) => set({ echelon, keptSidc: null }),
   setUnitType: (unitType) =>
     set((s) => ({ unitType, keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered })),
+  setSymbolSet: (symbolSet) =>
+    set((s) => {
+      if (symbolSetOf(s.unitType) === symbolSet) return {};
+      const unitType = UNSPECIFIED_UNIT[symbolSet];
+      return { unitType, echelon: 'unspecified', keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered };
+    }),
   setPointType: (pointType) =>
     set((s) => ({
       pointType,

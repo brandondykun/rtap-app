@@ -5,7 +5,21 @@ import { MenuSection } from '@/components/menu/MenuSection';
 import { MenuSegmented } from '@/components/menu/MenuSegmented';
 import { MenuSelect } from '@/components/menu/MenuSelect';
 import { TextField } from '@/components/ui/TextField';
-import { AFFILIATION_LABELS, AFFILIATIONS, composeSidc, ECHELONS, UNIT_TYPES, type Affiliation, type Echelon, type UnitType } from '@/features/symbology/presets';
+import {
+  AFFILIATION_LABELS,
+  AFFILIATIONS,
+  composeSidc,
+  ECHELONS,
+  SYMBOL_SET_LABELS,
+  SYMBOL_SETS,
+  symbolSetOf,
+  UNIT_TYPES,
+  UNSPECIFIED_UNIT,
+  type Affiliation,
+  type Echelon,
+  type SymbolSet,
+  type UnitType,
+} from '@/features/symbology/presets';
 import { warmSymbolThumbnails } from '@/features/symbology/render/use-symbol-thumbnail';
 import { SymbolImage } from '@/features/symbology/SymbolImage';
 import { useDraft, type DraftMode } from '@/stores/draft';
@@ -16,10 +30,15 @@ import { NotesSection } from './form/NotesSection';
 import { UnitRangesSection } from './form/UnitRangesSection';
 import { useAutoName } from './form/use-auto-name';
 
-// Unspecified first, as in Echelon, then the types alphabetically.
-const UNIT_OPTIONS = UNIT_TYPES.filter((t) => t.set === 'land').map((t) => ({ value: t.id, label: t.label })).sort(
-  (a, b) => Number(b.value === 'unspecified') - Number(a.value === 'unspecified') || a.label.localeCompare(b.label),
-);
+// Each set's types: its Unspecified first, as in Echelon, then alphabetically.
+const UNIT_OPTIONS: Record<SymbolSet, { value: UnitType; label: string; keywords?: string }[]> = Object.fromEntries(
+  SYMBOL_SETS.map((set) => [
+    set,
+    UNIT_TYPES.filter((t) => t.set === set)
+      .map((t) => ({ value: t.id, label: t.label, ...(t.keywords ? { keywords: t.keywords } : {}) }))
+      .sort((a, b) => Number(b.value === UNSPECIFIED_UNIT[set]) - Number(a.value === UNSPECIFIED_UNIT[set]) || a.label.localeCompare(b.label)),
+  ]),
+) as Record<SymbolSet, { value: UnitType; label: string; keywords?: string }[]>;
 /** After the menu has opened, so its opening never waits on drawing the type symbols. */
 const WARM_SYMBOLS_MS = 400;
 // Kept in size order (team up to division), not alphabetical.
@@ -35,26 +54,28 @@ export function UnitForm({ missionId, mode }: { missionId: string; mode: DraftMo
   const kept = useDraft((s) => s.keptSidc !== null);
   const setAffiliation = useDraft((s) => s.setAffiliation);
   const setUnitType = useDraft((s) => s.setUnitType);
+  const setSymbolSet = useDraft((s) => s.setSymbolSet);
+  const symbolSet = symbolSetOf(unitType);
   const setEchelon = useDraft((s) => s.setEchelon);
   const setName = useDraft((s) => s.setName);
   useAutoName(missionId, mode, NAME_PREFIX[affiliation]);
   // Each type with its symbol in the chosen affiliation: in the list the size Point type uses, a little smaller in the field.
   const unitOptions = useMemo(
     () =>
-      UNIT_OPTIONS.map((o) => {
+      UNIT_OPTIONS[symbolSet].map((o) => {
         const sidc = composeSidc(affiliation, o.value);
         return { ...o, icon: <SymbolImage sidc={sidc} width={32} height={26} />, fieldIcon: <SymbolImage sidc={sidc} width={26} height={20} /> };
       }),
-    [affiliation],
+    [affiliation, symbolSet],
   );
   // Draw them before Unit type is opened, so its list shows them at once (cached after, across launches too).
   useEffect(() => {
     if (locked) return;
     return warmSymbolThumbnails(
-      UNIT_OPTIONS.map((o) => composeSidc(affiliation, o.value)),
+      UNIT_OPTIONS[symbolSet].map((o) => composeSidc(affiliation, o.value)),
       WARM_SYMBOLS_MS,
     );
-  }, [affiliation, locked]);
+  }, [affiliation, symbolSet, locked]);
 
   return (
     <View>
@@ -80,13 +101,29 @@ export function UnitForm({ missionId, mode }: { missionId: string; mode: DraftMo
           disabled={locked}
         />
       </MenuSection>
+      {/* Which symbols the unit is drawn from; each option shows its set's frame in the chosen affiliation. */}
+      <MenuSection label="Symbol set">
+        <MenuSegmented<SymbolSet>
+          options={SYMBOL_SETS.map((set) => ({
+            value: set,
+            label: SYMBOL_SET_LABELS[set],
+            icon: <SymbolImage sidc={composeSidc(affiliation, UNSPECIFIED_UNIT[set])} width={30} height={22} />,
+          }))}
+          value={symbolSet}
+          onChange={setSymbolSet}
+          disabled={locked}
+        />
+      </MenuSection>
       {/* Each on its own row: side by side, long type names were cut off. */}
       <MenuSection label="Unit type">
         <MenuSelect<UnitType> label="Unit type" options={unitOptions} value={unitType} onChange={setUnitType} disabled={locked} />
       </MenuSection>
-      <MenuSection label="Echelon">
-        <MenuSelect<Echelon> label="Echelon" options={ECHELON_OPTIONS} value={echelon} onChange={setEchelon} disabled={locked} />
-      </MenuSection>
+      {/* Only land units have an echelon: an aircraft or one person has none. */}
+      {symbolSet === 'land' ? (
+        <MenuSection label="Echelon">
+          <MenuSelect<Echelon> label="Echelon" options={ECHELON_OPTIONS} value={echelon} onChange={setEchelon} disabled={locked} />
+        </MenuSection>
+      ) : null}
       <UnitRangesSection mode={mode} />
       <NotesSection />
     </View>

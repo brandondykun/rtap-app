@@ -80,6 +80,34 @@ describe('draft store', () => {
     expect(useDraft.getState()).toMatchObject({ affiliation: 'friend', unitType: 'armor' });
   });
 
+  it('resets echelon when the symbol set changes', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setUnitType('armor');
+    useDraft.getState().setEchelon('platoon');
+    useDraft.getState().setSymbolSet('air');
+    expect(useDraft.getState()).toMatchObject({ unitType: 'air-unspecified', echelon: 'unspecified' });
+    useDraft.getState().setEchelon('platoon');
+    useDraft.getState().setSymbolSet('land');
+    expect(useDraft.getState()).toMatchObject({ unitType: 'unspecified', echelon: 'unspecified' });
+  });
+
+  it('keeps the type when the same symbol set is chosen again', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setUnitType('air-drone');
+    useDraft.getState().setSymbolSet('air');
+    expect(useDraft.getState().unitType).toBe('air-drone');
+  });
+
+  it('long press adds a land enemy unit whatever set was last used', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setSymbolSet('air');
+    useDraft.getState().startAdd({ coord: A, source: 'press', category: 'unit', unitPreset: ENEMY_UNIT });
+    expect(useDraft.getState()).toMatchObject({ affiliation: 'hostile', unitType: 'unspecified' });
+    // The next plain add is back on the remembered Air.
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    expect(useDraft.getState().unitType).toBe('air-unspecified');
+  });
+
   it('picks a map location once, and never while locked', () => {
     useDraft.getState().setPicking(true);
     expect(useDraft.getState().picking).toBe(false); // no draft yet

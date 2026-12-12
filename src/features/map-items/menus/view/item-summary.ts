@@ -1,18 +1,20 @@
 import { typeLabel, type ItemCategory } from '@/features/symbology/categories';
-import { AFFILIATION_LABELS, decomposeSidc, ECHELONS, UNIT_TYPES, type Affiliation } from '@/features/symbology/presets';
+import { AFFILIATION_LABELS, decomposeSidc, ECHELONS, symbolSetOf, UNIT_TYPES, type Affiliation } from '@/features/symbology/presets';
 
 import type { MapItemSnapshot } from '../../repository';
 import { rangeFieldsForSidc, ringRadiusM } from '../../unit-ranges';
 
 const UNKNOWN = 'Unknown';
 
-/** "Hostile · Armor · Platoon", plus the affiliation so the title can color its first word. */
+/** "Hostile · Armor · Platoon" ("Friendly · Drone": air and dismounted units have no echelon), plus the affiliation so the title can color its first word. */
 export function unitSubtitle(sidc: string | null): { affiliation: Affiliation | null; text: string } {
   const parts = sidc ? decomposeSidc(sidc) : null;
   if (!parts) return { affiliation: null, text: UNKNOWN };
   const type = UNIT_TYPES.find((t) => t.id === parts.unitType)?.label ?? UNKNOWN;
+  const text = `${AFFILIATION_LABELS[parts.affiliation]} · ${type}`;
+  if (symbolSetOf(parts.unitType) !== 'land') return { affiliation: parts.affiliation, text };
   const echelon = ECHELONS.find((e) => e.id === parts.echelon)?.label ?? UNKNOWN;
-  return { affiliation: parts.affiliation, text: `${AFFILIATION_LABELS[parts.affiliation]} · ${type} · ${echelon}` };
+  return { affiliation: parts.affiliation, text: `${text} · ${echelon}` };
 }
 
 export function pointSubtitle(sidc: string | null): string {
