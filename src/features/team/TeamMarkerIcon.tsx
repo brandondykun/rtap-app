@@ -7,7 +7,7 @@ import { MAP_IMAGES, MAP_IMAGE_IDS } from '@/features/map/images/map-images';
 import type { MarkerState } from './roster';
 
 /** The marker's disc, ring included, across: every state is drawn this size in the list. */
-export const MARKER_DISC = 22;
+export const MARKER_DISC = 19;
 /** The map dims a stale marker to this (the symbol layer's iconOpacity). */
 const STALE_OPACITY = 0.5;
 

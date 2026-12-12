@@ -42,7 +42,7 @@ describe('TeamMarkerIcon', () => {
   });
 
   it('draws every disc the same size: about 2.7 times the image is margin kept for the map cone', () => {
-    expect(markerImageSize(52, 8.8, 1.6)).toBeCloseTo(59.58, 1);
+    expect(markerImageSize(52, 8.8, 1.6)).toBeCloseTo(51.46, 1);
     expect(TEAMMATE).toBeGreaterThan(MARKER_DISC * 2.5);
     expect(SELF).toBeGreaterThan(MARKER_DISC * 2.5);
   });
