@@ -295,6 +295,12 @@ describe('AddUnitMenu', () => {
     expect(screen.getByTestId('menu-section-Echelon')).toBeTruthy();
   });
 
+  it('names each symbol set in words, not just its frame', async () => {
+    await open();
+    const set = screen.getByTestId('menu-section-Symbol set');
+    for (const word of ['Land', 'Air', 'Dismounted']) expect(within(set).getByText(word)).toBeTruthy();
+  });
+
   it('saves a dismounted unit', async () => {
     const ctx = await open();
     await fireEvent.press(screen.getByLabelText('Dismounted'));

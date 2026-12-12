@@ -101,14 +101,10 @@ export function UnitForm({ missionId, mode }: { missionId: string; mode: DraftMo
           disabled={locked}
         />
       </MenuSection>
-      {/* Which symbols the unit is drawn from; each option shows its set's frame in the chosen affiliation. */}
+      {/* Which symbols the unit is drawn from, named in words: the frames alone are not widely known. */}
       <MenuSection label="Symbol set">
         <MenuSegmented<SymbolSet>
-          options={SYMBOL_SETS.map((set) => ({
-            value: set,
-            label: SYMBOL_SET_LABELS[set],
-            icon: <SymbolImage sidc={composeSidc(affiliation, UNSPECIFIED_UNIT[set])} width={30} height={22} />,
-          }))}
+          options={SYMBOL_SETS.map((set) => ({ value: set, label: SYMBOL_SET_LABELS[set] }))}
           value={symbolSet}
           onChange={setSymbolSet}
           disabled={locked}
