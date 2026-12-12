@@ -15,7 +15,15 @@ export type PointType =
   | 'casualty-collection-point'
   | 'combat-outpost'
   | 'forward-observer-position'
-  | 'key-terrain';
+  | 'key-terrain'
+  | 'contact-point'
+  | 'passage-point'
+  | 'traffic-control-post'
+  | 'firing-point'
+  | 'supply-point'
+  | 'ammunition-supply-point'
+  | 'ambulance-exchange-point'
+  | 'mine';
 
 /** The app's landing-zone code: milsymbol has no LZ point, so render/symbol-svg.ts draws it. */
 export const LANDING_ZONE_SIDC = 'GFGPAAL-------X';
@@ -49,6 +57,15 @@ export const POINT_TYPES: readonly PointTypeInfo[] = [
   { id: 'combat-outpost', label: 'Combat outpost', prefix: 'COP', sidc: 'GFGPDPOC------X' },
   { id: 'forward-observer-position', label: 'Forward observer position', prefix: 'FO', sidc: 'GFGPDPOF------X' },
   { id: 'key-terrain', label: 'Key terrain', prefix: 'KT', sidc: KEY_TERRAIN_SIDC, ownColors: true },
+  { id: 'contact-point', label: 'Contact point', prefix: 'CTP', sidc: 'GFGPGPPC------X' },
+  { id: 'passage-point', label: 'Passage point', prefix: 'PP', sidc: 'GFGPGPPP------X' },
+  // 2525C combat service support, fire support and obstacle points.
+  { id: 'traffic-control-post', label: 'Traffic control post', prefix: 'TCP', sidc: 'GFSPPO--------X' },
+  { id: 'firing-point', label: 'Firing point', prefix: 'FP', sidc: 'GFFPPCB-------X' },
+  { id: 'supply-point', label: 'Supply point', prefix: 'SUP', sidc: 'GFSPPSZ-------X' },
+  { id: 'ammunition-supply-point', label: 'Ammunition supply point', prefix: 'ASP', sidc: 'GFSPPAS-------X' },
+  { id: 'ambulance-exchange-point', label: 'Ambulance exchange point', prefix: 'AXP', sidc: 'GFSPPX--------X' },
+  { id: 'mine', label: 'Mine', prefix: 'MINE', sidc: 'GFMPOMU-------X' },
 ];
 
 export const POINT_SIDCS: readonly string[] = POINT_TYPES.map((t) => t.sidc);

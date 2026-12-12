@@ -51,8 +51,8 @@ describe('SIDC presets (MIL-STD-2525C)', () => {
     expect(decomposeSidc('nope')).toBeNull();
   });
 
-  it('lists 128 unique presets (32 types × 4 affiliations) including the default', () => {
-    expect(new Set(PRESET_SIDCS).size).toBe(128);
+  it('lists 176 unique presets (44 types × 4 affiliations) including the default', () => {
+    expect(new Set(PRESET_SIDCS).size).toBe(176);
     expect(PRESET_SIDCS).toContain(DEFAULT_SIDC);
   });
 
@@ -141,5 +141,25 @@ describe('codes the app would not write are not decoded (kept as they are)', () 
     expect(decomposeSidc('SFGPUCI--------')).not.toBeNull();
     expect(decomposeSidc('SFGPUCI---AD---')).toBeNull(); // a headquarters platoon
     expect(decomposeSidc('SFGPUCI-----USX')).toBeNull(); // country and order of battle
+  });
+});
+
+describe('more land unit types (2525D land unit entities)', () => {
+  it.each([
+    ['special-forces', 'Special forces', '121700'],
+    ['sof', 'Special operations forces', '121800'],
+    ['air-assault', 'Air assault', '120100'],
+    ['aviation', 'Aviation', '120600'],
+    ['drone-unit', 'Drone unit', '121900'],
+    ['military-police', 'Military police', '141200'],
+    ['signal', 'Signal', '111000'],
+    ['civil-affairs', 'Civil affairs', '110200'],
+    ['cbrn', 'CBRN', '140100'],
+    ['supply', 'Supply', '160200'],
+    ['maintenance', 'Maintenance', '161100'],
+    ['transportation', 'Transportation', '163600'],
+  ] as const)('%s is the land unit "%s" (entity %s)', (id, label, entity) => {
+    expect(UNIT_TYPES.find((t) => t.id === id)).toMatchObject({ label, set: 'land' });
+    expect(composeSidc('friend', id, 'platoon')).toBe(`1003100014${entity}0000`);
   });
 });

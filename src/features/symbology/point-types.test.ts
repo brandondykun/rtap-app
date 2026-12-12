@@ -1,6 +1,18 @@
 import { drawSidcFor, LANDING_ZONE_SIDC, POINT_SIDCS, POINT_TYPES, pointTypeForSidc, pointTypePrefix, sidcForPointType } from './point-types';
 
 describe('point types', () => {
+  it('uses the 2525C codes for the movement, fires, support and obstacle points', () => {
+    expect(sidcForPointType('contact-point')).toBe('GFGPGPPC------X');
+    expect(sidcForPointType('passage-point')).toBe('GFGPGPPP------X');
+    expect(sidcForPointType('traffic-control-post')).toBe('GFSPPO--------X');
+    expect(sidcForPointType('firing-point')).toBe('GFFPPCB-------X');
+    expect(sidcForPointType('supply-point')).toBe('GFSPPSZ-------X');
+    expect(sidcForPointType('ammunition-supply-point')).toBe('GFSPPAS-------X');
+    expect(sidcForPointType('ambulance-exchange-point')).toBe('GFSPPX--------X');
+    expect(sidcForPointType('mine')).toBe('GFMPOMU-------X');
+  });
+
+
   it('has the agreed types with their prefixes', () => {
     expect(POINT_TYPES.map((t) => [t.id, t.prefix])).toEqual([
       ['checkpoint', 'CP'],
@@ -19,6 +31,14 @@ describe('point types', () => {
       ['combat-outpost', 'COP'],
       ['forward-observer-position', 'FO'],
       ['key-terrain', 'KT'],
+      ['contact-point', 'CTP'],
+      ['passage-point', 'PP'],
+      ['traffic-control-post', 'TCP'],
+      ['firing-point', 'FP'],
+      ['supply-point', 'SUP'],
+      ['ammunition-supply-point', 'ASP'],
+      ['ambulance-exchange-point', 'AXP'],
+      ['mine', 'MINE'],
     ]);
   });
 

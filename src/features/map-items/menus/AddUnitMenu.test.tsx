@@ -328,21 +328,33 @@ describe('AddUnitMenu', () => {
     await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
     expect(selectOptionLabels()).toEqual([
       'Unspecified',
+      'Air assault',
       'Air defense',
       'Anti-armor',
       'Armor',
       'Artillery',
+      'Aviation',
+      'CBRN',
+      'Civil affairs',
+      'Drone unit',
       'Engineer',
       'Field artillery observer',
       'Infantry',
       'Joint fire support',
       'Light infantry',
+      'Maintenance',
       'Mechanized infantry',
       'Medical',
+      'Military police',
       'Mortar',
       'Motorized infantry',
       'Reconnaissance',
+      'Signal',
       'Sniper',
+      'Special forces',
+      'Special operations forces',
+      'Supply',
+      'Transportation',
     ]);
   });
 });

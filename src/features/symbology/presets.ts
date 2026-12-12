@@ -19,6 +19,18 @@ export type UnitType =
   | 'joint-fire-support'
   | 'sniper'
   | 'air-defense'
+  | 'special-forces'
+  | 'sof'
+  | 'air-assault'
+  | 'aviation'
+  | 'drone-unit'
+  | 'military-police'
+  | 'signal'
+  | 'civil-affairs'
+  | 'cbrn'
+  | 'supply'
+  | 'maintenance'
+  | 'transportation'
   | 'air-unspecified'
   | 'air-fixed-wing'
   | 'air-rotary-wing'
@@ -70,6 +82,19 @@ const UNIT_FUNCTIONS: Record<UnitType, UnitFunction> = {
   'joint-fire-support': { label: 'Joint fire support', set: 'land', entity: '130500' },
   sniper: { label: 'Sniper', set: 'land', entity: '121500' },
   'air-defense': { label: 'Air defense', set: 'land', functionId: 'UCD---' },
+  // 2525D land unit entities. Aviation and Drone unit are ground units that fly them; the aircraft are in Air.
+  'special-forces': { label: 'Special forces', set: 'land', entity: '121700', keywords: 'SF' },
+  sof: { label: 'Special operations forces', set: 'land', entity: '121800', keywords: 'SOF' },
+  'air-assault': { label: 'Air assault', set: 'land', entity: '120100' },
+  aviation: { label: 'Aviation', set: 'land', entity: '120600', keywords: 'helicopter rotary wing' },
+  'drone-unit': { label: 'Drone unit', set: 'land', entity: '121900', keywords: 'UAS UAV' },
+  'military-police': { label: 'Military police', set: 'land', entity: '141200', keywords: 'MP' },
+  signal: { label: 'Signal', set: 'land', entity: '111000' },
+  'civil-affairs': { label: 'Civil affairs', set: 'land', entity: '110200', keywords: 'CA' },
+  cbrn: { label: 'CBRN', set: 'land', entity: '140100', keywords: 'chemical biological radiological nuclear' },
+  supply: { label: 'Supply', set: 'land', entity: '160200', keywords: 'logistics' },
+  maintenance: { label: 'Maintenance', set: 'land', entity: '161100' },
+  transportation: { label: 'Transportation', set: 'land', entity: '163600', keywords: 'logistics' },
   'air-unspecified': { label: 'Unspecified', set: 'air', entity: '000000' },
   'air-fixed-wing': { label: 'Fixed wing', set: 'air', entity: '110100' },
   'air-rotary-wing': { label: 'Rotary wing', set: 'air', entity: '110200', keywords: 'helicopter' },
