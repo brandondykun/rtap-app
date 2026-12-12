@@ -17,7 +17,7 @@ import { UnitRangesSection } from './form/UnitRangesSection';
 import { useAutoName } from './form/use-auto-name';
 
 // Unspecified first, as in Echelon, then the types alphabetically.
-const UNIT_OPTIONS = UNIT_TYPES.map((t) => ({ value: t.id, label: t.label })).sort(
+const UNIT_OPTIONS = UNIT_TYPES.filter((t) => t.set === 'land').map((t) => ({ value: t.id, label: t.label })).sort(
   (a, b) => Number(b.value === 'unspecified') - Number(a.value === 'unspecified') || a.label.localeCompare(b.label),
 );
 /** After the menu has opened, so its opening never waits on drawing the type symbols. */
