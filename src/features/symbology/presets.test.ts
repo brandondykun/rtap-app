@@ -92,8 +92,8 @@ describe('echelon', () => {
     expect(decomposeSidc('SUGPU----------')).toEqual({ affiliation: 'unknown', unitType: 'unspecified', echelon: 'unspecified' });
   });
 
-  it('reads an echelon it does not offer (a mobility amplifier) as unspecified, and rejects non-unit codes', () => {
-    expect(decomposeSidc('SFGPUCI---MO---')).toEqual({ affiliation: 'friend', unitType: 'infantry', echelon: 'unspecified' });
+  it('does not read an echelon it does not offer (a mobility amplifier): the unit keeps its code; rejects non-unit codes', () => {
+    expect(decomposeSidc('SFGPUCI---MO---')).toBeNull();
     expect(decomposeSidc('GFGPGPPK------X')).toBeNull();
     expect(decomposeSidc('SFGPUCI')).toBeNull();
   });
@@ -124,5 +124,22 @@ describe('air and dismounted individual units (2525D)', () => {
     expect(symbolSetOf('air-defense')).toBe('land');
     expect(symbolSetOf('air-drone')).toBe('air');
     expect(symbolSetOf('dismounted-infantry')).toBe('dismounted');
+  });
+});
+
+describe('codes the app would not write are not decoded (kept as they are)', () => {
+  it('rejects land 2525D codes with a context, HQ/TF/FD or modifiers', () => {
+    const plain = composeSidc('friend', 'sniper');
+    expect(decomposeSidc(plain)).not.toBeNull();
+    expect(decomposeSidc(plain.slice(0, 2) + '1' + plain.slice(3))).toBeNull(); // exercise context
+    expect(decomposeSidc(plain.slice(0, 7) + '2' + plain.slice(8))).toBeNull(); // headquarters
+    expect(decomposeSidc(plain.slice(0, 16) + '0100')).toBeNull(); // a modifier
+    expect(decomposeSidc(plain.slice(0, 8) + '19' + plain.slice(10))).toBeNull(); // an echelon it does not offer
+  });
+
+  it('rejects land 2525C codes with modifiers or an echelon field it does not write', () => {
+    expect(decomposeSidc('SFGPUCI--------')).not.toBeNull();
+    expect(decomposeSidc('SFGPUCI---AD---')).toBeNull(); // a headquarters platoon
+    expect(decomposeSidc('SFGPUCI-----USX')).toBeNull(); // country and order of battle
   });
 });

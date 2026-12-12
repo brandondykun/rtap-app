@@ -228,6 +228,18 @@ describe('map items', () => {
     expect(await updateItem(ctx, r.value.id, { sidc: '10030100001101030000' })).toMatchObject({ ok: false, error: 'invalid_symbol' });
   });
 
+  it('keeps the stored ranges of an unrecognised symbol saved back unchanged', async () => {
+    const newer = '10032700001104030000';
+    const ctx = makeTestContext();
+    const r = await placePoint(ctx, { missionId: 'm1', coord: at, sidc: HOSTILE_INF, name: 'HOS-1' });
+    if (!r.ok) throw new Error('setup');
+    // A newer version's ranged type: its ring is stored with it.
+    await ctx.db.execute('UPDATE map_items SET sidc = ?, threat_range_m = ? WHERE id = ?', [newer, 4000, r.value.id]);
+    // The form sends no ranges it knows of for a type it cannot read.
+    expect(await updateItem(ctx, r.value.id, { sidc: newer, name: 'HOS-2', ranges: { threatRangeM: null, horizontalRangeM: null, verticalRangeFt: null } })).toMatchObject({ ok: true });
+    expect((await findItem(ctx.db, r.value.id))?.threatRangeM).toBe(4000);
+  });
+
   describe('lines', () => {
     const P = [at, { lat: at.lat + 0.01, lon: at.lon }];
 

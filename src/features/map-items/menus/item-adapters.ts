@@ -3,7 +3,7 @@ import type { ItemCategory, ItemRef } from '@/features/symbology/categories';
 import { lineTypeOf } from '@/features/symbology/line-types';
 import { pointTypeForSidc } from '@/features/symbology/point-types';
 import { MAX_RADIUS_M, polygonStyleOf } from '@/features/symbology/polygon-types';
-import { decomposeSidc } from '@/features/symbology/presets';
+import { affiliationOf, decomposeSidc, symbolSetOfSidc, UNSPECIFIED_UNIT } from '@/features/symbology/presets';
 import { elevationAt } from '@/features/map/terrain/elevation';
 import type { Result } from '@/lib/result';
 import { draftRanges, sameCoord, useDraft } from '@/stores/draft';
@@ -48,7 +48,12 @@ const symbolAdapter: ItemAdapter = {
   select: (item) => {
     const at = pointCoord(item.geometry);
     if (!at) return false;
-    const unit = (item.sidc ? decomposeSidc(item.sidc) : null) ?? { affiliation: 'unknown' as const, unitType: 'unspecified' as const, echelon: 'unspecified' as const };
+    // A code the app cannot edit starts the form at what can be read from it: its affiliation and set.
+    const unit = (item.sidc ? decomposeSidc(item.sidc) : null) ?? {
+      affiliation: (item.sidc && affiliationOf(item.sidc)) || 'unknown',
+      unitType: UNSPECIFIED_UNIT[(item.sidc && symbolSetOfSidc(item.sidc)) || 'land'],
+      echelon: 'unspecified' as const,
+    };
     useDraft.getState().startEdit({
       itemId: item.id,
       coord: at,

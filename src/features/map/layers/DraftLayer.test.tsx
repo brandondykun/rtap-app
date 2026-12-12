@@ -80,6 +80,14 @@ describe('DraftLayer', () => {
     expect(range?.geometry.coordinates[0]).toEqual([op.lon, op.lat]);
   });
 
+  it("draws a selected unit's kept symbol (from a newer version), not the form's", async () => {
+    const newer = '10030100001101030000';
+    useDraft.getState().startEdit({ itemId: 'i1', coord: DRAFT, category: 'unit', pointType: 'checkpoint', affiliation: 'friend', unitType: 'unspecified', echelon: 'unspecified', keptSidc: newer, name: 'FRD-2', notes: '' });
+    await renderWithProviders(<DraftLayer />);
+    const shape = mapboxMock().__props.ShapeSource.draft.shape as Shape;
+    expect(shape.features[0].properties.sidc).toBe(newer);
+  });
+
   it('labels a selected point with its name only', async () => {
     useDraft.getState().startEdit({ itemId: 'i1', coord: DRAFT, category: 'unit', pointType: 'checkpoint', affiliation: 'friend', unitType: 'armor', echelon: 'unspecified', name: 'FRD-2', notes: '' });
     await renderWithProviders(<DraftLayer />);

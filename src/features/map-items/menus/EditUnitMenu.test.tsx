@@ -274,6 +274,25 @@ describe('EditUnitMenu', () => {
       expect(item?.sidc).toBe(NEWER);
     });
 
+    it("starts the form at the kept symbol's own affiliation", async () => {
+      // A friendly air bomber from a newer version.
+      const ctx = makeTestContext();
+      const r = await placePoint(ctx, { missionId: 'm1', coord: AT, sidc: composeSidc('friend', 'armor'), name: 'FRD-2' });
+      if (!r.ok) throw new Error('setup');
+      await ctx.db.execute('UPDATE map_items SET sidc = ? WHERE id = ?', ['10030100001101030000', r.value.id]);
+      await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
+      await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
+      await screen.findByTestId('item-title');
+      await fireEvent.press(screen.getByLabelText('Edit'));
+      expect(screen.getByLabelText('Friendly')).toBeSelected();
+      expect(screen.getByLabelText('Air')).toBeSelected();
+      await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
+      await fireEvent.press(screen.getByText('Drone'));
+      await fireEvent.press(screen.getByLabelText('Save'));
+      await waitFor(() => expect(screen.getByLabelText('Edit')).toBeTruthy());
+      expect((await findItem(ctx.db, r.value.id))?.sidc).toBe(composeSidc('friend', 'air-drone'));
+    });
+
     it('replaces an unrecognised symbol once its type is changed', async () => {
       const { ctx, id } = await openNewer();
       await fireEvent.press(screen.getByLabelText('Unit type: Unspecified'));
@@ -281,7 +300,8 @@ describe('EditUnitMenu', () => {
       expect(screen.queryByText(NOTE)).toBeNull();
       await fireEvent.press(screen.getByLabelText('Save'));
       await waitFor(() => expect(screen.getByLabelText('Edit')).toBeTruthy());
-      expect((await findItem(ctx.db, id))?.sidc).toBe(composeSidc('unknown', 'infantry'));
+      // It opened as what the code says: a friendly dismounted individual.
+      expect((await findItem(ctx.db, id))?.sidc).toBe(composeSidc('friend', 'dismounted-infantry'));
     });
   });
 

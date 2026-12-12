@@ -155,12 +155,14 @@ export async function updateItem(
     if (patch.sidc !== undefined && patch.sidc !== item.sidc && !isKnownSidc(patch.sidc)) return err('invalid_symbol', `Unknown symbol ${patch.sidc}`);
     const sidc = patch.sidc ?? item.sidc;
     const stored: UnitRanges = { threatRangeM: item.threatRangeM ?? null, horizontalRangeM: item.horizontalRangeM ?? null, verticalRangeFt: item.verticalRangeFt ?? null };
+    // A symbol the app cannot read, saved back unchanged, keeps the ranges stored with it: the app cannot tell which apply.
+    const unreadable = sidc !== null && sidc === item.sidc && !isKnownSidc(sidc);
     const merged = { ...stored };
     for (const f of RANGE_FIELDS) {
       const v = patch.ranges?.[f];
       if (v !== undefined) merged[f] = v;
     }
-    const ranges = normalizeRanges(rangeFieldsForSidc(sidc), merged);
+    const ranges = unreadable ? stored : normalizeRanges(rangeFieldsForSidc(sidc), merged);
     if (!allValid(ranges)) return err('invalid_range', 'Range is out of bounds');
     await ctx.db.writeTransaction(async (tx) => {
       const fields: Record<string, SqlValue> = {

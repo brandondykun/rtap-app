@@ -95,6 +95,12 @@ export const UNIT_TYPES: readonly { id: UnitType; label: string; set: SymbolSet;
   return keywords ? { id, label, set, keywords } : { id, label, set };
 });
 
+/** The set a unit SIDC is drawn from, read from the code itself (also one the app cannot edit), or null. */
+export function symbolSetOfSidc(sidc: string): SymbolSet | null {
+  if (/^\d{20}$/.test(sidc)) return SYMBOL_SETS.find((s) => SET_CODE[s] === sidc.slice(4, 6)) ?? null;
+  return sidc.length === 15 && sidc[0] === 'S' && sidc[2] === 'G' ? 'land' : null;
+}
+
 /** The set a unit type is drawn from. */
 export function symbolSetOf(unitType: UnitType): SymbolSet {
   return UNIT_FUNCTIONS[unitType].set;
@@ -158,7 +164,8 @@ for (const t of Object.keys(UNIT_FUNCTIONS) as UnitType[]) {
 
 /** A 2525D SIDC (20 digits) the app reads: version 10, reality context, a land unit (symbol set 10), present. */
 function isLandUnitD(sidc: string): boolean {
-  return /^\d{20}$/.test(sidc) && sidc.startsWith('10') && sidc.slice(4, 6) === '10' && sidc[6] === '0';
+  // As the app writes it: reality context, no HQ/TF/FD, no modifiers (anything more is kept, not rewritten).
+  return /^\d{20}$/.test(sidc) && sidc.startsWith('100') && sidc.slice(4, 6) === '10' && sidc.slice(6, 8) === '00' && sidc.slice(16) === '0000';
 }
 
 /**
@@ -192,13 +199,17 @@ export function affiliationOf(sidc: string): Affiliation | null {
   return AFFILIATION_BY_CODE.get(sidc[1]) ?? null;
 }
 
-/** A unit SIDC the app can edit (land, air or dismounted); an echelon it does not offer reads as unspecified. */
+/**
+ * A unit SIDC the app can edit (land, air or dismounted), exactly as the app writes them. Anything more (an echelon it
+ * does not offer, headquarters, modifiers) is null, so the unit keeps its code instead of losing those on a save.
+ */
 export function decomposeSidc(sidc: string): { affiliation: Affiliation; unitType: UnitType; echelon: Echelon } | null {
   if (isLandUnitD(sidc)) {
     const affiliation = AFFILIATION_BY_IDENTITY.get(sidc[3]);
     const unitType = UNIT_TYPE_BY_ENTITY.get(SET_CODE.land + sidc.slice(10, 16));
-    if (!affiliation || !unitType) return null;
-    return { affiliation, unitType, echelon: ECHELON_BY_D_CODE.get(sidc.slice(8, 10)) ?? 'unspecified' };
+    const echelon = ECHELON_BY_D_CODE.get(sidc.slice(8, 10));
+    if (!affiliation || !unitType || !echelon) return null;
+    return { affiliation, unitType, echelon };
   }
   const set = airOrDismountedSet(sidc);
   if (set) {
@@ -206,11 +217,12 @@ export function decomposeSidc(sidc: string): { affiliation: Affiliation; unitTyp
     const unitType = UNIT_TYPE_BY_ENTITY.get(set + sidc.slice(10, 16));
     return affiliation && unitType ? { affiliation, unitType, echelon: 'unspecified' } : null;
   }
-  if (sidc.length !== 15 || sidc[0] !== 'S' || sidc[2] !== 'G' || sidc[3] !== 'P') return null;
+  if (sidc.length !== 15 || sidc[0] !== 'S' || sidc[2] !== 'G' || sidc[3] !== 'P' || sidc.slice(12) !== '---') return null;
   const affiliation = AFFILIATION_BY_CODE.get(sidc[1]);
   const unitType = UNIT_TYPE_BY_FUNCTION.get(sidc.slice(4, 10));
-  if (!affiliation || !unitType) return null;
-  return { affiliation, unitType, echelon: ECHELON_BY_CODE.get(sidc.slice(10, 12)) ?? 'unspecified' };
+  const echelon = ECHELON_BY_CODE.get(sidc.slice(10, 12));
+  if (!affiliation || !unitType || !echelon) return null;
+  return { affiliation, unitType, echelon };
 }
 
 export const PRESET_SIDCS: readonly string[] = AFFILIATIONS.flatMap((a) =>
