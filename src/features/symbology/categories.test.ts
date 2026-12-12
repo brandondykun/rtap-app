@@ -36,3 +36,10 @@ describe('isDrawableSidc', () => {
     expect(isDrawableSidc('nonsense')).toBe(false);
   });
 });
+
+describe('typeLabel for symbol sets', () => {
+  it('labels air and dismounted units', () => {
+    expect(typeLabel(composeSidc('friend', 'dismounted-medical'))).toBe('Medic');
+    expect(typeLabel(composeSidc('hostile', 'air-drone'))).toBe('Drone');
+  });
+});

@@ -18,34 +18,87 @@ export type UnitType =
   | 'field-artillery-observer'
   | 'joint-fire-support'
   | 'sniper'
-  | 'air-defense';
+  | 'air-defense'
+  | 'air-unspecified'
+  | 'air-fixed-wing'
+  | 'air-rotary-wing'
+  | 'air-drone'
+  | 'air-civilian-drone'
+  | 'dismounted-unspecified'
+  | 'dismounted-infantry'
+  | 'dismounted-medical'
+  | 'dismounted-recon'
+  | 'dismounted-signal'
+  | 'dismounted-military-police'
+  | 'dismounted-observer'
+  | 'dismounted-sniper'
+  | 'dismounted-sof'
+  | 'dismounted-machine-gun'
+  | 'dismounted-police';
+
+/** Which symbols a unit is drawn from: land units, aircraft, or one person on foot (2525D symbol sets 10, 01, 27). */
+export type SymbolSet = 'land' | 'air' | 'dismounted';
+export const SYMBOL_SETS: readonly SymbolSet[] = ['land', 'air', 'dismounted'];
+export const SYMBOL_SET_LABELS: Record<SymbolSet, string> = { land: 'Land', air: 'Air', dismounted: 'Dismounted' };
+/** 2525D symbol set code (SIDC positions 5-6). */
+const SET_CODE: Record<SymbolSet, string> = { land: '10', air: '01', dismounted: '27' };
+/** Each set's Unspecified type: where its Unit type starts. */
+export const UNSPECIFIED_UNIT: Record<SymbolSet, UnitType> = { land: 'unspecified', air: 'air-unspecified', dismounted: 'dismounted-unspecified' };
+
+type UnitFunction = { label: string; set: SymbolSet; keywords?: string } & ({ functionId: string } | { entity: string });
 
 /**
- * Unit types with their 2525C ground-unit function IDs (6 chars), or for the few 2525C does not have, their 2525D land
- * unit entity (6 digits), which gives them a 2525D SIDC.
+ * Unit types with their 2525C ground-unit function IDs (6 chars), or for those 2525C does not have, their 2525D entity
+ * (6 digits) in their set, which gives them a 2525D SIDC. Air and dismounted individual types exist only as 2525D
+ * (names from the 2525D air and APP-6D set 27 tables). A type's set is stated, never read from its id (`air-defense` is
+ * a land unit).
  */
-const UNIT_FUNCTIONS: Record<UnitType, { label: string; functionId: string } | { label: string; entity: string }> = {
-  unspecified: { label: 'Unspecified', functionId: 'U-----' },
-  infantry: { label: 'Infantry', functionId: 'UCI---' },
-  'mechanized-infantry': { label: 'Mechanized infantry', functionId: 'UCIZ--' },
-  'motorized-infantry': { label: 'Motorized infantry', functionId: 'UCIM--' },
-  'light-infantry': { label: 'Light infantry', functionId: 'UCIL--' },
-  armor: { label: 'Armor', functionId: 'UCA---' },
-  'anti-armor': { label: 'Anti-armor', functionId: 'UCAA--' },
-  recon: { label: 'Reconnaissance', functionId: 'UCR---' },
-  medical: { label: 'Medical', functionId: 'USM---' },
-  engineer: { label: 'Engineer', functionId: 'UCE---' },
-  artillery: { label: 'Artillery', functionId: 'UCF---' },
-  mortar: { label: 'Mortar', functionId: 'UCFM--' },
-  'field-artillery-observer': { label: 'Field artillery observer', entity: '130400' },
-  'joint-fire-support': { label: 'Joint fire support', entity: '130500' },
-  sniper: { label: 'Sniper', entity: '121500' },
-  'air-defense': { label: 'Air defense', functionId: 'UCD---' },
+const UNIT_FUNCTIONS: Record<UnitType, UnitFunction> = {
+  unspecified: { label: 'Unspecified', set: 'land', functionId: 'U-----' },
+  infantry: { label: 'Infantry', set: 'land', functionId: 'UCI---' },
+  'mechanized-infantry': { label: 'Mechanized infantry', set: 'land', functionId: 'UCIZ--' },
+  'motorized-infantry': { label: 'Motorized infantry', set: 'land', functionId: 'UCIM--' },
+  'light-infantry': { label: 'Light infantry', set: 'land', functionId: 'UCIL--' },
+  armor: { label: 'Armor', set: 'land', functionId: 'UCA---' },
+  'anti-armor': { label: 'Anti-armor', set: 'land', functionId: 'UCAA--' },
+  recon: { label: 'Reconnaissance', set: 'land', functionId: 'UCR---' },
+  medical: { label: 'Medical', set: 'land', functionId: 'USM---' },
+  engineer: { label: 'Engineer', set: 'land', functionId: 'UCE---' },
+  artillery: { label: 'Artillery', set: 'land', functionId: 'UCF---' },
+  mortar: { label: 'Mortar', set: 'land', functionId: 'UCFM--' },
+  'field-artillery-observer': { label: 'Field artillery observer', set: 'land', entity: '130400' },
+  'joint-fire-support': { label: 'Joint fire support', set: 'land', entity: '130500' },
+  sniper: { label: 'Sniper', set: 'land', entity: '121500' },
+  'air-defense': { label: 'Air defense', set: 'land', functionId: 'UCD---' },
+  'air-unspecified': { label: 'Unspecified', set: 'air', entity: '000000' },
+  'air-fixed-wing': { label: 'Fixed wing', set: 'air', entity: '110100' },
+  'air-rotary-wing': { label: 'Rotary wing', set: 'air', entity: '110200', keywords: 'helicopter' },
+  'air-drone': { label: 'Drone', set: 'air', entity: '110300', keywords: 'UAS UAV' },
+  'air-civilian-drone': { label: 'Civilian drone', set: 'air', entity: '120300', keywords: 'UAS UAV' },
+  'dismounted-unspecified': { label: 'Unspecified', set: 'dismounted', entity: '000000' },
+  'dismounted-infantry': { label: 'Infantry', set: 'dismounted', entity: '110101', keywords: 'rifleman' },
+  'dismounted-medical': { label: 'Medic', set: 'dismounted', entity: '110102' },
+  'dismounted-recon': { label: 'Reconnaissance', set: 'dismounted', entity: '110103' },
+  'dismounted-signal': { label: 'Signal', set: 'dismounted', entity: '110104' },
+  'dismounted-military-police': { label: 'Military police', set: 'dismounted', entity: '110206', keywords: 'MP' },
+  'dismounted-observer': { label: 'Observer', set: 'dismounted', entity: '110207' },
+  'dismounted-sniper': { label: 'Sniper', set: 'dismounted', entity: '110209' },
+  'dismounted-sof': { label: 'Special operations forces', set: 'dismounted', entity: '110210', keywords: 'SOF' },
+  'dismounted-machine-gun': { label: 'Machine gun', set: 'dismounted', entity: '110305', keywords: 'MG' },
+  'dismounted-police': { label: 'Police', set: 'dismounted', entity: '120101' },
 };
 
-export const UNIT_TYPES: readonly { id: UnitType; label: string }[] = (
+export const UNIT_TYPES: readonly { id: UnitType; label: string; set: SymbolSet; keywords?: string }[] = (
   Object.keys(UNIT_FUNCTIONS) as UnitType[]
-).map((id) => ({ id, label: UNIT_FUNCTIONS[id].label }));
+).map((id) => {
+  const { label, set, keywords } = UNIT_FUNCTIONS[id];
+  return keywords ? { id, label, set, keywords } : { id, label, set };
+});
+
+/** The set a unit type is drawn from. */
+export function symbolSetOf(unitType: UnitType): SymbolSet {
+  return UNIT_FUNCTIONS[unitType].set;
+}
 
 const AFFILIATION_CODE: Record<Affiliation, string> = { friend: 'F', hostile: 'H', neutral: 'N', unknown: 'U' };
 /** 2525D standard identity, SIDC position 4. */
@@ -98,13 +151,25 @@ const UNIT_TYPE_BY_FUNCTION = new Map<string, UnitType>();
 const UNIT_TYPE_BY_ENTITY = new Map<string, UnitType>();
 for (const t of Object.keys(UNIT_FUNCTIONS) as UnitType[]) {
   const f = UNIT_FUNCTIONS[t];
-  if ('entity' in f) UNIT_TYPE_BY_ENTITY.set(f.entity, t);
+  // By set and entity: the same entity digits mean different things in different sets.
+  if ('entity' in f) UNIT_TYPE_BY_ENTITY.set(SET_CODE[f.set] + f.entity, t);
   else UNIT_TYPE_BY_FUNCTION.set(f.functionId, t);
 }
 
 /** A 2525D SIDC (20 digits) the app reads: version 10, reality context, a land unit (symbol set 10), present. */
 function isLandUnitD(sidc: string): boolean {
   return /^\d{20}$/.test(sidc) && sidc.startsWith('10') && sidc.slice(4, 6) === '10' && sidc[6] === '0';
+}
+
+/**
+ * An air or dismounted individual SIDC as the app writes it: version 10, context 0, a set it offers, present, no
+ * HQ/TF/FD, no echelon (`00`: these sets have none) and no modifiers. Its set code, or null.
+ */
+function airOrDismountedSet(sidc: string): string | null {
+  if (!/^\d{20}$/.test(sidc) || !sidc.startsWith('10') || sidc[2] !== '0') return null;
+  const set = sidc.slice(4, 6);
+  if (set !== SET_CODE.air && set !== SET_CODE.dismounted) return null;
+  return sidc.slice(6, 10) === '0000' && sidc.slice(16) === '0000' ? set : null;
 }
 
 /**
@@ -115,6 +180,8 @@ function isLandUnitD(sidc: string): boolean {
 export function composeSidc(affiliation: Affiliation, unitType: UnitType, echelon: Echelon = 'unspecified'): string {
   const f = UNIT_FUNCTIONS[unitType];
   const e = ECHELONS.find((x) => x.id === echelon)!;
+  // Air and dismounted individual symbols have no echelon: positions 9-10 stay 00.
+  if (f.set !== 'land' && 'entity' in f) return `100${IDENTITY_CODE[affiliation]}${SET_CODE[f.set]}0000${f.entity}0000`;
   if ('entity' in f) return `100${IDENTITY_CODE[affiliation]}1000${e.dCode}${f.entity}0000`;
   return `S${AFFILIATION_CODE[affiliation]}GP${f.functionId}${e.code}---`;
 }
@@ -125,13 +192,19 @@ export function affiliationOf(sidc: string): Affiliation | null {
   return AFFILIATION_BY_CODE.get(sidc[1]) ?? null;
 }
 
-/** A ground unit SIDC the app can edit; an echelon it does not offer reads as unspecified. */
+/** A unit SIDC the app can edit (land, air or dismounted); an echelon it does not offer reads as unspecified. */
 export function decomposeSidc(sidc: string): { affiliation: Affiliation; unitType: UnitType; echelon: Echelon } | null {
   if (isLandUnitD(sidc)) {
     const affiliation = AFFILIATION_BY_IDENTITY.get(sidc[3]);
-    const unitType = UNIT_TYPE_BY_ENTITY.get(sidc.slice(10, 16));
+    const unitType = UNIT_TYPE_BY_ENTITY.get(SET_CODE.land + sidc.slice(10, 16));
     if (!affiliation || !unitType) return null;
     return { affiliation, unitType, echelon: ECHELON_BY_D_CODE.get(sidc.slice(8, 10)) ?? 'unspecified' };
+  }
+  const set = airOrDismountedSet(sidc);
+  if (set) {
+    const affiliation = AFFILIATION_BY_IDENTITY.get(sidc[3]);
+    const unitType = UNIT_TYPE_BY_ENTITY.get(set + sidc.slice(10, 16));
+    return affiliation && unitType ? { affiliation, unitType, echelon: 'unspecified' } : null;
   }
   if (sidc.length !== 15 || sidc[0] !== 'S' || sidc[2] !== 'G' || sidc[3] !== 'P') return null;
   const affiliation = AFFILIATION_BY_CODE.get(sidc[1]);

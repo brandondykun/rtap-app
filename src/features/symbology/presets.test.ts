@@ -1,4 +1,6 @@
-import { AFFILIATIONS, DEFAULT_SIDC, ECHELONS, PRESET_SIDCS, UNIT_TYPES, affiliationOf, composeSidc, decomposeSidc } from './presets';
+import ms from 'milsymbol';
+
+import { AFFILIATIONS, DEFAULT_SIDC, ECHELONS, PRESET_SIDCS, UNIT_TYPES, affiliationOf, composeSidc, decomposeSidc, symbolSetOf } from './presets';
 
 describe('SIDC presets (MIL-STD-2525C)', () => {
   it.each([
@@ -15,12 +17,12 @@ describe('SIDC presets (MIL-STD-2525C)', () => {
     expect(composeSidc(affiliation, unitType)).toHaveLength(15);
   });
 
-  it('round-trips every type, affiliation and echelon', () => {
+  it('round-trips every type, affiliation and echelon (land; other sets have no echelon)', () => {
     for (const a of AFFILIATIONS) {
       for (const t of UNIT_TYPES) {
         for (const e of ECHELONS) {
           const sidc = composeSidc(a, t.id, e.id);
-          expect(decomposeSidc(sidc)).toEqual({ affiliation: a, unitType: t.id, echelon: e.id });
+          expect(decomposeSidc(sidc)).toEqual({ affiliation: a, unitType: t.id, echelon: t.set === 'land' ? e.id : 'unspecified' });
           expect(affiliationOf(sidc)).toBe(a);
         }
       }
@@ -49,8 +51,8 @@ describe('SIDC presets (MIL-STD-2525C)', () => {
     expect(decomposeSidc('nope')).toBeNull();
   });
 
-  it('lists 64 unique presets (16 types × 4 affiliations) including the default', () => {
-    expect(new Set(PRESET_SIDCS).size).toBe(64);
+  it('lists 128 unique presets (32 types × 4 affiliations) including the default', () => {
+    expect(new Set(PRESET_SIDCS).size).toBe(128);
     expect(PRESET_SIDCS).toContain(DEFAULT_SIDC);
   });
 
@@ -94,5 +96,33 @@ describe('echelon', () => {
     expect(decomposeSidc('SFGPUCI---MO---')).toEqual({ affiliation: 'friend', unitType: 'infantry', echelon: 'unspecified' });
     expect(decomposeSidc('GFGPGPPK------X')).toBeNull();
     expect(decomposeSidc('SFGPUCI')).toBeNull();
+  });
+});
+
+describe('air and dismounted individual units (2525D)', () => {
+  it('composes air and dismounted units as 2525D codes', () => {
+    expect(composeSidc('friend', 'air-rotary-wing')).toBe('10030100001102000000');
+    // No echelon for these sets, whatever the draft holds.
+    expect(composeSidc('hostile', 'dismounted-sniper', 'platoon')).toBe('10062700001102090000');
+  });
+
+  it('round-trips every unit type in every affiliation', () => {
+    for (const t of UNIT_TYPES) for (const a of AFFILIATIONS) expect(decomposeSidc(composeSidc(a, t.id))).toMatchObject({ affiliation: a, unitType: t.id });
+  });
+
+  it('every composed unit code is valid to milsymbol', () => {
+    for (const t of UNIT_TYPES) for (const a of AFFILIATIONS) expect([t.id, new ms.Symbol(composeSidc(a, t.id)).isValid()]).toEqual([t.id, true]);
+  });
+
+  it('does not decode air or dismounted codes it would not write', () => {
+    expect(decomposeSidc('10030100141102000000')).toBeNull(); // an echelon
+    expect(decomposeSidc('10030100001102000001')).toBeNull(); // a modifier
+  });
+
+  it("knows each type's set", () => {
+    expect(symbolSetOf('armor')).toBe('land');
+    expect(symbolSetOf('air-defense')).toBe('land');
+    expect(symbolSetOf('air-drone')).toBe('air');
+    expect(symbolSetOf('dismounted-infantry')).toBe('dismounted');
   });
 });
