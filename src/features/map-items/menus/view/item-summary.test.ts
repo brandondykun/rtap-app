@@ -11,8 +11,11 @@ describe('unitSubtitle', () => {
   it('joins affiliation, symbol set, type and echelon', () => {
     expect(unitSubtitle(composeSidc('hostile', 'armor', 'platoon'))).toEqual({ affiliation: 'hostile', text: 'Hostile · Land · Armor · Platoon', head: 'Hostile · Land', detail: 'Armor · Platoon' });
   });
-  it('includes Unspecified', () => {
-    expect(unitSubtitle(composeSidc('friend', 'unspecified')).text).toBe('Friendly · Land · Unspecified · Unspecified');
+  it('leaves out an unspecified type or echelon, and the second line when both are', () => {
+    expect(unitSubtitle(composeSidc('friend', 'unspecified'))).toMatchObject({ text: 'Friendly · Land', head: 'Friendly · Land', detail: null });
+    expect(unitSubtitle(composeSidc('friend', 'armor')).detail).toBe('Armor');
+    expect(unitSubtitle(composeSidc('friend', 'unspecified', 'platoon')).detail).toBe('Platoon');
+    expect(unitSubtitle(composeSidc('hostile', 'dismounted-unspecified'))).toMatchObject({ text: 'Hostile · Dismounted', detail: null });
   });
   it('names the set of air and dismounted units (a hostile dismounted frame looks like a land one), with no echelon', () => {
     expect(unitSubtitle(composeSidc('friend', 'air-drone')).text).toBe('Friendly · Air · Drone');

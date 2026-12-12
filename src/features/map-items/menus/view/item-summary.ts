@@ -1,5 +1,5 @@
 import { typeLabel, type ItemCategory } from '@/features/symbology/categories';
-import { AFFILIATION_LABELS, decomposeSidc, ECHELONS, SYMBOL_SET_LABELS, symbolSetOf, UNIT_TYPES, type Affiliation } from '@/features/symbology/presets';
+import { AFFILIATION_LABELS, decomposeSidc, ECHELONS, SYMBOL_SET_LABELS, symbolSetOf, UNIT_TYPES, UNSPECIFIED_UNIT, type Affiliation } from '@/features/symbology/presets';
 
 import type { MapItemSnapshot } from '../../repository';
 import { rangeFieldsForSidc, ringRadiusM } from '../../unit-ranges';
@@ -7,19 +7,21 @@ import { rangeFieldsForSidc, ringRadiusM } from '../../unit-ranges';
 const UNKNOWN = 'Unknown';
 
 /**
- * "Hostile · Land · Armor · Platoon", "Friendly · Air · Drone" (air and dismounted units have no echelon), plus the
+ * "Hostile · Land · Armor · Platoon" (unspecified parts left out), "Friendly · Air · Drone" (air and dismounted units have no echelon), plus the
  * affiliation so the title can color its first word. The set comes second, so a long type never cuts it off: a hostile
  * dismounted individual's frame looks like a land unit's.
  */
 export function unitSubtitle(sidc: string | null): { affiliation: Affiliation | null; text: string; head: string; detail: string | null } {
   const parts = sidc ? decomposeSidc(sidc) : null;
   if (!parts) return { affiliation: null, text: UNKNOWN, head: UNKNOWN, detail: null };
-  const type = UNIT_TYPES.find((t) => t.id === parts.unitType)?.label ?? UNKNOWN;
   const set = symbolSetOf(parts.unitType);
   // Shown as two lines, "Hostile · Dismounted" over "Special operations forces", so a long type wraps, never cut off.
   const head = `${AFFILIATION_LABELS[parts.affiliation]} · ${SYMBOL_SET_LABELS[set]}`;
-  const detail = set === 'land' ? `${type} · ${ECHELONS.find((e) => e.id === parts.echelon)?.label ?? UNKNOWN}` : type;
-  return { affiliation: parts.affiliation, text: `${head} · ${detail}`, head, detail };
+  // An unspecified type or echelon says nothing, so it is left out (and the second line with both).
+  const type = parts.unitType === UNSPECIFIED_UNIT[set] ? null : (UNIT_TYPES.find((t) => t.id === parts.unitType)?.label ?? UNKNOWN);
+  const echelon = parts.echelon === 'unspecified' ? null : (ECHELONS.find((e) => e.id === parts.echelon)?.label ?? UNKNOWN);
+  const detail = [type, echelon].filter(Boolean).join(' · ') || null;
+  return { affiliation: parts.affiliation, text: detail ? `${head} · ${detail}` : head, head, detail };
 }
 
 export function pointSubtitle(sidc: string | null): string {
