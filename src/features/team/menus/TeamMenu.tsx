@@ -22,11 +22,11 @@ import { useTeammates } from '@/stores/teammates';
 
 import { filterRoster, type MarkerState, matchesQuery, type RosterRow, rosterRows, type Searchable, searchableOf, youSharing } from '../roster';
 import { TeamMarkerIcon } from '../TeamMarkerIcon';
-import { statusMark, TeamStatus } from '../TeamStatus';
+import { TeamStatus } from '../TeamStatus';
 
 /**
  * The mission's members as the map shows them: each with their marker and a fuller wording of its state (Active · map
- * open, Active · in the background, Last seen …, Not sharing their location), you first on a darker card. Tapping one
+ * open, Active · in the background, Last seen … · was in the background, Not sharing their location), you first on a darker card. Tapping one
  * with a position centers the map on them, keeping the zoom and the menu open. The header counts the members; its
  * Search filters everyone, you included, by callsign, rank or name, and its Manage team opens the Team screen.
  */
@@ -157,7 +157,7 @@ export function TeamView({ ready, memberCount, rows, me, youOn, running, search,
                 pill
                 state="you"
                 status={youStatus}
-                line={youOn ? <TeamStatus mark="active" detail={TEAM_MENU.sharingDetail} /> : <TeamStatus mark="off" text={youStatus} />}
+                line={youOn ? <TeamStatus detail={TEAM_MENU.sharingDetail} /> : <TeamStatus text={youStatus} />}
                 first
               />
             </View>
@@ -170,7 +170,7 @@ export function TeamView({ ready, memberCount, rows, me, youOn, running, search,
                 title={name}
                 state={state}
                 status={status}
-                line={<TeamStatus mark={statusMark(state)} detail={DETAIL[state]} text={status} />}
+                line={<TeamStatus detail={DETAIL[state]} text={status} />}
                 first={i === 0}
                 // No marker, nowhere to center: the row only reads.
                 onPress={at === null ? undefined : () => onCenter(at)}

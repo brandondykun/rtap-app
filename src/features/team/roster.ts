@@ -57,7 +57,7 @@ function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): 
   const age = Math.max(0, nowMs - teammate.seenAtMs);
   const at = { lat: teammate.lat, lon: teammate.lon };
   const background = teammate.source === 'background';
-  if (age > STALE_AFTER_MS) return { ...base, state: background ? 'stale-background' : 'stale-live', status: TEAM_MENU.lastSeen(age), at };
+  if (age > STALE_AFTER_MS) return { ...base, state: background ? 'stale-background' : 'stale-live', status: TEAM_MENU.lastSeen(age, background), at };
   return { ...base, state: background ? 'background' : 'live', status: background ? TEAM_MENU.background : TEAM_MENU.mapOpen, at };
 }
 

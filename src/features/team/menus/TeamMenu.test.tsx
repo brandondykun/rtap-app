@@ -87,17 +87,17 @@ describe('TeamMenu', () => {
     // Your own card: callsign and a YOU pill, on the darker card.
     expect(within(screen.getByTestId('team-you-card')).getByText('ME-SIX')).toBeTruthy();
     expect(within(screen.getByTestId('team-you-card')).getByText(TEAM_MENU.youPill)).toBeTruthy();
-    // Each status is led by its mark: green dot, green ring, grey dot, off.
+    // Active reads green on active rows only; no other mark beside the words (the marker shows the state).
     expect(within(row('ME-SIX (you)')).getByTestId('team-status-active')).toBeTruthy();
     expect(within(row('ALPHA')).getByTestId('team-status-active')).toBeTruthy();
-    expect(within(row('BRAVO')).getByTestId('team-status-active-background')).toBeTruthy();
-    expect(within(row('CHARLIE')).getByTestId('team-status-seen')).toBeTruthy();
-    expect(within(row('DELTA')).getByTestId('team-status-off')).toBeTruthy();
+    expect(within(row('BRAVO')).getByTestId('team-status-active')).toBeTruthy();
+    expect(within(row('CHARLIE')).queryByTestId('team-status-active')).toBeNull();
+    expect(within(row('DELTA')).queryByTestId('team-status-active')).toBeNull();
     expect(within(row('ALPHA')).getByText('Active · map open')).toBeTruthy();
     expect(within(row('ALPHA')).getByTestId('team-marker-live')).toBeTruthy();
     expect(within(row('BRAVO')).getByText('Active · in the background')).toBeTruthy();
     expect(within(row('BRAVO')).getByTestId('team-marker-background')).toBeTruthy();
-    expect(within(row('CHARLIE')).getByText('Last seen 3 min ago')).toBeTruthy();
+    expect(within(row('CHARLIE')).getByText('Last seen 3 min ago · had the map open')).toBeTruthy();
     expect(within(row('CHARLIE')).getByTestId('team-marker-stale-live')).toBeTruthy();
     expect(within(row('DELTA')).getByText('Not sharing their location')).toBeTruthy();
     expect(within(row('DELTA')).getByTestId('team-marker-none')).toBeTruthy();
@@ -109,7 +109,7 @@ describe('TeamMenu', () => {
     expect(row('ME-SIX (you)')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
     expect(row('ALPHA')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
     expect(row('BRAVO')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
-    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: 'Last seen 3 min ago' });
+    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: 'Last seen 3 min ago · had the map open' });
     expect(row('DELTA')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
   });
 
@@ -117,7 +117,7 @@ describe('TeamMenu', () => {
     useLocationSharing.setState({ byMission: { m1: { on: false, ackStop: null, lastStop: null } } });
     await openTeam();
     expect(within(row('ME-SIX (you)')).getByText('Not sharing your location')).toBeTruthy();
-    expect(within(row('ME-SIX (you)')).getByTestId('team-status-off')).toBeTruthy();
+    expect(within(row('ME-SIX (you)')).queryByTestId('team-status-active')).toBeNull();
     expect(row('ME-SIX (you)')).toBeDisabled();
   });
 

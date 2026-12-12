@@ -48,13 +48,16 @@ export const TEAM_MENU = {
   background: 'Active · in the background',
   /** No position: no marker on the map. */
   notSharing: 'Not sharing their location',
-  /** Dimmed on the map: no update for over a minute. `ageMs` is over a minute; e.g. "Last seen 1 hr 20 min ago". */
-  lastSeen: (ageMs: number) => {
+  /**
+   * Dimmed on the map: no update for over a minute. `ageMs` is over a minute; the past tense says where that last
+   * update came from then, e.g. "Last seen 1 hr 20 min ago · had the map open".
+   */
+  lastSeen: (ageMs: number, background: boolean) => {
     const min = Math.floor(ageMs / 60_000);
-    if (min < 60) return `Last seen ${min} min ago`;
     const hr = Math.floor(min / 60);
     const rest = min % 60;
-    return `Last seen ${hr} hr${rest ? ` ${rest} min` : ''} ago`;
+    const age = min < 60 ? `${min} min` : `${hr} hr${rest ? ` ${rest} min` : ''}`;
+    return `Last seen ${age} ago · ${background ? 'was in the background' : 'had the map open'}`;
   },
   /** The You row while your position goes out, and while it doesn't. */
   sharing: 'Active · sharing your location',

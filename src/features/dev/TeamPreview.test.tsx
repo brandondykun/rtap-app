@@ -21,9 +21,9 @@ describe('Team preview', () => {
     expect(await screen.findByLabelText('USER 9 (you)')).toBeTruthy();
     expect(screen.getByLabelText('VIPER 1')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
     expect(screen.getByLabelText('GHOST 2')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
-    expect(screen.getByLabelText('HAWK 3')).toHaveAccessibilityValue({ text: 'Last seen 4 min ago' });
+    expect(screen.getByLabelText('HAWK 3')).toHaveAccessibilityValue({ text: 'Last seen 4 min ago · was in the background' });
     expect(within(screen.getByLabelText('HAWK 3')).getByTestId('team-marker-stale-background')).toBeTruthy();
-    expect(screen.getByLabelText('USER 10')).toHaveAccessibilityValue({ text: 'Last seen 2 hr 6 min ago' });
+    expect(screen.getByLabelText('USER 10')).toHaveAccessibilityValue({ text: 'Last seen 2 hr 6 min ago · had the map open' });
     expect(screen.getByLabelText('RAVEN')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
     expect(screen.getByRole('header')).toHaveTextContent('Team 6');
   });

@@ -48,8 +48,8 @@ describe('rosterRows', () => {
         teammates: { a: mate('a', { seenAtMs: NOW - 61_000 }), b: mate('b', { seenAtMs: NOW - 61_000, source: 'background' }) },
       }),
     );
-    expect(rows[0]).toMatchObject({ publicId: 'a', state: 'stale-live', status: 'Last seen 1 min ago' });
-    expect(rows[1]).toMatchObject({ publicId: 'b', state: 'stale-background', status: 'Last seen 1 min ago' });
+    expect(rows[0]).toMatchObject({ publicId: 'a', state: 'stale-live', status: 'Last seen 1 min ago · had the map open' });
+    expect(rows[1]).toMatchObject({ publicId: 'b', state: 'stale-background', status: 'Last seen 1 min ago · was in the background' });
   });
 
   it('is not stale at exactly the limit', () => {
@@ -158,10 +158,10 @@ describe('searchableOf', () => {
 
 describe('TEAM_MENU.lastSeen', () => {
   it('says how long ago in minutes under an hour, then hours and minutes', () => {
-    expect(TEAM_MENU.lastSeen(61_000)).toBe('Last seen 1 min ago');
-    expect(TEAM_MENU.lastSeen(59 * 60_000 + 59_000)).toBe('Last seen 59 min ago');
-    expect(TEAM_MENU.lastSeen(60 * 60_000)).toBe('Last seen 1 hr ago');
-    expect(TEAM_MENU.lastSeen(80 * 60_000 + 30_000)).toBe('Last seen 1 hr 20 min ago');
-    expect(TEAM_MENU.lastSeen(5 * 3_600_000)).toBe('Last seen 5 hr ago');
+    expect(TEAM_MENU.lastSeen(61_000, false)).toBe('Last seen 1 min ago · had the map open');
+    expect(TEAM_MENU.lastSeen(59 * 60_000 + 59_000, true)).toBe('Last seen 59 min ago · was in the background');
+    expect(TEAM_MENU.lastSeen(60 * 60_000, false)).toBe('Last seen 1 hr ago · had the map open');
+    expect(TEAM_MENU.lastSeen(80 * 60_000 + 30_000, true)).toBe('Last seen 1 hr 20 min ago · was in the background');
+    expect(TEAM_MENU.lastSeen(5 * 3_600_000, false)).toBe('Last seen 5 hr ago · had the map open');
   });
 });

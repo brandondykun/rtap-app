@@ -25,16 +25,19 @@ put the map on someone. Managing the team stays on the existing Team screen.
   buttons on the right. No Manage team button below the list.
 - **Your card** at the top: a darker rounded card (`surface-sunken`, bordered) with your arrow marker, your callsign and
   a small **YOU** pill (the self blue on a dark blue fill) in place of "(you)".
-- **Team rows** below, separated by thin lines: the map marker, the callsign, and a status line led by a small mark:
+- **Team rows** below, separated by thin lines: the map marker, the callsign, and a status line in words only (no
+  second icon beside it: the marker already shows the state, owner's call 2026-12-11):
 
 | State | Status line |
 |---|---|
-| Map open | solid green dot, **Active** (green, bold) · map open (muted) |
-| Background | green ring (the hollow marker), **Active** · in the background |
-| Last seen | grey dot (grey ring if last seen from the background), Last seen 2 hr 6 min ago |
-| Not sharing | location-off icon, Not sharing their location (muted) |
+| Map open | **Active** (green, bold) · map open (muted) |
+| Background | **Active** · in the background |
+| Last seen, last from the map | Last seen 2 hr 6 min ago · had the map open (muted) |
+| Last seen, last from the background | Last seen 4 min ago · was in the background (muted) |
+| Not sharing | Not sharing their location (muted) |
 
-  Your card uses the same: green dot **Active** · sharing your location, or the off icon and Not sharing your location.
+  Your card uses the same: **Active** · sharing your location, or Not sharing your location. The last-seen detail is in
+  the past tense so it can't read as their state now (owner's choice over repeating "map open").
   The screen-reader wording is the full status, unchanged.
 
 ## Non-goals
@@ -55,7 +58,7 @@ put the map on someone. Managing the team stays on the existing Team screen.
 |---|---|---|
 | Solid disc (`teammate` image) | the same image | **Active · map open** |
 | Disc with a dark centre (`teammate-hollow`) | the same image | **Active · in the background** |
-| Dimmed (opacity 0.5) after `STALE_AFTER_MS` (60 s), age under the callsign | the same image at 0.5, dark centre kept if last from the background | **Last seen 3 min ago** / **Last seen 1 hr 20 min ago** (the map's label stays the short `formatAge`, "3 min ago") |
+| Dimmed (opacity 0.5) after `STALE_AFTER_MS` (60 s), age under the callsign | the same image at 0.5, dark centre kept if last from the background | **Last seen 3 min ago · had the map open** / **Last seen 1 hr 20 min ago · was in the background** (the map's label stays the short `formatAge`, "3 min ago") |
 | No marker | a grey outline disc (no marker to copy) | **Not sharing their location** |
 
 - The menu reads the same source and rules as `TeammatesLayer`: `useTeammates` positions, `STALE_AFTER_MS`,
