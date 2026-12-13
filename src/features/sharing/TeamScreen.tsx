@@ -1,24 +1,22 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, RefreshControl, ScrollView, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
+import { Backdrop, PAGE_LANDSCAPE_SIDE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { nameAndRank } from '@/features/account/name-and-rank';
-import { useBackgroundPermission, type BackgroundPermission } from '@/features/live/background/permission';
-import { OPEN_SETTINGS, YOUR_LOCATION, YOUR_LOCATION_STATUS } from '@/features/live/messages';
-import { setSharing } from '@/features/live/sharing-switch';
 import { useOwnerStop } from '@/features/live/use-owner-stop';
 import { isLandscape } from '@/features/map/layout';
+import { teammateSidc } from '@/features/symbology/presets';
+import { RoleSymbolImage } from '@/features/symbology/RoleSymbolImage';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { observeMissionShared } from '@/features/sync/repository';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
-import { sharingOnIn, useLocationSharing } from '@/stores/location-sharing';
 import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,6 +24,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { approveRequest, cancelInvite, declineRequest, removeMember, setMembersCanInvite, type SharingResult } from './api';
 import {
   DEPARTING,
+  INVITE_CHOICE,
   MEMBERS_CAN_INVITE_HINT,
   sharingMessage,
   STOP_LOCATIONS,
@@ -34,13 +33,13 @@ import {
   type SharingAction,
 } from './messages';
 import { takeInvitesChanged } from './invites-changed';
-import { useMissionRun, useMissionRunState } from './mission-run';
-import { openScanner } from './open-scanner';
+import { useMissionRunState } from './mission-run';
 import { memberName, observeMissionAccess, type Member, type MissionAccess } from './roles';
 import { observeTeamMission, useTeamLists, type TeamMission } from './team-data';
 import { MemberMenu } from './ui/MemberMenu';
 import { SharingSection } from './ui/SharingSection';
-import { PersonRow, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
+import { PersonRow, StatusCard, TeamCard, TeamSection, TeamTag } from './ui/team-parts';
+import { YouCard } from './ui/YouCard';
 
 /** Shows a failure (what happened and what to do, for `action`) as a toast; whether it went through. */
 const showError = (action: SharingAction, result: SharingResult<unknown>): boolean => {
@@ -107,15 +106,14 @@ export function TeamScreen({ missionId }: { missionId: string }) {
   let note: { text: string; icon: IconName } | null = null;
   if (!ctx.synced) note = { text: localNote(localReason({ user, openAccount: phoneAccount, now: openedAt }), 0), icon: 'cloud-off-outline' };
   else if (access?.role === 'departing') note = { text: DEPARTING, icon: 'account-remove-outline' };
-  const ownSharing = ctx.synced && access?.role === 'local' && shared !== null ? <SharingSection missionId={missionId} host personal={!shared} name={name} /> : null;
+  const title = name ? <MissionTitle name={name} /> : null;
+  const ownSharing = ctx.synced && access?.role === 'local' && shared !== null ? <SharingSection missionId={missionId} host personal={!shared} name={name} title={title} /> : null;
   // A synced file's mission not read yet: a loading card where Sharing will be, rather than a guess.
   const loading = ctx.synced && note === null && (access === null || mission === null || (access.role === 'local' && shared === null));
   // Only an approver has anything here from the server (requests and invites) to pull again.
   const refresh = active && access?.canInvite ? { refreshing: lists.refreshing, onRefresh: () => void lists.refresh() } : null;
   const showCode = active ? () => router.push({ pathname: '/team/code/[missionId]', params: { missionId } }) : null;
-  const frame = (top: ReactNode, members: ReactNode) => (
-    <TeamFrame name={name} landscape={landscape} refresh={refresh} onShowCode={showCode} top={top} members={members} />
-  );
+  const frame = (content: ReactNode) => <TeamFrame refresh={refresh} onShowCode={showCode} content={content} />;
 
   return (
     <View className="flex-1">
@@ -127,10 +125,20 @@ export function TeamScreen({ missionId }: { missionId: string }) {
           access={access}
           membersCanInvite={mission.membersCanInvite}
           lists={lists}
+          title={title}
           frame={frame}
         />
       ) : (
-        frame(note ? <TeamNote text={note.text} icon={note.icon} /> : loading ? <TeamLoading /> : ownSharing, null)
+        frame(
+          note || loading ? (
+            <>
+              {title}
+              {note ? <TeamNote text={note.text} icon={note.icon} /> : <TeamLoading />}
+            </>
+          ) : (
+            ownSharing
+          ),
+        )
       )}
       {/* Its own toasts (an invite sent from the scanner, a removal that failed) show while it is the screen on top. */}
       {focused ? <Toast top={(isCard() && !landscape ? 0 : insets.top) + 8} landscape={landscape} /> : null}
@@ -142,13 +150,11 @@ export function TeamScreen({ missionId }: { missionId: string }) {
 function TeamLoading() {
   const { colors } = useTheme();
   return (
-    <TeamSection testID="team-loading" label="Sharing">
-      <TeamCard>
-        <View className="min-h-10 flex-row items-center px-3 py-3">
-          <ActivityIndicator color={colors['text-muted']} />
-        </View>
-      </TeamCard>
-    </TeamSection>
+    <View testID="team-loading">
+      <StatusCard>
+        <ActivityIndicator color={colors['text-muted']} />
+      </StatusCard>
+    </View>
   );
 }
 
@@ -169,88 +175,41 @@ function TeamNote({ text, icon }: { text: string; icon: IconName }) {
 const isCard = () => Platform.OS === 'ios';
 
 type FrameProps = {
-  name: string;
-  landscape: boolean;
   refresh: { refreshing: boolean; onRefresh: () => void } | null;
   /** The mission code button at the top bar's right; null when there's no code to show (not in the mission). */
   onShowCode: (() => void) | null;
-  /** Under the mission's name: sharing, inviting, the owner's switch and pending invites. */
-  top: ReactNode;
-  /** The members, last and alone: a long list pushes nothing out of reach. */
-  members: ReactNode;
+  /** The mission's name and everything under it, top to bottom. */
+  content: ReactNode;
 };
 
+/** The mission's name, over its status line. */
+function MissionTitle({ name }: { name: string }) {
+  return (
+    <Text testID="team-mission-name" numberOfLines={2} className="font-mono-bold text-4xl leading-[44px] text-text">
+      {name}
+    </Text>
+  );
+}
+
 /**
- * Team in the app's page chrome (see PageChrome), like Account: the topographic backdrop and one pinned bar, Back, TEAM
- * and the mission code button. Portrait: under the bar, the mission's name, then `top`, then the members, all scrolling.
- * Landscape: the left column (backdrop, the bar pinned) scrolls the name and `top`; the right, the members.
+ * Team in the app's page chrome (see PageChrome), like Account: the topographic backdrop and one pinned bar, Close, TEAM
+ * and the mission code button; under it, one scrolling column (in landscape too), at most a readable width.
  */
-function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: FrameProps) {
+function TeamFrame({ refresh, onShowCode, content }: FrameProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
   const mainScroll = useScrolled();
-  const sideScroll = useScrolled();
   // Android only: in the iOS card, a pull-to-refresh control left untouched stops the whole screen taking taps a few
   // seconds after it opens (seen on iPhone). The timed refresh and the refresh after each action cover iOS.
   const refreshControl = refresh && !isCard() ? <RefreshControl refreshing={refresh.refreshing} onRefresh={refresh.onRefresh} tintColor={colors['text-muted']} /> : undefined;
   const codeButton = onShowCode ? <PageTopButton icon="qrcode" label="Show mission code" onPress={onShowCode} /> : undefined;
-  // Shown once the mission has loaded (empty until then, it would only hold the line).
-  const title = name ? (
-    <Text testID="team-mission-name" numberOfLines={2} className={`font-mono-bold text-text ${landscape ? 'text-[32px] leading-[40px]' : 'text-4xl leading-[44px]'}`}>
-      {name}
-    </Text>
-  ) : null;
-
-  if (landscape) {
-    const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
-    const leftSide = Math.max(PAGE_LANDSCAPE_SIDE, insets.left + 24);
-    return (
-      <View testID="team-landscape" className="flex-1 flex-row bg-surface-sunken">
-        <View className="overflow-hidden border-r border-border-subtle" style={{ width: leftWidth }}>
-          <Backdrop width={leftWidth} height={height} />
-          <PageTopBar
-            testID="team-top"
-            title="TEAM"
-            onBack={() => router.back()}
-            close
-            right={codeButton}
-            style={{ paddingTop: insets.top + 20, paddingLeft: leftSide, paddingRight: 24, paddingBottom: 8 }}
-          />
-          <PageTopDivider testID="team-top-divider" scrolled={sideScroll.scrolled} />
-          <ScrollView
-            testID="team-side-scroll"
-            keyboardShouldPersistTaps="handled"
-            onScroll={sideScroll.onScroll}
-            scrollEventThrottle={sideScroll.scrollEventThrottle}
-            contentContainerStyle={{ paddingTop: 16, paddingBottom: insets.bottom + 24, paddingLeft: leftSide, paddingRight: 24 }}
-            showsVerticalScrollIndicator={false}>
-            <View className="gap-6">
-              {title}
-              {top}
-            </View>
-          </ScrollView>
-        </View>
-        <ScrollView
-          testID="team-scroll"
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingTop: insets.top + 24,
-            paddingBottom: insets.bottom + 24,
-            paddingLeft: 24,
-            paddingRight: Math.max(24, insets.right + 16),
-          }}
-          refreshControl={refreshControl}>
-          {members}
-        </ScrollView>
-      </View>
-    );
-  }
-
-  const sides = { paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE };
+  const side = landscape ? PAGE_LANDSCAPE_SIDE : PAGE_PORTRAIT_SIDE;
+  const sides = { paddingLeft: insets.left + side, paddingRight: insets.right + side };
   return (
-    <View testID="team-portrait" className="flex-1 overflow-hidden bg-surface-sunken">
+    <View testID="team-page" className="flex-1 overflow-hidden bg-surface-sunken">
       <Backdrop width={width} height={height} />
       {/* A modal on iOS starts below the status bar (as the callsign sheet does), so no top inset there. */}
       <PageTopBar
@@ -259,7 +218,7 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
         onBack={() => router.back()}
         close
         right={codeButton}
-        style={{ paddingTop: (isCard() ? 0 : insets.top) + 12, ...sides }}
+        style={{ paddingTop: (isCard() && !landscape ? 0 : insets.top) + 12, ...sides }}
       />
       <PageTopDivider testID="team-top-divider" scrolled={mainScroll.scrolled} />
       <ScrollView
@@ -270,9 +229,7 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
         contentContainerStyle={{ ...sides, paddingTop: 16, paddingBottom: insets.bottom + 24 }}
         refreshControl={refreshControl}>
         <View className="w-full gap-6 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-          {title}
-          {top}
-          {members}
+          {content}
         </View>
       </ScrollView>
     </View>
@@ -282,10 +239,9 @@ function TeamFrame({ name, landscape, refresh, onShowCode, top, members }: Frame
 /** What the screen couldn't load (requests and invites; the code says so in its popup), why, and Try again. */
 function LoadError({ text, busy, onTryAgain }: { text: string; busy: boolean; onTryAgain: () => void }) {
   return (
-    <View className="items-start gap-3">
-      <Text className="text-base text-danger">{text}</Text>
+    <StatusCard tone="danger" icon="alert-circle" text={text} testID="team-load-error">
       <WideButton label={TRY_AGAIN} text={TRY_AGAIN} icon="refresh" onPress={onTryAgain} disabled={busy} />
-    </View>
+    </StatusCard>
   );
 }
 
@@ -296,16 +252,22 @@ type PanelProps = {
   access: MissionAccess;
   membersCanInvite: boolean;
   lists: ReturnType<typeof useTeamLists>;
-  /** Lays the screen out: who is in it (and asking to join), and everything else (inviting, joining, leaving). */
-  frame: (people: ReactNode, controls: ReactNode) => ReactNode;
+  title: ReactNode;
+  /** Lays the screen out: everything, top to bottom. */
+  frame: (content: ReactNode) => ReactNode;
 };
 
-
-function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, frame }: PanelProps) {
+/**
+ * An owner's or member's Team, by how often each part is needed: the mission's name, status and sharing control; then
+ * what needs doing (couldn't load, requests to join); then you; then the owner's Mission settings; then the teammates,
+ * last, so a long list never buries anything.
+ */
+function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvite, lists, title, frame }: PanelProps) {
   const router = useRouter();
   const { colors } = useTheme();
   const owner = access.role === 'owner';
   const accountCallsign = useAccount((s) => s.user?.preferred_callsign) ?? '';
+  const liveOn = useAccount((s) => s.user?.live_locations === true);
   const approver = access.canInvite;
   // Force remove and Leave ask first, in a sheet over Team, which then does it (Leave closes Team for Missions).
   const askConfirm = (kind: 'leave' | 'remove' | 'stop_locations', member?: Member) =>
@@ -326,147 +288,170 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           {lists.requests.map((r) => {
             const who = r.callsign || r.public_id;
             return (
-              <PersonRow key={r.id} name={who} detail={nameAndRank(r)}>
-                <SmallButton label={`Decline ${who}`} text="Decline" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
-                <SmallButton label={`Approve ${who}`} text="Approve" accent onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
-              </PersonRow>
+              <View key={r.id} className="gap-3 pb-3">
+                <PersonRow name={who} detail={nameAndRank(r)} />
+                <View className="flex-row gap-3 pl-16 pr-4">
+                  <View className="flex-1">
+                    <SmallButton label={`Decline ${who}`} text="Decline" onPress={() => void answer('declineRequest', declineRequest(missionId, r.id))} />
+                  </View>
+                  <View className="flex-1">
+                    <SmallButton label={`Approve ${who}`} text="Approve" accent onPress={() => void answer('approve', approveRequest(missionId, r.id))} />
+                  </View>
+                </View>
+              </View>
             );
           })}
         </TeamCard>
       </TeamSection>
     ) : null;
+
   const me = access.members.find((m) => m.publicId === myPublicId) ?? null;
-  // Your callsign and rank here, in the open above the list (not in a menu), with Edit.
+  const owners = access.members.find((m) => m.isOwner) ?? null;
   const you = me ? (
-    <TeamSection testID="team-you" label="Mission callsign, rank and role">
+    <YouCard
+      missionId={missionId}
+      me={me}
+      accountCallsign={accountCallsign}
+      liveOn={liveOn}
+      onEdit={() => router.push({ pathname: '/team/identity/[missionId]', params: { missionId } })}
+      onLeave={owner ? null : () => askConfirm('leave')}
+    />
+  ) : null;
+
+  // Only the owner sets whether members can add people, and stops everyone's location sharing.
+  const settings = owner ? (
+    <TeamSection testID="team-settings" label="Mission settings">
       <TeamCard>
-        <View className="min-h-[60px] flex-row items-center gap-3 px-3 py-3">
-          <View className="flex-1 gap-0.5">
-            <Text numberOfLines={1} className="font-mono-bold text-base uppercase tracking-[2px] text-text">
-              {me.rank ? `${me.callsign} · ${me.rank}` : me.callsign}
-            </Text>
-            <Text className="text-sm text-text-muted">{youNote(me, accountCallsign)}</Text>
-          </View>
-          <SmallButton
-            label="Edit your callsign, rank and role in this mission"
-            text="Edit"
-            onPress={() => router.push({ pathname: '/team/identity/[missionId]', params: { missionId } })}
-          />
-        </View>
+        <SwitchRow missionId={missionId} synced={membersCanInvite} />
+        {liveOn ? <StopLocations missionId={missionId} onPress={() => askConfirm('stop_locations')} /> : null}
       </TeamCard>
     </TeamSection>
   ) : null;
-  const list = (
-    <TeamSection testID="team-members" label="Members" count={access.members.length}>
-      <TeamCard>
-        {access.members.map((m) => {
-          const who = memberName(m);
-          return (
-            <PersonRow
-              key={m.publicId}
-              name={who}
-              detail={nameAndRank({ first_name: m.firstName, last_name: m.lastName, rank: m.rank })}
-              tags={
-                <>
-                  {m.isOwner ? <TeamTag text="OWNER" tone="accent" /> : null}
-                  {m.publicId === myPublicId ? <TeamTag text="YOU" tone="muted" /> : null}
-                </>
-              }>
-              {owner && !m.isOwner ? (
-                <MemberMenu
-                  who={who}
-                  items={[
-                    {
-                      text: 'Remove',
-                      label: `Remove ${who}`,
-                      icon: 'account-remove-outline',
-                      onPress: () => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r)),
-                    },
-                    { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm('remove', m) },
-                  ]}
-                />
+
+  const others = access.members.filter((m) => m.publicId !== myPublicId);
+  const showInvites = approver && (lists.invites.length > 0 || lists.updating);
+  const teammates = (
+    <TeamSection
+      testID="team-members"
+      label="Teammates"
+      count={others.length}
+      right={
+        approver ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={INVITE_CHOICE.title}
+            onPress={() => router.push({ pathname: '/team/invite-choice/[missionId]', params: { missionId } })}
+            hitSlop={8}
+            className="flex-row items-center gap-1 active:opacity-60">
+            <Icon name="plus" size={16} color={colors.accent} />
+            <Text className="text-sm font-bold text-accent">{INVITE_CHOICE.button}</Text>
+          </Pressable>
+        ) : null
+      }>
+      {others.length > 0 || showInvites ? (
+        <TeamCard>
+          {showInvites ? (
+            <View testID="team-invites">
+              <Text className="px-4 pt-3 font-mono-bold text-[11px] uppercase tracking-[3px] text-text-muted">{`Pending invites · ${lists.invites.length}`}</Text>
+              {lists.invites.map((i) => {
+                const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
+                return (
+                  <PersonRow key={i.id} name={who} muted>
+                    <SmallButton label={`Cancel invite to ${who}`} text="Cancel" onPress={() => void answer('cancelInvite', cancelInvite(missionId, i.id))} />
+                  </PersonRow>
+                );
+              })}
+              {lists.updating ? (
+                <View testID="team-invites-updating" className="min-h-10 flex-row items-center gap-2 px-4 pb-3">
+                  <ActivityIndicator color={colors['text-muted']} />
+                  <Text className="text-sm text-text-muted">{UPDATING_INVITES}</Text>
+                </View>
               ) : null}
-              {/* A member's own row: Leave (the owner can't leave; they delete the mission from Missions). */}
-              {!owner && m.publicId === myPublicId ? (
-                <MemberMenu who={who} items={[{ text: 'Leave mission', label: 'Leave mission', icon: 'logout', danger: true, onPress: () => askConfirm('leave') }]} />
-              ) : null}
-            </PersonRow>
-          );
-        })}
-      </TeamCard>
+            </View>
+          ) : null}
+          {others.map((m) => {
+            const who = memberName(m);
+            return (
+              <PersonRow
+                key={m.publicId}
+                name={who}
+                lead={<RoleSymbolImage sidc={teammateSidc(m.missionRole, m.missionLeader)} width={36} height={28} />}
+                detail={nameAndRank({ first_name: m.firstName, last_name: m.lastName, rank: m.rank })}
+                tags={m.isOwner ? <TeamTag text="OWNER" tone="accent" /> : null}>
+                {owner ? (
+                  <MemberMenu
+                    who={who}
+                    items={[
+                      {
+                        text: 'Remove',
+                        label: `Remove ${who}`,
+                        icon: 'account-remove-outline',
+                        onPress: () => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r)),
+                      },
+                      { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm('remove', m) },
+                    ]}
+                  />
+                ) : null}
+              </PersonRow>
+            );
+          })}
+        </TeamCard>
+      ) : null}
     </TeamSection>
   );
-  // Your callsign and rank, then requests to join (waiting for an answer), then the members.
-  const members = (
-    <View className="gap-6">
-      {you}
-      {requests}
-      {list}
-    </View>
-  );
-  const invites =
-    approver && (lists.invites.length > 0 || lists.updating) ? (
-      <TeamSection testID="team-invites" label="Pending invites" count={lists.invites.length}>
-        {lists.updating ? (
-          <View testID="team-invites-updating" className="min-h-10 flex-row items-center gap-2">
-            <ActivityIndicator color={colors['text-muted']} />
-            <Text className="text-sm text-text-muted">{UPDATING_INVITES}</Text>
-          </View>
-        ) : null}
-        {lists.invites.length > 0 ? (
-          <TeamCard>
-            {lists.invites.map((i) => {
-              const who = i.invited_user.preferred_callsign || i.invited_user.public_id;
-              return (
-                <PersonRow key={i.id} name={who}>
-                  <SmallButton label={`Cancel invite to ${who}`} text="Cancel" onPress={() => void answer('cancelInvite', cancelInvite(missionId, i.id))} />
-                </PersonRow>
-              );
-            })}
-          </TeamCard>
-        ) : null}
-      </TeamSection>
-    ) : null;
-  const invite = approver ? <InviteSection missionId={missionId} /> : null;
-  const liveOn = useAccount((s) => s.user?.live_locations === true);
-  // Only the owner sets whether members can add people; everyone else just sees what it allows (Invite someone or not).
-  const membersCanInviteCard = owner ? (
-    <TeamCard>
-      <SwitchRow missionId={missionId} synced={membersCanInvite} />
-    </TeamCard>
-  ) : null;
-  // The owner's: turns every member's location sharing off (asks first). Only while live locations are on for the account.
-  const stopLocations =
-    owner && liveOn ? <StopLocationsButton missionId={missionId} onPress={() => askConfirm('stop_locations')} /> : null;
+
   const error = lists.error ? <LoadError text={lists.error} busy={lists.refreshing} onTryAgain={() => void lists.refresh()} /> : null;
-  // Members go last, alone: a long list never pushes anything below it out of reach.
   return frame(
-    <View className="gap-6">
-      <SharingSection missionId={missionId} host={owner} personal={false} players={access.members.length} name={missionName} />
-      {liveOn ? <YourLocationCard missionId={missionId} /> : null}
+    <>
+      <SharingSection
+        missionId={missionId}
+        host={owner}
+        personal={false}
+        players={access.members.length}
+        name={missionName}
+        title={title}
+        hostedBy={owner ? null : owners ? memberName(owners) : null}
+      />
       {error}
-      {invite}
-      {membersCanInviteCard}
-      {invites}
-      {stopLocations}
-    </View>,
-    members,
+      {requests}
+      {you}
+      {settings}
+      {teammates}
+    </>,
   );
 }
 
-/** The owner's Stop everyone's location sharing: only once the mission has been started, and nothing until that is read. */
-function StopLocationsButton({ missionId, onPress }: { missionId: string; onPress: () => void }) {
+/**
+ * The owner's Stop everyone's location sharing (red outline), and Learn more under it: only once the mission has been
+ * started, and nothing until that is read.
+ */
+function StopLocations({ missionId, onPress }: { missionId: string; onPress: () => void }) {
+  const router = useRouter();
+  const { colors } = useTheme();
   const state = useMissionRunState(missionId);
   if (state === null || state === 'not_started') return null;
-  return <WideButton label={STOP_LOCATIONS.button} text={STOP_LOCATIONS.button} icon="map-marker-off-outline" onPress={onPress} />;
-}
-
-/** Under your callsign and rank here: why it changed, that you set it for this mission, or that it's your account's. */
-function youNote(m: Member, accountCallsign: string): string {
-  if (m.callsignNote === 'numbered') return `${accountCallsign} is already taken in this mission, so you're ${m.callsign} here. Tap Edit to change it.`;
-  if (m.callsignNote === 'kept') return `${accountCallsign} is already taken in this mission, so you're still ${m.callsign} here. Tap Edit to change it.`;
-  if (m.missionCallsign || m.missionRank) return 'Set for this mission. Tap Edit to change it.';
-  return "Set a different callsign and rank for this mission.";
+  return (
+    <View className="gap-2 p-4">
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={STOP_LOCATIONS.button}
+        onPress={onPress}
+        className="h-12 flex-row items-center justify-center gap-3 rounded-xl border border-danger px-4 active:opacity-60">
+        <Icon name="map-marker-off-outline" size={20} color={colors.danger} />
+        <Text numberOfLines={1} className="shrink text-base font-bold text-danger">
+          {STOP_LOCATIONS.button}
+        </Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={STOP_LOCATIONS.help.link}
+        onPress={() => router.push('/team/stop-help')}
+        className="min-h-8 flex-row items-center gap-1.5 self-start active:opacity-60">
+        <Icon name="information-outline" size={16} color={colors.accent} />
+        <Text className="text-sm font-semibold text-accent">{STOP_LOCATIONS.help.link}</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 /** "Members can add people" (members_can_invite): the owner's switch. Held as set until sync brings it back. */
@@ -480,10 +465,10 @@ function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }
     if (!showError('setSwitch', await setMembersCanInvite(missionId, on))) setPending(null);
   };
   return (
-    <View className="min-h-[72px] flex-row items-center gap-4 px-3 py-3">
-      <View className="flex-1">
-        <Text className="text-lg font-bold text-text">Members can add people</Text>
-        <Text className="text-base text-text-muted">{MEMBERS_CAN_INVITE_HINT}</Text>
+    <View className="min-h-[72px] flex-row items-center gap-4 px-4 py-3">
+      <View className="flex-1 gap-0.5">
+        <Text className="text-base font-semibold text-text">Members can add people</Text>
+        <Text className="text-sm text-text-muted">{MEMBERS_CAN_INVITE_HINT}</Text>
       </View>
       <Switch
         accessibilityLabel="Members can add people"
@@ -495,68 +480,6 @@ function SwitchRow({ missionId, synced }: { missionId: string; synced: boolean }
       />
     </View>
   );
-}
-
-/**
- * Your location: this device's location sharing switch for the mission (on by default), and what it does now: shared in
- * the background too (Always allowed), only while the map is open (with Open Settings to allow Always), not shared
- * because location isn't allowed at all (Open Settings), or not shared (off). While the mission isn't running, nothing
- * is shared, so only the switch shows; likewise while a clear of this device's position is still owed (nothing is sent
- * until it goes through). The status waits for the permission to be read, and is read again whenever the app comes back
- * to the front. Off owes the server a clear of this device's position; on acknowledges the owner's stop already
- * synced, so it stays on.
- */
-function YourLocationCard({ missionId }: { missionId: string }) {
-  const { colors } = useTheme();
-  const runInfo = useMissionRun(missionId);
-  const run = runInfo?.run ?? null;
-  const running = runInfo?.state === 'running';
-  const createdAt = run?.createdAt ?? null;
-  const on = useLocationSharing((s) => (createdAt === null ? null : sharingOnIn(s, missionId, createdAt)));
-  const clearOwed = useLocationSharing((s) => s.liveClearPending.includes(missionId));
-  const permission = useBackgroundPermission();
-  if (on === null || run === null) return null;
-  const status = yourLocationStatus(on, running, clearOwed, permission);
-  const settings = status === YOUR_LOCATION_STATUS.mapOpen || status === YOUR_LOCATION_STATUS.noLocation;
-  const change = (next: boolean) => {
-    const knownStop = run.locationStoppedAt === null ? null : new Date(run.locationStoppedAt).toISOString();
-    setSharing(missionId, next, knownStop);
-  };
-  return (
-    <View testID="team-your-location">
-      <TeamCard>
-        <View className="min-h-[72px] gap-3 px-3 py-3">
-          <View className="flex-row items-center gap-4">
-            <View className="flex-1">
-              <Text className="text-lg font-bold text-text">{YOUR_LOCATION}</Text>
-              {status ? <Text className="text-base text-text-muted">{status}</Text> : null}
-            </View>
-            <Switch
-              accessibilityLabel={YOUR_LOCATION}
-              value={on}
-              onValueChange={change}
-              trackColor={{ false: colors.border, true: colors.accent }}
-              thumbColor={colors.text}
-              ios_backgroundColor={colors.border}
-            />
-          </View>
-          {settings ? (
-            <View className="items-start">
-              <SmallButton label={OPEN_SETTINGS} text={OPEN_SETTINGS} onPress={() => void Linking.openSettings()} />
-            </View>
-          ) : null}
-        </View>
-      </TeamCard>
-    </View>
-  );
-}
-
-/** Your location's status line; null for none (not running, a clear still owed, or the permission not read yet). */
-function yourLocationStatus(on: boolean, running: boolean, clearOwed: boolean, permission: BackgroundPermission | null): string | null {
-  if (!on) return YOUR_LOCATION_STATUS.off;
-  if (!running || clearOwed || permission === null) return null;
-  if (permission === 'always') return YOUR_LOCATION_STATUS.background;
-  return permission === 'whenInUse' ? YOUR_LOCATION_STATUS.mapOpen : YOUR_LOCATION_STATUS.noLocation;
 }
 
 /** A compact button on a person's row (Approve, Decline, Cancel). */
@@ -588,27 +511,5 @@ function WideButton({ label, text, icon, onPress, active = false, disabled = fal
         {text}
       </Text>
     </Pressable>
-  );
-}
-
-/** Invite someone: scan a teammate's code, or type their public ID in the Invite by ID sheet. */
-function InviteSection({ missionId }: { missionId: string }) {
-  const router = useRouter();
-  return (
-    <TeamSection label="Invite someone">
-      <View className="flex-row gap-3">
-        <View className="flex-1">
-          <WideButton label="Invite by scanning a code" text="Scan their code" icon="qrcode-scan" onPress={() => openScanner('person', missionId)} />
-        </View>
-        <View className="flex-1">
-          <WideButton
-            label="Invite by ID"
-            text="Enter ID"
-            icon="keyboard-outline"
-            onPress={() => router.push({ pathname: '/team/invite/[missionId]', params: { missionId } })}
-          />
-        </View>
-      </View>
-    </TeamSection>
   );
 }

@@ -1,10 +1,11 @@
 import { useIsFocused, useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
-import { RunTag } from '@/features/missions/list/RunTag';
+import { formatAgo } from '@/features/missions/format';
+import { PlaceTag, RunTag } from '@/features/missions/list/RunTag';
 import { formatDateTime, PLAN_NAMES } from '@/features/account/subscription';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -16,6 +17,12 @@ import { biggerPasses, coverOf, startPlan } from '../cover';
 import {
   ENDING,
   fullMissionHint,
+  HOSTED_BY,
+  PLACE_TAG,
+  RUN_TAG,
+  runWhen,
+  SEE_PLANS,
+  SHARE_CAPTION,
   MISSION_AT_CAPACITY,
   notRunningLine,
   overSeatsLine,
@@ -23,17 +30,16 @@ import {
   PERSONAL_MISSION,
   membersCount,
   membersWord,
-  runningLine,
   sharingMessage,
   STARTING,
 } from '../messages';
 import { useMissionIntent } from '../mission-intent';
 import { useSharingAnswers } from '../sharing-answers';
 import { canStart, startMission } from '../start-mission';
-import { useMissionRunState, type RunState } from '../mission-run';
+import { useMissionRun, useMissionRunState, type RunState } from '../mission-run';
 import { useMissionSharing } from '../use-mission-sharing';
 import { ShareButton } from './ShareButton';
-import { TeamCard, TeamSection } from './team-parts';
+import { StatusCard, TeamTag } from './team-parts';
 
 type Props = {
   missionId: string;
@@ -45,6 +51,10 @@ type Props = {
   players?: number;
   /** The mission's name, for the sheet saying a subscription or Op Pass is needed. */
   name?: string;
+  /** The mission's name as Team shows it, above the status line. */
+  title?: ReactNode;
+  /** A member's view: the owner's callsign, under the status line ("Hosted by RAVEN"). */
+  hostedBy?: string | null;
 };
 
 /**
@@ -57,7 +67,7 @@ type Props = {
  * (when they have a bigger one) and See plans. A stopped mission with more players than anything they have allows says
  * how many to remove (from the members below), with See plans, and no Start until they fit.
  */
-export function SharingSection({ missionId, host, personal, players, name }: Props) {
+export function SharingSection({ missionId, host, personal, players, name, title = null, hostedBy = null }: Props) {
   const ctx = useCommandContext();
   const router = useRouter();
   const user = useAccount((s) => s.user);
@@ -123,7 +133,7 @@ export function SharingSection({ missionId, host, personal, players, name }: Pro
   const seats = status?.seats ?? null;
   // Every seat taken (or more players than seats, after a downgrade): no one else can join, so the count shows red.
   const full = running && seats !== null && playerCount >= seats;
-  const line = personal ? PERSONAL_MISSION : loading ? null : running ? runningLine(playerCount, seats) : why();
+  const line = personal ? PERSONAL_MISSION : loading || running ? null : why();
   // The Op Pass on a running mission, and whether its end stops sharing.
   const pass =
     running && passStatus?.running && passStatus.op_pass_expires_at && passStatus.op_pass_plan
@@ -158,70 +168,127 @@ export function SharingSection({ missionId, host, personal, players, name }: Pro
     if (useMissionIntent.getState().take(intent.id)) latestStart.current();
   }, [focused, canAct, intent, missionId]);
 
+  // The tag: what the server says when it agrees it stopped (its reason sorts idle and lapsed under STOPPED), else sync.
+  const tagState: RunState | null = personal || loading ? null : running ? 'running' : status && !status.running ? tagOf(status.state) : synced === 'running' ? 'stopped' : synced;
+  const shownSeats = over ? over.seats : seats;
+  const shownCount = over ? over.players : playerCount;
+  const red = full || over !== null;
+  const countLabel = `${membersCount(shownCount, shownSeats)} ${membersWord(shownCount, shownSeats)}`;
+  // When it ended or stopped, after the line: "By you · 20 min ago", "By itself · 3 h ago" (the host's, as synced).
+  const runInfo = useMissionRun(missionId);
+  const at = runInfo === null || answered ? null : synced === 'ended' ? runInfo.run.endedAt : synced === 'stopped' ? runInfo.run.runsUntil : null;
+  const when =
+    host && at !== null && (synced === 'ended' || synced === 'stopped')
+      ? runWhen(synced, formatAgo(null, at, now), { host: true, passRanOut: synced === 'stopped' && runInfo?.run.passUntil != null && runInfo.run.passUntil === runInfo.run.runsUntil })
+      : null;
+  const lapsed = host && !running && status?.state === 'lapsed';
+  const startButton = <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />;
+  const seePlans = <SharingButton label={SEE_PLANS} text={SEE_PLANS} busy={busy !== null} onPress={() => router.push('/plans')} />;
+
+  let panel: ReactNode = null;
+  if (loading) {
+    panel = (
+      <StatusCard>
+        <ActivityIndicator testID="team-sharing-loading" color={colors['text-muted']} />
+      </StatusCard>
+    );
+  } else if (running) {
+    panel = (
+      <>
+        {canAct && full ? (
+          <StatusCard tone="accent" icon="account-multiple-plus-outline" text={fullMissionHint(bigger.length > 0)} testID="team-sharing-full">
+            {bigger.length > 0 ? <SharingButton label="Use an Op Pass" text="Use an Op Pass" primary busy={busy !== null} onPress={() => openCover('add')} /> : null}
+            {seePlans}
+          </StatusCard>
+        ) : null}
+        {canAct ? (
+          <View className="gap-2">
+            <ShareButton kind="stop" text={busy === 'end' ? ENDING : undefined} busy={busy !== null} onPress={() => router.push({ pathname: '/team/confirm/[missionId]', params: { missionId, kind: 'end', name: name ?? '' } })} />
+            <View className="flex-row items-center gap-2">
+              <View className="h-1.5 w-1.5 rounded-full bg-success" />
+              <Text testID="team-sharing-caption" className="flex-1 text-sm text-text-muted">
+                <Text className="font-bold text-success">{SHARE_CAPTION.live}</Text>
+                {SHARE_CAPTION.liveMore}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+        {pass ? <StatusCard icon="ticket-outline" text={pass} testID="team-sharing-pass" /> : null}
+      </>
+    );
+  } else if (over) {
+    panel = (
+      <StatusCard tone="danger" icon="alert-circle" text={overSeatsLine(over.players, over.seats)} testID="team-sharing-line">
+        {seePlans}
+      </StatusCard>
+    );
+  } else if (lapsed) {
+    panel = (
+      <StatusCard tone="danger" icon="alert-circle" text={line ?? ''} testID="team-sharing-line">
+        <View className="flex-row gap-3">
+          <View className="flex-1">{seePlans}</View>
+          <View className="flex-[1.3]">{startButton}</View>
+        </View>
+      </StatusCard>
+    );
+  } else {
+    panel = (
+      <StatusCard>
+        <Text testID="team-sharing-line" className="text-sm text-text-body">
+          {line}
+        </Text>
+        {canAct ? startButton : null}
+        {when ? (
+          <View className="flex-row items-center gap-2">
+            {synced === 'ended' ? <View className="h-1.5 w-1.5 rounded-[1px] bg-text-muted" /> : <Icon name="pause" size={12} color={colors['text-muted']} />}
+            <Text testID="team-sharing-when" className="flex-1 text-sm text-text-muted">
+              {when}
+            </Text>
+          </View>
+        ) : null}
+      </StatusCard>
+    );
+  }
+
   return (
-    <TeamSection testID="team-sharing" label="Sharing">
-      <TeamCard>
-        <View className="gap-3 px-3 py-3">
-          <View className="min-h-10 flex-row items-center gap-3">
-            {loading ? null : <Icon name={running ? 'broadcast' : 'broadcast-off'} size={22} color={running ? colors.accent : colors['text-muted']} />}
-            {line ? (
-              running ? (
-                // The LIVE tag as on the mission card, then its members against its seats ("2/9 members").
-                <View
-                  testID="team-sharing-line"
-                  accessible
-                  accessibilityLabel={full ? `${line}, ${MISSION_AT_CAPACITY}` : line}
-                  className="flex-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
-                  <RunTag state="running" />
-                  <Text testID="team-sharing-players" className="text-base text-text-body">
-                    <Text className={`font-mono-bold ${full ? 'text-danger' : 'text-text'}`}>{membersCount(playerCount, seats)}</Text>
-                    {` ${membersWord(playerCount, seats)}`}
-                  </Text>
-                </View>
-              ) : (
-                <Text testID="team-sharing-line" className="flex-1 text-base text-text">
-                  {over ? overSeatsLine(over.players, over.seats) : line}
-                </Text>
-              )
-            ) : (
-              <ActivityIndicator testID="team-sharing-loading" color={colors['text-muted']} />
+    <>
+      <View testID="team-sharing" className="gap-2">
+        {title}
+        {loading ? null : (
+          <View
+            testID="team-sharing-status"
+            accessible
+            accessibilityLabel={personal ? PLACE_TAG.device : `${RUN_TAG[tagState ?? 'not_started']} · ${countLabel}${full ? `, ${MISSION_AT_CAPACITY}` : ''}`}
+            className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+            {personal ? <PlaceTag place="device" /> : <RunTag state={tagState ?? 'not_started'} />}
+            {host && !personal ? <TeamTag text="OWNER" tone="accent" /> : null}
+            {personal ? null : (
+              <Text testID="team-sharing-players" className="text-sm text-text-muted">
+                <Text className={`font-mono-bold ${red ? 'text-danger' : 'text-text'}`}>{membersCount(shownCount, shownSeats)}</Text>
+                {` ${membersWord(shownCount, shownSeats)}`}
+              </Text>
             )}
             {/* Development builds: make it idle, or fill its seats with placeholder players. */}
             {__DEV__ && host && !personal ? <TeamDevMenu missionId={missionId} status={status} /> : null}
           </View>
-          {pass ? (
-            <View testID="team-sharing-pass" className="flex-row items-start gap-3">
-              <Icon name="ticket-outline" size={22} color={colors['text-muted']} />
-              <Text className="flex-1 text-sm text-text-muted">{pass}</Text>
-            </View>
-          ) : null}
-          {canAct ? (
-            running ? (
-              <ShareButton kind="stop" text={busy === 'end' ? ENDING : undefined} busy={busy !== null} onPress={() => router.push({ pathname: '/team/confirm/[missionId]', params: { missionId, kind: 'end', name: name ?? '' } })} />
-            ) : over ? null : (
-              <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />
-            )
-          ) : null}
-          {canAct && full ? (
-            <Text testID="team-sharing-full" className="text-sm text-text-muted">
-              {fullMissionHint(bigger.length > 0)}
-            </Text>
-          ) : null}
-          {canAct && full && bigger.length > 0 ? (
-            <SharingButton label="Use an Op Pass" text="Use an Op Pass" busy={busy !== null} onPress={() => openCover('add')} />
-          ) : null}
-          {over || (canAct && full) ? (
-            <SharingButton label="See plans" text="See plans" busy={busy !== null} onPress={() => router.push('/plans')} />
-          ) : null}
-        </View>
-      </TeamCard>
-    </TeamSection>
+        )}
+        {hostedBy ? (
+          <Text testID="team-hosted-by" numberOfLines={1} className="text-sm text-text-muted">
+            {`${HOSTED_BY} `}
+            <Text className="font-mono-bold text-text-body">{hostedBy}</Text>
+          </Text>
+        ) : null}
+      </View>
+      {panel}
+    </>
   );
 }
 
-/** Start (amber) or End (bordered): full width, like Team's other buttons. */
-/** Team's other buttons under the sharing card (Use an Op Pass, See plans); Start and Stop are the ShareButton. */
-function SharingButton({ label, text, busy, onPress }: { label: string; text: string; busy: boolean; onPress: () => void }) {
+/** The server's reason a mission isn't running, as its tag shows it: idle and lapsed are STOPPED. */
+const tagOf = (state: MissionSharing['state']): RunState => (state === 'not_started' ? 'not_started' : state === 'ended' ? 'ended' : state === 'running' ? 'running' : 'stopped');
+
+/** Team's other buttons in the status cards (Use an Op Pass in amber, See plans); Start and End are the ShareButton. */
+function SharingButton({ label, text, busy, primary = false, onPress }: { label: string; text: string; busy: boolean; primary?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -229,8 +296,8 @@ function SharingButton({ label, text, busy, onPress }: { label: string; text: st
       accessibilityState={{ disabled: busy, busy }}
       disabled={busy}
       onPress={onPress}
-      className={`h-12 items-center justify-center rounded-xl border border-border bg-surface-raised px-4 active:opacity-60 ${busy ? 'opacity-50' : ''}`}>
-      <Text className="text-lg font-bold text-text">{text}</Text>
+      className={`h-12 items-center justify-center rounded-xl px-4 active:opacity-60 ${primary ? 'bg-accent' : 'border border-border bg-surface-raised'} ${busy ? 'opacity-50' : ''}`}>
+      <Text className={`text-lg font-bold ${primary ? 'text-on-accent' : 'text-text'}`}>{text}</Text>
     </Pressable>
   );
 }
