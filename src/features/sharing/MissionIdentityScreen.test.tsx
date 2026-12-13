@@ -51,6 +51,24 @@ describe('MissionIdentityScreen', () => {
     expect(within(scroll).getByText('Second in command')).toBeTruthy();
   });
 
+  it('lists the roles alphabetically, Unspecified first', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Role: Unspecified'));
+    const labels = within(screen.getByTestId('menu-select-options'))
+      .getAllByRole('button')
+      .map((b) => within(b).getAllByText(/./)[0].props.children as string);
+    expect(labels[0]).toBe('Unspecified');
+    expect(labels.slice(1)).toEqual([...labels.slice(1)].sort((a, b) => a.localeCompare(b)));
+    expect(labels).toHaveLength(27);
+  });
+
+  it('lays each control out in its own padded section, as Settings does', async () => {
+    await open();
+    for (const label of ['Callsign', 'Rank']) expect(within(screen.getByTestId(`menu-section-${label}`)).getByLabelText(label)).toBeTruthy();
+    expect(within(screen.getByTestId('menu-group-Role')).getByLabelText('Role: Unspecified')).toBeTruthy();
+    expect(within(screen.getByTestId('menu-group-Role')).getByLabelText('Leader')).toBeTruthy();
+  });
+
   it('Close goes back without saving', async () => {
     await open();
     await fireEvent.press(screen.getByLabelText('Close'));
