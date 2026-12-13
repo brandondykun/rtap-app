@@ -12,7 +12,7 @@ import { ItemPoints } from './ItemPoints';
 import { NotesPreview } from './NotesPreview';
 import { ShapeActions } from './ShapeActions';
 
-/** The condensed read-only view of a line: what it is, actions, its points, notes. No data card: lines need no numbers at a glance. */
+/** The condensed read-only view of a line: what it is, actions, its points (with the total length), notes. No data card. */
 export function LineView({ item, hidden, status, onEditNotes, onDelete }: { item: MapItemSnapshot; hidden: boolean; status?: ReactNode; onEditNotes?: () => void; onDelete?: () => void }) {
   const { colors } = useTheme();
   const points = parseLineGeometry(item.geometry);
@@ -39,7 +39,7 @@ export function LineView({ item, hidden, status, onEditNotes, onDelete }: { item
       />
       {status}
       <ShapeActions id={item.id} lengths hidden={hidden} onDelete={onDelete} />
-      <ItemPoints points={points} />
+      <ItemPoints points={points} showTotal />
       <NotesPreview notes={item.notes} onEdit={onEditNotes} />
     </View>
   );

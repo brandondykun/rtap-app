@@ -9,26 +9,29 @@ import { formatDistance } from '@/lib/geo/format/measure';
 import { useDraft } from '@/stores/draft';
 import { useSettings, type CoordinateFormat } from '@/stores/settings';
 import { useTheme } from '@/theme/ThemeProvider';
+import { VALUE_TEXT_CLASS } from '@/theme/value-colors';
 
 import { segmentLengths } from '../../line-measure';
 
 /**
  * A collapsed "Points · n" row that opens the read-only list of a line or polygon's points; pressing one centers the map on
  * it. A long list is built in the background (a deferred render React can interrupt), so the tap answers at once instead
- * of freezing the app while dozens of rows are made.
+ * of freezing the app while dozens of rows are made. `showTotal` (lines) adds the total length after the count; a polygon's
+ * perimeter is in its card.
  */
-export function ItemPoints({ points }: { points: LatLon[] }) {
+export function ItemPoints({ points, showTotal = false }: { points: LatLon[]; showTotal?: boolean }) {
   const { colors } = useTheme();
   const coordinateFormat = useSettings((s) => s.coordinateFormat);
   const [open, setOpen] = useState(false);
   // Closing hides the list at once; opening shows it once the background render is done.
   const listOpen = useDeferredValue(open) && open;
   const segs = useMemo(() => segmentLengths(points), [points]);
+  const total = showTotal && points.length >= 2 ? formatDistance(segs.reduce((a, b) => a + b, 0)) : null;
   return (
     <View className="overflow-hidden rounded-xl border border-border bg-surface-raised">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Points, ${points.length}`}
+        accessibilityLabel={`Points, ${points.length}${total ? `, ${total} total` : ''}`}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
         className="active:opacity-60 flex-row items-center gap-3 px-3 py-3">
@@ -39,7 +42,17 @@ export function ItemPoints({ points }: { points: LatLon[] }) {
             </View>
           ))}
         </View>
-        <Text className="shrink font-mono text-base text-text">{`Points · ${points.length}`}</Text>
+        <Text numberOfLines={1} className="shrink font-mono text-base text-text">
+          {`Points · ${points.length}`}
+          {total ? (
+            <>
+              {' · '}
+              <Text testID="points-total" className={VALUE_TEXT_CLASS.distance}>
+                {total}
+              </Text>
+            </>
+          ) : null}
+        </Text>
         <View className="ml-auto flex-row items-center gap-1">
           <Text className="text-sm text-text-muted">View grids</Text>
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors['text-muted']} />
