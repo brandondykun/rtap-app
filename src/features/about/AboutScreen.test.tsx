@@ -12,7 +12,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { themeColors } from '@/theme/tokens';
 import { VALUE_COLOR_GUIDE } from '@/theme/value-colors';
 
-import { IDENTITY_HELP, ITEMS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
+import { IDENTITY_HELP, ITEMS_HELP, LOCATIONS_HELP, MAP_HELP, MISSIONS_HELP } from './about-help';
 import { ABOUT_CONTENTS, AboutScreen } from './AboutScreen';
 
 
@@ -27,6 +27,14 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 afterEach(() => {
   jest.restoreAllMocks();
   mockDims = PORTRAIT;
+});
+
+describe('LOCATIONS_HELP', () => {
+  it('describes teammates as their role symbol; the background shows in the Team menu, not on the marker', () => {
+    expect(LOCATIONS_HELP.find((h) => h.title === 'The markers')?.help).toBe(
+      'Each teammate shows as the symbol for their role, with the leader mark if they lead. The cone shows the direction they face, or the direction they are moving when they share from the background (no cone when they are still); the Team menu says which. A marker with no update for over a minute is dimmed, shows its age and has no cone.',
+    );
+  });
 });
 
 describe('AboutScreen', () => {

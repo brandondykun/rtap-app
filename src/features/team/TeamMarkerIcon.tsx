@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { Image, type ImageSourcePropType, View } from 'react-native';
 
 import { SELF_DISC, SELF_ICON_SIZE } from '@/features/map/images/map-image-specs';
-import { SymbolImage } from '@/features/symbology/SymbolImage';
+import { RoleSymbolImage } from '@/features/symbology/RoleSymbolImage';
 
 import type { MarkerState } from './roster';
 
@@ -37,7 +37,7 @@ export function TeamMarkerIcon({ state, sidc }: { state: MarkerState | 'you'; si
     const opacity = state === 'live' || state === 'background' ? 1 : STALE_OPACITY;
     return (
       <View testID={testID} accessible={false} importantForAccessibility="no" style={{ width: MARKER_BOX.width, height: MARKER_BOX.height, opacity }} className="items-center justify-center">
-        {sidc ? <SymbolImage sidc={sidc} width={MARKER_BOX.width} height={MARKER_BOX.height} /> : null}
+        {sidc ? <RoleSymbolImage sidc={sidc} width={MARKER_BOX.width} height={MARKER_BOX.height} /> : null}
       </View>
     );
   }

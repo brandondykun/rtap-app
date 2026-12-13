@@ -11,6 +11,7 @@ import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { RANK_MAX } from '@/features/account/NameAndRankScreen';
 import { isLandscape } from '@/features/map/layout';
 import { DISMOUNTED_ROLES, entityOfRole, roleOfEntity, teammateSidc, UNIT_TYPES, type UnitType } from '@/features/symbology/presets';
+import { RoleSymbolImage } from '@/features/symbology/RoleSymbolImage';
 import { SymbolImage } from '@/features/symbology/SymbolImage';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -159,8 +160,8 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
           <View testID="mission-identity-role" className="gap-3">
             <MenuSelect<UnitType> label="Role" options={ROLE_OPTIONS} value={roleValue} onChange={setRole} />
             <MenuToggle label="Leader" value={leaderValue} onValueChange={setLeader} />
-            <View testID="mission-identity-preview" className="flex-row items-center gap-3">
-              <SymbolImage sidc={teammateSidc(entityOfRole(roleValue), leaderValue)} width={48} height={44} />
+            <View testID="mission-identity-preview" className="flex-row items-center gap-3 pt-2">
+              <RoleSymbolImage sidc={teammateSidc(entityOfRole(roleValue), leaderValue)} width={48} height={40} />
               <Text className="text-sm text-text-muted">How your team sees you</Text>
             </View>
           </View>
