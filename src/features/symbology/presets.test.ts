@@ -1,6 +1,20 @@
 import ms from 'milsymbol';
 
-import { AFFILIATIONS, DEFAULT_SIDC, ECHELONS, PRESET_SIDCS, UNIT_TYPES, affiliationOf, composeSidc, decomposeSidc, symbolSetOf } from './presets';
+import {
+  AFFILIATIONS,
+  DEFAULT_SIDC,
+  DISMOUNTED_ROLES,
+  ECHELONS,
+  PRESET_SIDCS,
+  UNIT_TYPES,
+  affiliationOf,
+  composeSidc,
+  decomposeSidc,
+  entityOfRole,
+  roleOfEntity,
+  symbolSetOf,
+  teammateSidc,
+} from './presets';
 
 describe('SIDC presets (MIL-STD-2525C)', () => {
   it.each([
@@ -51,8 +65,8 @@ describe('SIDC presets (MIL-STD-2525C)', () => {
     expect(decomposeSidc('nope')).toBeNull();
   });
 
-  it('lists 176 unique presets (44 types × 4 affiliations) including the default', () => {
-    expect(new Set(PRESET_SIDCS).size).toBe(176);
+  it('lists 240 unique presets (60 types × 4 affiliations) including the default', () => {
+    expect(new Set(PRESET_SIDCS).size).toBe(240);
     expect(PRESET_SIDCS).toContain(DEFAULT_SIDC);
   });
 
@@ -161,5 +175,61 @@ describe('more land unit types (2525D land unit entities)', () => {
   ] as const)('%s is the land unit "%s" (entity %s)', (id, label, entity) => {
     expect(UNIT_TYPES.find((t) => t.id === id)).toMatchObject({ label, set: 'land' });
     expect(composeSidc('friend', id, 'platoon')).toBe(`1003100014${entity}0000`);
+  });
+});
+
+describe('more dismounted individual roles', () => {
+  it.each([
+    ['dismounted-eod', 'Explosive ordnance disposal', '110201'],
+    ['dismounted-forward-observer', 'Forward observer', '110202'],
+    ['dismounted-joint-fire-support', 'Joint fire support', '110203'],
+    ['dismounted-liaison', 'Liaison', '110204'],
+    ['dismounted-messenger', 'Messenger', '110205'],
+    ['dismounted-security', 'Security', '110208'],
+    ['dismounted-designated-marksman', 'Designated marksman', '110211'],
+    ['dismounted-close-protection', 'Close protection', '110216'],
+    ['dismounted-demolition', 'Demolition', '110219'],
+    ['dismounted-commander', 'Commander', '110220'],
+    ['dismounted-second-in-command', 'Second in command', '110221'],
+    ['dismounted-rifleman', 'Rifleman', '110301'],
+    ['dismounted-grenadier', 'Grenadier', '110309'],
+    ['dismounted-mortar', 'Mortar', '110314'],
+    ['dismounted-rocket-launcher', 'Rocket launcher', '110315'],
+    ['dismounted-antitank', 'Antitank', '110316'],
+  ] as const)('%s is the dismounted individual "%s" (entity %s)', (id, label, entity) => {
+    expect(UNIT_TYPES.find((t) => t.id === id)).toMatchObject({ label, set: 'dismounted' });
+    expect(composeSidc('friend', id)).toBe(`1003270000${entity}0000`);
+  });
+
+  it('lists every dismounted type as a role, Unspecified first', () => {
+    expect(DISMOUNTED_ROLES[0]).toBe('dismounted-unspecified');
+    expect(DISMOUNTED_ROLES).toEqual(UNIT_TYPES.filter((t) => t.set === 'dismounted').map((t) => t.id));
+    expect(DISMOUNTED_ROLES).toHaveLength(27);
+  });
+
+  it('turns a role into its entity and back; Unspecified is empty and anything unknown is Unspecified', () => {
+    for (const r of DISMOUNTED_ROLES) expect(roleOfEntity(entityOfRole(r))).toBe(r);
+    expect(entityOfRole('dismounted-unspecified')).toBe('');
+    expect(entityOfRole('dismounted-medical')).toBe('110102');
+    for (const e of ['', null, undefined, '119999', '000000', 'nope']) expect(roleOfEntity(e)).toBe('dismounted-unspecified');
+  });
+});
+
+describe('teammateSidc', () => {
+  it('is a friendly dismounted individual, with the leader mark (71) when leader is on', () => {
+    expect(teammateSidc('110102', false)).toBe('10032700001101020000');
+    expect(teammateSidc('110102', true)).toBe('10032700711101020000');
+    expect(teammateSidc('', true)).toBe('10032700710000000000');
+  });
+
+  it('draws Unspecified for no role or a role this app does not know', () => {
+    expect(teammateSidc('119999', false)).toBe('10032700000000000000');
+    expect(teammateSidc(null, null)).toBe('10032700000000000000');
+    expect(teammateSidc(undefined, true)).toBe('10032700710000000000');
+  });
+
+  it('is valid to milsymbol for every role, leader or not', () => {
+    for (const r of DISMOUNTED_ROLES)
+      for (const leader of [false, true]) expect([r, leader, new ms.Symbol(teammateSidc(entityOfRole(r), leader)).isValid()]).toEqual([r, leader, true]);
   });
 });

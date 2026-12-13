@@ -46,7 +46,23 @@ export type UnitType =
   | 'dismounted-sniper'
   | 'dismounted-sof'
   | 'dismounted-machine-gun'
-  | 'dismounted-police';
+  | 'dismounted-police'
+  | 'dismounted-eod'
+  | 'dismounted-forward-observer'
+  | 'dismounted-joint-fire-support'
+  | 'dismounted-liaison'
+  | 'dismounted-messenger'
+  | 'dismounted-security'
+  | 'dismounted-designated-marksman'
+  | 'dismounted-close-protection'
+  | 'dismounted-demolition'
+  | 'dismounted-commander'
+  | 'dismounted-second-in-command'
+  | 'dismounted-rifleman'
+  | 'dismounted-grenadier'
+  | 'dismounted-mortar'
+  | 'dismounted-rocket-launcher'
+  | 'dismounted-antitank';
 
 /** Which symbols a unit is drawn from: land units, aircraft, or one person on foot (2525D symbol sets 10, 01, 27). */
 export type SymbolSet = 'land' | 'air' | 'dismounted';
@@ -111,6 +127,22 @@ const UNIT_FUNCTIONS: Record<UnitType, UnitFunction> = {
   'dismounted-sof': { label: 'Special operations forces', set: 'dismounted', entity: '110210', keywords: 'SOF' },
   'dismounted-machine-gun': { label: 'Machine gun', set: 'dismounted', entity: '110305', keywords: 'MG' },
   'dismounted-police': { label: 'Police', set: 'dismounted', entity: '120101' },
+  'dismounted-eod': { label: 'Explosive ordnance disposal', set: 'dismounted', entity: '110201', keywords: 'EOD' },
+  'dismounted-forward-observer': { label: 'Forward observer', set: 'dismounted', entity: '110202', keywords: 'FO' },
+  'dismounted-joint-fire-support': { label: 'Joint fire support', set: 'dismounted', entity: '110203', keywords: 'JTAC' },
+  'dismounted-liaison': { label: 'Liaison', set: 'dismounted', entity: '110204' },
+  'dismounted-messenger': { label: 'Messenger', set: 'dismounted', entity: '110205', keywords: 'runner' },
+  'dismounted-security': { label: 'Security', set: 'dismounted', entity: '110208' },
+  'dismounted-designated-marksman': { label: 'Designated marksman', set: 'dismounted', entity: '110211', keywords: 'DMR' },
+  'dismounted-close-protection': { label: 'Close protection', set: 'dismounted', entity: '110216', keywords: 'PSD' },
+  'dismounted-demolition': { label: 'Demolition', set: 'dismounted', entity: '110219' },
+  'dismounted-commander': { label: 'Commander', set: 'dismounted', entity: '110220', keywords: 'CDR' },
+  'dismounted-second-in-command': { label: 'Second in command', set: 'dismounted', entity: '110221', keywords: '2IC' },
+  'dismounted-rifleman': { label: 'Rifleman', set: 'dismounted', entity: '110301' },
+  'dismounted-grenadier': { label: 'Grenadier', set: 'dismounted', entity: '110309', keywords: 'grenade launcher' },
+  'dismounted-mortar': { label: 'Mortar', set: 'dismounted', entity: '110314' },
+  'dismounted-rocket-launcher': { label: 'Rocket launcher', set: 'dismounted', entity: '110315' },
+  'dismounted-antitank': { label: 'Antitank', set: 'dismounted', entity: '110316', keywords: 'AT' },
 };
 
 export const UNIT_TYPES: readonly { id: UnitType; label: string; set: SymbolSet; keywords?: string }[] = (
@@ -255,3 +287,28 @@ export const PRESET_SIDCS: readonly string[] = AFFILIATIONS.flatMap((a) =>
 );
 
 export const DEFAULT_SIDC = composeSidc('unknown', 'unspecified');
+
+/** Every dismounted individual type, Unspecified first: the roles a member can pick for a mission. */
+export const DISMOUNTED_ROLES: readonly UnitType[] = UNIT_TYPES.filter((t) => t.set === 'dismounted').map((t) => t.id);
+
+/** A role's 2525D entity as the server stores it: '' for Unspecified. */
+export function entityOfRole(role: UnitType): string {
+  const f = UNIT_FUNCTIONS[role];
+  return role === 'dismounted-unspecified' || !('entity' in f) ? '' : f.entity;
+}
+
+/** The role with this stored entity; Unspecified for none or one this app doesn't know (a newer app's role). */
+export function roleOfEntity(entity: string | null | undefined): UnitType {
+  if (!entity) return 'dismounted-unspecified';
+  return DISMOUNTED_ROLES.find((r) => r !== 'dismounted-unspecified' && entityOfRole(r) === entity) ?? 'dismounted-unspecified';
+}
+
+/**
+ * A teammate's symbol: a friendly 2525D dismounted individual (version 10, context 0, friend, set 27, present), with
+ * the Leader individual amplifier (71) in positions 9-10 when they lead, their role's entity, and no modifiers.
+ */
+export function teammateSidc(entity: string | null | undefined, leader: boolean | null | undefined): string {
+  const role = roleOfEntity(entity);
+  const code = role === 'dismounted-unspecified' ? '000000' : entityOfRole(role);
+  return `1003${SET_CODE.dismounted}00${leader ? '71' : '00'}${code}0000`;
+}
