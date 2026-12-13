@@ -12,7 +12,7 @@ type Feature =
 
 const lonLat = (p: LatLon): [number, number] => [p.lon, p.lat];
 
-/** The line being drawn: its line, distance chips, numbered vertices and the name chip at the end. */
+/** The line being drawn: its line, distance chips, numbered vertices and the name chips at its ends. */
 export function draftLineFeatures(d: { vertices: LatLon[]; selected: number | null; lineType: LineType; name: string; showDistances?: boolean }): { type: 'FeatureCollection'; features: Feature[] } {
   const { vertices } = d;
   const features: Feature[] = [];
@@ -43,7 +43,16 @@ export function draftLineFeatures(d: { vertices: LatLon[]; selected: number | nu
     features.push({ type: 'Feature', id: `vertex-${i}`, geometry: { type: 'Point', coordinates: lonLat(v) }, properties: { role: 'vertex', number: String(i + 1), index: i, selected: d.selected === i } }),
   );
   if (vertices.length >= 2 && d.name.trim()) {
-    features.push({ type: 'Feature', id: 'label', geometry: { type: 'Point', coordinates: lonLat(vertices[vertices.length - 1]) }, properties: { role: 'label', label: lineLabel(d.lineType, d.name) } });
+    // At both ends, with the outward bearing, as a saved line's labels: they sit past the ends, not over the end points.
+    const label = lineLabel(d.lineType, d.name);
+    const last = vertices.length - 1;
+    const end = (id: string, at: LatLon, from: LatLon): Feature => ({
+      type: 'Feature',
+      id,
+      geometry: { type: 'Point', coordinates: lonLat(at) },
+      properties: { role: 'label', label, bearing: inverse(from, at).azimuthTrue ?? 0 },
+    });
+    features.push(end('label-start', vertices[0], vertices[1]), end('label', vertices[last], vertices[last - 1]));
   }
   return { type: 'FeatureCollection', features };
 }

@@ -23,7 +23,7 @@ const NO_IDS: string[] = [];
 const all = (...parts: unknown[]) => ['all', ...parts] as unknown as Filter;
 
 /** Degrees the map turns before end labels re-check which way is up. */
-const LABEL_BEARING_STEP = 15;
+export const LABEL_BEARING_STEP = 15;
 
 type Props = { missionId: string; excludeId?: string | null; onItemPress?: (id: string, at: LatLon, item: ItemRef) => void };
 

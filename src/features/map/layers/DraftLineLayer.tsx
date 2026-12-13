@@ -2,12 +2,14 @@ import { LineLayer, ShapeSource, SymbolLayer } from '@rnmapbox/maps';
 import { useMemo, type ComponentProps } from 'react';
 
 import { useDraft } from '@/stores/draft';
+import { useInteraction } from '@/stores/interaction';
 import { useSettings } from '@/stores/settings';
 import type { LatLon } from '@/lib/geo/types';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { MAP_IMAGE_IDS } from '../images/map-images';
 import { draftLineFeatures } from './draft-line-features';
+import { LABEL_BEARING_STEP } from './LinesLayer';
 import { LINE_ARROW_STYLE, LINE_FLOT_STYLE, makeLineDashedStyle, makeLineHaloStyle, makeLineLabelStyle, makeLineStyle, makeRangeLabelStyle } from './styles';
 import { useLabelTextSize } from './use-label-text-size';
 
@@ -35,6 +37,8 @@ export function DraftLineLayer({ onVertexPress, onPress }: { onVertexPress?: (in
   const name = useDraft((s) => s.name);
   const showDistances = useSettings((s) => s.showLineDistances);
   const labelSize = useLabelTextSize();
+  // As LinesLayer: the end labels flip to stay upright as the map turns.
+  const mapBearing = useInteraction((s) => (Math.round(s.cameraBearing / LABEL_BEARING_STEP) * LABEL_BEARING_STEP) % 360);
   const shape = useMemo(
     () => draftLineFeatures({ vertices, selected, lineType, name, showDistances }),
     [vertices, selected, lineType, name, showDistances],
@@ -45,10 +49,10 @@ export function DraftLineLayer({ onVertexPress, onPress }: { onVertexPress?: (in
       solid: makeLineStyle(colors),
       dashed: makeLineDashedStyle(colors),
       segment: makeRangeLabelStyle(colors),
-      label: makeLineLabelStyle(colors, labelSize),
+      label: makeLineLabelStyle(colors, labelSize, mapBearing),
       vertex: { ...VERTEX_STYLE, textColor: colors['surface-input'] },
     }),
-    [colors, labelSize],
+    [colors, labelSize, mapBearing],
   );
 
   return (

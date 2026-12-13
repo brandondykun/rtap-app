@@ -6,7 +6,7 @@ describe('draftLineFeatures', () => {
   it('has the line, a distance chip per segment, numbered vertices and the label at the end', () => {
     const fc = draftLineFeatures({ vertices: [p(0), p(1), p(2)], selected: 1, lineType: 'phase-line', name: 'RED' });
     const roles = fc.features.map((f) => f.properties.role);
-    expect(roles).toEqual(['line', 'segment', 'segment', 'vertex', 'vertex', 'vertex', 'label']);
+    expect(roles).toEqual(['line', 'segment', 'segment', 'vertex', 'vertex', 'vertex', 'label', 'label']);
     const vertices = fc.features.filter((f) => f.properties.role === 'vertex');
     expect(vertices.map((v) => [v.properties.number, v.properties.selected, v.properties.index])).toEqual([
       ['1', false, 0],
@@ -15,6 +15,17 @@ describe('draftLineFeatures', () => {
     ]);
     expect(fc.features[1].properties.label).toMatch(/^1\.11 km$/);
     expect(fc.features.at(-1)!.properties.label).toBe('PL RED');
+  });
+
+  it('puts the name at both ends with the outward bearing, as a saved line does, so it sits past the ends, not on them', () => {
+    const fc = draftLineFeatures({ vertices: [p(0), p(1), p(2)], selected: null, lineType: 'phase-line', name: 'RED' });
+    const labels = fc.features.filter((f) => f.properties.role === 'label');
+    expect(labels.map((l) => l.geometry.coordinates)).toEqual([
+      [-77, p(0).lat],
+      [-77, p(2).lat],
+    ]);
+    expect(labels[0].properties.bearing).toBeCloseTo(180, 0);
+    expect(labels[1].properties.bearing).toBeCloseTo(0, 0);
   });
 
   it('draws a single vertex without a line, and nothing for no points', () => {
