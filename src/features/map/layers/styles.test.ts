@@ -280,16 +280,19 @@ describe('label text sizes', () => {
     expect(POINT_TYPES.filter((t) => isPin(t.sidc)).map((t) => t.id)).toEqual(
       expect.arrayContaining(['checkpoint', 'supply-point', 'ammunition-supply-point', 'traffic-control-post', 'medevac-point']),
     );
-    const ops = (['observation-post', 'forward-observer-position'] as const).map(sidcForPointType);
+    const ops = (['observation-post', 'forward-observer-position', 'mine', 'booby-trap'] as const).map(sidcForPointType);
     const others = POINT_TYPES.map((t) => t.sidc).filter((s) => !pins.includes(s) && !ops.includes(s));
     for (const sidc of pins) expect([sidc, pointGap(style, sidc)]).toEqual([sidc, 5]);
     for (const sidc of [...others, FRIENDLY_UNIT, 'SNGPUCI----D---', 'SUGPUCI----D---']) expect(pointGap(style, sidc)).toBeCloseTo(15.6);
   });
 
-  it('puts the OP and FO labels a little higher and hostile unit labels a little lower than the rest', () => {
+  it('puts the OP, FO, mine and booby trap labels a little higher and hostile unit labels a little lower than the rest', () => {
     const style = makePointLabelStyle(colors);
     expect(pointGap(style, sidcForPointType('observation-post'))).toBeCloseTo(9.6);
     expect(pointGap(style, sidcForPointType('forward-observer-position'))).toBeCloseTo(9.6);
+    // The mine's circle and the booby trap's oval end well above the usual symbol bottom (29 and 19 of 50 units).
+    expect(pointGap(style, sidcForPointType('mine'))).toBeCloseTo(11);
+    expect(pointGap(style, sidcForPointType('booby-trap'))).toBeCloseTo(9);
     for (const sidc of [HOSTILE_UNIT, 'SHGPUCA----E---', '10061000141215000000']) expect(pointGap(style, sidc)).toBeCloseTo(18.6);
     expect(pointGap(style, '10031000141215000000')).toBeCloseTo(15.6);
   });

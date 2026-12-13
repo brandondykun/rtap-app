@@ -50,6 +50,9 @@ const PIN_POINT_SIDCS = (
 ).map(sidcForPointType);
 /** The OP's triangle (and the FO's, the same shape) ends a little above the usual symbol bottom; the hostile diamond reaches a little below it. */
 const OP_LABEL_GAP_PT = 9.6;
+/** The mine's circle and the booby trap's oval are drawn smaller than their symbol box, so their labels sit closer. */
+const MINE_LABEL_GAP_PT = 11;
+const BOOBY_TRAP_LABEL_GAP_PT = 9;
 const HOSTILE_UNIT_LABEL_GAP_PT = 18.6;
 const LINE_LABEL_GAP_PT = 10.8;
 const DRAFT_LABEL_GAP_PT = 39.6;
@@ -88,6 +91,10 @@ export function makePointLabelStyle(colors: Record<SemanticToken, string>, textS
       below(PIN_LABEL_GAP_PT),
       [sidcForPointType('observation-post'), sidcForPointType('forward-observer-position')],
       below(OP_LABEL_GAP_PT),
+      sidcForPointType('mine'),
+      below(MINE_LABEL_GAP_PT),
+      sidcForPointType('booby-trap'),
+      below(BOOBY_TRAP_LABEL_GAP_PT),
       // Hostile units: 2525C SH…, or a 2525D 20-digit land unit with hostile identity (1006…).
       [
         'case',
