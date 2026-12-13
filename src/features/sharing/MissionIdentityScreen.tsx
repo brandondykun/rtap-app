@@ -1,10 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Text, useWindowDimensions, View } from 'react-native';
+import { Platform, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuSelect } from '@/components/menu/MenuSelect';
 import { MenuToggle } from '@/components/menu/MenuToggle';
-import { FormSheet } from '@/components/ui/FormSheet';
+import { MenuGroup } from '@/components/menu/MenuGroup';
+import { FormScroll } from '@/components/ui/FormScroll';
+import { Backdrop, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopDivider } from '@/components/ui/PageChrome';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -12,8 +15,10 @@ import { RANK_MAX } from '@/features/account/NameAndRankScreen';
 import { isLandscape } from '@/features/map/layout';
 import { DISMOUNTED_ROLES, entityOfRole, roleOfEntity, teammateSidc, UNIT_TYPES, type UnitType } from '@/features/symbology/presets';
 import { RoleSymbolImage } from '@/features/symbology/RoleSymbolImage';
+import { roleText } from '@/features/team/roster';
 import { SymbolImage } from '@/features/symbology/SymbolImage';
 import { useRememberedObservable } from '@/hooks/use-observable';
+import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
@@ -23,6 +28,11 @@ import { callsignTaken, sharingMessage } from './messages';
 import { observeMissionAccess, type MissionAccess } from './roles';
 import { observeTeamMission, type TeamMission } from './team-data';
 
+/** About's width: the groups don't stretch across a wide screen. */
+const MAX_CONTENT_WIDTH = 720;
+/** Each group pads its own sides by 16; the page pads the rest so they line up with the bar. */
+const GROUP_INSET = 16;
+
 /** The roles to pick from, each with the symbol it gives (a friendly dismounted individual, no leader mark). */
 const ROLE_OPTIONS = DISMOUNTED_ROLES.map((id) => {
   const t = UNIT_TYPES.find((u) => u.id === id)!;
@@ -31,7 +41,7 @@ const ROLE_OPTIONS = DISMOUNTED_ROLES.map((id) => {
 });
 
 /**
- * The Callsign, rank and role sheet (from Edit under Mission callsign, rank and role, on Team): a callsign and rank used
+ * The Callsign, rank and role screen (a page over Team, from Edit under Mission callsign, rank and role): a callsign and rank used
  * only in this mission (empty fields use the account's), and the role and leader mark that set the symbol the team sees
  * you as, previewed here. Prefilled with what you set for this mission; a failed save keeps the sheet open with the reason
  * and what was typed.
@@ -106,71 +116,97 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
     router.back();
   };
 
-  // As Name and rank: iPhone landscape shows the sheet full screen, so the ✕ closes it and the fields share a row.
+  const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
+  const scroll = useScrolled();
   const account = accountRank ? `${accountCallsign} · ${accountRank}` : accountCallsign;
+  const sides = { paddingLeft: insets.left + PAGE_PORTRAIT_SIDE, paddingRight: insets.right + PAGE_PORTRAIT_SIDE };
+  // A modal on iOS starts below the status bar in portrait (as Team does); landscape and Android show it full screen.
+  const top = Platform.OS === 'android' || landscape ? insets.top : 0;
 
   return (
-    <FormSheet testID="mission-identity-form" title="Callsign, rank and role" onClose={close} closeButton>
-      {known ? (
-        <>
-          <View testID="mission-identity-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
-            <View className={landscape ? 'flex-1' : undefined}>
-              <TextField
-                clearable
-                accessibilityLabel="Callsign"
-                placeholder={accountCallsign || 'Callsign'}
-                value={callsignValue}
-                onChangeText={setCallsign}
-                autoFocus
-                autoCapitalize="characters"
-                maxLength={CALLSIGN_MAX}
-                returnKeyType="next"
-                invalid={error !== null}
-              />
-            </View>
-            <View className={landscape ? 'flex-1' : undefined}>
-              <TextField
-                clearable
-                accessibilityLabel="Rank"
-                accessibilityHint="Optional"
-                placeholder={accountRank || 'Rank'}
-                // Rank can stay empty: marked Optional until something is typed (then the × shows there).
-                trailing={
-                  rankValue ? undefined : (
-                    <Text testID="rank-optional" className="text-sm text-text-muted">
-                      Optional
-                    </Text>
-                  )
-                }
-                value={rankValue}
-                onChangeText={setRank}
-                autoCapitalize="none"
-                maxLength={RANK_MAX}
-                returnKeyType="done"
-                onSubmitEditing={() => void save()}
-                invalid={error?.field === 'both'}
-              />
-            </View>
+    <View testID="mission-identity-form" className="flex-1 overflow-hidden bg-surface-sunken">
+      <Backdrop width={width} height={height} />
+      <PageTopBar testID="mission-identity-top" title="TEAM" onBack={close} close style={{ paddingTop: top + 12, ...sides }} />
+      <PageTopDivider testID="mission-identity-top-divider" scrolled={scroll.scrolled} />
+      <FormScroll
+        testID="mission-identity-scroll"
+        // A tap anywhere that isn't a control, or a drag, puts the keyboard away.
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        onScroll={scroll.onScroll}
+        scrollEventThrottle={scroll.scrollEventThrottle}
+        contentContainerStyle={{ paddingLeft: sides.paddingLeft - GROUP_INSET, paddingRight: sides.paddingRight - GROUP_INSET, paddingTop: 16, paddingBottom: insets.bottom + 24 }}>
+        <View className="w-full self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
+          <View className="gap-1 px-4 pb-6">
+            <Text accessibilityRole="header" className={`font-mono-bold text-text ${landscape ? 'text-[28px] leading-[36px]' : 'text-3xl leading-[40px]'}`}>
+              Callsign, rank and role
+            </Text>
+            {mission?.name ? <Text className="text-base text-text-muted">{mission.name}</Text> : null}
           </View>
-          <Text className="text-sm text-text-muted">
-            {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
-          </Text>
-          <View testID="mission-identity-role" className="gap-3">
-            <MenuSelect<UnitType> label="Role" options={ROLE_OPTIONS} value={roleValue} onChange={setRole} />
-            <MenuToggle label="Leader" value={leaderValue} onValueChange={setLeader} />
-            <View testID="mission-identity-preview" className="flex-row items-center gap-3 pt-2">
-              <RoleSymbolImage sidc={teammateSidc(entityOfRole(roleValue), leaderValue)} width={48} height={40} />
-              <Text className="text-sm text-text-muted">How your team sees you</Text>
-            </View>
-          </View>
-          {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
-          <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
-        </>
-      ) : (
-        <LoadingSpinner testID="mission-identity-loading" label="Loading your callsign and rank" />
-      )}
-    </FormSheet>
+          {known ? (
+            <>
+              {/* What the team will see, kept at the top so it shows the role and leader mark as they change below. */}
+              <View testID="mission-identity-preview" className="mx-4 mb-6 flex-row items-center gap-4 rounded-xl border border-border bg-surface px-4 pb-3 pt-5">
+                <RoleSymbolImage sidc={teammateSidc(entityOfRole(roleValue), leaderValue)} width={56} height={46} />
+                <View className="shrink gap-0.5">
+                  <Text className="text-sm text-text-muted">How your team sees you</Text>
+                  <Text numberOfLines={1} className="font-mono-bold text-base text-text">
+                    {[callsignValue.trim().toUpperCase() || accountCallsign, roleText(entityOfRole(roleValue), leaderValue)].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              </View>
+              <MenuGroup title="Callsign and rank" icon="account-outline">
+                <TextField
+                  clearable
+                  accessibilityLabel="Callsign"
+                  placeholder={accountCallsign || 'Callsign'}
+                  value={callsignValue}
+                  onChangeText={setCallsign}
+                  autoCapitalize="characters"
+                  maxLength={CALLSIGN_MAX}
+                  returnKeyType="next"
+                  invalid={error?.field === 'callsign' || error?.field === 'both'}
+                />
+                <TextField
+                  clearable
+                  accessibilityLabel="Rank"
+                  accessibilityHint="Optional"
+                  placeholder={accountRank || 'Rank'}
+                  // Rank can stay empty: marked Optional until something is typed (then the × shows there).
+                  trailing={
+                    rankValue ? undefined : (
+                      <Text testID="rank-optional" className="text-sm text-text-muted">
+                        Optional
+                      </Text>
+                    )
+                  }
+                  value={rankValue}
+                  onChangeText={setRank}
+                  autoCapitalize="none"
+                  maxLength={RANK_MAX}
+                  returnKeyType="done"
+                  invalid={error?.field === 'both'}
+                />
+                <Text className="text-sm text-text-muted">
+                  {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
+                </Text>
+              </MenuGroup>
+              <MenuGroup title="Role" icon="account-star-outline">
+                <MenuSelect<UnitType> label="Role" options={ROLE_OPTIONS} value={roleValue} onChange={setRole} />
+                <MenuToggle label="Leader" value={leaderValue} onValueChange={setLeader} />
+              </MenuGroup>
+              <View className="gap-3 px-4">
+                {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
+                <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
+              </View>
+            </>
+          ) : (
+            <LoadingSpinner testID="mission-identity-loading" label="Loading your callsign, rank and role" />
+          )}
+        </View>
+      </FormScroll>
+    </View>
   );
 }

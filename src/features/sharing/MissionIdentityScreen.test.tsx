@@ -34,6 +34,30 @@ beforeEach(() => {
 });
 
 describe('MissionIdentityScreen', () => {
+  it('is a page: nothing grabs the keyboard on open, and a tap off a field or a drag puts the keyboard away', async () => {
+    await open();
+    expect(screen.getByLabelText('Callsign').props.autoFocus).toBeFalsy();
+    const scroll = screen.getByTestId('mission-identity-scroll');
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.keyboardDismissMode).toBeTruthy();
+    expect(screen.getByLabelText('Close')).toBeTruthy();
+  });
+
+  it('lists every role inside the page scroll, so the whole list can be scrolled to', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Role: Unspecified'));
+    const scroll = screen.getByTestId('mission-identity-scroll');
+    expect(within(scroll).getByText('Antitank')).toBeTruthy();
+    expect(within(scroll).getByText('Second in command')).toBeTruthy();
+  });
+
+  it('Close goes back without saving', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Close'));
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(api.setMissionIdentity).not.toHaveBeenCalled();
+  });
+
   describe('role and leader', () => {
     beforeEach(() => jest.mocked(getSymbolImage).mockImplementation(async (sidc) => ({ uri: `file:///s/${sidc}.png`, scale: 3 })));
     afterEach(() => jest.mocked(getSymbolImage).mockImplementation(async () => null));
