@@ -2,7 +2,7 @@ import { TEAM_MENU } from '@/features/live/messages';
 import type { Member } from '@/features/sharing/roles';
 import type { Teammate } from '@/stores/teammates';
 
-import { filterRoster, matchesQuery, roleText, rosterRows, searchableOf, youSharing, type RosterInput } from './roster';
+import { filterRoster, matchesQuery, roleText, rosterRows, searchableOf, youDetail, youSharing, type RosterInput } from './roster';
 
 const NOW = 1_000_000;
 const member = (publicId: string, over: Partial<Member> = {}): Member => ({
@@ -44,6 +44,18 @@ describe('roleText', () => {
   it('reads a role this app does not know (from a newer app) as no role', () => {
     expect(roleText('119999', false)).toBe('');
     expect(roleText('119999', true)).toBe('Leader');
+  });
+});
+
+describe('youDetail: the You card\'s second line', () => {
+  it('rank and role, rank and no role, role alone, leader variants, and nothing set', () => {
+    expect(youDetail('SPC', '110102', false)).toEqual({ rank: 'SPC', rest: 'Medic' });
+    expect(youDetail('SPC', '', false)).toEqual({ rank: 'SPC', rest: 'No role' });
+    expect(youDetail('', '110102', false)).toEqual({ rank: null, rest: 'Medic' });
+    expect(youDetail('SPC', '110102', true)).toEqual({ rank: 'SPC', rest: 'Medic, leader' });
+    expect(youDetail('SPC', '', true)).toEqual({ rank: 'SPC', rest: 'Leader' });
+    expect(youDetail('', '', true)).toEqual({ rank: null, rest: 'Leader' });
+    expect(youDetail('', '', false)).toBeNull();
   });
 });
 

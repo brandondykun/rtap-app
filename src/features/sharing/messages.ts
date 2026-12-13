@@ -277,7 +277,22 @@ export const STOP_LOCATIONS = {
   ],
   confirm: 'Stop sharing',
   done: "Everyone's location sharing is off.",
+  /** Learn more, under the button: what it does, for the owner reading it on Team. */
+  help: {
+    link: 'Learn more',
+    title: "Stop everyone's location sharing",
+    body: "Turns Your location off for everyone in this mission, you included. Sharing doesn't end: your team still sees changes to the map. Members see a notice and can turn theirs back on.",
+  },
 };
+/** Team's + Invite and the sheet it opens: the two ways to invite someone. */
+export const INVITE_CHOICE = {
+  button: 'Invite',
+  title: 'Invite someone',
+  scan: 'Scan their code',
+  type: 'Enter ID',
+} as const;
+/** Under a member's mission name on Team: whose it is. */
+export const HOSTED_BY = 'Hosted by';
 
 /** Exact. */
 export const END_CONFIRM = {

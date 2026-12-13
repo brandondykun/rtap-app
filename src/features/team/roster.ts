@@ -64,6 +64,16 @@ export function roleText(entity: string | null | undefined, leader: boolean | nu
   return label ? `${label}, leader` : 'Leader';
 }
 
+/**
+ * The You card's second line on Team: your rank (shown apart, in mono) and your role words, "No role" after a rank with
+ * no role, or null when neither is set (the card then asks you to add them).
+ */
+export function youDetail(rank: string, entity: string | null | undefined, leader: boolean | null | undefined): { rank: string | null; rest: string } | null {
+  const role = roleText(entity, leader);
+  if (rank) return { rank, rest: role || TEAM_MENU.noRole };
+  return role ? { rank: null, rest: role } : null;
+}
+
 function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): RosterRow {
   const base = { ...searchableOf(member), sidc: teammateSidc(member.missionRole, member.missionLeader), roleText: roleText(member.missionRole, member.missionLeader) };
   if (!teammate) return { ...base, state: 'none', status: TEAM_MENU.notSharing, at: null };

@@ -16,6 +16,10 @@ export const YOUR_LOCATION_STATUS = {
   mapOpen: 'Shared while the map is open. Allow Always in Settings to share in the background.',
   off: 'Not shared',
   noLocation: 'Not shared. Allow location for RTAP in Settings to share it.',
+  /** On, while the mission isn't running: nothing goes out until it does. */
+  notStarted: 'Turned on · shared once sharing starts',
+  ended: 'Turned on · paused while sharing is ended',
+  stopped: 'Turned on · paused while sharing is stopped',
 } as const;
 export const OPEN_SETTINGS = 'Open Settings';
 
@@ -65,6 +69,10 @@ export const TEAM_MENU = {
   /** Your own row's screen-reader name: your callsign, marked as you (the card shows a YOU pill). */
   you: (name: string) => `${name} (you)`,
   youPill: 'You',
+  /** Team's You card, after a rank with no role. */
+  noRole: 'No role',
+  /** Team's You card with neither rank nor role: opens Edit. */
+  addRankAndRole: 'Add rank and role',
   /** The header's member count, read with the title. */
   countLabel: (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`,
 } as const;
