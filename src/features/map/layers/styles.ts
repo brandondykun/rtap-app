@@ -29,7 +29,25 @@ export const LABEL_TEXT_SIZES: Record<LabelSize, number> = { small: 10, medium: 
 const POINT_LABEL_GAP_PT = 15.6;
 /** Pin-shaped points mark the spot with their tip, so nothing draws below it: their label sits closer. */
 const PIN_LABEL_GAP_PT = 5;
-const PIN_POINT_SIDCS = (['checkpoint', 'start-point', 'release-point', 'rally-point', 'linkup-point', 'casualty-collection-point'] as const).map(sidcForPointType);
+const PIN_POINT_SIDCS = (
+  [
+    'checkpoint',
+    'start-point',
+    'release-point',
+    'rally-point',
+    'linkup-point',
+    'casualty-collection-point',
+    'contact-point',
+    'passage-point',
+    'traffic-control-post',
+    'firing-point',
+    'supply-point',
+    'ammunition-supply-point',
+    'ambulance-exchange-point',
+    'detainee-collection-point',
+    'medevac-point',
+  ] as const
+).map(sidcForPointType);
 /** The OP's triangle (and the FO's, the same shape) ends a little above the usual symbol bottom; the hostile diamond reaches a little below it. */
 const OP_LABEL_GAP_PT = 9.6;
 const HOSTILE_UNIT_LABEL_GAP_PT = 18.6;

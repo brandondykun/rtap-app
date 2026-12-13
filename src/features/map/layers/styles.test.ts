@@ -1,3 +1,5 @@
+import ms from 'milsymbol';
+
 import { POINT_TYPES, sidcForPointType } from '@/features/symbology/point-types';
 import { gridShadeColors, themeColors } from '@/theme/tokens';
 
@@ -266,12 +268,21 @@ describe('label text sizes', () => {
     }
   });
 
-  it('puts labels of pin-shaped points (CP, SP, RP, RLY, LU, CCP) closer: the pin draws above its tip, not around it', () => {
+  it('puts labels of pin-shaped points closer: the pin draws above its tip, not around it', () => {
     const style = makePointLabelStyle(colors);
-    const pins = (['checkpoint', 'start-point', 'release-point', 'rally-point', 'linkup-point', 'casualty-collection-point'] as const).map(sidcForPointType);
+    // A pin is a point type whose symbol ends at the spot it marks (milsymbol's anchor at its bottom), measured so a new
+    // pin type cannot be left out.
+    const isPin = (sidc: string) => {
+      const symbol = new ms.Symbol(sidc, { size: 30 });
+      return symbol.getSize().height - symbol.getAnchor().y < 3;
+    };
+    const pins = POINT_TYPES.map((t) => t.sidc).filter(isPin);
+    expect(POINT_TYPES.filter((t) => isPin(t.sidc)).map((t) => t.id)).toEqual(
+      expect.arrayContaining(['checkpoint', 'supply-point', 'ammunition-supply-point', 'traffic-control-post', 'medevac-point']),
+    );
     const ops = (['observation-post', 'forward-observer-position'] as const).map(sidcForPointType);
     const others = POINT_TYPES.map((t) => t.sidc).filter((s) => !pins.includes(s) && !ops.includes(s));
-    for (const sidc of pins) expect(pointGap(style, sidc)).toBeLessThan(8);
+    for (const sidc of pins) expect([sidc, pointGap(style, sidc)]).toEqual([sidc, 5]);
     for (const sidc of [...others, FRIENDLY_UNIT, 'SNGPUCI----D---', 'SUGPUCI----D---']) expect(pointGap(style, sidc)).toBeCloseTo(15.6);
   });
 
