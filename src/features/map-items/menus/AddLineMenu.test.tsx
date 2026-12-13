@@ -132,17 +132,37 @@ describe('AddLineMenu', () => {
     await open();
     await fireEvent.press(screen.getByLabelText('Line type: Phase line'));
     expect(selectOptionLabels()).toEqual([
+      'Alternate supply route',
       'Axis of advance',
+      'Battle handover line',
       'Boundary',
+      'Bridgehead line',
       'Coordinated fire line',
+      'Delay line',
+      'Final coordination line',
       'Fire support coordination line',
+      'Forward edge of the battle area',
       'Forward line of own troops',
       'Limit of advance',
       'Line of departure',
+      'Line of departure / line of contact',
+      'Main supply route',
       'Phase line',
+      'Probable line of deployment',
+      'Release line',
       'Restrictive fire line',
       'Route',
     ]);
+  });
+
+  it('finds a line type by its label (MSR) and names an axis AXIS-1', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Line type: Phase line'));
+    await fireEvent.changeText(screen.getByLabelText('Search line type'), 'msr');
+    expect(selectOptionLabels()).toEqual(['Main supply route']);
+    await fireEvent.changeText(screen.getByLabelText('Search line type'), 'axis');
+    await fireEvent.press(screen.getByText('Axis of advance'));
+    expect(await screen.findByDisplayValue('AXIS-1')).toBeTruthy();
   });
 });
 

@@ -23,11 +23,11 @@ describe('createLineFeatureSelector', () => {
   it('builds line features with style properties and end labels with outward bearings', () => {
     const { lines, ends } = createLineFeatureSelector()([line('a', 1)]);
     expect(lines.features[0].properties).toEqual({
-      id: 'a', name: 'RED', label: 'RTE RED', lineType: 'route', dash: 'solid', width: 'normal', endArrow: true, decoration: 'none',
+      id: 'a', name: 'RED', label: 'ROUTE RED', lineType: 'route', dash: 'solid', width: 'normal', endArrow: false, decoration: 'none',
     });
     expect(ends.features.map((f) => [f.properties.end, f.properties.label, f.properties.endArrow])).toEqual([
-      ['start', 'RTE RED', true],
-      ['end', 'RTE RED', true],
+      ['start', 'ROUTE RED', false],
+      ['end', 'ROUTE RED', false],
     ]);
     expect(ends.features[1].properties.bearing).toBeCloseTo(0, 0); // heading north at the end
     expect(ends.features[0].properties.bearing).toBeCloseTo(180, 0); // pointing south out of the start
