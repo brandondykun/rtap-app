@@ -172,7 +172,7 @@ describe('TeamScreen', () => {
   it('portrait: inviting, the switch, pending invites, your callsign and rank, then requests, then the members', async () => {
     await openTeam(await sharedMission('owner'));
     await screen.findByTestId('team-invites');
-    const order = ['Invite by ID', 'Members can add people', 'Cancel invite to HAWK', 'Edit your callsign and rank in this mission', 'Approve K9-ALPHA', 'More for K9-BRAVO'];
+    const order = ['Invite by ID', 'Members can add people', 'Cancel invite to HAWK', 'Edit your callsign, rank and role in this mission', 'Approve K9-ALPHA', 'More for K9-BRAVO'];
     const all = screen.getAllByLabelText(new RegExp(`^(${order.join('|')})$`)).map((n) => n.props.accessibilityLabel);
     expect(all).toEqual(order);
   });
@@ -520,11 +520,11 @@ describe('TeamScreen', () => {
 
     it('sits above the members, outside any menu, and Edit opens the sheet', async () => {
       const you = await card({}, 'K9-BRAVO', 'SGT');
-      expect(screen.getByText('Mission rank and callsign')).toBeTruthy();
+      expect(screen.getByText('Mission callsign, rank and role')).toBeTruthy();
       expect(you.getByText('K9-BRAVO · SGT')).toBeTruthy();
       const order = screen.getAllByTestId(/^team-(you|members)$/).map((n) => n.props.testID);
       expect(order).toEqual(['team-you', 'team-members']);
-      await fireEvent.press(you.getByRole('button', { name: 'Edit your callsign and rank in this mission' }));
+      await fireEvent.press(you.getByRole('button', { name: 'Edit your callsign, rank and role in this mission' }));
       expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/identity/[missionId]', params: { missionId: M } });
     });
 

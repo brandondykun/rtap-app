@@ -62,12 +62,12 @@ describe('AboutScreen', () => {
     await renderWithProviders(<AboutScreen />);
     const ids = ABOUT_CONTENTS.map((c) => c.id);
     expect(ids.indexOf('identity')).toBe(ids.indexOf('missions') + 1);
-    expect(ABOUT_CONTENTS[ids.indexOf('identity')]).toMatchObject({ title: 'Callsign and rank', summary: 'Your defaults, and a different callsign or rank in each mission' });
-    expect(screen.getByRole('header', { name: 'Callsign and rank' })).toBeTruthy();
+    expect(ABOUT_CONTENTS[ids.indexOf('identity')]).toMatchObject({ title: 'Callsign, rank and role', summary: 'Your defaults, and a different callsign, rank or role in each mission' });
+    expect(screen.getByRole('header', { name: 'Callsign, rank and role' })).toBeTruthy();
     expect(IDENTITY_HELP.map((h) => h.title)).toEqual(['Your defaults', 'Per mission', 'Unique in a mission', 'In Activity']);
     // Edit sits in the open on Team, not in a menu.
     expect(IDENTITY_HELP.find((h) => h.title === 'Per mission')?.help).toBe(
-      "A mission can have its own: tap Edit under Mission rank and callsign on its Team screen. Only that mission's team sees them. Leave them empty to use your defaults.",
+      "A mission can have its own: tap Edit under Mission callsign, rank and role on its Team screen. Only that mission's team sees them, and your role sets the symbol they see you as. Leave callsign and rank empty to use your defaults.",
     );
     for (const h of IDENTITY_HELP) expect(screen.getByTestId(`identity-help-${h.title}`)).toHaveTextContent(h.help, { exact: false });
   });

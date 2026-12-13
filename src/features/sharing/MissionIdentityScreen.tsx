@@ -2,12 +2,16 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
+import { MenuSelect } from '@/components/menu/MenuSelect';
+import { MenuToggle } from '@/components/menu/MenuToggle';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { RANK_MAX } from '@/features/account/NameAndRankScreen';
 import { isLandscape } from '@/features/map/layout';
+import { DISMOUNTED_ROLES, entityOfRole, roleOfEntity, teammateSidc, UNIT_TYPES, type UnitType } from '@/features/symbology/presets';
+import { SymbolImage } from '@/features/symbology/SymbolImage';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { CALLSIGN_MAX, CALLSIGN_RULE, normalizeCallsign } from '@/lib/identity/callsign';
@@ -18,9 +22,17 @@ import { callsignTaken, sharingMessage } from './messages';
 import { observeMissionAccess, type MissionAccess } from './roles';
 import { observeTeamMission, type TeamMission } from './team-data';
 
+/** The roles to pick from, each with the symbol it gives (a friendly dismounted individual, no leader mark). */
+const ROLE_OPTIONS = DISMOUNTED_ROLES.map((id) => {
+  const t = UNIT_TYPES.find((u) => u.id === id)!;
+  const sidc = teammateSidc(entityOfRole(id), false);
+  return { value: id, label: t.label, keywords: t.keywords, icon: <SymbolImage sidc={sidc} width={32} height={26} />, fieldIcon: <SymbolImage sidc={sidc} width={26} height={20} /> };
+});
+
 /**
- * The Callsign and rank sheet (from Edit under Mission rank and callsign, on Team): a callsign and rank used only in this mission. Empty fields
- * use the account's. Prefilled with what you set for this mission; a failed save keeps the sheet open with the reason
+ * The Callsign, rank and role sheet (from Edit under Mission callsign, rank and role, on Team): a callsign and rank used
+ * only in this mission (empty fields use the account's), and the role and leader mark that set the symbol the team sees
+ * you as, previewed here. Prefilled with what you set for this mission; a failed save keeps the sheet open with the reason
  * and what was typed.
  */
 export function MissionIdentityScreen({ missionId }: { missionId: string }) {
@@ -46,8 +58,12 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
   // Prefilled once, when the own row first arrives (typing is never overwritten).
   const [callsign, setCallsign] = useState<string | null>(null);
   const [rank, setRank] = useState<string | null>(null);
+  const [role, setRole] = useState<UnitType | null>(null);
+  const [leader, setLeader] = useState<boolean | null>(null);
   const callsignValue = callsign ?? mine?.missionCallsign ?? '';
   const rankValue = rank ?? mine?.missionRank ?? '';
+  const roleValue = role ?? roleOfEntity(mine?.missionRole);
+  const leaderValue = leader ?? mine?.missionLeader ?? false;
   const [saving, setSaving] = useState(false);
   // A ref, not state: a second tap in the same frame must see the first tap's lock.
   const busy = useRef(false);
@@ -67,7 +83,11 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
     if (normalized !== mine.missionCallsign) body.callsign = normalized;
     const trimmedRank = rankValue.trim();
     if (trimmedRank !== mine.missionRank.trim()) body.rank = trimmedRank;
-    if (body.callsign === undefined && body.rank === undefined) return router.back();
+    const roleEntity = entityOfRole(roleValue);
+    // A role this app doesn't know reads as Unspecified: only a pick changes it, so it's never cleared unasked.
+    if (role !== null && roleEntity !== mine.missionRole) body.role = roleEntity;
+    if (leaderValue !== mine.missionLeader) body.leader = leaderValue;
+    if (Object.keys(body).length === 0) return router.back();
     busy.current = true;
     setSaving(true);
     const result = await setMissionIdentity(missionId, body);
@@ -91,7 +111,7 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
   const account = accountRank ? `${accountCallsign} · ${accountRank}` : accountCallsign;
 
   return (
-    <FormSheet testID="mission-identity-form" title="Callsign and rank" onClose={close} closeButton>
+    <FormSheet testID="mission-identity-form" title="Callsign, rank and role" onClose={close} closeButton>
       {known ? (
         <>
           <View testID="mission-identity-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
@@ -136,6 +156,14 @@ export function MissionIdentityScreen({ missionId }: { missionId: string }) {
           <Text className="text-sm text-text-muted">
             {`Set a different callsign and rank for ${mission?.name ?? 'this mission'}. This will not affect your account callsign and rank. Leave empty to use ${account}.`}
           </Text>
+          <View testID="mission-identity-role" className="gap-3">
+            <MenuSelect<UnitType> label="Role" options={ROLE_OPTIONS} value={roleValue} onChange={setRole} />
+            <MenuToggle label="Leader" value={leaderValue} onValueChange={setLeader} />
+            <View testID="mission-identity-preview" className="flex-row items-center gap-3">
+              <SymbolImage sidc={teammateSidc(entityOfRole(roleValue), leaderValue)} width={48} height={44} />
+              <Text className="text-sm text-text-muted">How your team sees you</Text>
+            </View>
+          </View>
           {error ? <Text className="text-sm text-danger">{error.text}</Text> : null}
           <SheetButtons submitLabel="Save" busy={saving || !mine} onSubmit={() => void save()} onCancel={close} />
         </>

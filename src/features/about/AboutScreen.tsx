@@ -32,7 +32,7 @@ export const ABOUT_CONTENTS = [
   { id: 'map', title: 'The map screen', summary: 'The crosshair, your position, map buttons and menus' },
   { id: 'items', title: 'Working with items', summary: 'Adding, viewing and editing units, points, lines and polygons' },
   { id: 'missions', title: 'Missions', summary: 'Switching, creating and managing missions' },
-  { id: 'identity', title: 'Callsign and rank', summary: 'Your defaults, and a different callsign or rank in each mission' },
+  { id: 'identity', title: 'Callsign, rank and role', summary: 'Your defaults, and a different callsign, rank or role in each mission' },
   { id: 'locations', title: 'Team locations', summary: 'Who can see you, background sharing and the markers' },
   { id: 'overlays', title: 'Overlays', summary: 'Grouping items to show and hide them together' },
   { id: 'average', title: 'Average mode', summary: 'A steadier, more accurate position' },

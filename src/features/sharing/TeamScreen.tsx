@@ -338,7 +338,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const me = access.members.find((m) => m.publicId === myPublicId) ?? null;
   // Your callsign and rank here, in the open above the list (not in a menu), with Edit.
   const you = me ? (
-    <TeamSection testID="team-you" label="Mission rank and callsign">
+    <TeamSection testID="team-you" label="Mission callsign, rank and role">
       <TeamCard>
         <View className="min-h-[60px] flex-row items-center gap-3 px-3 py-3">
           <View className="flex-1 gap-0.5">
@@ -348,7 +348,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
             <Text className="text-sm text-text-muted">{youNote(me, accountCallsign)}</Text>
           </View>
           <SmallButton
-            label="Edit your callsign and rank in this mission"
+            label="Edit your callsign, rank and role in this mission"
             text="Edit"
             onPress={() => router.push({ pathname: '/team/identity/[missionId]', params: { missionId } })}
           />

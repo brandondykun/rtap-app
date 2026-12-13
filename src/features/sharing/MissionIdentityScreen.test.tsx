@@ -1,4 +1,6 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+
+import { getSymbolImage } from '@/features/symbology/render/get-symbol-image';
 
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { renderWithProviders } from '@/test-utils/render';
@@ -17,7 +19,7 @@ jest.mock('./api', () => ({
   setMissionIdentity: jest.fn(async () => ({ ok: true, value: {} })),
 }));
 
-async function open(mine: { mission_callsign?: string; mission_rank?: string; callsign_note?: string } = {}) {
+async function open(mine: { mission_callsign?: string; mission_rank?: string; callsign_note?: string; mission_role?: string; mission_leader?: number } = {}) {
   const ctx = await sharedMission('member');
   await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z', mine);
   useAccount.setState({ user: { ...useAccount.getState().user!, preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
@@ -32,9 +34,48 @@ beforeEach(() => {
 });
 
 describe('MissionIdentityScreen', () => {
-  it('is titled Callsign and rank with the note, and prefilled from the mission values', async () => {
+  describe('role and leader', () => {
+    beforeEach(() => jest.mocked(getSymbolImage).mockImplementation(async (sidc) => ({ uri: `file:///s/${sidc}.png`, scale: 3 })));
+    afterEach(() => jest.mocked(getSymbolImage).mockImplementation(async () => null));
+
+    it('prefills the role and leader mark from the mission, and previews the symbol the team sees', async () => {
+      await open({ mission_role: '110102', mission_leader: 1 });
+      expect(screen.getByLabelText('Role: Medic')).toBeTruthy();
+      expect(screen.getByLabelText('Leader').props.value).toBe(true);
+      expect(screen.getByText('How your team sees you')).toBeTruthy();
+      await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
+    });
+
+    it('starts at Unspecified, no leader; picking a role and Leader updates the preview and saves just those', async () => {
+      await open();
+      await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700000000000000')).toBeTruthy());
+      await fireEvent.press(screen.getByLabelText('Role: Unspecified'));
+      await fireEvent.press(screen.getByText('Medic'));
+      await fireEvent(screen.getByLabelText('Leader'), 'valueChange', true);
+      await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { role: '110102', leader: true });
+    });
+
+    it('a callsign-only change leaves the role and leader out (they stay as they are)', async () => {
+      await open({ mission_role: '110102', mission_leader: 1 });
+      await fireEvent.changeText(screen.getByLabelText('Callsign'), 'GHOST');
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { callsign: 'GHOST' });
+    });
+
+    it('going back to Unspecified sends an empty role', async () => {
+      await open({ mission_role: '110102' });
+      await fireEvent.press(screen.getByLabelText('Role: Medic'));
+      await fireEvent.press(screen.getByText('Unspecified'));
+      await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+      expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { role: '' });
+    });
+  });
+
+  it('is titled Callsign, rank and role with the note, and prefilled from the mission values', async () => {
     await open({ mission_callsign: 'RAVEN', mission_rank: 'CPT' });
-    expect(screen.getByRole('header', { name: 'Callsign and rank' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Callsign, rank and role' })).toBeTruthy();
     expect(screen.getByText("Set a different callsign and rank for Op Northfield. This will not affect your account callsign and rank. Leave empty to use K9-BRAVO · SGT.")).toBeTruthy();
     expect(screen.getByLabelText('Callsign').props.value).toBe('RAVEN');
     expect(screen.getByLabelText('Rank').props.value).toBe('CPT');
