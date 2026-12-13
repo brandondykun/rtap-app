@@ -7,6 +7,8 @@ export type MissionSharingState = {
   status: MissionSharing | null;
   /** Show an answer Start or End returned. */
   set: (status: MissionSharing) => void;
+  /** The latest ask has been answered, or failed (offline): there's nothing more to wait for. */
+  settled: boolean;
 };
 
 /**
@@ -17,20 +19,31 @@ export type MissionSharingState = {
  */
 export function useMissionSharing(missionId: string, enabled: boolean, askAgain: unknown = null): MissionSharingState {
   const [status, setStatus] = useState<MissionSharing | null>(null);
+  // Which ask has been answered (or failed): settled while that's the current one.
+  const key = `${missionId}|${String(askAgain)}`;
+  const [answeredKey, setAnsweredKey] = useState<string | null>(null);
+  const settled = answeredKey === key;
   // Bumped when what to ask changes: an older answer then has nothing to say.
   const generation = useRef(0);
   const set = useCallback((next: MissionSharing) => {
     generation.current += 1;
     setStatus(next);
-  }, []);
+    setAnsweredKey(key);
+  }, [key]);
 
   useEffect(() => {
     if (!enabled) return;
     const gen = ++generation.current;
-    void missionSharing(missionId).then((r) => {
-      if (r.ok && gen === generation.current) setStatus(r.value);
-    });
-  }, [missionId, enabled, askAgain]);
+    void missionSharing(missionId)
+      .then((r) => {
+        if (gen !== generation.current) return;
+        if (r.ok) setStatus(r.value);
+        setAnsweredKey(key);
+      })
+      .catch(() => {
+        if (gen === generation.current) setAnsweredKey(key);
+      });
+  }, [missionId, enabled, askAgain, key]);
 
-  return { status, set };
+  return { status, set, settled };
 }

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { TeamDevMenu } from '@/features/dev/TeamDevMenu';
 import { Icon } from '@/components/ui/Icon';
+import { useAgeNow } from '@/features/live/age';
 import { formatAgo } from '@/features/missions/format';
 import { PlaceTag, RunTag } from '@/features/missions/list/RunTag';
 import { formatDateTime, PLAN_NAMES } from '@/features/account/subscription';
@@ -122,7 +123,10 @@ export function SharingSection({ missionId, host, personal, players, name, title
   };
 
   // Not read yet (a moment on first open): a spinner and no button, never Start turning into End.
-  const loading = !personal && synced === null;
+  // A host's mission stopped by itself: why (unused, or the plan ran out) decides the card, so wait for the server's
+  // answer rather than show the plain card that turns red a moment later. Offline, the line that covers both.
+  const reasonPending = host && !personal && synced === 'stopped' && !answered && !(sharing.status && !sharing.status.running) && !sharing.settled;
+  const loading = !personal && (synced === null || reasonPending);
   const running = !personal && !loading && (answered && answered.over === synced ? answered.running : synced === 'running');
   const why = (): string => {
     // The server's reason when it agrees the mission is stopped; else what sync says.
@@ -176,10 +180,12 @@ export function SharingSection({ missionId, host, personal, players, name, title
   const countLabel = `${membersCount(shownCount, shownSeats)} ${membersWord(shownCount, shownSeats)}`;
   // When it ended or stopped, after the line: "By you · 20 min ago", "By itself · 3 h ago" (the host's, as synced).
   const runInfo = useMissionRun(missionId);
-  const at = runInfo === null || answered ? null : synced === 'ended' ? runInfo.run.endedAt : synced === 'stopped' ? runInfo.run.runsUntil : null;
+  // Moves on by itself, so "3 h ago" keeps up while Team stays open.
+  const ageNow = useAgeNow();
+  const at = runInfo === null || (answered && answered.over === synced) ? null : synced === 'ended' ? runInfo.run.endedAt : synced === 'stopped' ? runInfo.run.runsUntil : null;
   const when =
     host && at !== null && (synced === 'ended' || synced === 'stopped')
-      ? runWhen(synced, formatAgo(null, at, now), { host: true, passRanOut: synced === 'stopped' && runInfo?.run.passUntil != null && runInfo.run.passUntil === runInfo.run.runsUntil })
+      ? runWhen(synced, formatAgo(null, at, ageNow), { host: true, passRanOut: synced === 'stopped' && runInfo?.run.passUntil != null && runInfo.run.passUntil === runInfo.run.runsUntil })
       : null;
   const lapsed = host && !running && status?.state === 'lapsed';
   const startButton = <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />;
