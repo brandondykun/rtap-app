@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 
 /**
  * Icon, name and a one-line subtitle (its `lead` word may be colored), with a HIDDEN tag; then `detail`, wrapping as it
- * needs (a unit's long type in a narrow drawer). Read out as one line.
+ * needs (a unit's long type in a narrow drawer, a line's length); it may hold colored parts. Read out as one line.
  */
 export function IdentityBlock({
   icon,
@@ -21,7 +21,7 @@ export function IdentityBlock({
   lead?: string | null;
   leadColor?: string;
   rest: string;
-  detail?: string | null;
+  detail?: ReactNode;
   hidden: boolean;
   accessibilityLabel: string;
   testID: string;

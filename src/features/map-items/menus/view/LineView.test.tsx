@@ -28,11 +28,13 @@ async function open() {
 }
 
 describe('LineView', () => {
-  it("shows the line's total length in the points row, in the distance color", async () => {
+  it("shows the line's total length on its own line under the subtitle, the value in the distance color", async () => {
     await open();
     const total = formatDistance(totalLength(POINTS));
-    expect(screen.getByLabelText(`Points, 3, ${total} total`)).toBeTruthy();
-    expect(screen.getByTestId('points-total')).toHaveTextContent(total);
-    expect(screen.getByTestId('points-total').props.className).toContain('text-value-distance');
+    expect(screen.getByTestId('item-subtitle-detail')).toHaveTextContent(`${total} long`);
+    expect(screen.getByTestId('line-length').props.className).toContain('text-value-distance');
+    expect(screen.getByTestId('line-title').props.accessibilityLabel).toBe(`RED, Phase line · 3 points, ${total} long`);
+    // Not in the points row, which has no room for it in landscape.
+    expect(screen.getByLabelText('Points, 3')).toBeTruthy();
   });
 });

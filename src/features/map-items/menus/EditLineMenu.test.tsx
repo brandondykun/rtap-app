@@ -38,9 +38,9 @@ describe('EditLineMenu', () => {
     await openEditor();
     expect(screen.getByRole('header')).toHaveTextContent('Line');
     expect(screen.getByLabelText('Close')).toBeTruthy();
-    expect(screen.getByTestId('line-title')).toHaveTextContent('REDPhase line · 3 points');
+    expect(screen.getByTestId('line-title')).toHaveTextContent(/^REDPhase line · 3 points.* long$/);
     for (const t of ['Fit', 'Show point distances', 'Hide', 'Delete']) expect(screen.getByLabelText(t)).toBeTruthy();
-    expect(screen.getByLabelText(/^Points, 3, .* total$/)).toBeTruthy();
+    expect(screen.getByLabelText('Points, 3')).toBeTruthy();
     expect(screen.queryByLabelText('Name')).toBeNull();
   });
 
@@ -49,19 +49,19 @@ describe('EditLineMenu', () => {
     const focusRev = useDraft.getState().focusRev;
     await fireEvent.press(screen.getByLabelText('Fit'));
     expect(useDraft.getState().focusRev).toBe(focusRev + 1);
-    await fireEvent.press(screen.getByLabelText(/^Points, 3, .* total$/));
+    await fireEvent.press(screen.getByLabelText('Points, 3'));
     await fireEvent.press(screen.getByLabelText(/^Point 2,/));
     expect(useDraft.getState().lookTarget).toEqual(p(1));
   });
 
   it('lists every point of a long line, follows the coordinate format, and closes', async () => {
     await openEditor(Array.from({ length: 60 }, (_, i) => p(i)));
-    await fireEvent.press(screen.getByLabelText(/^Points, 60, .* total$/));
+    await fireEvent.press(screen.getByLabelText('Points, 60'));
     expect(await screen.findByLabelText(/^Point 60,/)).toBeTruthy();
     expect(screen.getAllByLabelText(/^Point \d+,/)).toHaveLength(60);
     await act(async () => useSettings.setState({ coordinateFormat: 'latlon' }));
     expect(screen.getByLabelText(/^Point 1,/).props.accessibilityLabel).toContain('38.9');
-    await fireEvent.press(screen.getByLabelText(/^Points, 60, .* total$/));
+    await fireEvent.press(screen.getByLabelText('Points, 60'));
     expect(screen.queryByLabelText(/^Point 1,/)).toBeNull();
   });
 
