@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -80,5 +80,31 @@ export function ActionRow({ title, icon, onPress, chevron = false, busy = false 
       <Text className="flex-1 font-mono-bold text-sm tracking-[2px] text-text">{title.toUpperCase()}</Text>
       {chevron ? <Icon name="chevron-right" size={22} color={colors['text-muted']} /> : null}
     </Pressable>
+  );
+}
+
+/** A section: its title in small tracked capitals over its card. */
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View className="gap-3">
+      <Text accessibilityRole="header" className="font-mono-bold text-sm uppercase tracking-[4px] text-text-muted">
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+/** A card of rows with a line between each: the faint outline and lines of Team's cards. */
+export function Card({ testID, children }: { testID: string; children: ReactNode[] }) {
+  return (
+    <View testID={testID} className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+      {children.map((row, i) => (
+        <Fragment key={i}>
+          {i > 0 ? <View className="h-px bg-border-subtle" /> : null}
+          {row}
+        </Fragment>
+      ))}
+    </View>
   );
 }

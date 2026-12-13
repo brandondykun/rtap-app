@@ -24,7 +24,7 @@ async function open(mine: { mission_callsign?: string; mission_rank?: string; ca
   await serverMember(ctx.db, BRAVO, 'K9-BRAVO', false, '2026-11-21T00:00:00Z', mine);
   useAccount.setState({ user: { ...useAccount.getState().user!, preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
   await renderWithProviders(<MissionIdentityScreen missionId={M} />, ctx);
-  await screen.findByText(/Set a different callsign and rank for Op Northfield/);
+  await screen.findByText(/Only changes how you appear in Op Northfield/);
 }
 
 beforeEach(() => {
@@ -62,11 +62,33 @@ describe('MissionIdentityScreen', () => {
     expect(labels).toHaveLength(27);
   });
 
-  it('lays each control out in its own padded section, as Settings does', async () => {
+  it('follows the design: a card per section under its title, labelled fields, the note, and the Team leader switch with its line', async () => {
     await open();
-    for (const label of ['Callsign', 'Rank']) expect(within(screen.getByTestId(`menu-section-${label}`)).getByLabelText(label)).toBeTruthy();
-    expect(within(screen.getByTestId('menu-group-Role')).getByLabelText('Role: Unspecified')).toBeTruthy();
-    expect(within(screen.getByTestId('menu-group-Role')).getByLabelText('Leader')).toBeTruthy();
+    expect(screen.getByTestId('mission-identity-for')).toHaveTextContent('For Op Northfield');
+    for (const title of ['Callsign & rank', 'Role']) expect(screen.getByRole('header', { name: title })).toBeTruthy();
+    const names = within(screen.getByTestId('mission-identity-names'));
+    expect(names.getByText('CALLSIGN')).toBeTruthy();
+    expect(names.getByText('RANK')).toBeTruthy();
+    expect(names.getByLabelText('Callsign')).toBeTruthy();
+    expect(names.getByText('Only changes how you appear in Op Northfield. Your account callsign and rank stay the same.')).toBeTruthy();
+    const role = within(screen.getByTestId('mission-identity-role'));
+    expect(role.getByLabelText('Role: Unspecified')).toBeTruthy();
+    expect(role.getByLabelText('Team leader')).toBeTruthy();
+    expect(role.getByText('Shows you as leader to your team')).toBeTruthy();
+  });
+
+  it('previews the rank, callsign and LEAD tag the team sees, for this mission only', async () => {
+    await open({ mission_rank: 'CPT', mission_leader: 1 });
+    const preview = within(screen.getByTestId('mission-identity-preview'));
+    expect(preview.getByText('How your team sees you')).toBeTruthy();
+    expect(preview.getByText('CPT')).toBeTruthy();
+    expect(preview.getByText('K9-BRAVO')).toBeTruthy();
+    expect(preview.getByText('LEAD')).toBeTruthy();
+    expect(preview.getByText('In Op Northfield only')).toBeTruthy();
+    await fireEvent(screen.getByLabelText('Team leader'), 'valueChange', false);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'ghost');
+    expect(preview.queryByText('LEAD')).toBeNull();
+    expect(preview.getByText('GHOST')).toBeTruthy();
   });
 
   it('Close goes back without saving', async () => {
@@ -83,8 +105,8 @@ describe('MissionIdentityScreen', () => {
     it('prefills the role and leader mark from the mission, and previews the symbol the team sees', async () => {
       await open({ mission_role: '110102', mission_leader: 1 });
       expect(screen.getByLabelText('Role: Medic')).toBeTruthy();
-      expect(screen.getByLabelText('Leader').props.value).toBe(true);
-      expect(screen.getByText('How your team sees you')).toBeTruthy();
+      expect(screen.getByLabelText('Team leader').props.value).toBe(true);
+      expect(within(screen.getByTestId('mission-identity-preview')).getByText('How your team sees you')).toBeTruthy();
       await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
     });
 
@@ -93,7 +115,7 @@ describe('MissionIdentityScreen', () => {
       await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700000000000000')).toBeTruthy());
       await fireEvent.press(screen.getByLabelText('Role: Unspecified'));
       await fireEvent.press(screen.getByText('Medic'));
-      await fireEvent(screen.getByLabelText('Leader'), 'valueChange', true);
+      await fireEvent(screen.getByLabelText('Team leader'), 'valueChange', true);
       await waitFor(() => expect(within(screen.getByTestId('mission-identity-preview')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
       await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
       expect(api.setMissionIdentity).toHaveBeenCalledWith(M, { role: '110102', leader: true });
@@ -118,7 +140,6 @@ describe('MissionIdentityScreen', () => {
   it('is titled Callsign, rank and role with the note, and prefilled from the mission values', async () => {
     await open({ mission_callsign: 'RAVEN', mission_rank: 'CPT' });
     expect(screen.getByRole('header', { name: 'Callsign, rank and role' })).toBeTruthy();
-    expect(screen.getByText("Set a different callsign and rank for Op Northfield. This will not affect your account callsign and rank. Leave empty to use K9-BRAVO · SGT.")).toBeTruthy();
     expect(screen.getByLabelText('Callsign').props.value).toBe('RAVEN');
     expect(screen.getByLabelText('Rank').props.value).toBe('CPT');
     expect(screen.getByLabelText('Callsign').props.placeholder).toBe('K9-BRAVO');
@@ -134,11 +155,6 @@ describe('MissionIdentityScreen', () => {
     expect(screen.queryByTestId('rank-optional')).toBeNull();
   });
 
-  it('names only the account callsign when the account has no rank', async () => {
-    await open({});
-    await act(async () => useAccount.setState({ user: { ...useAccount.getState().user!, rank: '' } }));
-    expect(screen.getByText('Set a different callsign and rank for Op Northfield. This will not affect your account callsign and rank. Leave empty to use K9-BRAVO.')).toBeTruthy();
-  });
 
   it('opens empty when the mission has none of its own', async () => {
     await open();
@@ -233,7 +249,7 @@ describe('MissionIdentityScreen', () => {
     const ctx = await sharedMission('member');
     useAccount.setState({ user: { ...useAccount.getState().user!, public_id: 'NOT-LOADED', preferred_callsign: 'K9-BRAVO', rank: 'SGT' } });
     await renderWithProviders(<MissionIdentityScreen missionId={M} />, ctx);
-    await screen.findByText(/Set a different callsign and rank for Op Northfield/);
+    await screen.findByText(/Only changes how you appear in Op Northfield/);
     const button = screen.getByRole('button', { name: 'Save' });
     expect(button.props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByLabelText('Rank'), 'CPT');

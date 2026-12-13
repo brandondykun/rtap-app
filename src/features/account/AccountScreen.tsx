@@ -30,7 +30,7 @@ import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
 import { AuthButton } from './ui/AuthButton';
 import { AuthField } from './ui/AuthField';
-import { CardButton, Label } from './ui/AccountParts';
+import { Card, CardButton, Label, Section } from './ui/AccountParts';
 import { AuthScreen, useNoKeyboardTrackingOnIOS } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
 
@@ -395,32 +395,6 @@ function SignedIn({ user }: { user: User }) {
         <View className="min-h-10 flex-1" />
         {leave}
       </FormScroll>
-    </View>
-  );
-}
-
-/** A section: its title in small tracked capitals over its card. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View className="gap-3">
-      <Text accessibilityRole="header" className="font-mono-bold text-sm uppercase tracking-[4px] text-text-muted">
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-/** A card of rows with a line between each: the faint outline and lines of Team's cards. */
-function Card({ testID, children }: { testID: string; children: ReactNode[] }) {
-  return (
-    <View testID={testID} className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
-      {children.map((row, i) => (
-        <Fragment key={i}>
-          {i > 0 ? <View className="h-px bg-border-subtle" /> : null}
-          {row}
-        </Fragment>
-      ))}
     </View>
   );
 }

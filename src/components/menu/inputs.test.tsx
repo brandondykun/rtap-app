@@ -131,6 +131,18 @@ describe('menu inputs', () => {
     expect(screen.queryByText('Infantry')).toBeNull();
   });
 
+  it('MenuSelect marks the chosen option with the selected fill, an amber label and a check, and outlines the open field in amber', async () => {
+    await renderWithProviders(<MenuSelect label="Type" options={[{ value: 'a', label: 'Alpha' }, { value: 'b', label: 'Bravo' }]} value="a" onChange={jest.fn()} />);
+    expect(screen.getByLabelText('Type: Alpha').props.className).toContain('border-border');
+    await fireEvent.press(screen.getByLabelText('Type: Alpha'));
+    expect(screen.getByLabelText('Type: Alpha').props.className).toContain('border-accent');
+    const [alpha, bravo] = screen.getAllByRole('button').filter((b) => b.props.accessibilityState?.selected !== undefined);
+    expect(alpha.props.className).toContain('bg-accent-selected');
+    expect(bravo.props.className).not.toContain('bg-accent-selected');
+    expect(screen.getAllByText('Alpha').at(-1)!.props.className).toContain('text-accent');
+    expect(screen.getByText('Bravo').props.className).toContain('text-text');
+  });
+
   it('MenuSelect shows option icons in the list and the selected value', async () => {
     await renderWithProviders(
       <MenuSelect label="Type" options={[{ value: 'a', label: 'Alpha', icon: <Text>ICON-A</Text> }, { value: 'b', label: 'Bravo' }]} value="a" onChange={jest.fn()} />,

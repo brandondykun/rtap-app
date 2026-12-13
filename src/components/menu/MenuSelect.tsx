@@ -90,7 +90,7 @@ export function MenuSelect<T extends string>({ label, options, value, onChange, 
         accessibilityState={{ expanded: shown, disabled }}
         disabled={disabled}
         onPress={() => setOpenFresh(!open)}
-        className="active:opacity-60 h-12 flex-row items-center justify-between rounded-xl border border-border bg-surface-input px-3">
+        className={`active:opacity-60 h-12 flex-row items-center justify-between rounded-xl border bg-surface-input px-3 ${shown && !page ? 'border-accent' : 'border-border'}`}>
         <View className="shrink flex-row items-center gap-2">
           {currentOption?.fieldIcon ?? currentOption?.icon ?? null}
           <Text numberOfLines={1} className="shrink text-lg text-text">
@@ -157,10 +157,11 @@ function SelectChoices<T extends string>({
           accessibilityRole="button"
           accessibilityState={{ selected: option.value === value }}
           onPress={() => onPick(option.value)}
-          className={`active:opacity-60 flex-row items-center justify-between ${page ? `min-h-12 px-3 py-3 ${i > 0 ? 'border-t border-border' : ''}` : 'px-3 py-3'}`}>
+          // The chosen option: the selected fill, its label amber, and the check.
+          className={`active:opacity-60 flex-row items-center justify-between ${option.value === value ? 'bg-accent-selected' : ''} ${page ? `min-h-12 px-3 py-3 ${i > 0 ? 'border-t border-border' : ''}` : 'px-3 py-3'}`}>
           <View className="shrink flex-row items-center gap-2">
             {option.icon ?? null}
-            <Text className="text-base text-text">{option.label}</Text>
+            <Text className={option.value === value ? 'text-base font-semibold text-accent' : 'text-base text-text'}>{option.label}</Text>
           </View>
           {option.value === value ? <Icon name="check" size={18} color={colors.accent} /> : null}
         </Pressable>
