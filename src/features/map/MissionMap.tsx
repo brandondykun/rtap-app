@@ -78,6 +78,7 @@ import { PolygonsLayer } from './layers/PolygonsLayer';
 import { RingsLayer } from './layers/RingsLayer';
 import { SelfLayer } from './layers/SelfLayer';
 import { TeammatesLayer } from './layers/TeammatesLayer';
+import { useTeammateSidcs } from './layers/use-teammate-sidcs';
 import { cameraPaddingFor, isLandscape, toastTop } from './layout';
 import { useElevationSource } from './terrain/elevation';
 import { THREE_D_PITCH, THREE_D_TILT_MS } from './terrain/three-d';
@@ -152,7 +153,12 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   }, []);
   const itemSidcs = useObservable(() => observeMissionSidcs(ctx.db, missionId), [] as string[], [ctx, missionId]);
   const draftSymbol = useDraft((s) => (s.mode && (s.category === 'unit' || s.category === 'point') ? draftSidc(s) : null));
-  const symbolSidcs = useMemo(() => (draftSymbol && !itemSidcs.includes(draftSymbol) ? [...itemSidcs, draftSymbol] : itemSidcs), [itemSidcs, draftSymbol]);
+  // Teammates' role symbols join the items' (and the draft's), so each is registered before a teammate is drawn with it.
+  const teammateSidcs = useTeammateSidcs(missionId);
+  const symbolSidcs = useMemo(() => {
+    const extra = [...(draftSymbol ? [draftSymbol] : []), ...teammateSidcs].filter((s) => !itemSidcs.includes(s));
+    return extra.length ? [...new Set([...itemSidcs, ...extra])] : itemSidcs;
+  }, [itemSidcs, draftSymbol, teammateSidcs]);
   const symbols = useSymbolImages(symbolSidcs);
   const saver = useCameraPersistence(ctx, missionId, liveCamera);
   const mapRef = useRef<MapView>(null);

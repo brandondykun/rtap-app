@@ -11,6 +11,7 @@ export const MAP_IMAGE_IDS = {
   teammate: 'teammate',
   teammateHollow: 'teammate-hollow',
   teammateHeading: 'teammate-heading',
+  teammateRoleHeading: 'teammate-role-heading',
   labelChip: 'label-chip',
   labelChipAccent: 'label-chip-accent',
   labelChipSquare: 'label-chip-square',
@@ -31,6 +32,7 @@ export const MAP_IMAGES: Record<string, ImageEntry> = {
   [MAP_IMAGE_IDS.teammate]: require('../../../../assets/map/teammate.png'),
   [MAP_IMAGE_IDS.teammateHollow]: require('../../../../assets/map/teammate-hollow.png'),
   [MAP_IMAGE_IDS.teammateHeading]: require('../../../../assets/map/teammate-heading.png'),
+  [MAP_IMAGE_IDS.teammateRoleHeading]: require('../../../../assets/map/teammate-role-heading.png'),
   [MAP_IMAGE_IDS.labelChip]: { image: require('../../../../assets/map/label-chip.png'), ...LABEL_CHIP_IMAGE_OPTIONS },
   [MAP_IMAGE_IDS.labelChipAccent]: { image: require('../../../../assets/map/label-chip-accent.png'), ...LABEL_CHIP_IMAGE_OPTIONS },
   // Line labels turn with the line; a stretchable (nine-piece) chip comes apart at steep angles.

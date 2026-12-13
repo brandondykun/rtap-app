@@ -15,6 +15,8 @@ import {
   SELF_ICON_SIZE,
   TEAMMATE_ICON_SCALE,
   TEAMMATE_ICON_SIZE,
+  TEAMMATE_ROLE_CONE_RADIUS,
+  TEAMMATE_ROLE_CONE_SIZE,
 } from '../src/features/map/images/map-image-specs';
 import { mapColors } from '../src/theme/tokens';
 
@@ -78,6 +80,12 @@ writeScaled('teammate', mateSvg(selfDisc(TC, TEAMMATE_ICON_SCALE)));
 const backgroundDot = `<circle cx="${TC}" cy="${TC}" r="${5 * TEAMMATE_ICON_SCALE}" fill="${colors['surface-input']}"/>`;
 writeScaled('teammate-hollow', mateSvg(selfDisc(TC, TEAMMATE_ICON_SCALE) + backgroundDot));
 writeScaled('teammate-heading', mateSvg(viewCone(TC, SELF_CONE_RADIUS * TEAMMATE_ICON_SCALE)));
+// A teammate drawn as their role symbol: the same cone, longer, so it shows past the symbol's frame drawn over it.
+const RS = TEAMMATE_ROLE_CONE_SIZE;
+writeScaled(
+  'teammate-role-heading',
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${RS}" height="${RS}" viewBox="0 0 ${RS} ${RS}">${viewCone(RS / 2, TEAMMATE_ROLE_CONE_RADIUS)}</svg>`,
+);
 
 // Chips are drawn at 3× and saved under their @3x name (see LABEL_CHIP_SPEC for why there is no scale option).
 const { sizePx, radiusPx, scale: chipScale } = LABEL_CHIP_SPEC;

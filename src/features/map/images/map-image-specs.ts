@@ -16,6 +16,14 @@ export const TEAMMATE_ICON_SCALE = 0.8;
 /** Teammate canvas at @1x, in px (generated at @1x/@2x/@3x): room for the cone turning around the disc. */
 export const TEAMMATE_ICON_SIZE = 52;
 
+/**
+ * A teammate drawn as their role symbol (a dismounted individual frame, about 26 pt tall at symbol scale 1) gets a longer
+ * cone than the disc's, so it shows past the frame: its length in px at @1x. Tune on a device.
+ */
+export const TEAMMATE_ROLE_CONE_RADIUS = 36;
+/** Its canvas at @1x, in px: room for the cone turning all the way round its centre. */
+export const TEAMMATE_ROLE_CONE_SIZE = 2 * TEAMMATE_ROLE_CONE_RADIUS + 4;
+
 /** Draft selection ring canvas at @1x, in px (generated at @1x/@2x/@3x). */
 export const DRAFT_RING_SIZE = 72;
 export const DRAFT_RING_RADIUS = 24;

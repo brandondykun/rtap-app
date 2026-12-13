@@ -30,7 +30,7 @@ beforeEach(() => {
   useAccount.setState({ user: { public_id: 'me' } as never });
   jest.spyOn(members, 'observeMissionAccess').mockImplementation(() => {
     const { of } = jest.requireActual('rxjs');
-    return of({ role: 'member', canInvite: false, members: [member('a', 'ALPHA'), member('nocall', '')] });
+    return of({ role: 'member', canInvite: false, members: [{ ...member('a', 'ALPHA'), missionRole: '110102', missionLeader: true }, member('nocall', '')] });
   });
 });
 afterEach(() => {
@@ -89,10 +89,12 @@ describe('TeammatesLayer', () => {
     expect(props.SymbolLayer['teammates-labels'].style).toMatchObject(makeTeammateLabelStyle(themeColors('dark'), 15, 1));
   });
 
-  it('draws the disc, hollow from the background, dimmed when stale', async () => {
+  it('draws each teammate as their role symbol, dimmed when stale', async () => {
+    useTeammates.setState({ missionId: 'm1', byPublicId: { a: mate('a'), nocall: mate('nocall') } });
     await renderWithProviders(<TeammatesLayer missionId="m1" />, makeTestContext());
+    await waitFor(() => expect(shape().features.map((f) => (f.properties as { sidc?: string }).sidc)).toEqual(['10032700711101020000', '10032700000000000000']));
     const style = mapboxMock().__props.SymbolLayer['teammates-icons'].style;
-    expect(style).toMatchObject({ iconImage: ['case', ['get', 'background'], MAP_IMAGE_IDS.teammateHollow, MAP_IMAGE_IDS.teammate], iconAllowOverlap: true, iconOpacity: ['case', ['get', 'stale'], 0.5, 1] });
+    expect(style).toMatchObject({ iconImage: ['get', 'sidc'], iconAllowOverlap: true, iconOpacity: ['case', ['get', 'stale'], 0.5, 1] });
     expect(style).not.toHaveProperty('iconRotate');
   });
 
@@ -108,7 +110,7 @@ describe('TeammatesLayer', () => {
     const headings = props.SymbolLayer['teammates-headings'];
     expect(headings.filter).toEqual(['all', ['get', 'hasHeading'], ['!', ['get', 'stale']]]);
     expect(headings.style).toMatchObject({
-      iconImage: MAP_IMAGE_IDS.teammateHeading,
+      iconImage: MAP_IMAGE_IDS.teammateRoleHeading,
       iconRotate: ['get', 'heading'],
       iconRotationAlignment: 'map',
       iconAllowOverlap: true,

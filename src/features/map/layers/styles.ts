@@ -434,29 +434,26 @@ const teammateIconBase = (image: SymbolLayerStyle['iconImage'], scale: number): 
   iconIgnorePlacement: true,
 });
 
-/**
- * A teammate's disc (live locations): your own icon's, smaller and without the arrow; dimmed while the position is old.
- * Hollow when the last position came from the background.
- */
+/** A teammate (live locations) as their role symbol, sized like a unit; dimmed while the position is old. */
 export function makeTeammateIconStyle(scale: number): SymbolLayerStyle {
-  return teammateIconBase(['case', ['get', 'background'], MAP_IMAGE_IDS.teammateHollow, MAP_IMAGE_IDS.teammate], scale);
+  return teammateIconBase(['get', 'sidc'], MARKER_ICON_SIZE * scale);
 }
 
-/** A teammate's direction cone, like your own, under the disc: turns to their heading, with the map. */
+/** A teammate's direction cone, like your own, under the symbol and long enough to show past it: turns to their heading, with the map. */
 export function makeTeammateHeadingStyle(scale: number): SymbolLayerStyle {
   return {
-    ...teammateIconBase(MAP_IMAGE_IDS.teammateHeading, scale),
+    ...teammateIconBase(MAP_IMAGE_IDS.teammateRoleHeading, scale),
     iconRotate: ['get', 'heading'],
     iconRotationAlignment: 'map',
     iconPitchAlignment: 'map',
   };
 }
 
-/** Teammate gap (pt) from the position to the top of its label: just below the disc. */
-const TEAMMATE_LABEL_GAP_PT = 13;
+/** Teammate gap (pt) from the position to the top of its label: just below the symbol, as a unit's. */
+const TEAMMATE_LABEL_GAP_PT = POINT_LABEL_GAP_PT;
 
 /**
- * A teammate's callsign (and, when stale, its age on a second line), below the disc. No chip behind it: a thin dark
+ * A teammate's callsign (and, when stale, its age on a second line), below the symbol. No chip behind it: a thin dark
  * outline, one pixel wide and unblurred, keeps the white text readable on any basemap.
  */
 export function makeTeammateLabelStyle(colors: Record<SemanticToken, string>, textSize = LABEL_TEXT_SIZES.medium, symbolScale = 1): SymbolLayerStyle {

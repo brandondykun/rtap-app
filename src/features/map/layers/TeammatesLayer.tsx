@@ -2,10 +2,8 @@ import { ShapeSource, SymbolLayer } from '@rnmapbox/maps';
 import { useMemo } from 'react';
 
 import { useAgeNow } from '@/features/live/age';
-import { memberName, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
-import { useRememberedObservable } from '@/hooks/use-observable';
-import { useCommandContext } from '@/lib/db/command-context-provider';
-import { useAccount } from '@/stores/account';
+import { memberName } from '@/features/sharing/roles';
+import { teammateSidc } from '@/features/symbology/presets';
 import { useSettings } from '@/stores/settings';
 import { useTeammates } from '@/stores/teammates';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -13,29 +11,26 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { POINT_LABEL_MIN_ZOOM } from './PointsLayer';
 import { makeTeammateHeadingStyle, makeTeammateIconStyle, makeTeammateLabelStyle } from './styles';
 import { teammateFeatures } from './teammate-features';
+import { useTeammateAccess } from './use-teammate-access';
 import { useLabelTextSize } from './use-label-text-size';
 import { useSymbolScale } from './use-symbol-scale';
 
-const NO_ACCESS: MissionAccess = { role: 'local', canInvite: false, members: [], joinedAt: null };
 const NO_TEAMMATES = {};
 
-/** Teammates' live positions in this mission, named as Team names them. Not touchable. */
+/** Teammates' live positions in this mission, drawn as their role symbol and named as Team names them. Not touchable. */
 export function TeammatesLayer({ missionId }: { missionId: string }) {
-  const ctx = useCommandContext();
   const { colors } = useTheme();
-  const myPublicId = useAccount((s) => s.user?.public_id ?? null);
-  const access = useRememberedObservable(ctx.db, `mission-access:${missionId}:${myPublicId ?? ''}`, () => observeMissionAccess(ctx.db, missionId, myPublicId), NO_ACCESS, [
-    ctx,
-    missionId,
-    myPublicId,
-  ]);
-  const names = useMemo(() => new Map(access.members.map((m) => [m.publicId, memberName(m)])), [access.members]);
+  const { access } = useTeammateAccess(missionId);
+  const members = useMemo(
+    () => new Map(access.members.map((m) => [m.publicId, { name: memberName(m), sidc: teammateSidc(m.missionRole, m.missionLeader) }])),
+    [access.members],
+  );
   // Positions of another mission (the store is cleared by the socket's snapshot) are never drawn.
   const byPublicId = useTeammates((s) => (s.missionId === missionId ? s.byPublicId : NO_TEAMMATES));
   // The ages tick on the clock the Team menu shares, so the two never disagree.
   const now = useAgeNow();
   // A position arriving between ticks is drawn at once; it can't be from the future, so its age is just 0 until the tick.
-  const shape = useMemo(() => teammateFeatures(byPublicId, names, now), [byPublicId, names, now]);
+  const shape = useMemo(() => teammateFeatures(byPublicId, members, now), [byPublicId, members, now]);
 
   const labelSize = useLabelTextSize();
   const symbolScale = useSymbolScale();
@@ -48,11 +43,11 @@ export function TeammatesLayer({ missionId }: { missionId: string }) {
   );
   return (
     <ShapeSource id="teammates" shape={shape}>
-      {/* The cone turns with the heading, under the disc. A dimmed teammate has none: their heading is old news, and it
-          would show through the see-through disc. */}
+      {/* The cone turns with the heading, under the symbol. A dimmed teammate has none: their heading is old news, and it
+          would show through the see-through symbol. */}
       <SymbolLayer id="teammates-headings" style={headingStyle} filter={['all', ['get', 'hasHeading'], ['!', ['get', 'stale']]]} />
       <SymbolLayer id="teammates-icons" style={iconStyle} />
-      {/* Callsigns hide when zoomed out, like point labels; the discs always show. */}
+      {/* Callsigns hide when zoomed out, like point labels; the symbols always show. */}
       <SymbolLayer id="teammates-labels" style={labelStyle} minZoomLevel={POINT_LABEL_MIN_ZOOM} />
     </ShapeSource>
   );
