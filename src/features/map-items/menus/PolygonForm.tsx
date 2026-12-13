@@ -29,7 +29,7 @@ import { useAutoName } from './form/use-auto-name';
 import { PolygonSample } from './PolygonSample';
 
 // Listed alphabetically in the dropdown.
-const TYPE_OPTIONS = POLYGON_TYPES.map((t) => ({ value: t.id, label: t.label, icon: <PolygonSample polygonType={t.id} /> })).sort((a, b) =>
+const TYPE_OPTIONS = POLYGON_TYPES.map((t) => ({ value: t.id, label: t.label, keywords: t.prefix, icon: <PolygonSample polygonType={t.id} /> })).sort((a, b) =>
   a.label.localeCompare(b.label),
 );
 const FILLS = POLYGON_FILLS.map((f) => ({ value: f.id, label: f.label }));

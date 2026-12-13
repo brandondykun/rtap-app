@@ -2,7 +2,7 @@ import type { LatLon } from '@/lib/geo/types';
 
 import { mergeStyle } from './style-json';
 
-/** Military areas the Polygon menu offers (spec 2026-10-13-polygons-design.md §3.1). */
+/** Military areas the Polygon menu offers (spec 2026-10-13-polygons-design.md §3.1, then more from FM 1-02.2). */
 export type PolygonType =
   | 'assembly-area'
   | 'objective'
@@ -14,7 +14,22 @@ export type PolygonType =
   | 'no-fire-area'
   | 'restrictive-fire-area'
   | 'airspace-coordination-area'
-  | 'impact-area';
+  | 'impact-area'
+  | 'area-of-operations'
+  | 'attack-position'
+  | 'assault-position'
+  | 'landing-zone'
+  | 'pickup-zone'
+  | 'drop-zone'
+  | 'detainee-holding-area'
+  | 'forward-arming-refueling-point'
+  | 'brigade-support-area'
+  | 'division-support-area'
+  | 'corps-support-area'
+  | 'base-camp'
+  | 'blue-kill-box'
+  | 'purple-kill-box'
+  | 'dead-space-area';
 
 /** `color` is the affiliation token the outline and fill are drawn in. */
 export type PolygonColor = 'friendly' | 'hostile';
@@ -40,6 +55,22 @@ export const POLYGON_TYPES: readonly PolygonTypeInfo[] = [
   t('restrictive-fire-area', 'Restrictive fire area', 'RFA', 'dashed'),
   t('airspace-coordination-area', 'Airspace coordination area', 'ACA', 'dashed'),
   t('impact-area', 'Impact area', 'IA', 'solid', 'hostile'),
+  // FM 1-02.2 (2024) areas drawn as an outline and a label: table 5-4, and the kill boxes and dead space of table 5-26.
+  t('area-of-operations', 'Area of operations', 'AO'),
+  t('attack-position', 'Attack position', 'ATK'),
+  t('assault-position', 'Assault position', 'ASLT'),
+  t('landing-zone', 'Landing zone', 'LZ'),
+  t('pickup-zone', 'Pickup zone', 'PZ'),
+  t('drop-zone', 'Drop zone', 'DZ'),
+  t('detainee-holding-area', 'Detainee holding area', 'DHA'),
+  t('forward-arming-refueling-point', 'Forward arming and refueling point', 'FARP'),
+  t('brigade-support-area', 'Brigade support area', 'BSA'),
+  t('division-support-area', 'Division support area', 'DSA'),
+  t('corps-support-area', 'Corps support area', 'CSA'),
+  t('base-camp', 'Base camp', 'BC'),
+  t('blue-kill-box', 'Blue kill box', 'BKB'),
+  t('purple-kill-box', 'Purple kill box', 'PKB'),
+  t('dead-space-area', 'Dead space area', 'DA'),
 ];
 
 const BY_ID = new Map(POLYGON_TYPES.map((x) => [x.id, x]));

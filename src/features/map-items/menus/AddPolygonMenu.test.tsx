@@ -147,17 +147,39 @@ describe('AddPolygonMenu', () => {
     await fireEvent.press(screen.getByLabelText('Polygon type: Objective'));
     expect(selectOptionLabels()).toEqual([
       'Airspace coordination area',
+      'Area of operations',
+      'Assault position',
       'Assembly area',
+      'Attack position',
+      'Base camp',
       'Battle position',
+      'Blue kill box',
+      'Brigade support area',
+      'Corps support area',
+      'Dead space area',
+      'Detainee holding area',
+      'Division support area',
+      'Drop zone',
       'Engagement area',
+      'Forward arming and refueling point',
       'Free fire area',
       'Impact area',
+      'Landing zone',
       'Named area of interest',
       'No fire area',
       'Objective',
+      'Pickup zone',
+      'Purple kill box',
       'Restrictive fire area',
       'Target area of interest',
     ]);
+  });
+
+  it('finds a polygon type by its label (FARP)', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Polygon type: Objective'));
+    await fireEvent.changeText(screen.getByLabelText('Search polygon type'), 'farp');
+    expect(selectOptionLabels()).toEqual(['Forward arming and refueling point']);
   });
 
 

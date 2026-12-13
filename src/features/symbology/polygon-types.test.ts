@@ -1,7 +1,7 @@
 import { DEFAULT_POLYGON_FILL, POLYGON_FILLS, POLYGON_TYPES, polygonFillOpacity, polygonLabel, polygonStyle, polygonStyleOf, polygonTypeInfo } from './polygon-types';
 
 describe('polygon types', () => {
-  it('has the 11 agreed types with prefixes, dashes and colors', () => {
+  it('has the agreed types with prefixes, dashes and colors', () => {
     expect(POLYGON_TYPES.map((t) => [t.id, t.prefix, t.dash, t.color])).toEqual([
       ['assembly-area', 'AA', 'solid', 'friendly'],
       ['objective', 'OBJ', 'solid', 'friendly'],
@@ -14,7 +14,25 @@ describe('polygon types', () => {
       ['restrictive-fire-area', 'RFA', 'dashed', 'friendly'],
       ['airspace-coordination-area', 'ACA', 'dashed', 'friendly'],
       ['impact-area', 'IA', 'solid', 'hostile'],
+      // FM 1-02.2 areas drawn as an outline and a label (tables 5-4 and 5-26).
+      ['area-of-operations', 'AO', 'solid', 'friendly'],
+      ['attack-position', 'ATK', 'solid', 'friendly'],
+      ['assault-position', 'ASLT', 'solid', 'friendly'],
+      ['landing-zone', 'LZ', 'solid', 'friendly'],
+      ['pickup-zone', 'PZ', 'solid', 'friendly'],
+      ['drop-zone', 'DZ', 'solid', 'friendly'],
+      ['detainee-holding-area', 'DHA', 'solid', 'friendly'],
+      ['forward-arming-refueling-point', 'FARP', 'solid', 'friendly'],
+      ['brigade-support-area', 'BSA', 'solid', 'friendly'],
+      ['division-support-area', 'DSA', 'solid', 'friendly'],
+      ['corps-support-area', 'CSA', 'solid', 'friendly'],
+      ['base-camp', 'BC', 'solid', 'friendly'],
+      ['blue-kill-box', 'BKB', 'solid', 'friendly'],
+      ['purple-kill-box', 'PKB', 'solid', 'friendly'],
+      ['dead-space-area', 'DA', 'solid', 'friendly'],
     ]);
+    expect(polygonTypeInfo('forward-arming-refueling-point').label).toBe('Forward arming and refueling point');
+    expect(polygonTypeInfo('pickup-zone').label).toBe('Pickup zone');
     expect(polygonTypeInfo('airspace-coordination-area').label).toBe('Airspace coordination area');
     expect(polygonTypeInfo('impact-area').label).toBe('Impact area');
   });
