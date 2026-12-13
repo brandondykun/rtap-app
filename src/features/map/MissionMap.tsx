@@ -487,6 +487,13 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   // When an item was last tapped: a blank-map tap right after it is the same touch (see onMapPress).
   const lastItemPressAt = useRef(0);
   // Map button: the next tap on the map (or on a point) places the draft there.
+  // A line or polygon point tapped while editing: felt like selecting an item. A locked shape ignores the tap, so no tap is felt.
+  const onVertexPress = (i: number) => {
+    const d = useDraft.getState();
+    if (d.locked) return;
+    notifySelected();
+    d.selectVertex(i);
+  };
   const onMapPress = (coord: LatLon) => {
     const sinceItemPressMs = Date.now() - lastItemPressAt.current;
     const manual = useManualEntry.getState();
@@ -630,8 +637,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         <LinesLayer missionId={missionId} excludeId={editingId} onItemPress={onItemPress} />
         <PointsLayer missionId={missionId} excludeId={editingId} onItemPress={onItemPress} />
         {draftActive ? <DraftLayer /> : null}
-        {drawingLine ? <DraftLineLayer onVertexPress={(i) => useDraft.getState().selectVertex(i)} onPress={onMapPress} /> : null}
-        {drawingPolygon ? <DraftPolygonLayer onVertexPress={(i) => useDraft.getState().selectVertex(i)} onPress={onMapPress} /> : null}
+        {drawingLine ? <DraftLineLayer onVertexPress={onVertexPress} onPress={onMapPress} /> : null}
+        {drawingPolygon ? <DraftPolygonLayer onVertexPress={onVertexPress} onPress={onMapPress} /> : null}
         {measuring ? <MeasureLayer /> : null}
         {plotTemp ? <QuickPlotLayer /> : null}
         <ManualPreviewLayer />

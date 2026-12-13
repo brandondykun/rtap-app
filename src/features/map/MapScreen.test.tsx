@@ -1019,6 +1019,36 @@ describe('MapScreen', () => {
     expect(useDraft.getState().circleRadiusM).toBeCloseTo(500, -1);
   });
 
+  it.each([
+    ['LINE', 'draft-line'],
+    ['POLYGON', 'draft-polygon'],
+  ])('%s: tapping a point on the map gives a light tap, selecting or unselecting it; none while locked', async (tool, source) => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+    await fireEvent.press(await screen.findByLabelText(tool));
+    const tap = (lon: number, lat: number) =>
+      act(async () => (mapboxMock().__props.MapView.main.onPress as (f: unknown) => void)({ type: 'Feature', geometry: { type: 'Point', coordinates: [lon, lat] }, properties: {} }));
+    await tap(-77.01, 38.91);
+    await tap(-77.02, 38.92);
+    await tap(-77.03, 38.91);
+    const pressVertex = () =>
+      act(async () => (mapboxMock().__props.ShapeSource[source].onPress as (e: unknown) => void)({ features: [{ properties: { role: 'vertex', index: 1 } }], coordinates: {}, point: {} }));
+    jest.mocked(Haptics.impactAsync).mockClear();
+    await pressVertex();
+    expect(useDraft.getState().selectedVertex).toBe(1);
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(1);
+    expect(Haptics.impactAsync).toHaveBeenCalledWith(Haptics.ImpactFeedbackStyle.Light);
+    await pressVertex();
+    expect(useDraft.getState().selectedVertex).toBeNull();
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+    // Locked: the tap does nothing, so nothing is felt.
+    await act(async () => useDraft.setState({ locked: true }));
+    await pressVertex();
+    expect(Haptics.impactAsync).toHaveBeenCalledTimes(2);
+  });
+
   it('POLYGON circle: the Map button moves the center instead of setting the edge', async () => {
     const ctx = makeTestContext();
     const r = await createMission(ctx, { name: 'Op Iron' });
