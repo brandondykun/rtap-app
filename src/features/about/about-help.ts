@@ -53,7 +53,7 @@ export const IDENTITY_HELP: readonly OverlayHelp[] = [
   { title: 'Your defaults', help: 'Your account callsign and rank are used in every mission, and in invites and requests to join.' },
   {
     title: 'Per mission',
-    help: "A mission can have its own: tap Edit under Mission callsign, rank and role on its Team screen. Only that mission's team sees them, and your role sets the symbol they see you as. Leave callsign and rank empty to use your defaults.",
+    help: "A mission can have its own: tap Edit beside your callsign under You on its Team screen. Only that mission's team sees them, and your role sets the symbol they see you as. Leave callsign and rank empty to use your defaults.",
   },
   {
     title: 'Unique in a mission',

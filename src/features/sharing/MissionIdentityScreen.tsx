@@ -44,7 +44,7 @@ function FieldLabel({ children }: { children: string }) {
 }
 
 /**
- * The Callsign, rank and role screen (a page over Team, from Edit under Mission callsign, rank and role): a callsign and
+ * The Callsign, rank and role screen (a page over Team, from Edit in Team's You card): a callsign and
  * rank used only in this mission (empty fields use the account's, which their placeholders show), and the role and leader
  * mark that set the symbol the team sees you as, previewed at the top. Prefilled with what you set for this mission; a
  * failed save keeps the screen open with the reason and what was typed.

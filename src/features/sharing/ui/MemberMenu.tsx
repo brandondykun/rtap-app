@@ -14,7 +14,7 @@ const POPOVER_SHADOW = '0px 10px 24px rgba(0, 0, 0, 0.55)';
 export type MemberMenuItem = { text: string; label: string; icon: IconName; danger?: boolean; onPress: () => void };
 
 /**
- * A member's ⋯: a menu under it (the owner's Remove and Force remove on anyone else; Leave mission on your own row). The
+ * A member's ⋯: a menu under it (the owner's Remove and Force remove on a teammate's row). The
  * menu floats over the screen in a Modal, its right edge under the ⋯; a tap outside closes it.
  */
 export function MemberMenu({ who, items }: { who: string; items: MemberMenuItem[] }) {
