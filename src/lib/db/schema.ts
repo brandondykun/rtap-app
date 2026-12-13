@@ -248,6 +248,9 @@ const missionMembers: TableDef = {
     /** This mission's callsign and rank ('' or null: the account's), and `callsign_note` (`''`, `numbered` or `kept`). */
     mission_callsign: column.text,
     mission_rank: column.text,
+    /** Their role in this mission: a 2525D dismounted individual entity ('' or null: Unspecified), and 1 with the leader mark. */
+    mission_role: column.text,
+    mission_leader: column.integer,
     callsign_note: column.text,
     /** When the note was set (ISO, null without one): a phone only tells the person about a note set after the account reached it. */
     callsign_note_at: column.text,

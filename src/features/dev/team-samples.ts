@@ -28,6 +28,8 @@ const member = (publicId: string, callsign: string, rank = '', firstName = '', l
   rank,
   missionCallsign: '',
   missionRank: '',
+  missionRole: '',
+  missionLeader: false,
   callsignNote: '',
   isOwner: false,
   joinedAt: '2026-01-01',

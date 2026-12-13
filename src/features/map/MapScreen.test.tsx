@@ -619,7 +619,7 @@ describe('MapScreen', () => {
     const r = await createMission(ctx, { name: 'Op Iron' });
     if (!r.ok) throw new Error('setup');
     const me: roles.Member = {
-      publicId: 'me', callsign: 'ME-SIX', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
+      publicId: 'me', callsign: 'ME-SIX', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
     };
     const access = new BehaviorSubject<roles.MissionAccess>({ role: 'member', canInvite: false, members: [me], joinedAt: '2026-01-01' });
     const spy = jest.spyOn(roles, 'observeMissionAccess').mockImplementation(() => access);

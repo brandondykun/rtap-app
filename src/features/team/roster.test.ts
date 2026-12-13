@@ -13,6 +13,8 @@ const member = (publicId: string, over: Partial<Member> = {}): Member => ({
   rank: '',
   missionCallsign: '',
   missionRank: '',
+  missionRole: '',
+  missionLeader: false,
   callsignNote: '',
   isOwner: false,
   joinedAt: '',
@@ -151,7 +153,7 @@ describe('matchesQuery', () => {
 
 describe('searchableOf', () => {
   it("takes the map's name, the mission rank before the account's, and the full name", () => {
-    const m = { publicId: 'p', callsign: 'HAWK', firstName: 'Pat', lastName: 'Doe', rank: 'SGT', missionCallsign: '', missionRank: 'SSG', callsignNote: '' as const, isOwner: false, joinedAt: '' };
+    const m = { publicId: 'p', callsign: 'HAWK', firstName: 'Pat', lastName: 'Doe', rank: 'SGT', missionCallsign: '', missionRank: 'SSG', missionRole: '', missionLeader: false, callsignNote: '' as const, isOwner: false, joinedAt: '' };
     expect(searchableOf(m)).toEqual({ publicId: 'p', name: 'HAWK', rank: 'SSG', fullName: 'Pat Doe' });
   });
 });

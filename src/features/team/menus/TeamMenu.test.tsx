@@ -26,7 +26,7 @@ jest.mock('@/features/sharing/mission-run', () => ({
 }));
 
 const member = (publicId: string, callsign: string, rank = ''): roles.Member => ({
-  publicId, callsign, firstName: '', lastName: '', rank, missionCallsign: '', missionRank: '', callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
+  publicId, callsign, firstName: '', lastName: '', rank, missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '', isOwner: false, joinedAt: '2026-01-01',
 });
 const MEMBERS = [member('me', 'ME-SIX', 'CPT'), member('a', 'ALPHA', 'SGT'), member('b', 'BRAVO'), member('c', 'CHARLIE'), member('d', 'DELTA')];
 const mate = (publicId: string, lat: number, over = {}) => ({ publicId, lat, lon: -77, heading: null, accuracy: 4, seenAtMs: Date.now() - 1_000, source: 'live' as const, ...over });

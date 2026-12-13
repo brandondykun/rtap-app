@@ -28,6 +28,8 @@ type MemberRow = {
   mission_callsign?: string;
   mission_rank?: string;
   callsign_note?: string;
+  mission_role?: string | null;
+  mission_leader?: number | boolean | null;
 };
 
 /** Writes rows as the sync service does: straight into the synced tables' storage, bypassing the upload queue. */
@@ -66,9 +68,9 @@ describe('observeMissionAccess', () => {
       canInvite: true,
       joinedAt: '2026-11-22T00:00:00Z',
       members: [
-        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
-        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
-        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' },
+        { publicId: ME, callsign: 'K9-BRAVO', isOwner: true, joinedAt: '2026-11-22T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '' },
+        { publicId: OTHER, callsign: 'HAWK', isOwner: false, joinedAt: '2026-11-21T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '' },
+        { publicId: 'LATE-2345', callsign: 'LATE', isOwner: false, joinedAt: '2026-11-23T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '' },
       ],
     });
   });
@@ -123,7 +125,7 @@ describe('observeMissionAccess', () => {
       role: 'departing',
       canInvite: false,
       joinedAt: '2026-11-22T00:00:00Z',
-      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', callsignNote: '' }],
+      members: [{ publicId: OWNER, callsign: 'RAVEN', isOwner: true, joinedAt: '2026-11-20T00:00:00Z', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '' }],
     });
   });
 
@@ -143,8 +145,26 @@ describe('observeMissionAccess', () => {
     await serverMembers(db, [owner(), { ...me(), mission_callsign: 'GHOST', mission_rank: 'SGT', callsign_note: 'numbered' }]);
 
     const { members } = await access(db);
-    expect(members.find((m) => m.publicId === ME)).toMatchObject({ missionCallsign: 'GHOST', missionRank: 'SGT', callsignNote: 'numbered' });
-    expect(members.find((m) => m.publicId === OWNER)).toMatchObject({ missionCallsign: '', missionRank: '', callsignNote: '' });
+    expect(members.find((m) => m.publicId === ME)).toMatchObject({ missionCallsign: 'GHOST', missionRank: 'SGT', missionRole: '', missionLeader: false, callsignNote: 'numbered' });
+    expect(members.find((m) => m.publicId === OWNER)).toMatchObject({ missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '' });
+  });
+
+  it('members carry their role entity and leader mark', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 1);
+    await serverMembers(db, [owner(), { ...me(), mission_role: '110102', mission_leader: true }]);
+
+    const { members } = await access(db);
+    expect(members.find((m) => m.publicId === ME)).toMatchObject({ missionRole: '110102', missionLeader: true });
+  });
+
+  it('a row synced before roles existed (or with nulls) is Unspecified and not leader', async () => {
+    const db = createSqlTestDb({ synced: true });
+    await serverMission(db, 1);
+    await serverMembers(db, [owner(), { ...me(), mission_role: null, mission_leader: null }]);
+
+    const { members } = await access(db);
+    for (const m of members) expect(m).toMatchObject({ missionRole: '', missionLeader: false });
   });
 
   it('local: a file that does not sync has no member rows', async () => {

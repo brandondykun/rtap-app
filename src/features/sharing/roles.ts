@@ -22,6 +22,9 @@ export type Member = {
   /** Their callsign and rank in this mission only ('' when they use their account's). */
   missionCallsign: string;
   missionRank: string;
+  /** Their role in this mission: a 2525D dismounted individual entity, '' for Unspecified; and the leader mark. */
+  missionRole: string;
+  missionLeader: boolean;
   /** Why the mission callsign differs from the one asked for: `numbered` or `kept`, else ''. */
   callsignNote: '' | 'numbered' | 'kept';
   isOwner: boolean;
@@ -39,6 +42,8 @@ type Row = {
   rank: string | null;
   mission_callsign: string | null;
   mission_rank: string | null;
+  mission_role: string | null;
+  mission_leader: number | null;
   callsign_note: string | null;
   is_owner: number;
   state: string;
@@ -48,7 +53,7 @@ type Row = {
 
 // Owner first, then by join time. The mission's switch comes along on every row (null in a file that doesn't sync).
 const ACCESS_SQL = `
-  SELECT public_id, callsign, first_name, last_name, rank, mission_callsign, mission_rank, callsign_note,
+  SELECT public_id, callsign, first_name, last_name, rank, mission_callsign, mission_rank, mission_role, mission_leader, callsign_note,
          is_owner, state, joined_at,
          (SELECT members_can_invite FROM ${Tables.missions} WHERE id = ?) AS members_can_invite
   FROM ${Tables.missionMembers}
@@ -73,6 +78,8 @@ function accessOf(rows: Row[], myPublicId: string | null): MissionAccess {
       rank: r.rank ?? '',
       missionCallsign: r.mission_callsign ?? '',
       missionRank: r.mission_rank ?? '',
+      missionRole: r.mission_role ?? '',
+      missionLeader: r.mission_leader === 1,
       callsignNote: r.callsign_note === 'numbered' || r.callsign_note === 'kept' ? r.callsign_note : '',
       isOwner: r.is_owner === 1,
       joinedAt: r.joined_at,

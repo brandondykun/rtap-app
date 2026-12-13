@@ -567,8 +567,8 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Set my callsign and rank for this mission
-         * @description Any active member, subscribed or not. Send either or both; '' goes back to the account's. A value equal to the account's is stored as '' (it follows the account). Setting a callsign clears its automatic note. A callsign another active member shows is `callsign_taken` (409). Not an active member is 404.
+         * Set my callsign, rank, role and leader mark for this mission
+         * @description Any active member, subscribed or not. Send any of callsign, rank, role and leader; '' goes back to the account's (a role of '' is Unspecified). A callsign or rank equal to the account's is stored as '' (it follows the account). Setting a callsign clears its automatic note. A callsign another active member shows is `callsign_taken` (409). Not an active member is 404.
          */
         patch: operations["v1_missions_me_partial_update"];
         trace?: never;
@@ -1643,6 +1643,10 @@ export interface components {
             mission_rank: string;
             /** @description 'numbered' or 'kept' when set automatically. */
             callsign_note: string;
+            /** @description Role entity for this mission; '' is Unspecified. */
+            mission_role: string;
+            /** @description Whether the leader mark shows. */
+            mission_leader: boolean;
         };
         /** @description A pending request to join a mission, as its approvers see it. */
         MissionJoinRequest: {
@@ -1896,6 +1900,10 @@ export interface components {
             callsign?: string;
             /** @description The rank for this mission only; '' goes back to the account's. */
             rank?: string;
+            /** @description A 2525D dismounted individual entity (6 digits, 11xxxx or 12xxxx); '' is Unspecified. */
+            role?: string;
+            /** @description Show the leader mark. */
+            leader?: boolean;
         };
         PatchedMissionSettingsRequest: {
             /** @description Whether any member (not just the owner) can invite people and answer requests. */
