@@ -1,6 +1,7 @@
 import { TEAM_MENU } from '@/features/live/messages';
 import { STALE_AFTER_MS } from '@/features/map/layers/teammate-features';
 import { memberName, type Member } from '@/features/sharing/roles';
+import { roleOfEntity, teammateSidc, UNIT_TYPES } from '@/features/symbology/presets';
 import type { Teammate } from '@/stores/teammates';
 
 /** What the map draws for a teammate: the same states, so the menu and the markers can't disagree. */
@@ -15,6 +16,10 @@ export type RosterRow = {
   fullName: string;
   state: MarkerState;
   status: string;
+  /** Their role symbol, as other members' maps draw them. */
+  sidc: string;
+  /** Their role in words ('Medic, leader', 'Leader'), '' with none. */
+  roleText: string;
   /** Where they were last seen; null when there is no marker. */
   at: { lat: number; lon: number } | null;
 };
@@ -51,8 +56,16 @@ export function matchesQuery(who: Searchable, query: string): boolean {
   return !q || [who.name, who.rank, who.fullName].some((s) => s.toLowerCase().includes(q));
 }
 
+/** A member's role in words: the role, then ', leader'; 'Leader' alone without one; '' for neither. A role this app doesn't know is none. */
+export function roleText(entity: string | null | undefined, leader: boolean | null | undefined): string {
+  const role = roleOfEntity(entity);
+  const label = role === 'dismounted-unspecified' ? '' : (UNIT_TYPES.find((t) => t.id === role)?.label ?? '');
+  if (!leader) return label;
+  return label ? `${label}, leader` : 'Leader';
+}
+
 function rowFor(member: Member, teammate: Teammate | undefined, nowMs: number): RosterRow {
-  const base = searchableOf(member);
+  const base = { ...searchableOf(member), sidc: teammateSidc(member.missionRole, member.missionLeader), roleText: roleText(member.missionRole, member.missionLeader) };
   if (!teammate) return { ...base, state: 'none', status: TEAM_MENU.notSharing, at: null };
   const age = Math.max(0, nowMs - teammate.seenAtMs);
   const at = { lat: teammate.lat, lon: teammate.lon };

@@ -2,7 +2,7 @@ import { TEAM_MENU } from '@/features/live/messages';
 import type { Member } from '@/features/sharing/roles';
 import type { Teammate } from '@/stores/teammates';
 
-import { filterRoster, matchesQuery, rosterRows, searchableOf, youSharing, type RosterInput } from './roster';
+import { filterRoster, matchesQuery, roleText, rosterRows, searchableOf, youSharing, type RosterInput } from './roster';
 
 const NOW = 1_000_000;
 const member = (publicId: string, over: Partial<Member> = {}): Member => ({
@@ -32,7 +32,29 @@ const input = (over: Partial<RosterInput> = {}): RosterInput => ({
   ...over,
 });
 
+describe('roleText', () => {
+  it('names the role, and says leader after it or alone', () => {
+    expect(roleText('110102', false)).toBe('Medic');
+    expect(roleText('110102', true)).toBe('Medic, leader');
+    expect(roleText('', true)).toBe('Leader');
+    expect(roleText('', false)).toBe('');
+    expect(roleText(null, null)).toBe('');
+  });
+
+  it('reads a role this app does not know (from a newer app) as no role', () => {
+    expect(roleText('119999', false)).toBe('');
+    expect(roleText('119999', true)).toBe('Leader');
+  });
+});
+
 describe('rosterRows', () => {
+  it("carries each member's role symbol and role words", () => {
+    const [row] = rosterRows(input({ members: [member('a', { missionRole: '110102', missionLeader: true })] }));
+    expect(row).toMatchObject({ sidc: '10032700711101020000', roleText: 'Medic, leader' });
+    const [plain] = rosterRows(input({ members: [member('b')] }));
+    expect(plain).toMatchObject({ sidc: '10032700000000000000', roleText: '' });
+  });
+
   it('shows a live position as Map open, with where they are', () => {
     const [row] = rosterRows(input({ members: [member('a')], teammates: { a: mate('a') } }));
     expect(row).toMatchObject({ publicId: 'a', state: 'live', status: 'Active · map open', at: { lat: 38.9, lon: -77 } });

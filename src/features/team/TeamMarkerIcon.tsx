@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 import { Image, type ImageSourcePropType, View } from 'react-native';
 
-import { SELF_DISC, SELF_ICON_SIZE, TEAMMATE_ICON_SCALE, TEAMMATE_ICON_SIZE } from '@/features/map/images/map-image-specs';
-import { MAP_IMAGES, MAP_IMAGE_IDS } from '@/features/map/images/map-images';
+import { SELF_DISC, SELF_ICON_SIZE } from '@/features/map/images/map-image-specs';
+import { SymbolImage } from '@/features/symbology/SymbolImage';
 
 import type { MarkerState } from './roster';
 
@@ -20,26 +20,33 @@ export function markerImageSize(canvas: number, radius: number, ring: number): n
   return (MARKER_DISC * canvas) / (2 * (radius + ring / 2));
 }
 
-const TEAMMATE_IMAGE = markerImageSize(TEAMMATE_ICON_SIZE, SELF_DISC.radius * TEAMMATE_ICON_SCALE, SELF_DISC.ring * TEAMMATE_ICON_SCALE);
 const SELF_IMAGE = markerImageSize(SELF_ICON_SIZE, SELF_DISC.radius, SELF_DISC.ring);
 /** Your own marker as the map draws it, disc and arrow, without the view cone (which wouldn't crop cleanly): built with the map's images. */
 export const SELF_ARROW: ImageSourcePropType = require('../../../assets/map/self-arrow.png');
 
-/** A teammate's map marker at list size, so the menu shows the same marker and state as the map. Decorative: the row reads the status. */
-export function TeamMarkerIcon({ state }: { state: MarkerState | 'you' }): ReactElement {
+/** A teammate's role symbol in the list: this box, wider than the disc, so the callsigns beside every marker line up. */
+export const MARKER_BOX = { width: 30, height: 24 } as const;
+
+/**
+ * A member's map marker at list size, so the menu shows what the map shows. Your own is the self arrow; a teammate is
+ * their role symbol, dimmed when their position is old or they aren't sharing. Decorative: the row reads the status.
+ */
+export function TeamMarkerIcon({ state, sidc }: { state: MarkerState | 'you'; sidc?: string }): ReactElement {
   const testID = `team-marker-${state}`;
-  if (state === 'none') {
-    return <View testID={testID} accessible={false} importantForAccessibility="no" style={{ width: MARKER_DISC, height: MARKER_DISC }} className="rounded-full border-2 border-text-muted" />;
+  if (state !== 'you') {
+    const opacity = state === 'live' || state === 'background' ? 1 : STALE_OPACITY;
+    return (
+      <View testID={testID} accessible={false} importantForAccessibility="no" style={{ width: MARKER_BOX.width, height: MARKER_BOX.height, opacity }} className="items-center justify-center">
+        {sidc ? <SymbolImage sidc={sidc} width={MARKER_BOX.width} height={MARKER_BOX.height} /> : null}
+      </View>
+    );
   }
-  const source: ImageSourcePropType =
-    // MAP_IMAGES is typed for Mapbox, but every entry is a require()d asset, which an RN Image takes as is.
-    state === 'you' ? SELF_ARROW : (MAP_IMAGES[state === 'live' || state === 'stale-live' ? MAP_IMAGE_IDS.teammate : MAP_IMAGE_IDS.teammateHollow] as ImageSourcePropType);
-  const size = state === 'you' ? SELF_IMAGE : TEAMMATE_IMAGE;
-  const opacity = state === 'stale-live' || state === 'stale-background' ? STALE_OPACITY : 1;
   // The frame crops the image's empty margin (no rounded corners: Android clips late children of a rounded clip badly).
   return (
-    <View accessible={false} importantForAccessibility="no" style={{ width: MARKER_DISC, height: MARKER_DISC }} className="items-center justify-center overflow-hidden">
-      <Image testID={testID} accessible={false} importantForAccessibility="no" source={source} style={{ width: size, height: size, opacity }} />
+    <View accessible={false} importantForAccessibility="no" style={{ width: MARKER_BOX.width, height: MARKER_BOX.height }} className="items-center justify-center">
+      <View style={{ width: MARKER_DISC, height: MARKER_DISC }} className="items-center justify-center overflow-hidden">
+        <Image testID={testID} accessible={false} importantForAccessibility="no" source={SELF_ARROW} style={{ width: SELF_IMAGE, height: SELF_IMAGE, opacity: 1 }} />
+      </View>
     </View>
   );
 }

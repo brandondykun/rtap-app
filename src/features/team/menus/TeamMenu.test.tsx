@@ -1,5 +1,6 @@
-import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
+import { getSymbolImage } from '@/features/symbology/render/get-symbol-image';
 import { MenuHost } from '@/features/menus/MenuHost';
 import * as roles from '@/features/sharing/roles';
 import { makeTestContext } from '@/lib/db/test-database';
@@ -69,6 +70,24 @@ async function openTeam() {
 const row = (name: string) => screen.getByLabelText(name);
 
 describe('TeamMenu', () => {
+  it("says each teammate's role after their callsign, and the screen reader hears it too", async () => {
+    jest.mocked(getSymbolImage).mockImplementation(async (sidc) => ({ uri: `file:///s/${sidc}.png`, scale: 3 }));
+    jest.spyOn(roles, 'observeMissionAccess').mockImplementation(() => {
+      const { of } = jest.requireActual('rxjs');
+      const medic = { ...member('a', 'ALPHA', 'SGT'), missionRole: '110102', missionLeader: true };
+      return of({ role: 'member', canInvite: false, members: [member('me', 'ME-SIX', 'CPT'), medic, member('b', 'BRAVO'), member('c', 'CHARLIE'), member('d', 'DELTA')], joinedAt: '2026-01-01' });
+    });
+    await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, makeTestContext({ synced: true }));
+    await act(async () => useMenu.getState().openMenu('team', {}));
+    await screen.findByText('ALPHA · Medic, leader');
+    expect(screen.getByLabelText('ALPHA, Medic, leader')).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByLabelText('ALPHA, Medic, leader')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
+    jest.mocked(getSymbolImage).mockImplementation(async () => null);
+    // No role: the callsign alone.
+    expect(screen.getByLabelText('BRAVO')).toBeTruthy();
+    expect(within(screen.getByLabelText('BRAVO')).getByText('BRAVO')).toBeTruthy();
+  });
+
   it("counts everyone in the header, with Search and Manage team beside it", async () => {
     await openTeam();
     expect(screen.getByRole('header')).toHaveTextContent('Team 5');

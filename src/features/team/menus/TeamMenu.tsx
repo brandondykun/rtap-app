@@ -163,12 +163,13 @@ export function TeamView({ ready, memberCount, rows, me, youOn, running, search,
             </View>
           ) : null}
           <View>
-            {shown.map(({ publicId, state, name, status, at }, i) => (
+            {shown.map(({ publicId, state, name, status, at, sidc, roleText }, i) => (
               <TeamRow
                 key={publicId}
-                label={name}
-                title={name}
+                label={roleText ? `${name}, ${roleText}` : name}
+                title={roleText ? `${name} · ${roleText}` : name}
                 state={state}
+                sidc={sidc}
                 status={status}
                 line={<TeamStatus detail={DETAIL[state]} text={status} />}
                 first={i === 0}
@@ -188,7 +189,7 @@ export function TeamView({ ready, memberCount, rows, me, youOn, running, search,
 const DETAIL: Partial<Record<MarkerState, string>> = { live: TEAM_MENU.mapOpenDetail, background: TEAM_MENU.backgroundDetail };
 
 /**
- * One member: their map marker, callsign (with a YOU pill on your own), and status line. Pressable only with
+ * One member: their map marker, callsign (with their role after it, or a YOU pill on your own), and status line. Pressable only with
  * `onPress`; screen readers hear the label, then the full status as its value. A thin line above all but the first.
  */
 function TeamRow({
@@ -196,6 +197,7 @@ function TeamRow({
   title,
   pill = false,
   state,
+  sidc,
   status,
   line,
   first,
@@ -205,6 +207,7 @@ function TeamRow({
   title: string;
   pill?: boolean;
   state: MarkerState | 'you';
+  sidc?: string;
   status: string;
   line: ReactNode;
   first: boolean;
@@ -220,7 +223,7 @@ function TeamRow({
       disabled={disabled}
       onPress={onPress}
       className={`${disabled ? '' : 'active:opacity-60 '}flex-row items-center gap-3 py-3 ${first ? '' : 'border-t border-border'}`}>
-      <TeamMarkerIcon state={state} />
+      <TeamMarkerIcon state={state} sidc={sidc} />
       <View className="flex-1 gap-0.5">
         <View className="flex-row items-center gap-2">
           <Text numberOfLines={1} className="shrink font-mono-bold text-base text-text">
