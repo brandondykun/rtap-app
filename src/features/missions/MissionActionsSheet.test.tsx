@@ -1,10 +1,11 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Share } from 'react-native';
 
 import * as sharingApi from '@/features/sharing/api';
 import { CALLSIGN_REQUIRED } from '@/features/sharing/api';
+import { useInvitesStore } from '@/stores/invites';
 import { useToast } from '@/stores/toast';
 import { formatDateTime } from '@/features/account/subscription';
 import type { SheetPoint } from '@/components/ui/SheetPoints';
@@ -229,6 +230,16 @@ it('Manage team, with the Team menu\'s Manage team icon, opens Team in place of 
   await fireEvent.press(row);
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: id } }));
   expect(mockRouter.back).toHaveBeenCalled();
+});
+
+it('Manage team shows how many join requests wait on this mission, as the menus do; none, no count', async () => {
+  useInvitesStore.setState({ waiting: {} });
+  const id = await open('owner');
+  expect(screen.queryByTestId('mission-sheet-team-count')).toBeNull();
+  await act(async () => useInvitesStore.setState({ waiting: { [id]: 2, other: 5 } }));
+  expect(screen.getByTestId('mission-sheet-team-count')).toHaveTextContent('2');
+  expect(screen.getByRole('button', { name: 'Manage team, 2 requests waiting' })).toBeTruthy();
+  useInvitesStore.setState({ waiting: {} });
 });
 
 it('Rename edits the name in the sheet; Cancel goes back to the rows, Save renames and the sheet goes', async () => {

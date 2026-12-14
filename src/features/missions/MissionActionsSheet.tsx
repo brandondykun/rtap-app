@@ -42,6 +42,7 @@ import { canStart, endMission } from '@/features/sharing/start-mission';
 import { syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
 import { MissionCodeCard } from '@/features/sharing/ui/MissionCodeCard';
+import { useWaitingCount } from '@/features/sharing/use-invites';
 import { useAccount } from '@/stores/account';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -284,6 +285,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
     const timer = setInterval(() => setClock(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, [sharing]);
+  // Join requests waiting on it for the user to answer: a count on Manage team, as on the map's menus.
+  const waiting = useWaitingCount(missionId);
   const links: Link[] = !ready
     ? []
     : [
@@ -298,6 +301,7 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
                 icon: 'account-cog-outline' as const,
                 title: TEAM_MENU.manage,
                 subtitle: 'Members, invites and code',
+                count: waiting > 0 ? { value: waiting, label: TEAM_MENU.requestsWaiting(waiting), testID: 'mission-sheet-team-count' } : undefined,
                 onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
               },
             ]
