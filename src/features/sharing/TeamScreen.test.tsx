@@ -286,6 +286,11 @@ describe('TeamScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/code/[missionId]', params: { missionId: M } });
 
     const requests = within(await screen.findByTestId('team-requests'));
+    // The heading's count is the same amber circle as on Manage team, read with it.
+    expect(requests.getByText('Requests')).toBeTruthy();
+    expect(requests.getByTestId('team-requests-count')).toHaveTextContent('1');
+    expect(requests.getByLabelText('Requests, 1 request waiting')).toBeTruthy();
+    expect(requests.queryByText('Requests · 1')).toBeNull();
     expect(requests.getByText('K9-ALPHA')).toBeTruthy();
     expect(requests.getByLabelText('Approve K9-ALPHA')).toBeTruthy();
     expect(requests.getByLabelText('Decline K9-ALPHA')).toBeTruthy();

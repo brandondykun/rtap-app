@@ -13,6 +13,7 @@ import { teammateSidc } from '@/features/symbology/presets';
 import { RoleSymbolImage } from '@/features/symbology/RoleSymbolImage';
 import { localNote, localReason } from '@/features/sync/menus/ActivityMenu';
 import { observeMissionShared } from '@/features/sync/repository';
+import { TEAM_MENU } from '@/features/live/messages';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useCommandContext } from '@/lib/db/command-context-provider';
@@ -55,7 +56,7 @@ const MAX_CONTENT_WIDTH = 720;
  * Any active member sees the members and can open the mission's QR code; the owner also resets the code, turns "Members
  * can add people" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.
- * Requests, invites and the code come from the server (on open, every 15 s and, on Android, on pull-to-refresh); the members and the
+ * Requests, invites and the code come from the server (on open, whenever the inbox stamp moves and, on Android, on pull-to-refresh); the members and the
  * switch come through sync. A file that doesn't sync says why instead; a mission not uploaded yet says it syncs first.
  * An owner or member also sets whether this device shares its location in the mission (Your location).
  * Landscape puts the people on the left and inviting and joining on the right.
@@ -283,7 +284,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 
   const requests =
     approver && lists.requests.length > 0 ? (
-      <TeamSection testID="team-requests" label="Requests" count={lists.requests.length}>
+      <TeamSection testID="team-requests" label="Requests" waiting={{ value: lists.requests.length, label: TEAM_MENU.requestsWaiting(lists.requests.length) }}>
         <TeamCard>
           {lists.requests.map((r) => {
             const who = r.callsign || r.public_id;

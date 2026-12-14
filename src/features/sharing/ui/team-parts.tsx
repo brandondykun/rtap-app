@@ -1,16 +1,39 @@
 import { Children, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 
+import { CountCircle } from '@/components/ui/CountCircle';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { initials } from '@/features/missions/format';
 import { useTheme } from '@/theme/ThemeProvider';
 
 /** A Team section: its label (mono capitals, with a count when it has one), an action at its right, over its content. */
-export function TeamSection({ testID, label, count, right, children }: { testID?: string; label: string; count?: number; right?: ReactNode; children: ReactNode }) {
+export function TeamSection({
+  testID,
+  label,
+  count,
+  waiting,
+  right,
+  children,
+}: {
+  testID?: string;
+  label: string;
+  count?: number;
+  /** Instead of `count`: the amber circle Manage team shows (join requests waiting), and what it's read as. */
+  waiting?: { value: number; label: string };
+  right?: ReactNode;
+  children: ReactNode;
+}) {
   return (
     <View testID={testID} className="gap-3">
       <View className="min-h-5 flex-row items-center justify-between gap-3">
-        <Text className="font-mono-bold text-[11px] uppercase tracking-[3px] text-text-muted">{count === undefined ? label : `${label} · ${count}`}</Text>
+        {waiting ? (
+          <View accessible accessibilityLabel={`${label}, ${waiting.label}`} className="flex-row items-center gap-2">
+            <Text className="font-mono-bold text-[11px] uppercase tracking-[3px] text-text-muted">{label}</Text>
+            <CountCircle value={waiting.value} testID={testID ? `${testID}-count` : undefined} />
+          </View>
+        ) : (
+          <Text className="font-mono-bold text-[11px] uppercase tracking-[3px] text-text-muted">{count === undefined ? label : `${label} · ${count}`}</Text>
+        )}
         {right}
       </View>
       {children}

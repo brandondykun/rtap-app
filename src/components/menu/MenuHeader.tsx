@@ -1,6 +1,7 @@
 import { useContext, useLayoutEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { CountCircle } from '@/components/ui/CountCircle';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -136,8 +137,8 @@ function IconOnlyButton({ action }: { action: MenuHeaderAction }) {
       className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${action.active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${action.disabled ? 'opacity-40' : ''}`}>
       {action.icon ? <Icon name={action.icon} size={20} color={action.active ? colors.accent : colors.text} /> : null}
       {action.count ? (
-        <View testID={action.count.testID} className="absolute -right-2 -top-2 h-5 min-w-5 items-center justify-center rounded-full border border-surface bg-accent px-1">
-          <Text className="text-xs font-bold text-on-accent">{action.count.value}</Text>
+        <View className="absolute -right-2 -top-2">
+          <CountCircle value={action.count.value} testID={action.count.testID} />
         </View>
       ) : null}
     </Pressable>
