@@ -436,7 +436,7 @@ function StopLocations({ missionId, onPress }: { missionId: string; onPress: () 
         accessibilityRole="button"
         accessibilityLabel={STOP_LOCATIONS.button}
         onPress={onPress}
-        className="h-12 flex-row items-center justify-center gap-3 rounded-xl border border-danger px-4 active:opacity-60">
+        className="h-12 flex-row items-center justify-center gap-3 rounded-xl border border-danger bg-surface-raised px-4 active:opacity-60">
         <Icon name="map-marker-off-outline" size={20} color={colors.danger} />
         <Text numberOfLines={1} className="shrink text-base font-bold text-danger">
           {STOP_LOCATIONS.button}

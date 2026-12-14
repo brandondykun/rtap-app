@@ -1284,7 +1284,8 @@ describe('TeamScreen: your location', () => {
     it('sits in Mission settings, with Learn more, which opens its sheet', async () => {
       await openTeam(await asLive('owner'));
       const settings = within(await screen.findByTestId('team-settings'));
-      expect(await settings.findByRole('button', { name: STOP })).toBeTruthy();
+      // Red outline on a raised fill, a step lighter than its card (the design system's danger-outline button).
+      expect((await settings.findByRole('button', { name: STOP })).props.className).toContain('bg-surface-raised');
       await fireEvent.press(settings.getByRole('button', { name: 'Learn more' }));
       expect(mockRouter.push).toHaveBeenCalledWith('/team/stop-help');
     });
