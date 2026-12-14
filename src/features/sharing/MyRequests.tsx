@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { DashedOutline } from '@/components/ui/DashedOutline';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -54,6 +55,9 @@ export function MyRequests() {
   );
 }
 
+/** Shorter dashes than React Native's own dashed border draws (about 6 on, 6 off at this width). */
+const REQUEST_DASH = [4, 3] as const;
+
 /**
  * A request as a mission card still to come. Waiting stands out in amber (a dashed amber edge on an amber wash, the
  * clock in an amber tile, the line in amber); Declined keeps the same shape, plain, its mark red.
@@ -63,9 +67,13 @@ function RequestCard({ request, disabled, onClear }: { request: JoinRequest; dis
   const declined = request.state === 'declined';
   const label = declined ? 'Dismiss' : 'Cancel';
   return (
-    <View
+    <DashedOutline
       testID="request-card"
-      className={`flex-row items-center gap-4 rounded-[20px] border-2 border-dashed px-4 py-3.5 ${declined ? 'border-border bg-surface/60' : 'border-accent bg-accent-wash'}`}>
+      color={declined ? colors.border : colors.accent}
+      width={2}
+      radius={20}
+      dash={REQUEST_DASH}
+      className={`flex-row items-center gap-4 rounded-[20px] px-4 py-3.5 ${declined ? 'bg-surface/60' : 'bg-accent-wash'}`}>
       <View className={`h-[52px] w-[52px] items-center justify-center rounded-[14px] ${declined ? 'bg-surface-raised' : 'bg-accent-selected-tag'}`}>
         <Icon name={declined ? 'close-circle-outline' : 'clock-outline'} size={28} color={declined ? colors.danger : colors.accent} />
       </View>
@@ -84,6 +92,6 @@ function RequestCard({ request, disabled, onClear }: { request: JoinRequest; dis
         className={`h-11 items-center justify-center rounded-lg border border-border bg-surface-raised px-4 active:opacity-60 ${disabled ? 'opacity-50' : ''}`}>
         <Text className="text-sm font-semibold text-text">{label}</Text>
       </Pressable>
-    </View>
+    </DashedOutline>
   );
 }

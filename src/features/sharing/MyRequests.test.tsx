@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { DEFAULT_ACCOUNT, useAccount, type AccountState } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
@@ -66,11 +66,18 @@ describe('MyRequests', () => {
     await loaded();
     await renderWithProviders(<MyRequests />);
     const [waiting, declined] = screen.getAllByTestId('request-card');
-    expect(waiting.props.className).toContain('border-dashed');
-    expect(waiting.props.className).toContain('border-accent');
+    // Its dashed edge, drawn once laid out: short dashes, amber while waiting.
+    for (const card of [waiting, declined]) {
+      await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 358, height: 80 } } }));
+    }
+    const [waitingEdge, declinedEdge] = screen.getAllByTestId('request-card-edge-rect');
+    expect(waitingEdge.props.strokeDasharray).toEqual(['4', '3']);
+    expect(declinedEdge.props.strokeDasharray).toEqual(['4', '3']);
+    expect(waitingEdge.props.stroke).not.toEqual(declinedEdge.props.stroke);
+    expect(waiting.props.className).toContain('bg-accent-wash');
     expect(within(waiting).getByText('Waiting for approval').props.className).toContain('text-accent');
     expect(within(waiting).getByText('Op Cobra').props.className).toContain('text-lg');
-    expect(declined.props.className).not.toContain('border-accent');
+    expect(declined.props.className).not.toContain('bg-accent-wash');
     expect(within(declined).getByText('Declined').props.className).not.toContain('text-accent');
   });
 
