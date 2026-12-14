@@ -45,7 +45,7 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [devAccounts, setDevAccounts] = useState(false);
-  const { confirm, dialog } = useCombineConfirm();
+  const { confirm } = useCombineConfirm();
 
   /** Back, and Continue without an account: on to the missions from the welcome, closed from the menu. */
   const leave = () => (from === 'welcome' ? router.replace('/') : router.back());
@@ -169,7 +169,6 @@ export function SignInScreen({ from }: { from: SignInFrom }) {
           <AuthButton title="Continue without an account" variant="secondary" onPress={leave} />
         </>
       )}
-      {dialog}
       {__DEV__ ? (
         <DevAccountsDialog
           visible={devAccounts}

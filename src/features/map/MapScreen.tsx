@@ -5,8 +5,7 @@ import { View } from 'react-native';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { getMapboxToken } from '@/config/env';
 import { openMission, type OpenMissionResult } from '@/features/missions/open-mission';
-import { dismissMissionNotices, observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
-import { MissionGoneDialog } from '@/features/sharing/ui/MissionGoneDialog';
+import { observeMissionGone, type MissionGone } from '@/features/sharing/mission-gone';
 import { STOPPED_WHILE_OPEN } from '@/features/sharing/messages';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
 import type { CommandContext } from '@/lib/db/command-context';
@@ -49,7 +48,7 @@ export function MapScreen({ missionId }: { missionId: string }) {
     if (focused && opened?.status === 'missing') leave();
   }, [focused, opened, leave]);
 
-  // Gone while open (removed, deleted): a popup says so and offers the copy or Missions (left on another phone: below). Held once
+  // Gone while open (removed, deleted): a sheet says so and offers the copy or Missions (left on another phone: below). Held once
   // seen, with its database, so sync taking the original off the phone doesn't close it before the user answers.
   const [held, setHeld] = useState<{ ctx: CommandContext; gone: MissionGone } | null>(null);
   useEffect(() => {
@@ -63,13 +62,7 @@ export function MapScreen({ missionId }: { missionId: string }) {
     return () => sub.unsubscribe();
   }, [ctx, missionId]);
   const gone = held?.ctx === ctx ? held.gone : null;
-  const answer = (to: 'copy' | 'missions') => {
-    void dismissMissionNotices(ctx.db, missionId, Date.now()).catch((error) => console.error('[sharing] dismiss failed', error));
-    if (to === 'copy' && gone?.copyId) router.replace({ pathname: '/missions/[missionId]', params: { missionId: gone.copyId } });
-    else leave();
-  };
-
-  // Left on the account's other device: the person did it, so no popup. On to this device's copy when it has one, else
+  // Left on the account's other device: the person did it, so no sheet. On to this device's copy when it has one, else
   // back to Missions.
   const elsewhere = gone !== null && (gone.reason === 'left' || gone.reason === 'left_no_copy');
   const copyTo = elsewhere ? gone.copyId : null;
@@ -78,6 +71,14 @@ export function MapScreen({ missionId }: { missionId: string }) {
     if (copyTo) router.replace({ pathname: '/missions/[missionId]', params: { missionId: copyTo } });
     else leave();
   }, [elsewhere, focused, copyTo, router, leave]);
+
+  // Gone any other way: the gone sheet opens over the map, once, and takes it from there (the copy or Missions).
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!gone || elsewhere || !focused || asked.current) return;
+    asked.current = true;
+    router.push({ pathname: '/missions/gone/[missionId]', params: { missionId, reason: gone.reason, name: gone.name, copyId: gone.copyId ?? '' } });
+  }, [gone, elsewhere, focused, missionId, router]);
 
   // Whether a shared mission runs comes through sync: a member's map turns view only while it doesn't (still syncing, so
   // nothing looks live that isn't), and says so if it stops while open.
@@ -99,10 +100,5 @@ export function MapScreen({ missionId }: { missionId: string }) {
       </View>
     );
   }
-  return (
-    <>
-      <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />
-      <MissionGoneDialog gone={focused && !elsewhere ? gone : null} onOpenCopy={() => answer('copy')} onMissions={() => answer('missions')} />
-    </>
-  );
+  return <MissionMap missionId={missionId} savedCamera={opened.camera} focused={focused} />;
 }

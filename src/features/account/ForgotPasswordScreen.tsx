@@ -51,7 +51,7 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
   const [refusedPassword, setRefusedPassword] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { confirm, dialog } = useCombineConfirm();
+  const { confirm } = useCombineConfirm();
   const [resending, setResending] = useState(false);
   const [wait, setWait] = useState(0);
 
@@ -274,7 +274,6 @@ export function ForgotPasswordScreen({ email: initialEmail = '', from, screens =
         <AuthButton title="Reset password" variant="primary" icon="arrow-right" onPress={() => void reset()} disabled={!ready} busy={busy} />
         <FormError message={formError} />
       </View>
-      {dialog}
     </AuthScreen>
   );
 }

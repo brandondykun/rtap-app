@@ -266,7 +266,6 @@ describe('MapScreen', () => {
       if (!r.ok || (c && !c.ok)) throw new Error('setup');
       const view = await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
       await screen.findByTestId('map-view');
-      expect(screen.queryByTestId('mission-gone')).toBeNull();
       const copyId = c && c.ok ? c.value.id : null;
       await act(async () => {
         await addNotice(ctx.db, { missionId: r.value.id, missionName: 'Op Iron', reason, departedAt: '', now: Date.now() });
@@ -275,35 +274,32 @@ describe('MapScreen', () => {
       return { ctx, view, missionId: r.value.id, copyId };
     }
 
-    it('removed with a copy: says so without saying who, and Open my copy opens the copy and marks the notice read', async () => {
-      const { ctx, copyId } = await openThenGo('removed', { copy: true });
-
-      const dialog = within(await screen.findByTestId('mission-gone'));
-      expect(dialog.getByText('Removed from mission')).toBeTruthy();
-      expect(dialog.getByText("You've been removed from Op Iron. Your copy is kept on this device: open it to keep working, or go to Missions.")).toBeTruthy();
-      await fireEvent.press(dialog.getByLabelText('Open my copy'));
-      expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } });
-      await waitFor(async () => expect(await ctx.db.getAll('SELECT 1 FROM sharing_notices WHERE dismissed_at IS NULL')).toHaveLength(0));
+    const sheet = (missionId: string, reason: string, copyId: string | null) => ({
+      pathname: '/missions/gone/[missionId]',
+      params: { missionId, reason, name: 'Op Iron', copyId: copyId ?? '' },
     });
 
-    it('force removed (no copy): only Go to Missions, and the popup stays when sync takes the mission off', async () => {
-      const { ctx, missionId } = await openThenGo('force_removed', { copy: false });
+    it('removed with a copy: opens the gone sheet over the map, with why and the copy', async () => {
+      const { missionId, copyId } = await openThenGo('removed', { copy: true });
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(sheet(missionId, 'removed', copyId)));
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(mockRouter.back).not.toHaveBeenCalled();
+    });
 
-      const dialog = within(await screen.findByTestId('mission-gone'));
-      expect(dialog.getByText("You've been removed from Op Iron. Go to Missions to open another mission.")).toBeTruthy();
-      expect(dialog.queryByLabelText('Open my copy')).toBeNull();
+    it('force removed (no copy): opens the sheet once, and the map stays when sync takes the mission off', async () => {
+      const { ctx, missionId } = await openThenGo('force_removed', { copy: false });
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(sheet(missionId, 'force_removed', null)));
       await act(async () => {
         await ctx.db.execute('DELETE FROM departed_missions WHERE mission_id = ?', [missionId]);
         await ctx.db.execute('DELETE FROM missions WHERE id = ?', [missionId]);
       });
-      await fireEvent.press(within(screen.getByTestId('mission-gone')).getByLabelText('Go to Missions'));
-      expect(mockRouter.back).toHaveBeenCalled();
+      expect(mockRouter.push).toHaveBeenCalledTimes(1);
+      expect(mockRouter.back).not.toHaveBeenCalled();
     });
 
-    it('deleted by its owner: says it was deleted', async () => {
-      await openThenGo('mission_deleted', { copy: true });
-      expect(await screen.findByText('Mission deleted')).toBeTruthy();
-      expect(screen.getByText('Op Iron has been deleted. Your copy is kept on this device: open it to keep working, or go to Missions.')).toBeTruthy();
+    it('deleted by its owner: the sheet says why', async () => {
+      const { missionId, copyId } = await openThenGo('mission_deleted', { copy: true });
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(sheet(missionId, 'mission_deleted', copyId)));
     });
 
     describe('left on another device (the person did it): no popup', () => {
@@ -326,21 +322,21 @@ describe('MapScreen', () => {
       it('with the copy on the device: switches the map to it', async () => {
         const { copyId } = await openThenLeftElsewhere({ copy: true });
         await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: copyId } }));
-        expect(screen.queryByTestId('mission-gone')).toBeNull();
+        expect(mockRouter.push).not.toHaveBeenCalled();
       });
 
       it('without a copy: back to Missions', async () => {
         await openThenLeftElsewhere({ copy: false });
         await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
-        expect(screen.queryByTestId('mission-gone')).toBeNull();
+        expect(mockRouter.push).not.toHaveBeenCalled();
       });
     });
 
-    it("isn't shown while another screen is over the map", async () => {
+    it("isn't opened while another screen is over the map", async () => {
       mockFocus.focused = false;
       await openThenGo('removed', { copy: true });
       await act(async () => {});
-      expect(screen.queryByTestId('mission-gone')).toBeNull();
+      expect(mockRouter.push).not.toHaveBeenCalled();
     });
   });
 

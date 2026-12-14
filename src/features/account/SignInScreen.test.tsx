@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import type { components } from '@/lib/api/schema';
 import { NO_CONNECTION } from '@/lib/api/errors';
@@ -12,6 +12,7 @@ import { usePhoneAccounts } from '@/stores/phone-accounts';
 import { renderWithProviders } from '@/test-utils/render';
 
 import { reconcileCallsign } from './callsign-sync';
+import { answerCombine } from './combine-ask';
 import { NOT_SAVED } from './request';
 import { deviceLabel } from './device-label';
 import { restorePassword } from './restore-handoff';
@@ -136,24 +137,23 @@ describe('SignInScreen', () => {
       await renderWithProviders(<SignInScreen from="welcome" />, ctx);
       await fillIn();
       await signIn();
-      return screen.findByRole('header', { name: "Add this device's missions to your account?" });
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/combine', params: { count: '2', email: 'viper1@ridgeline.team' } }));
     }
 
-    it("asks before the device's missions join the account, naming how many and the account", async () => {
+    /** Answers the sheet as its buttons do. */
+    async function answer(yes: boolean) {
+      await act(async () => answerCombine(yes));
+    }
+
+    it("asks in a sheet before the device's missions join the account, naming how many and the account", async () => {
       await withMissions();
-      expect(
-        screen.getByText(
-          'This device has 2 missions. Signing in adds them to viper1@ridgeline.team. If the account has synced ' +
-            'missions from another device, the two lists will combine.\n\nTo keep them separate, cancel and create a new account instead.',
-        ),
-      ).toBeTruthy();
       expect(useAccount.getState().user).toBeNull();
       expect(usePhoneAccounts.getState().accounts).toEqual([]);
     });
 
     it('Add and sign in finishes the sign-in with the missions', async () => {
       await withMissions();
-      await fireEvent.press(screen.getByRole('button', { name: 'Add and sign in' }));
+      await answer(true);
       await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
       expect(useAccount.getState().user).toEqual(USER);
       expect(usePhoneAccounts.getState().accounts.map((a) => a.file)).toEqual(['rtap.db']);
@@ -161,7 +161,7 @@ describe('SignInScreen', () => {
 
     it('Cancel ends the new session and stays signed out on Sign in, the missions not tied to any account', async () => {
       await withMissions();
-      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+      await answer(false);
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
       expect((fetchMock.mock.calls[1][0] as Request).url).toBe('http://api.test/api/v1/auth/logout/');
       expect(useAccount.getState().user).toBeNull();

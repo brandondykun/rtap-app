@@ -74,6 +74,8 @@ function ThemedStack() {
         <Stack.Screen name="missions/join-code" options={missionSheet} />
         <Stack.Screen name="missions/not-live/[missionId]" options={missionSheet} />
         <Stack.Screen name="missions/cancel-request/[requestId]" options={missionSheet} />
+        {/* No staying on a mission that's gone: no swipe away (the back button goes to Missions). */}
+        <Stack.Screen name="missions/gone/[missionId]" options={{ ...missionSheet, gestureEnabled: false }} />
         <Stack.Screen name="overlay/delete/[overlayId]" options={missionSheet} />
         <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
@@ -85,6 +87,7 @@ function ThemedStack() {
         <Stack.Screen name="team/stop-help" options={missionSheet} />
         <Stack.Screen name="account/code" options={missionSheet} />
         <Stack.Screen name="account/name" options={missionSheet} />
+        <Stack.Screen name="account/combine" options={missionSheet} />
         <Stack.Screen name="menu" options={missionSheet} />
         {/* Room to explain: a full sheet, the same in portrait and landscape. */}
         <Stack.Screen name="callsign" options={{ presentation: 'modal' }} />

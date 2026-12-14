@@ -47,7 +47,7 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const { confirm, dialog } = useCombineConfirm();
+  const { confirm } = useCombineConfirm();
   useEffect(() => () => clearRestorePassword(), []);
 
   const showFailure = (f: ApiFailure) => {
@@ -135,7 +135,6 @@ export function RestoreScreen({ email, from, due, withPassword = false, screens 
           </View>
         </>
       ) : null}
-      {dialog}
     </AuthScreen>
   );
 }
