@@ -17,6 +17,7 @@ import { startBackgroundSharingFollowsApp } from '@/features/live/background/con
 import { startStopNoticeFollowsApp } from '@/features/live/use-owner-stop';
 import { useCallsignFlush } from '@/features/account/use-callsign-flush';
 import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
+import { useInvitesFollowInbox } from '@/features/sharing/inbox';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
 import { usePurchasesSync } from '@/features/purchases/use-purchases-sync';
@@ -159,6 +160,7 @@ function RootLayout() {
           without the translucent flags Android would move it out from under the status and navigation bars. */}
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <CommandContextProvider value={commandContext}>
+          <InboxFollower />
           <ThemeProvider theme="dark">
             <StatusBar style="light" hidden={hideStatusBar} />
             <ThemedStack />
@@ -167,4 +169,10 @@ function RootLayout() {
       </KeyboardProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** Fetches the user's invites and requests again whenever sync moves their inbox stamp (needs the open database). */
+function InboxFollower() {
+  useInvitesFollowInbox();
+  return null;
 }

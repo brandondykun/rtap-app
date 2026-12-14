@@ -660,17 +660,17 @@ describe('TeamScreen', () => {
     await waitFor(() => expect(screen.queryByText(/Couldn't load/)).toBeNull());
   });
 
-  it('refreshes requests and invites every 15 s while open', async () => {
-    jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'] });
-    try {
-      await openTeam(await sharedMission('owner'));
-      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
-      await act(async () => jest.advanceTimersByTime(15_000));
-      await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
-      expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
-    } finally {
-      jest.useRealTimers();
-    }
+  it('refreshes requests and invites when the inbox stamp moves while open', async () => {
+    const ctx = await sharedMission('owner');
+    await openTeam(ctx);
+    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(1));
+    // Let the stamp's first read land, then move it as sync would.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    await act(async () => {
+      await ctx.db.execute('INSERT INTO inbox (id, changed_at) VALUES (?, ?)', ['u-me', '2026-12-14T10:00:00Z']);
+    });
+    await waitFor(() => expect(api.listJoinRequests).toHaveBeenCalledTimes(2));
+    expect(api.listMissionInvites).toHaveBeenCalledTimes(2);
   });
 
   it('a file that does not sync says why and how to fix it, instead of the controls', async () => {

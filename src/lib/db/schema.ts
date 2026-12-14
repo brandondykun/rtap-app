@@ -19,6 +19,7 @@ export const Tables = {
   pendingLeaves: 'pending_leaves',
   accountOnPhone: 'account_on_phone',
   copyIds: 'copy_ids',
+  inbox: 'inbox',
 } as const;
 
 /** A table's columns and indexes. Built into a fresh `Table` per schema, since a `Table` carries its options. */
@@ -350,6 +351,17 @@ const copyIds: TableDef = {
   indexes: { copy: ['copy_key'] },
 };
 
+/**
+ * When the signed-in user's invites or join requests (or, for an approver, a mission's pending ones) last changed (ISO
+ * text): the server's stamp, synced down only to its user. The app fetches those lists again when it moves
+ * (`features/sharing/inbox.ts`). Keyed `synced_inbox`, read as `inbox`; one row at most, none in a file that doesn't sync.
+ */
+const inbox: TableDef = {
+  columns: {
+    changed_at: column.text,
+  },
+};
+
 const localOnly = (def: TableDef, viewName?: string) =>
   new Table(def.columns, { localOnly: true, indexes: def.indexes, viewName });
 
@@ -442,6 +454,7 @@ export function makeSchema(synced: boolean): Schema {
       viewName: Tables.missionMembers,
       trackPrevious: false,
     }),
+    [`synced_${Tables.inbox}`]: new Table(inbox.columns, { viewName: Tables.inbox, trackPrevious: false }),
   });
 }
 

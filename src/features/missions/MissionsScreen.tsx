@@ -58,9 +58,6 @@ const ACCOUNT_COLUMN = 0.32;
 const LIST_LEFT = 20;
 const LIST_RIGHT = 12;
 
-/** How often Missions asks again for invites and join requests while it is on screen. */
-export const MISSIONS_INVITES_REFRESH_MS = 15_000;
-
 export function MissionsScreen() {
   const ctx = useCommandContext();
   const router = useRouter();
@@ -134,21 +131,17 @@ export function MissionsScreen() {
     const role = shares.get(missionId)?.role ?? 'local';
     return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
   };
-  // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground), every 15 s while
-  // it is on screen, and on pull-down.
+  // Invites and join requests: fetched when Missions opens (the root fetches at launch, on foreground and whenever the
+  // inbox stamp moves through sync: `sharing/inbox.ts`), and on pull-down.
   const { refresh: refreshInvites, requests } = useInvites();
   // Approved while Missions is open: the mission arrives through sync, and its waiting request goes with it.
   useEffect(() => {
     if (idsKey) useInvitesStore.getState().settleJoined(new Set(idsKey.split(',')));
   }, [idsKey, requests]);
   const [refreshing, setRefreshing] = useState(false);
-  // While on screen it also asks every MISSIONS_INVITES_REFRESH_MS, so an invite or an answer turns up without a pull.
-  // A stopgap: invites and requests are to come through sync or a socket instead (see the sharing design).
   useFocusEffect(
     useCallback(() => {
       void refreshInvites();
-      const timer = setInterval(() => void refreshInvites(), MISSIONS_INVITES_REFRESH_MS);
-      return () => clearInterval(timer);
     }, [refreshInvites]),
   );
   const pullToRefresh = () => {

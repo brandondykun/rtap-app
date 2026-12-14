@@ -5,10 +5,8 @@ import type { AppDb } from '@/lib/db/app-db';
 import { Tables } from '@/lib/db/schema';
 
 import { listJoinRequests, listMissionInvites, type Invite, type MissionJoinRequest, type SharingError, type SharingResult } from './api';
+import { useOnInboxChange } from './inbox';
 import { teamLoadFailed } from './messages';
-
-/** How often the Team screen asks again for requests and pending invites while it is open. */
-export const TEAM_REFRESH_MS = 15_000;
 
 /**
  * The mission as the Team screen names it, and its "Members can add people" switch (off in a file that doesn't sync).
@@ -50,8 +48,8 @@ export type TeamLists = {
 };
 
 /**
- * Fetches the requests and pending invites while `approver` is true, then asks again every TEAM_REFRESH_MS while
- * mounted. Lists the user may no longer see are dropped, so a switch turned off hides them at once. An answer that
+ * Fetches the requests and pending invites while `approver` is true, then again whenever the user's inbox stamp moves
+ * (the server's word, through sync, that they changed: `inbox.ts`). Lists the user may no longer see are dropped, so a switch turned off hides them at once. An answer that
  * arrives after its mission or permission changed is ignored. A failure says what couldn't load, why and what to do
  * (`error`). The mission code has its own sheet, which fetches it (MissionCodeScreen).
  */
@@ -98,12 +96,13 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
     generation.current += 1;
     if (!approver) return;
     void fetchLists();
-    const timer = setInterval(() => void fetchLists(), TEAM_REFRESH_MS);
     return () => {
-      clearInterval(timer);
       generation.current += 1;
     };
   }, [fetchLists, approver]);
+  useOnInboxChange(() => {
+    if (approver) void fetchLists();
+  });
 
   const refresh = useCallback(async () => {
     if (!approver) return;
