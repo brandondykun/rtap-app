@@ -903,7 +903,7 @@ describe('TeamScreen sharing', () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
-  const LAPSED = 'Stopped: your subscription or Op Pass has ended. Renew or use another Op Pass, then start sharing again.';
+  const LAPSED = 'Stopped: your subscription or Op Pass has ended. Get a subscription or an Op Pass in Plans, then start sharing again.';
 
   it("the host's plan ran out and nothing else covers it: the lapsed line in a red card, with See plans only", async () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
