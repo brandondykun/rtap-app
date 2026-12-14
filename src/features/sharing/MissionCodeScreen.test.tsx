@@ -122,13 +122,26 @@ describe('MissionCodeScreen', () => {
     await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
     await screen.findByTestId('mission-code-qr');
     await fireEvent.press(await screen.findByLabelText('Reset code'));
+    // The sheet turns into its confirm step: no code, the words, Cancel beside a red Reset.
+    expect(screen.getByRole('header', { name: 'Reset code' })).toBeTruthy();
     expect(screen.getByText('Reset the code? The old code stops working.')).toBeTruthy();
+    expect(screen.queryByTestId('mission-code-qr')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reset' }).props.className).toContain('bg-danger-strong');
     expect(api.resetJoinCode).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByLabelText('Reset'));
     await waitFor(() => expect(api.resetJoinCode).toHaveBeenCalledWith(M));
     await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
     // At once, before sync brings it.
     expect(shown()).toBe('rtap:j1:P3WD8HNA');
+  });
+
+  it('Cancel on the confirm step goes back to the code, unchanged', async () => {
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
+    await screen.findByTestId('mission-code-qr');
+    await fireEvent.press(await screen.findByLabelText('Reset code'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByTestId('mission-code-qr')).toBeTruthy();
+    expect(api.resetJoinCode).not.toHaveBeenCalled();
   });
 
   // Android never paints a view added inside one that clips to rounded corners after that one is on screen: the code

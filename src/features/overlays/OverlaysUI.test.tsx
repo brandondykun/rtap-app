@@ -21,13 +21,15 @@ import { ItemOverlaysSection, itemOverlaysHint, useItemOverlayIds } from './Item
 import { observeBaseHidden, observeItemOverlayIds, observeMissionOverlays } from './repository';
 
 jest.mock('@rnmapbox/maps');
-jest.mock('expo-router', () => ({ useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true }) }));
+const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => true };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 const at = { lat: 38.9, lon: -77 };
 const HOS = 'SHGPUCI--------';
 const M = 'm1';
 
 beforeEach(() => {
+  jest.clearAllMocks();
   useMenu.setState(INITIAL_MENU);
   useLayersView.setState(INITIAL_LAYERS_VIEW);
   useToast.setState({ toast: null });
@@ -172,13 +174,12 @@ describe('Overlays menu', () => {
     expect(await screen.findByText('Phase 2')).toBeTruthy();
   });
 
-  it('deletes an overlay only once confirmed', async () => {
-    const { ctx } = await withOverlay();
+  it('Delete asks first, in its sheet', async () => {
+    const { ctx, overlayId } = await withOverlay();
     await openMenu(ctx);
     await fireEvent.press(await screen.findByLabelText('Delete Phase 1'));
-    expect(screen.getByText('Delete overlay?')).toBeTruthy();
-    await fireEvent.press(screen.getByText('Delete'));
-    await waitFor(() => expect(screen.queryByText('Phase 1')).toBeNull());
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/overlay/delete/[overlayId]', params: { overlayId, missionId: M, name: 'Phase 1' } });
+    expect(await firstValueFrom(observeMissionOverlays(ctx.db, M))).toHaveLength(1);
   });
 });
 

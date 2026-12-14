@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { FormSheet } from '@/components/ui/FormSheet';
+import { SheetConfirm } from '@/components/ui/SheetPoints';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -61,12 +62,32 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
 
   const [confirming, setConfirming] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+  const [resetting, setResetting] = useState(false);
   const reset = async () => {
+    if (resetting) return;
+    setResetting(true);
     const r = await resetJoinCode(missionId);
+    setResetting(false);
     if (!r.ok) return setResetError(sharingMessage(r.error, 'resetCode'));
     setResetTo({ code: r.value, over: synced });
     setConfirming(false);
   };
+
+  // Reset asks first: the sheet turns into its confirm step (Cancel beside a red Reset, no ✕, as the other confirms),
+  // and back to the code, the new one, once answered.
+  if (confirming) {
+    return (
+      <FormSheet testID="reset-code" title="Reset code" onClose={() => setConfirming(false)}>
+        <SheetConfirm
+          message={RESET_CODE_CONFIRM}
+          confirm={{ label: 'Reset', tone: 'danger', onPress: () => void reset() }}
+          onCancel={() => setConfirming(false)}
+          error={resetError}
+          busy={resetting}
+        />
+      </FormSheet>
+    );
+  }
 
   return (
     <>
@@ -117,15 +138,6 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
           )
         }
         onClose={() => router.back()}
-      />
-      <ConfirmDialog
-        visible={confirming}
-        title="Reset code"
-        message={RESET_CODE_CONFIRM}
-        confirmLabel="Reset"
-        error={resetError}
-        onConfirm={() => void reset()}
-        onCancel={() => setConfirming(false)}
       />
     </>
   );

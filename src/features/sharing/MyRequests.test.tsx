@@ -8,6 +8,9 @@ import { renderWithProviders } from '@/test-utils/render';
 import * as api from './api';
 import { MyRequests } from './MyRequests';
 
+const mockRouter = { push: jest.fn(), back: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+
 jest.mock('./api', () => {
   const actual = jest.requireActual('./api');
   return {
@@ -52,27 +55,10 @@ describe('MyRequests', () => {
     expect(within(declined).getByText('Declined')).toBeTruthy();
     expect(within(declined).getByRole('button', { name: 'Dismiss' })).toBeTruthy();
 
-    mocked.cancelRequest.mockResolvedValue(ok(undefined) as never);
-    server([], [DECLINED]);
     await fireEvent.press(within(waiting).getByRole('button', { name: 'Cancel' }));
-    // It asks first.
-    expect(screen.getByRole('header', { name: 'Cancel request?' })).toBeTruthy();
-    expect(screen.getByText("You'll stop waiting to join Op Cobra. To ask again, scan its code.")).toBeTruthy();
+    // It asks first, in its sheet.
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/cancel-request/[requestId]', params: { requestId: 'r1', name: 'Op Cobra' } });
     expect(mocked.cancelRequest).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel request' }));
-    await waitFor(() => expect(screen.getAllByTestId('request-card')).toHaveLength(1));
-    expect(mocked.cancelRequest).toHaveBeenCalledWith('r1');
-  });
-
-  it('Keep waiting backs out of cancelling: nothing is sent and the request stays', async () => {
-    server([], [WAITING]);
-    await loaded();
-    await renderWithProviders(<MyRequests />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Keep waiting' }));
-    expect(screen.queryByRole('header', { name: 'Cancel request?' })).toBeNull();
-    expect(mocked.cancelRequest).not.toHaveBeenCalled();
-    expect(screen.getAllByTestId('request-card')).toHaveLength(1);
   });
 
   it('Dismiss on a declined request clears it without asking', async () => {
@@ -82,7 +68,7 @@ describe('MyRequests', () => {
     mocked.cancelRequest.mockResolvedValue(ok(undefined) as never);
     server([], []);
     await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
-    expect(screen.queryByRole('header', { name: 'Cancel request?' })).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByTestId('request-card')).toBeNull());
     expect(mocked.cancelRequest).toHaveBeenCalledWith('r2');
   });

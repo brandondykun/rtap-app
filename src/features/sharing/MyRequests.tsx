@@ -1,26 +1,25 @@
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Icon } from '@/components/ui/Icon';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { cancelRequest, type JoinRequest } from './api';
-import { CANCEL_REQUEST_TITLE, cancelRequestConfirm, REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL } from './messages';
+import { REQUEST_DECLINED, sharingMessage, WAITING_FOR_APPROVAL } from './messages';
 import { useInvites } from './use-invites';
 
 /**
  * The user's own join requests, in the Joined group on Missions (where the mission arrives once approved): a dashed
- * card each, Waiting for approval with Cancel (which asks first), or Declined with Dismiss. Nothing when there are none.
+ * card each, Waiting for approval with Cancel (which asks first, in CancelRequestSheet), or Declined with Dismiss. Nothing when there are none.
  */
 export function MyRequests() {
   const { requests, refresh } = useInvites();
   const [busy, setBusy] = useState<string | null>(null);
   // The guard read by every tap (state would be a stale closure in a second tap before the re-render).
   const working = useRef(false);
-  // The waiting request Cancel was tapped on, until the confirm is answered.
-  const [cancelling, setCancelling] = useState<JoinRequest | null>(null);
+  const router = useRouter();
 
   if (requests.length === 0) return null;
 
@@ -46,22 +45,11 @@ export function MyRequests() {
           request={r}
           disabled={busy !== null}
           // Dismissing a declined one only tidies the list; cancelling a waiting one asks first.
-          onClear={() => (r.state === 'declined' ? void clear(r) : setCancelling(r))}
+          onClear={() =>
+            r.state === 'declined' ? void clear(r) : router.push({ pathname: '/missions/cancel-request/[requestId]', params: { requestId: r.id, name: r.mission_name } })
+          }
         />
       ))}
-      <ConfirmDialog
-        visible={cancelling !== null}
-        title={CANCEL_REQUEST_TITLE}
-        message={cancelling ? cancelRequestConfirm(cancelling.mission_name) : ''}
-        confirmLabel="Cancel request"
-        cancelLabel="Keep waiting"
-        onConfirm={() => {
-          const r = cancelling;
-          setCancelling(null);
-          if (r) void clear(r);
-        }}
-        onCancel={() => setCancelling(null)}
-      />
     </View>
   );
 }

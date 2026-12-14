@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Text, View } from 'react-native';
 
@@ -5,18 +6,16 @@ import { MenuButton } from '@/components/menu/MenuButton';
 import { MenuHeader } from '@/components/menu/MenuHeader';
 import { MenuListItem } from '@/components/menu/MenuListItem';
 import { MenuSection } from '@/components/menu/MenuSection';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { TextField } from '@/components/ui/TextField';
 import { notifyError } from '@/features/feedback/feedback';
 import { defineMenu, type MenuComponentProps } from '@/features/menus/define-menu';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useMenu } from '@/stores/menu';
 
-import { createOverlay, deleteOverlay, MAX_OVERLAY_NAME, renameOverlay, setOverlayHidden } from './commands';
+import { createOverlay, MAX_OVERLAY_NAME, renameOverlay, setOverlayHidden } from './commands';
 import { setBaseHidden } from '@/features/missions/commands';
 import { useMissionAccess } from '@/features/sharing/use-mission-access';
 
-import type { Overlay } from './repository';
 import { useBaseHidden, useMissionOverlays } from './use-mission-overlays';
 
 
@@ -37,7 +36,7 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
   const drilled = useMenu((s) => s.stack.length > 1);
   const [newName, setNewName] = useState('');
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const [deleting, setDeleting] = useState<Overlay | null>(null);
+  const router = useRouter();
   const { viewOnly } = useMissionAccess(missionId);
 
   const add = async () => {
@@ -61,13 +60,6 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
     setRenaming(null);
     Keyboard.dismiss();
   };
-  const confirmDelete = async () => {
-    if (!deleting || viewOnly) return;
-    const r = await deleteOverlay(ctx, deleting.id);
-    if (!r.ok) return notifyError('Could not delete the overlay.');
-    setDeleting(null);
-  };
-
   return (
     <View className="pt-3">
       <MenuHeader
@@ -143,7 +135,7 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
                   onPress={() => {
                     if (!viewOnly) setRenaming({ id: o.id, name: o.name });
                   }}
-                  secondary={viewOnly ? null : { icon: 'trash-can-outline', label: `Delete ${o.name}`, onPress: () => setDeleting(o) }}
+                  secondary={viewOnly ? null : { icon: 'trash-can-outline', label: `Delete ${o.name}`, onPress: () => router.push({ pathname: '/overlay/delete/[overlayId]', params: { overlayId: o.id, missionId, name: o.name } }) }}
                   trailing={{
                     icon: o.hidden ? 'eye-off-outline' : 'eye-outline',
                     label: o.hidden ? `Show ${o.name}` : `Hide ${o.name}`,
@@ -157,14 +149,6 @@ export function OverlaysMenu({ missionId }: MenuComponentProps<'overlays'>) {
             )}
         </View>
       </MenuSection>
-      <ConfirmDialog
-        visible={deleting !== null}
-        title="Delete overlay?"
-        message={deleting ? `Delete ${deleting.name}? Its items are not deleted. Any item that is not in another overlay moves back to Base.` : ''}
-        confirmLabel="Delete"
-        onConfirm={() => void confirmDelete()}
-        onCancel={() => setDeleting(null)}
-      />
     </View>
   );
 }

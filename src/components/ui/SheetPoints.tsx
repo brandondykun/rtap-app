@@ -55,6 +55,7 @@ export type SheetChoice = { label: string; tone: 'danger' | 'accent'; onPress: (
  */
 export function SheetConfirm({
   points,
+  message,
   confirm,
   second,
   cancelLabel = 'Cancel',
@@ -63,7 +64,9 @@ export function SheetConfirm({
   busy = false,
   testID,
 }: {
-  points: readonly SheetPoint[];
+  /** What going ahead does, as points; or `message`, one plain paragraph (Delete overlay, Reset code). */
+  points?: readonly SheetPoint[];
+  message?: string;
   confirm: SheetChoice;
   second?: { label: string; onPress: () => void; icon?: IconName };
   cancelLabel?: string;
@@ -118,7 +121,8 @@ export function SheetConfirm({
   const cancel = button(cancelLabel, onCancel, 'border border-border bg-surface', 'text-text', colors.text);
   return (
     <View testID={testID} className="gap-3 pb-2">
-      <SheetPoints points={points} />
+      {points ? <SheetPoints points={points} /> : null}
+      {message ? <Text className="text-base text-text-muted">{message}</Text> : null}
       {error ? <Text className="text-sm text-danger">{error}</Text> : null}
       {side ? (
         <View className="mt-2 flex-row gap-3">
