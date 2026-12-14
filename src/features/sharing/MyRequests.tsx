@@ -59,7 +59,7 @@ export function MyRequests() {
 const REQUEST_DASH = [4, 3] as const;
 
 /**
- * A request as a mission card still to come. Waiting stands out in amber (a dashed amber edge on an amber wash, the
+ * A request as a mission card still to come (its corners as theirs). Waiting stands out in amber (a dashed amber edge on an amber wash, the
  * clock in an amber tile, the line in amber); Declined keeps the same shape, plain, its mark red.
  */
 function RequestCard({ request, disabled, onClear }: { request: JoinRequest; disabled: boolean; onClear: () => void }) {
@@ -71,9 +71,9 @@ function RequestCard({ request, disabled, onClear }: { request: JoinRequest; dis
       testID="request-card"
       color={declined ? colors.border : colors.accent}
       width={2}
-      radius={20}
+      radius={16}
       dash={REQUEST_DASH}
-      className={`flex-row items-center gap-4 rounded-[20px] px-4 py-3.5 ${declined ? 'bg-surface/60' : 'bg-accent-wash'}`}>
+      className={`flex-row items-center gap-4 rounded-2xl px-4 py-3.5 ${declined ? 'bg-surface/60' : 'bg-accent-wash'}`}>
       <View className={`h-[52px] w-[52px] items-center justify-center rounded-[14px] ${declined ? 'bg-surface-raised' : 'bg-accent-selected-tag'}`}>
         <Icon name={declined ? 'close-circle-outline' : 'clock-outline'} size={28} color={declined ? colors.danger : colors.accent} />
       </View>

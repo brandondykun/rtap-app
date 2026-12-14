@@ -72,6 +72,8 @@ describe('MyRequests', () => {
     }
     const [waitingEdge, declinedEdge] = screen.getAllByTestId('request-card-edge-rect');
     expect(waitingEdge.props.strokeDasharray).toEqual(['4', '3']);
+    // Corners as the mission cards' (16): the 2-point stroke's middle runs 1 point in.
+    expect(waitingEdge.props.rx).toBe(15);
     expect(declinedEdge.props.strokeDasharray).toEqual(['4', '3']);
     expect(waitingEdge.props.stroke).not.toEqual(declinedEdge.props.stroke);
     expect(waiting.props.className).toContain('bg-accent-wash');

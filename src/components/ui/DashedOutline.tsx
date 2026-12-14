@@ -13,6 +13,8 @@ type Props = Omit<ViewProps, 'children'> & {
   dash: readonly [number, number];
 };
 
+const EDGE = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
+
 /**
  * A box with a dashed edge whose dashes are a set length (the request card's tighter dashes). The edge is drawn over
  * the box's size once it is known (a frame after it first lays out), under the content, and never takes touches.
@@ -31,7 +33,9 @@ export function DashedOutline({ children, color, width, radius, dash, testID, on
         onLayout?.(e);
       }}>
       {size ? (
-        <Svg testID={testID ? `${testID}-edge` : undefined} width={size.w} height={size.h} style={{ position: 'absolute', left: 0, top: 0 }} pointerEvents="none">
+        // Pinned to every edge of the box, not given its size in points: a box of a fractional height would otherwise get a
+        // canvas rounded down, cutting the bottom dashes thinner than the top ones.
+        <Svg testID={testID ? `${testID}-edge` : undefined} style={EDGE} pointerEvents="none">
           <Rect
             testID={testID ? `${testID}-edge-rect` : undefined}
             x={inset}

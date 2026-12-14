@@ -18,6 +18,8 @@ describe('DashedOutline', () => {
     expect(edge.props.strokeWidth).toBe(2);
     // Inset by half the stroke, so it isn't cut at the box's edge.
     expect([edge.props.x, edge.props.y, edge.props.width, edge.props.height]).toEqual([1, 1, 298, 78]);
-    expect(screen.getByTestId('box-edge')).toBeTruthy();
+    // It fills the box exactly: pinned to every edge, not sized in whole points.
+    const svg = screen.getByTestId('box-edge');
+    expect(svg.props.style).toEqual(expect.arrayContaining([expect.objectContaining({ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 })]));
   });
 });
