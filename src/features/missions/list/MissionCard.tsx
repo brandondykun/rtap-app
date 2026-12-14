@@ -11,7 +11,6 @@ import {
   membersLabel,
   membersWord,
   PLACE_TAG,
-  requestsTag,
   RUN_TAG,
   runWhen,
   YOU_HOST,
@@ -114,6 +113,19 @@ export function MissionCard({
       className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
       <View testID="mission-card-thumb">
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
+        {waiting > 0 ? (
+          // Over the picture's top right corner, ringed in the screen's color so it stands clear of the picture.
+          <Pressable
+            testID="mission-card-waiting"
+            accessibilityRole="button"
+            accessibilityLabel={TEAM_MENU.requestsWaiting(waiting)}
+            onPress={onWaiting}
+            hitSlop={10}
+            className="absolute -right-[9px] -top-[9px] h-[30px] flex-row items-center gap-[3px] rounded-full border-[3px] border-surface-sunken bg-accent px-[7px] active:opacity-60">
+            <Icon name="account-clock" size={14} color={colors['on-accent']} />
+            <Text className="font-mono-bold text-[13px] text-on-accent">{waiting}</Text>
+          </Pressable>
+        ) : null}
       </View>
       <View className="flex-1 gap-1">
         <View className="flex-row items-center gap-2">
@@ -148,20 +160,6 @@ export function MissionCard({
               {` ${membersWord(shared.members, shared.seats)}`}
             </Text>
           </View>
-        ) : null}
-        {waiting > 0 ? (
-          <Pressable
-            testID="mission-card-waiting"
-            accessibilityRole="button"
-            accessibilityLabel={TEAM_MENU.requestsWaiting(waiting)}
-            onPress={onWaiting}
-            hitSlop={6}
-            className="flex-row items-center gap-1.5 self-start rounded-md bg-accent px-2 py-0.5 active:opacity-60">
-            <Icon name="account-clock-outline" size={14} color={colors['on-accent']} />
-            <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-on-accent">
-              {requestsTag(waiting)}
-            </Text>
-          </Pressable>
         ) : null}
         {shared && shared.run !== 'not_started' ? (
           <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
