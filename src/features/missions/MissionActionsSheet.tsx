@@ -13,6 +13,7 @@ import { activeSubscription, formatDateTime } from '@/features/account/subscript
 import { notifySuccess } from '@/features/feedback/feedback';
 import { keepOnThisDevice, leave } from '@/features/sharing/departures';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
+import { TEAM_MENU } from '@/features/live/messages';
 import { isLandscape } from '@/features/map/layout';
 import { seatsAt, useMissionRun } from '@/features/sharing/mission-run';
 import {
@@ -289,12 +290,13 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         ...(role === 'local' ? [{ icon: 'cloud-upload-outline' as const, title: SYNC_TO_CLOUD.title, subtitle: syncing ? SYNC_TO_CLOUD.busy : SYNC_TO_CLOUD.subtitle, onPress: sync }] : []),
         ...(synced ? [{ icon: 'cellphone-arrow-down' as const, title: KEEP_ON_DEVICE.title, subtitle: KEEP_ON_DEVICE.subtitle, onPress: () => confirm('keepOnDevice') }] : []),
         // A personal mission (only on this device, or synced to the user's own) has no team yet: Start sharing below
-        // is the way in, so no Team row.
+        // is the way in, so no Manage team row.
         ...(shared
           ? [
               {
-                icon: 'account-group-outline' as const,
-                title: 'Team',
+                // Manage team, as the map menu and the Team menu's own button say it (and their icon).
+                icon: 'account-cog-outline' as const,
+                title: TEAM_MENU.manage,
                 subtitle: 'Members, invites and code',
                 onPress: () => open({ pathname: '/team/[missionId]', params: { missionId } }),
               },

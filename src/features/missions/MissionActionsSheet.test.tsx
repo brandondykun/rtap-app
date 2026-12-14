@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Share } from 'react-native';
 
@@ -20,6 +21,8 @@ import { renderWithProviders } from '@/test-utils/render';
 import { createMission } from './commands';
 import { findMission } from './repository';
 import { MissionActionsSheet } from './MissionActionsSheet';
+
+const glyph = (name: string) => String.fromCodePoint(Number(MaterialCommunityIcons.getRawGlyphMap()[name as keyof ReturnType<typeof MaterialCommunityIcons.getRawGlyphMap>]));
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockNavigation = { setOptions: jest.fn() };
@@ -157,7 +160,7 @@ it('Cancel goes back to the rows, and nothing is deleted', async () => {
 
 it('its host while sharing: End sharing in place of Start, live for how long, and it asks first', async () => {
   await open('owner', 'running');
-  expect(rows()).toEqual(['Team', 'Rename', 'Delete', 'End sharing']);
+  expect(rows()).toEqual(['Manage team', 'Rename', 'Delete', 'End sharing']);
   // Started an hour ago (setRun): live for that long, and what it means.
   expect(screen.getByTestId('mission-sheet-caption')).toHaveTextContent('Live for 1 h · your team sees updates as they happen');
   await fireEvent.press(screen.getByRole('button', { name: 'End sharing' }));
@@ -205,23 +208,25 @@ it('landscape: the main button and code on the left, the rows on the right', asy
   }
 });
 
-it('a member has no Start or Stop: Team and Leave only', async () => {
+it('a member has no Start or Stop: Manage team and Leave only', async () => {
   await open('member', 'running');
   expect(screen.queryByTestId('mission-sheet-share')).toBeNull();
 });
 
-it('a member: Team and Leave; Leave asks in the sheet, with or without a copy', async () => {
+it('a member: Manage team and Leave; Leave asks in the sheet, with or without a copy', async () => {
   await open('member', 'running');
-  expect(rows()).toEqual(['Team', 'Leave']);
+  expect(rows()).toEqual(['Manage team', 'Leave']);
   await fireEvent.press(screen.getByRole('button', { name: 'Leave' }));
   expect(screen.getByText('Leave Op Iron?')).toBeTruthy();
   expect(screen.getByRole('button', { name: KEEP_A_COPY })).toBeTruthy();
   expect(screen.getByRole('button', { name: LEAVE_WITHOUT_COPY })).toBeTruthy();
 });
 
-it('Team opens in place of the sheet', async () => {
+it('Manage team, with the Team menu\'s Manage team icon, opens Team in place of the sheet', async () => {
   const id = await open('owner');
-  await fireEvent.press(screen.getByRole('button', { name: 'Team' }));
+  const row = screen.getByRole('button', { name: 'Manage team' });
+  expect(within(row).getByText(glyph('account-cog-outline'))).toBeTruthy();
+  await fireEvent.press(row);
   await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: id } }));
   expect(mockRouter.back).toHaveBeenCalled();
 });
