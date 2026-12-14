@@ -588,13 +588,16 @@ export function noticeLine(reason: string, name: string, callsign = '', accountC
 
 // The map of a mission that has gone (popup)
 
-/** The popup's title and line, by why the mission went. Never says who did it. With `copy`, the copy is on the phone. */
+/** The gone sheet's title and line, by why the mission went. Never names who did it (a deletion says its host). With `copy`, the copy is on the phone. */
 export function missionGoneText(reason: string, name: string, copy: boolean): { title: string; message: string } {
   const mission = name || 'this mission';
   const next = copy ? 'Your copy is kept on this device: open it to keep working, or go to Missions.' : 'Go to Missions to open another mission.';
   switch (reason) {
-    case 'mission_deleted':
-      return { title: 'Mission deleted', message: `${capitalize(mission)} has been deleted. ${next}` };
+    case 'mission_deleted': {
+      // Its host is the only one who can delete it: said by role, never by name.
+      const then = copy ? 'A copy of this mission has been saved to your device. Open your copy to continue working.' : next;
+      return { title: 'Mission deleted', message: `${capitalize(mission)} was deleted by its host. ${then}` };
+    }
     case 'left':
     case 'left_no_copy':
       return { title: 'You left this mission', message: `You left ${mission} on another device. ${next}` };

@@ -64,6 +64,18 @@ describe('MissionGoneSheet', () => {
     await waitFor(async () => expect(await unread(ctx)).toHaveLength(0));
   });
 
+  it('deleted with a copy: says its host deleted it, and that the copy is saved to open', async () => {
+    await gone('mission_deleted', { copy: true });
+    expect(screen.getByRole('header', { name: 'Mission deleted' })).toBeTruthy();
+    expect(screen.getByText('Op Iron was deleted by its host. A copy of this mission has been saved to your device. Open your copy to continue working.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open my copy' })).toBeTruthy();
+  });
+
+  it('deleted with no copy: says its host deleted it, and to go to Missions', async () => {
+    await gone('mission_deleted', { copy: false });
+    expect(screen.getByText('Op Iron was deleted by its host. Go to Missions to open another mission.')).toBeTruthy();
+  });
+
   it('Go to Missions when the map is the stack root: the list takes its place', async () => {
     mockRouter.canGoBack.mockReturnValue(false);
     await gone('mission_deleted', { copy: false });
