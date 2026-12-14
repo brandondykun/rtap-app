@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Share } from 'react-native';
+import { AccessibilityInfo, Share } from 'react-native';
 
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
@@ -34,6 +34,8 @@ beforeEach(() => {
   useAccount.setState(DEFAULT_ACCOUNT);
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
 });
+
+const RESET_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
 
 describe('MissionCodeScreen', () => {
   it("shows the mission's code under its title, with the mission's name and what to do with it", async () => {
@@ -133,6 +135,35 @@ describe('MissionCodeScreen', () => {
     await waitFor(() => expect(screen.queryByText('Reset the code? The old code stops working.')).toBeNull());
     // At once, before sync brings it.
     expect(shown()).toBe('rtap:j1:P3WD8HNA');
+  });
+
+  it('a reset says so on the code it comes back to: New code by the code, the line in green, and a screen reader hears it', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
+    await screen.findByTestId('mission-code-qr');
+    expect(screen.queryByTestId('mission-code-new')).toBeNull();
+    expect(screen.getByText(RESET_HINT)).toBeTruthy();
+    await fireEvent.press(await screen.findByLabelText('Reset code'));
+    await fireEvent.press(screen.getByLabelText('Reset'));
+    expect(await screen.findByTestId('mission-code-new')).toHaveTextContent(/New code$/);
+    expect(screen.getByText('Code reset. The old code no longer works.').props.className).toContain('text-success');
+    expect(screen.queryByText(RESET_HINT)).toBeNull();
+    // Reset stays there, to reset it again.
+    expect(screen.getByLabelText('Reset code')).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('Code reset');
+  });
+
+  it('a reset that fails says nothing of success', async () => {
+    jest.mocked(api.resetJoinCode).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: '' } });
+    await renderWithProviders(<MissionCodeScreen missionId={M} />, await sharedMission('owner'));
+    await screen.findByTestId('mission-code-qr');
+    await fireEvent.press(await screen.findByLabelText('Reset code'));
+    await fireEvent.press(screen.getByLabelText('Reset'));
+    expect(await screen.findByText(/^You're offline/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    await screen.findByTestId('mission-code-qr');
+    expect(screen.queryByTestId('mission-code-new')).toBeNull();
+    expect(screen.getByText(RESET_HINT)).toBeTruthy();
   });
 
   it('Cancel on the confirm step goes back to the code, unchanged', async () => {

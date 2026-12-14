@@ -444,6 +444,8 @@ export const missionCodeShareText = (mission: string, code: string) =>
 export const MISSION_CODE_HINT = "Turn your screen brightness up if it won't scan.";
 export const MISSION_CODE_NOT_SYNCED = "The mission code hasn't reached this device yet. Connect to the internet; it shows here once it arrives.";
 export const RESET_CODE_HINT = 'Code shared with the wrong people? Reset it — the old one stops working.';
+/** After a reset, until the sheet closes: by the code, in place of the hint, and read out. */
+export const RESET_CODE_DONE = { mark: 'New code', line: 'Code reset. The old code no longer works.', spoken: 'Code reset' } as const;
 /** Under Invite by ID's field: where to find a public ID. */
 export const INVITE_BY_ID_HINT = "Ask them for it — it's on their Account screen, under Public ID.";
 /** Under Members can add people, the owner's switch: what it lets members do. */

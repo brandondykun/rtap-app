@@ -29,6 +29,8 @@ type Props = {
   ownerIsId?: boolean;
   /** The code to read out or type (a mission's join code, K7MQ-4XRT): large, bold and letterspaced, above the owner line. */
   code?: string;
+  /** Under the code: a mark about it (the mission code's New code, after a reset). */
+  codeNote?: ReactNode;
   /** What to do with it, and how it works. */
   heading: string;
   hint: string;
@@ -42,7 +44,7 @@ type Props = {
  * sheet with the code on its white tile, whose code it is, what scanning it does, and a ✕ (see FormSheet). Portrait
  * stacks them; landscape puts the words beside the code so the sheet stays short.
  */
-export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, ownerIsId = false, code, heading, hint, footer, onClose }: Props) {
+export function QrSheet({ id, title, value, label, failedLabel, error = null, onTryAgain, busy = false, owner, ownerIsId = false, code, codeNote, heading, hint, footer, onClose }: Props) {
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
@@ -73,6 +75,7 @@ export function QrSheet({ id, title, value, label, failedLabel, error = null, on
           {code}
         </Text>
       ) : null}
+      {codeNote}
       {owner ? (
         <Text
           testID={`${id}-owner`}

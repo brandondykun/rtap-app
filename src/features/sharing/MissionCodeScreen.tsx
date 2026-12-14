@@ -1,12 +1,15 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { AccessibilityInfo, Text, useWindowDimensions, View } from 'react-native';
 
 import { FormSheet } from '@/components/ui/FormSheet';
+import { Icon } from '@/components/ui/Icon';
+import { isLandscape } from '@/features/map/layout';
 import { SheetConfirm } from '@/components/ui/SheetPoints';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
+import { useTheme } from '@/theme/ThemeProvider';
 
 import { resetJoinCode } from './api';
 import { displayJoinCode, formatMissionCode } from './codes';
@@ -18,6 +21,7 @@ import {
   MISSION_CODE_NOT_SYNCED,
   missionCodeAsks,
   RESET_CODE_CONFIRM,
+  RESET_CODE_DONE,
   RESET_CODE_HINT,
   sharingMessage,
 } from './messages';
@@ -33,6 +37,9 @@ import { QrSheet, SheetButton } from './ui/QrSheet';
  */
 export function MissionCodeScreen({ missionId }: { missionId: string }) {
   const ctx = useCommandContext();
+  const { colors } = useTheme();
+  const { width, height } = useWindowDimensions();
+  const landscape = isLandscape(width, height);
   const router = useRouter();
   const myPublicId = useAccount((s) => s.user?.public_id ?? null);
   // Remembered as the map and Team read them, so it usually opens complete; until both are read it shows only its loading
@@ -63,6 +70,8 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
   const [confirming, setConfirming] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+  // Reset here, while the sheet stays open: the code says it's new, and the hint says the old one stopped working.
+  const [justReset, setJustReset] = useState(false);
   const reset = async () => {
     if (resetting) return;
     setResetting(true);
@@ -70,7 +79,9 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
     setResetting(false);
     if (!r.ok) return setResetError(sharingMessage(r.error, 'resetCode'));
     setResetTo({ code: r.value, over: synced });
+    setJustReset(true);
     setConfirming(false);
+    AccessibilityInfo.announceForAccessibility(RESET_CODE_DONE.spoken);
   };
 
   // Reset asks first: the sheet turns into its confirm step (Cancel beside a red Reset, no ✕, as the other confirms),
@@ -96,6 +107,14 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
         title="Mission code"
         value={known && code ? formatMissionCode(code) : null}
         code={known && code ? displayJoinCode(code) : undefined}
+        codeNote={
+          justReset && code ? (
+            <View testID="mission-code-new" className={`flex-row items-center gap-1.5 pb-1 ${landscape ? '' : 'self-center'}`}>
+              <Icon name="check-circle" size={16} color={colors.success} />
+              <Text className="text-sm font-semibold text-success">{RESET_CODE_DONE.mark}</Text>
+            </View>
+          ) : null
+        }
         label="Mission code"
         failedLabel="Mission code not on this device yet"
         error={known && !code ? MISSION_CODE_NOT_SYNCED : null}
@@ -118,7 +137,11 @@ export function MissionCodeScreen({ missionId }: { missionId: string }) {
               ) : null}
               {owner ? (
                 <View className="flex-row items-center gap-3">
-                  <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
+                  {justReset ? (
+                    <Text className="flex-1 text-sm font-semibold text-success">{RESET_CODE_DONE.line}</Text>
+                  ) : (
+                    <Text className="flex-1 text-sm text-text-muted">{RESET_CODE_HINT}</Text>
+                  )}
                   <SheetButton
                     label="Reset code"
                     icon="refresh"
