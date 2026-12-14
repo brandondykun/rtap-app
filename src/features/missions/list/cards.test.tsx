@@ -1,7 +1,9 @@
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 import { useSyncConnection } from '@/stores/sync-connection';
+import { themeColors } from '@/theme/tokens';
 
 import type { MissionSummary } from '../repository';
 import { snapshotFile } from '../snapshot-files';
@@ -208,8 +210,11 @@ describe('MissionCard, personal', () => {
   });
 });
 
+/** An icon as it renders: its glyph in the icon font. */
+const glyph = (name: string) => String.fromCodePoint(Number(MaterialCommunityIcons.getRawGlyphMap()[name as keyof ReturnType<typeof MaterialCommunityIcons.getRawGlyphMap>]));
+
 describe('MissionCard, last opened', () => {
-  it('last opened: the LAST badge and amber chevron, on the same border and fill as every other card', async () => {
+  it('last opened: only the LAST badge; the border, fill and ⋯ are as on every other card', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.getByText('Last')).toBeTruthy();
     expect(screen.getByTestId('mission-card-last-opened')).toBeTruthy();
@@ -218,6 +223,10 @@ describe('MissionCard, last opened', () => {
     expect(card.props.className).toContain('bg-surface');
     expect(card.props.className).not.toContain('border-accent');
     expect(card.props.className).not.toContain('bg-accent-selected');
+    // The ⋯ is muted, as on every card.
+    expect(within(screen.getByTestId('mission-card-menu')).getByText(glyph('dots-horizontal')).props.style).toEqual(
+      expect.arrayContaining([expect.objectContaining({ color: themeColors('dark')['text-muted'] })]),
+    );
     expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-selected-tag');
     expect(card.props.accessibilityHint).toBe('Last opened');
   });
