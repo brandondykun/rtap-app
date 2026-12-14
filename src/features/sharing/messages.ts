@@ -624,7 +624,7 @@ export const RUN_TAG: Record<'running' | 'not_started' | 'ended' | 'stopped', st
 /** The sheet when it's tapped (NotLiveSheet): open it to look, or make a copy to keep working on your own. */
 export const lockedTitle = (name: string) => `${name} isn't live`;
 export const LOCKED_MESSAGE =
-  "It isn't being shared right now, so you can look at it but not change it until its host starts sharing again. Make a copy to keep working on your own.";
+  "This mission isn't being shared right now, so you can view the map, but you cannot make changes until the host starts sharing again. Make a copy to keep working on your own.";
 export const OPEN_VIEW_ONLY = 'Open';
 /** A toast on the map when the mission stops while it's open. */
 export const STOPPED_WHILE_OPEN = "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again.";

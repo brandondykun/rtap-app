@@ -13,7 +13,7 @@ jest.mock('@/features/sharing/copy-mission', () => ({ copyMission: jest.fn(async
 
 const M = 'mission-1';
 const MESSAGE =
-  "It isn't being shared right now, so you can look at it but not change it until its host starts sharing again. Make a copy to keep working on your own.";
+  "This mission isn't being shared right now, so you can view the map, but you cannot make changes until the host starts sharing again. Make a copy to keep working on your own.";
 
 beforeEach(() => {
   jest.clearAllMocks();
