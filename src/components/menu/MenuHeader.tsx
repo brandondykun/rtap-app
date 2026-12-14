@@ -15,6 +15,8 @@ export type MenuHeaderAction = {
   iconOnly?: boolean;
   /** With `iconOnly`: an "on" state (amber icon on an amber-subtle fill), e.g. while search is open. */
   active?: boolean;
+  /** With `iconOnly`: an amber count at its top right (join requests waiting on Manage team), read after `label`. */
+  count?: { value: number; label: string; testID: string };
 };
 
 /** One height for every header button (icon-only or with text, bordered or filled), so they line up exactly. */
@@ -36,8 +38,6 @@ export type MenuHeaderProps = {
   trailing?: MenuHeaderAction;
   /** A second icon-only button, left of an icon-only `trailing` (Team's search beside Manage team). */
   secondary?: MenuHeaderAction;
-  /** A muted number after the title (Team's member count); `label` is read with the title ("Team, 5 members"). */
-  count?: { value: number; label: string };
   /** Amber text in the trailing place, not a button (the app's name on the main menu). */
   badge?: string;
   /** A state in the trailing place, when there is no trailing action (Activity's sync state). */
@@ -61,7 +61,7 @@ export function MenuHeader(props: MenuHeaderProps) {
 }
 
 /** The header row itself (in a portrait Panel it is also the sheet's drag area). */
-export function MenuHeaderRow({ title, leading, trailing, secondary, count, badge, status }: MenuHeaderProps) {
+export function MenuHeaderRow({ title, leading, trailing, secondary, badge, status }: MenuHeaderProps) {
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center px-4 py-2">
@@ -88,13 +88,8 @@ export function MenuHeaderRow({ title, leading, trailing, secondary, count, badg
           </Pressable>
         ) : null}
       </View>
-      <Text
-        accessibilityRole="header"
-        accessibilityLabel={count ? `${title}, ${count.label}` : undefined}
-        numberOfLines={1}
-        className="flex-1 text-center text-base font-bold uppercase tracking-widest text-text">
+      <Text accessibilityRole="header" numberOfLines={1} className="flex-1 text-center text-base font-bold uppercase tracking-widest text-text">
         {title}
-        {count ? <Text className="text-text-muted">{` ${count.value}`}</Text> : null}
       </Text>
       <View className="min-w-20 flex-row items-center justify-end gap-3">
         {secondary?.icon ? <IconOnlyButton action={secondary} /> : null}
@@ -133,13 +128,18 @@ function IconOnlyButton({ action }: { action: MenuHeaderAction }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={action.label}
+      accessibilityLabel={action.count ? `${action.label}, ${action.count.label}` : action.label}
       accessibilityState={{ disabled: !!action.disabled, selected: !!action.active }}
       disabled={action.disabled}
       onPress={action.onPress}
       hitSlop={8}
       className={`active:opacity-60 ${BUTTON_HEIGHT} items-center justify-center rounded-xl border px-3 ${action.active ? 'border-accent bg-accent-selected' : 'border-border bg-surface-raised'} ${action.disabled ? 'opacity-40' : ''}`}>
       {action.icon ? <Icon name={action.icon} size={20} color={action.active ? colors.accent : colors.text} /> : null}
+      {action.count ? (
+        <View testID={action.count.testID} className="absolute -right-2 -top-2 h-5 min-w-5 items-center justify-center rounded-full border border-surface bg-accent px-1">
+          <Text className="text-xs font-bold text-on-accent">{action.count.value}</Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }

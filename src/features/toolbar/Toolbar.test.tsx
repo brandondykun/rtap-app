@@ -50,6 +50,16 @@ describe('Toolbar', () => {
     expect(screen.queryByLabelText('TEAM')).toBeNull();
   });
 
+  it('dots TEAM in amber while join requests wait on this mission, and says so', async () => {
+    const view = await renderWithProviders(<Toolbar landscape={false} activeTool={null} onTeam={() => {}} teamDot />);
+    expect(screen.getByTestId('team-dot')).toBeTruthy();
+    expect(screen.getByLabelText('TEAM, requests waiting')).toBeTruthy();
+    await view.unmount();
+    await renderWithProviders(<Toolbar landscape={false} activeTool={null} onTeam={() => {}} />);
+    expect(screen.queryByTestId('team-dot')).toBeNull();
+    expect(screen.getByLabelText('TEAM')).toBeTruthy();
+  });
+
   it('puts TEAM right after LAYERS, opening it on a tap and lighting it while active', async () => {
     const onTeam = jest.fn();
     await renderWithProviders(<Toolbar landscape={false} activeTool="team" onLayers={() => {}} onTeam={onTeam} />);

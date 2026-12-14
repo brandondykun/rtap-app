@@ -21,8 +21,8 @@ describe('TeamStatus', () => {
     expect(screen.queryByTestId('team-status-active')).toBeNull();
   });
 
-  it('counts members in the header label', () => {
-    expect(TEAM_MENU.countLabel(1)).toBe('1 member');
-    expect(TEAM_MENU.countLabel(5)).toBe('5 members');
+  it('says how many join requests wait, after Manage team', () => {
+    expect(TEAM_MENU.requestsWaiting(1)).toBe('1 request waiting');
+    expect(TEAM_MENU.requestsWaiting(3)).toBe('3 requests waiting');
   });
 });

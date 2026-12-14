@@ -115,6 +115,20 @@ const HOUR = 3_600_000;
 const share = (over: Partial<CardShare> = {}): CardShare => ({ host: null, members: 6, seats: 9, run: 'running', at: NOW - 39 * 60_000, ...over });
 
 describe('MissionCard, hosting and joined', () => {
+  it('requests waiting: an amber count on the card, read out, that opens Team; none, no tag', async () => {
+    const onWaiting = jest.fn();
+    const view = await renderWithProviders(
+      <MissionCard mission={mission()} counts={counts} now={NOW} kind="hosting" share={share()} waiting={2} onWaiting={onWaiting} {...handlers()} />,
+    );
+    const tag = screen.getByRole('button', { name: '2 requests waiting' });
+    expect(tag).toHaveTextContent(/2 requests$/);
+    await fireEvent.press(tag);
+    expect(onWaiting).toHaveBeenCalledTimes(1);
+    await view.unmount();
+    await renderWithProviders(<MissionCard mission={mission()} counts={counts} now={NOW} kind="hosting" share={share()} waiting={0} {...handlers()} />);
+    expect(screen.queryByTestId('mission-card-waiting')).toBeNull();
+  });
+
   it('hosting: You host · 6/9 members, RUNNING and when it started, read out after the name', async () => {
     await renderWithProviders(<MissionCard kind="hosting" share={share()} mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(within(screen.getByTestId('mission-card-members')).getByText(/You host/)).toBeTruthy();

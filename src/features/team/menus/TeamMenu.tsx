@@ -12,6 +12,7 @@ import { defineMenu, type MenuComponentProps } from '@/features/menus/define-men
 import { useMenuEntryState } from '@/features/menus/menu-entry-memory';
 import { useMissionRun } from '@/features/sharing/mission-run';
 import { observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
+import { useWaitingCount } from '@/features/sharing/use-invites';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -45,6 +46,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
     [ctx, missionId, myPublicId],
   );
   const runInfo = useMissionRun(missionId);
+  const waiting = useWaitingCount(missionId);
   // The panel opens once the members and whether the mission runs are read (`holdUntilReady`), so it sizes to the list
   // once, with or without the not-running line.
   const ready = access !== null && runInfo !== null;
@@ -72,7 +74,7 @@ export function TeamMenu({ missionId }: MenuComponentProps<'team'>) {
   return (
     <TeamView
       ready={ready}
-      memberCount={members?.length ?? null}
+      waiting={waiting}
       rows={rows}
       me={meMember ? searchableOf(meMember) : null}
       youOn={youSharing({ locationsOn, switchOn })}
@@ -89,7 +91,8 @@ export type TeamViewProps = {
   /** False until the members and whether the mission runs are read: only the header shows. */
   ready: boolean;
   /** Everyone on the mission, you included; null until read. */
-  memberCount: number | null;
+  /** Join requests waiting on this mission for you to answer: a count on Manage team. */
+  waiting: number;
   /** The other members, ordered (rosterRows). */
   rows: RosterRow[];
   me: Searchable | null;
@@ -103,7 +106,7 @@ export type TeamViewProps = {
 };
 
 /** The Team menu as drawn, from its data: the menu reads the mission; the developer preview passes sample members. */
-export function TeamView({ ready, memberCount, rows, me, youOn, running, search, onClose, onManage, onCenter }: TeamViewProps) {
+export function TeamView({ ready, waiting, rows, me, youOn, running, search, onClose, onManage, onCenter }: TeamViewProps) {
   const { query, setQuery, open: searchOpen, setOpen: setSearchOpen } = search;
   // Focus only when the user opens search, not when the menu comes back with it still open.
   const [focusSearch, setFocusSearch] = useState(false);
@@ -127,10 +130,15 @@ export function TeamView({ ready, memberCount, rows, me, youOn, running, search,
     <View className="pt-3">
       <MenuHeader
         title="Team"
-        count={memberCount !== null ? { value: memberCount, label: TEAM_MENU.countLabel(memberCount) } : undefined}
         leading={{ label: 'Close', icon: 'close', iconOnly: true, onPress: onClose }}
         secondary={{ label: searchOpen ? 'Close search' : 'Open search', icon: 'magnify', iconOnly: true, active: searchOpen, onPress: toggleSearch }}
-        trailing={{ label: TEAM_MENU.manage, icon: 'account-cog-outline', iconOnly: true, onPress: onManage }}
+        trailing={{
+          label: TEAM_MENU.manage,
+          icon: 'account-cog-outline',
+          iconOnly: true,
+          onPress: onManage,
+          count: waiting > 0 ? { value: waiting, label: TEAM_MENU.requestsWaiting(waiting), testID: 'manage-team-count' } : undefined,
+        }}
       />
       {!ready ? null : (
         <MenuSection>

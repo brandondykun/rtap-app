@@ -21,6 +21,8 @@ type Props = {
   onMenu?: () => void;
   /** An amber dot on the Menu button: something new in the menu (the one-time accounts note). */
   menuDot?: boolean;
+  /** An amber dot on TEAM: join requests wait on this mission for the user to answer (Manage team shows how many). */
+  teamDot?: boolean;
   /** The Activity button, after Menu: shown only when set (the file syncs, or has problems to fix). */
   onActivity?: () => void;
   /**
@@ -77,7 +79,7 @@ export function landscapeToolbarWidth({ natural, windowWidth, insetRight, panelI
  * covers it. Tools scroll horizontally in portrait if they overflow. In landscape, while the menu drawer is open, the
  * bar narrows to the space right of it (with the drawer's slide) and its tools scroll there if they no longer fit.
  */
-export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onTeam, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0, toolsReady = true }: Props) {
+export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, teamDot = false, onActivity, activity = null, onUnit, onPoint, onLine, onPolygon, onMeasure, onLayers, onTeam, onPlot, averageOn = false, averageHeld = false, onAverage, labelsOn = true, onLabels, threeDOn = false, onThreeD, onOp, panelInset = 0, toolsReady = true }: Props) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const height = useToolbarHeight();
@@ -147,7 +149,7 @@ export function Toolbar({ landscape, activeTool, onMenu, menuDot = false, onActi
   );
   const tools = [
     tool('layers', <ToolButton icon="layers-outline" label="LAYERS" active={activeTool === 'layers'} onPress={onLayers} />),
-    ...(onTeam ? [tool('team', <ToolButton icon="account-group-outline" label="TEAM" active={activeTool === 'team'} onPress={onTeam} />)] : []),
+    ...(onTeam ? [tool('team', <ToolButton icon="account-group-outline" label="TEAM" active={activeTool === 'team'} onPress={onTeam} dot={teamDot ? TEAM_DOT : null} />)] : []),
     tool('unit', <ToolButton icon="rhombus-outline" label="UNIT" active={activeTool === 'unit'} onPress={onUnit} />),
     tool('point', <ToolButton icon="map-marker-outline" label="POINT" active={activeTool === 'point'} onPress={onPoint} />),
     tool('line', <ToolButton icon="vector-polyline" label="LINE" active={activeTool === 'line'} onPress={onLine} />),
@@ -293,6 +295,7 @@ type Dot = { color: 'accent' | 'danger' | 'unseen'; note: string; testID: string
 export type ActivityDot = SyncMark | 'new' | null;
 
 const MENU_DOT: Dot = { color: 'accent', note: 'new', testID: 'menu-dot' };
+const TEAM_DOT = { note: 'requests waiting', testID: 'team-dot' };
 /** Waiting is the app's amber (as on the Menu's dot), fixing red; synced shows none. */
 const ACTIVITY_DOTS: Record<SyncMark | 'new', Dot | null> = {
   new: { color: 'unseen', note: 'new changes', testID: 'activity-dot' },

@@ -17,6 +17,11 @@ export function useInviteCount(): number {
   return useInvitesStore((s) => s.invites.length);
 }
 
+/** How many join requests wait on `missionId` for the user to answer (0 when none, or they can't approve there). */
+export function useWaitingCount(missionId: string | null): number {
+  return useInvitesStore((s) => (missionId === null ? 0 : (s.waiting[missionId] ?? 0)));
+}
+
 /** Fetches the lists on launch, whenever the app comes to the foreground and when the signed-in account changes. Mounted once at the root. */
 export function useInvitesRefresh(): void {
   const userId = useAccount((s) => s.user?.id ?? null);

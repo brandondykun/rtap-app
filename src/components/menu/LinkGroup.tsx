@@ -4,8 +4,18 @@ import { Pressable, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
 
-/** `tone: 'danger'`: a row that removes something (Delete, Leave), its icon and title red. */
-export type Link = { icon: IconName; title: string; subtitle: string; onPress: () => void; tone?: 'danger' };
+/**
+ * `tone: 'danger'`: a row that removes something (Delete, Leave), its icon and title red. `count`: an amber number before
+ * the chevron (join requests waiting on Manage team), read after the title.
+ */
+export type Link = {
+  icon: IconName;
+  title: string;
+  subtitle: string;
+  onPress: () => void;
+  tone?: 'danger';
+  count?: { value: number; label: string; testID: string };
+};
 
 /**
  * Rows in one bordered group, split by hairlines: an amber icon in a tile, a title over a muted line, a chevron.
@@ -20,7 +30,7 @@ export function LinkGroup({ links, compact = false }: { links: readonly Link[]; 
           {i > 0 ? <View className="h-px bg-border" /> : null}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={link.title}
+            accessibilityLabel={link.count ? `${link.title}, ${link.count.label}` : link.title}
             accessibilityHint={link.subtitle}
             onPress={link.onPress}
             className={`flex-row items-center active:opacity-60 ${compact ? 'gap-4 px-4 py-3.5' : 'gap-4 p-4'}`}>
@@ -33,6 +43,11 @@ export function LinkGroup({ links, compact = false }: { links: readonly Link[]; 
                 {link.subtitle}
               </Text>
             </View>
+            {link.count ? (
+              <View testID={link.count.testID} className="h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5">
+                <Text className="text-sm font-bold text-on-accent">{link.count.value}</Text>
+              </View>
+            ) : null}
             <Icon name="chevron-right" size={20} color={colors['text-muted']} />
           </Pressable>
         </Fragment>

@@ -34,6 +34,7 @@ import { useSymbolImages } from '@/features/symbology/render/use-symbol-images';
 import { MenuButton } from '@/components/menu/MenuButton';
 import { Toolbar } from '@/features/toolbar/Toolbar';
 import { useToolbarHeight } from '@/features/toolbar/use-toolbar-height';
+import { useWaitingCount } from '@/features/sharing/use-invites';
 import { useObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import type { LatLon } from '@/lib/geo/types';
@@ -122,6 +123,8 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
   const toolbar = useToolbarHeight();
   const labelsOn = useSettings((s) => s.showMapLabels);
   // The one-time accounts note dots the Menu button until it is answered.
+  // Join requests waiting on this mission for the user to answer: a dot on TEAM (Manage team says how many).
+  const waitingRequests = useWaitingCount(missionId);
   const menuDot = useAccount((s) => s.accountsNote === 'show');
   // The mission's sync badge, watched once here for the toolbar's Activity button (null: nothing to show). Activity is
   // offered on every mission: a file that doesn't sync lists this device's own recent changes.
@@ -679,6 +682,7 @@ export function MissionMap({ missionId, savedCamera, focused = true }: { mission
         toolsReady={accessKnown}
         onMenu={() => useMenu.getState().openMenu('app.root', {})}
         menuDot={menuDot}
+        teamDot={waitingRequests > 0}
         onActivity={toggleActivity}
         // Fixing and waiting say more than new; new isn't news while Activity is open.
         // No badge until both are known: never one badge and then another.

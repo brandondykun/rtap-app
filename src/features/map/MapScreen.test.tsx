@@ -15,6 +15,7 @@ import { getMissionCamera } from '@/features/missions/repository';
 import { elevationAt } from '@/features/map/terrain/elevation';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_GPS_AVERAGE, useGpsAverage } from '@/stores/gps-average';
+import { useInvitesStore } from '@/stores/invites';
 import { useToast } from '@/stores/toast';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { INITIAL_MANUAL_ENTRY, useManualEntry } from '@/stores/manual-entry';
@@ -632,6 +633,28 @@ describe('MapScreen', () => {
       expect(screen.getByLabelText('LAYERS')).toBeTruthy();
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('dots TEAM while join requests wait on this mission, and not for another mission\'s', async () => {
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    const me: roles.Member = {
+      publicId: 'me', callsign: 'ME-SIX', firstName: '', lastName: '', rank: '', missionCallsign: '', missionRank: '', missionRole: '', missionLeader: false, callsignNote: '', isOwner: true, joinedAt: '2026-01-01',
+    };
+    const spy = jest.spyOn(roles, 'observeMissionAccess').mockImplementation(() => new BehaviorSubject<roles.MissionAccess>({ role: 'owner', canInvite: true, members: [me], joinedAt: '2026-01-01' }));
+    try {
+      useInvitesStore.setState({ waiting: { other: 4 } });
+      await renderWithProviders(<MapScreen missionId={r.value.id} />, ctx);
+      await screen.findByLabelText('TEAM');
+      expect(screen.queryByTestId('team-dot')).toBeNull();
+      await act(async () => useInvitesStore.setState({ waiting: { [r.value.id]: 1 } }));
+      expect(await screen.findByTestId('team-dot')).toBeTruthy();
+      expect(screen.getByLabelText('TEAM, requests waiting')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+      useInvitesStore.setState({ waiting: {} });
     }
   });
 

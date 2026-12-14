@@ -14,7 +14,7 @@ export const TEAM_PREVIEW_LABELS: Record<TeamPreviewState, string> = {
   solo: 'Only you',
 };
 
-export type TeamSample = { rows: RosterRow[]; me: Searchable; youOn: boolean; running: boolean; memberCount: number };
+export type TeamSample = { rows: RosterRow[]; me: Searchable; youOn: boolean; running: boolean; memberCount: number; waiting: number };
 
 const MIN = 60_000;
 const MISSION = 'preview';
@@ -88,5 +88,5 @@ export function teamSample(state: TeamPreviewState, nowMs: number): TeamSample {
   const running = state !== 'not-running';
   const locationsOn = running;
   const rows = rosterRows({ members, teammates, teammatesMissionId: MISSION, missionId: MISSION, myPublicId: ME, nowMs, locationsOn });
-  return { rows, me: searchableOf(members[0]), youOn: locationsOn && state !== 'you-off', running, memberCount: members.length };
+  return { rows, me: searchableOf(members[0]), youOn: locationsOn && state !== 'you-off', running, memberCount: members.length, waiting: 0 };
 }

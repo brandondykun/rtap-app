@@ -74,7 +74,7 @@ beforeEach(() => {
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
-  useInvitesStore.setState({ invites: [], requests: [] });
+  useInvitesStore.setState({ invites: [], requests: [], waiting: {} });
   mockFocus.focused = true;
 });
 
@@ -590,6 +590,18 @@ describe('MissionsScreen invites', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it("a mission with join requests waiting shows how many on its card; the tag opens Team for it", async () => {
+    useAccount.setState({ ...DEFAULT_ACCOUNT, user: USER as never });
+    const ctx = makeTestContext();
+    const r = await createMission(ctx, { name: 'Op Iron' });
+    if (!r.ok) throw new Error('setup');
+    useInvitesStore.setState({ waiting: { [r.value.id]: 3 } });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    const tag = await screen.findByRole('button', { name: '3 requests waiting' });
+    await fireEvent.press(tag);
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/[missionId]', params: { missionId: r.value.id } });
   });
 
   it('no Scan to join in the header: joining is in the Joined group', async () => {

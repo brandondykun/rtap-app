@@ -7,6 +7,7 @@ import { MenuHeader } from '@/components/menu/MenuHeader';
 import { AccountsNoteCard } from '@/features/account/AccountsNoteCard';
 import { BackToMissionsRow } from '@/features/missions/list/BackToMissionsRow';
 import { observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
+import { useWaitingCount } from '@/features/sharing/use-invites';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -25,6 +26,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
     else router.replace('/');
   };
   const teamSubtitle = useTeamSubtitle(missionId);
+  const waiting = useWaitingCount(missionId);
   // Sign in opens over the menu, so back returns to it; signing in closes it. (Account and About are on the missions
   // screen's menu.)
   const signIn = () => router.push('/account/sign-in?from=menu');
@@ -42,6 +44,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
             icon: 'account-cog-outline',
             title: TEAM_MENU.manage,
             subtitle: teamSubtitle,
+            count: waiting > 0 ? { value: waiting, label: TEAM_MENU.requestsWaiting(waiting), testID: 'manage-team-row-count' } : undefined,
             // Over the map; the screen closes this menu once it's in (useCloseMenuOnceShown), so it opens at once.
             onPress: () => router.push({ pathname: '/team/[missionId]', params: { missionId } }),
           },

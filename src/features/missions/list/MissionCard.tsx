@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
+import { TEAM_MENU } from '@/features/live/messages';
 import type { SyncMark } from '@/features/sync/repository';
 import { SyncMarkLabel } from '@/features/sync/ui/SyncMarkLabel';
 import {
@@ -10,6 +11,7 @@ import {
   membersLabel,
   membersWord,
   PLACE_TAG,
+  requestsTag,
   RUN_TAG,
   runWhen,
   YOU_HOST,
@@ -48,6 +50,9 @@ export type CardProps = {
   share?: CardShare | null;
   /** A Personal card's tag: synced to the cloud or only on this device (null or left out: none). */
   place?: MissionPlace | null;
+  /** Join requests waiting on it for the user to answer: an amber tag (0 or left out: none) that opens Team (`onWaiting`). */
+  waiting?: number;
+  onWaiting?: () => void;
 };
 
 /**
@@ -84,6 +89,8 @@ export function MissionCard({
   kind = 'local',
   share = null,
   place = null,
+  waiting = 0,
+  onWaiting,
   lastOpened = false,
 }: CardProps & { lastOpened?: boolean }) {
   const { colors } = useTheme();
@@ -141,6 +148,20 @@ export function MissionCard({
               {` ${membersWord(shared.members, shared.seats)}`}
             </Text>
           </View>
+        ) : null}
+        {waiting > 0 ? (
+          <Pressable
+            testID="mission-card-waiting"
+            accessibilityRole="button"
+            accessibilityLabel={TEAM_MENU.requestsWaiting(waiting)}
+            onPress={onWaiting}
+            hitSlop={6}
+            className="flex-row items-center gap-1.5 self-start rounded-md bg-accent px-2 py-0.5 active:opacity-60">
+            <Icon name="account-clock-outline" size={14} color={colors['on-accent']} />
+            <Text numberOfLines={1} className="font-mono-bold text-[11px] uppercase tracking-[1.5px] text-on-accent">
+              {requestsTag(waiting)}
+            </Text>
+          </Pressable>
         ) : null}
         {shared && shared.run !== 'not_started' ? (
           <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">

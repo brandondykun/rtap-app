@@ -70,6 +70,9 @@ export const requestToJoin = (code: string) => call(() => api.POST('/api/v1/join
 
 export const myRequests = () => call(() => api.GET('/api/v1/join-requests/'));
 
+/** For each mission the user can approve on, how many join requests wait (missions with none aren't listed). */
+export const waitingRequests = () => call(() => api.GET('/api/v1/join-requests/waiting/'));
+
 /** Withdraws a waiting request, or dismisses a declined one. */
 export const cancelRequest = (requestId: string): Promise<SharingResult<void>> =>
   call(() => api.DELETE('/api/v1/join-requests/{request_id}/', { params: { path: { request_id: requestId } } }));

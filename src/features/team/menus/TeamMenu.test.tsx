@@ -5,6 +5,7 @@ import { MenuHost } from '@/features/menus/MenuHost';
 import * as roles from '@/features/sharing/roles';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useInvitesStore } from '@/stores/invites';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
 import { useLocationSharing } from '@/stores/location-sharing';
 import { INITIAL_MENU, topMenu, useMenu } from '@/stores/menu';
@@ -58,6 +59,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   useTeammates.setState(INITIAL_TEAMMATES);
   useAccount.setState(DEFAULT_ACCOUNT);
+  useInvitesStore.setState({ waiting: {} });
 });
 
 async function openTeam() {
@@ -88,12 +90,20 @@ describe('TeamMenu', () => {
     expect(within(screen.getByLabelText('BRAVO')).getByText('BRAVO')).toBeTruthy();
   });
 
-  it("counts everyone in the header, with Search and Manage team beside it", async () => {
+  it('the header says Team, with no member count, and Search and Manage team beside it', async () => {
     await openTeam();
-    expect(screen.getByRole('header')).toHaveTextContent('Team 5');
-    expect(screen.getByRole('header').props.accessibilityLabel).toBe('Team, 5 members');
+    expect(screen.getByRole('header')).toHaveTextContent(/^Team$/);
+    expect(screen.getByRole('header').props.accessibilityLabel).toBeUndefined();
     expect(screen.getByLabelText('Open search')).toBeTruthy();
     expect(screen.getByLabelText(TEAM_MENU.manage)).toBeTruthy();
+    expect(screen.queryByTestId('manage-team-count')).toBeNull();
+  });
+
+  it('Manage team shows how many join requests wait on this mission, and says so', async () => {
+    useInvitesStore.setState({ waiting: { m1: 2, other: 7 } });
+    await openTeam();
+    expect(screen.getByTestId('manage-team-count')).toHaveTextContent('2');
+    expect(screen.getByLabelText(`${TEAM_MENU.manage}, 2 requests waiting`)).toBeTruthy();
   });
 
   it("lists every other member with the map's marker and words, You first", async () => {
@@ -170,8 +180,6 @@ describe('TeamMenu', () => {
     expect(screen.getByLabelText('ME-SIX (you)')).toBeTruthy();
     expect(screen.queryByText('ALPHA')).toBeNull();
     expect(screen.queryByText(TEAM_MENU.noMatch('six'))).toBeNull();
-    // The count stays everyone while searching.
-    expect(screen.getByRole('header')).toHaveTextContent('Team 5');
     await fireEvent.changeText(field, ' zulu ');
     expect(screen.queryByLabelText('ME-SIX (you)')).toBeNull();
     expect(screen.getByText(TEAM_MENU.noMatch('zulu'))).toBeTruthy();

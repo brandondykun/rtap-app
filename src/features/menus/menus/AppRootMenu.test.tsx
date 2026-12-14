@@ -17,7 +17,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 
 beforeEach(() => {
   jest.clearAllMocks();
-  useInvitesStore.setState({ invites: [], requests: [] });
+  useInvitesStore.setState({ invites: [], requests: [], waiting: {} });
   useMenu.setState(INITIAL_MENU);
   useInteraction.setState(INITIAL_INTERACTION);
   useAccount.setState(DEFAULT_ACCOUNT);
@@ -40,6 +40,21 @@ describe('AppRootMenu', () => {
     useInvitesStore.setState({ invites: [], requests: [{ id: 'r1' }] as never });
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     expect(screen.queryByTestId('invites-badge')).toBeNull();
+  });
+
+  it('Manage team shows how many join requests wait on this mission (only this one), and says so', async () => {
+    useInvitesStore.setState({ waiting: { m1: 3, other: 1 } });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.getByTestId('manage-team-row-count')).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: 'Manage team, 3 requests waiting' })).toBeTruthy();
+    // Back to missions still counts invites only.
+    expect(screen.queryByTestId('invites-badge')).toBeNull();
+  });
+
+  it('no count on Manage team while none wait here', async () => {
+    useInvitesStore.setState({ waiting: { other: 1 } });
+    await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
+    expect(screen.queryByTestId('manage-team-row-count')).toBeNull();
   });
 
   it('switches mission by going back to the list, leaving the menu open for the picture', async () => {

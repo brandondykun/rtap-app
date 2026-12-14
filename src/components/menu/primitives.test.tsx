@@ -46,21 +46,20 @@ describe('menu primitives', () => {
     expect(height('Close')).toBe(height('Edit'));
   });
 
-  it('MenuHeader shows a muted count after the title, read with it, and a second icon button beside the trailing one', async () => {
+  it('MenuHeader puts a second icon button beside the trailing one, and an icon button can carry a count, read after it', async () => {
     const search = jest.fn();
     const manage = jest.fn();
     await renderWithProviders(
       <MenuHeader
         title="Team"
-        count={{ value: 5, label: '5 members' }}
         secondary={{ label: 'Open search', icon: 'magnify', iconOnly: true, onPress: search }}
-        trailing={{ label: 'Manage team', icon: 'account-cog-outline', iconOnly: true, onPress: manage }}
+        trailing={{ label: 'Manage team', icon: 'account-cog-outline', iconOnly: true, onPress: manage, count: { value: 2, label: '2 requests waiting', testID: 'manage-count' } }}
       />,
     );
-    expect(screen.getByRole('header')).toHaveTextContent('Team 5');
-    expect(screen.getByRole('header').props.accessibilityLabel).toBe('Team, 5 members');
+    expect(screen.getByRole('header')).toHaveTextContent(/^Team$/);
+    expect(screen.getByTestId('manage-count')).toHaveTextContent('2');
     await fireEvent.press(screen.getByLabelText('Open search'));
-    await fireEvent.press(screen.getByLabelText('Manage team'));
+    await fireEvent.press(screen.getByLabelText('Manage team, 2 requests waiting'));
     expect(search).toHaveBeenCalledTimes(1);
     expect(manage).toHaveBeenCalledTimes(1);
   });

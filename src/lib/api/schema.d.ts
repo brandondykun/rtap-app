@@ -136,7 +136,7 @@ export interface paths {
         put?: never;
         /**
          * Refresh tokens
-         * @description Swap a refresh token for a new token pair when the access token expires. Refresh tokens rotate: each one works once, and the app must store the new pair. Retrying the previous token shortly after a lost response still works; reusing an old token otherwise ends the whole session (401), which means sign in again.
+         * @description Swap a refresh token for a new token pair when the access token expires. Refresh tokens rotate: each one works once, and the app must store the new pair. After a lost response, keep the previous token and retry with it: shortly after, it gets a working pair; later (say, back online hours on), it gets one once, until the app refreshes with its newest token again. Reusing an old token otherwise ends the whole session (401), which means sign in again.
          */
         post: operations["v1_auth_refresh_create"];
         delete?: never;
@@ -849,6 +849,26 @@ export interface paths {
          * @description Send a mission's join code, scanned from its QR or typed (8 characters; any case, dashes and spaces ignored). An owner or a member (when the mission lets members invite) can then approve or decline. An unknown or reset code is 404 `join_code_invalid`; an active member gets `already_member`, a pending request `already_requested`. Pending requests don't hold seats: seats are checked on approval. A declined request goes back to pending. Needs a callsign (`callsign_required`) and sharing to be on (`sharing_disabled`); rate limited.
          */
         post: operations["v1_join_requests_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/join-requests/waiting/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Requests waiting on my missions
+         * @description For each mission the signed-in user can approve requests on (they own it, or are an active member while it lets members invite), how many join requests wait: missions with none aren't listed. For the app's indicators; the requests themselves come from the mission's own list.
+         */
+        get: operations["v1_join_requests_waiting_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2198,6 +2218,12 @@ export interface components {
             readonly live_locations: boolean;
             /** @description Missions one host can keep on the server, running or stopped: sharing another needs one deleted first. */
             readonly max_hosted_missions: number;
+        };
+        /** @description How many join requests wait on one mission the user can approve. */
+        WaitingRequests: {
+            /** Format: uuid */
+            mission_id: string;
+            count: number;
         };
     };
     responses: never;
@@ -4299,6 +4325,41 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_join_requests_waiting_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingRequests"][];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

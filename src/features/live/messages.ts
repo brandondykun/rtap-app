@@ -73,6 +73,6 @@ export const TEAM_MENU = {
   noRole: 'No role',
   /** Team's You card with neither rank nor role: opens Edit. */
   addRankAndRole: 'Add rank and role',
-  /** The header's member count, read with the title. */
-  countLabel: (n: number) => `${n} ${n === 1 ? 'member' : 'members'}`,
+  /** Join requests waiting on this mission, read after Manage team (in the Team menu and the main menu). */
+  requestsWaiting: (n: number) => `${n} ${n === 1 ? 'request' : 'requests'} waiting`,
 } as const;

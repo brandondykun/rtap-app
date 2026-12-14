@@ -220,6 +220,7 @@ export function MissionsScreen() {
     const share = shares.get(m.id);
     return share?.role === 'owner' || (share?.role === 'departing' && share.isOwner) ? 'synced' : 'device';
   };
+  const waiting = useInvitesStore((s) => s.waiting);
   const cardProps = (m: MissionSummary, kind: MissionKind) => {
     return {
       mission: m,
@@ -233,6 +234,9 @@ export function MissionsScreen() {
       lastOpened: m.id === lastOpenedId,
       onOpen: isLocked(m.id) ? () => askLocked(m) : () => openMission(m.id),
       onMenu: () => openMenu(m),
+      // Join requests waiting on it for the user to answer: a tag on the card that opens Team.
+      waiting: waiting[m.id] ?? 0,
+      onWaiting: () => router.push({ pathname: '/team/[missionId]', params: { missionId: m.id } }),
     };
   };
 

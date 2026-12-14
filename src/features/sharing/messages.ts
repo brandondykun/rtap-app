@@ -610,6 +610,8 @@ export function missionGoneText(reason: string, name: string, copy: boolean): { 
 }
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export const OPEN_MY_COPY = 'Open my copy';
+/** A mission card's tag while join requests wait on it for the user to answer (read as TEAM_MENU.requestsWaiting). */
+export const requestsTag = (n: number) => `${n} ${n === 1 ? 'request' : 'requests'}`;
 export const GO_TO_MISSIONS = 'Go to Missions';
 
 // A shared mission that isn't running, for a member (not its host): view only
