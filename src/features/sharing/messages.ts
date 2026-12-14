@@ -249,6 +249,15 @@ export const NOT_A_PUBLIC_ID = "That isn't a public ID. Check it and type it aga
 export const RESET_CODE_CONFIRM = 'Reset the code? The old code stops working.';
 /** Exact. */
 /** Force remove's sheet on Team: the member goes at once, and the mission goes from their device with no copy. */
+/** Remove's sheet on Team: the member goes at once, and keeps a copy of the mission on their device. */
+export const REMOVE = {
+  title: 'Remove?',
+  points: (callsign: string, mission: string): SheetPoint[] => [
+    { icon: 'account-remove-outline', text: `**${callsign} leaves ${mission}** at once.` },
+    { icon: 'check', tone: 'good', text: `**They keep a copy** of ${mission} on their device.` },
+  ],
+  confirm: 'Remove',
+};
 export const FORCE_REMOVE = {
   title: 'Force remove?',
   points: (callsign: string, mission: string): SheetPoint[] => [
@@ -281,15 +290,23 @@ export const STOP_LOCATIONS = {
   help: {
     link: 'Learn more',
     title: "Stop everyone's location sharing",
-    body: "Turns Your location off for everyone in this mission, you included. Sharing doesn't end: your team still sees changes to the map. Members see a notice and can turn theirs back on.",
+    points: [
+      {
+        icon: 'map-marker-off-outline',
+        text: "**Turns location sharing off for everyone** in this mission, you included. No one sees where anyone else is until they turn theirs back on.",
+      },
+      { icon: 'bell-outline', text: "Members see a notice and can turn theirs back on. **Sharing doesn't end**: your team still sees changes to the map." },
+      { icon: 'alert-outline', tone: 'danger', text: 'Avoid it during a live mission, when your team relies on seeing where everyone is.' },
+    ] satisfies SheetPoint[],
   },
 };
 /** Team's + Invite and the sheet it opens: the two ways to invite someone. */
 export const INVITE_CHOICE = {
   button: 'Invite',
   title: 'Invite someone',
-  scan: 'Scan their code',
-  type: 'Enter ID',
+  message: 'Their QR code or public ID sends them an invite; they accept it on their Missions list. Joining is free.',
+  scan: { title: 'Scan their code', text: 'Point your camera at the QR code on their device.' },
+  type: { title: 'Enter ID', text: 'Type the public ID from their Account screen.' },
 } as const;
 /** Under a member's mission name on Team: whose it is. */
 export const HOSTED_BY = 'Hosted by';

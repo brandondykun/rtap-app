@@ -47,7 +47,7 @@ export function SheetPoints({ points, testID }: { points: readonly SheetPoint[];
 }
 
 /** A sheet's choice: its label, red or amber, an icon before it (what it does) or an arrow after (it opens a screen). */
-export type SheetChoice = { label: string; tone: 'danger' | 'accent'; onPress: () => void; icon?: IconName; arrow?: boolean };
+export type SheetChoice = { label: string; tone: 'danger' | 'accent'; onPress: () => void; icon?: IconName; arrow?: boolean; disc?: boolean };
 
 /**
  * A short sheet's body: its points, any failure under them, then Cancel (or `cancelLabel`, "Not now" for an offer) and
@@ -80,7 +80,8 @@ export function SheetConfirm({
     look: string,
     text: string,
     color: string,
-    extra: { icon?: IconName; arrow?: boolean } = {},
+    /** `disc`: the icon in a dark disc, as on Start / End sharing (ShareButton). */
+    extra: { icon?: IconName; arrow?: boolean; disc?: boolean } = {},
     /** Side by side, the choice gets more of the row than Cancel. */
     grow = 1,
   ) => (
@@ -93,7 +94,13 @@ export function SheetConfirm({
       onPress={onPress}
       style={side ? { flex: grow } : undefined}
       className={`flex-row items-center justify-center gap-2 rounded-xl px-4 py-3 active:opacity-60 ${look} ${busy ? 'opacity-50' : ''}`}>
-      {extra.icon ? <Icon name={extra.icon} size={18} color={color} /> : null}
+      {extra.icon && extra.disc ? (
+        <View testID="sheet-choice-disc" className="h-7 w-7 items-center justify-center rounded-full bg-on-accent">
+          <Icon name={extra.icon} size={16} color={accent ? colors.accent : color} />
+        </View>
+      ) : extra.icon ? (
+        <Icon name={extra.icon} size={18} color={color} />
+      ) : null}
       <Text className={`font-bold ${text}`}>{label}</Text>
       {extra.arrow ? <Icon name="arrow-right" size={18} color={color} /> : null}
     </Pressable>

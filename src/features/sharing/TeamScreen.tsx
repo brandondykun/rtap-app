@@ -21,7 +21,7 @@ import { openAccount, usePhoneAccounts } from '@/stores/phone-accounts';
 import { useToast } from '@/stores/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { approveRequest, cancelInvite, declineRequest, removeMember, setMembersCanInvite, type SharingResult } from './api';
+import { approveRequest, cancelInvite, declineRequest, setMembersCanInvite, type SharingResult } from './api';
 import {
   DEPARTING,
   INVITE_CHOICE,
@@ -269,8 +269,8 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
   const accountCallsign = useAccount((s) => s.user?.preferred_callsign) ?? '';
   const liveOn = useAccount((s) => s.user?.live_locations === true);
   const approver = access.canInvite;
-  // Force remove and Leave ask first, in a sheet over Team, which then does it (Leave closes Team for Missions).
-  const askConfirm = (kind: 'leave' | 'remove' | 'stop_locations', member?: Member) =>
+  // Remove, Force remove and Leave ask first, in a sheet over Team, which then does it (Leave closes Team for Missions).
+  const askConfirm = (kind: 'leave' | 'remove' | 'force_remove' | 'stop_locations', member?: Member) =>
     router.push({
       pathname: '/team/confirm/[missionId]',
       params: { missionId, kind, name: missionName, ...(member ? { member: member.publicId, who: memberName(member) } : {}) },
@@ -386,9 +386,9 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
                         text: 'Remove',
                         label: `Remove ${who}`,
                         icon: 'account-remove-outline',
-                        onPress: () => void removeMember(missionId, m.publicId, false).then((r) => showError('remove', r)),
+                        onPress: () => askConfirm('remove', m),
                       },
-                      { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm('remove', m) },
+                      { text: 'Force remove', label: `Force remove ${who}`, icon: 'delete-outline', danger: true, onPress: () => askConfirm('force_remove', m) },
                     ]}
                   />
                 ) : null}

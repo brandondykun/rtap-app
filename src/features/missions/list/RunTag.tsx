@@ -15,9 +15,10 @@ const LOOK: Record<RunState, { box: string; text: string }> = {
 
 /**
  * A shared mission card's run tag: RUNNING in green with a dot while it shares (live locations, edits reaching the
- * team), STOPPED in red with a pause mark, ENDED muted with a square, NOT STARTED muted with an empty dot.
+ * team), STOPPED in red with a pause mark, ENDED muted with a square, NOT STARTED muted with an empty dot. `inline`: in a
+ * row that centres its items (Team's status line), not pinned to the top as on a card.
  */
-export function RunTag({ state }: { state: RunState }) {
+export function RunTag({ state, inline = false }: { state: RunState; inline?: boolean }) {
   const { colors } = useTheme();
   const look = LOOK[state];
   return (
@@ -25,7 +26,7 @@ export function RunTag({ state }: { state: RunState }) {
       testID="mission-card-run"
       accessible
       accessibilityLabel={RUN_TAG[state]}
-      className={`flex-row items-center gap-1.5 self-start rounded-md border px-2 py-0.5 ${look.box}`}>
+      className={`flex-row items-center gap-1.5 rounded-md border px-2 py-0.5 ${inline ? '' : 'self-start'} ${look.box}`}>
       {state === 'running' ? <View className="h-1.5 w-1.5 rounded-full bg-success" /> : null}
       {state === 'stopped' ? <Icon name="pause" size={12} color={colors.danger} /> : null}
       {state === 'ended' ? <View className="h-1.5 w-1.5 rounded-[1px] bg-text-muted" /> : null}
@@ -38,7 +39,7 @@ export function RunTag({ state }: { state: RunState }) {
 }
 
 /** A personal mission card's tag, muted like NOT STARTED: SYNCED with a cloud (on all your devices) or ON DEVICE. */
-export function PlaceTag({ place }: { place: MissionPlace }) {
+export function PlaceTag({ place, inline = false }: { place: MissionPlace; inline?: boolean }) {
   const { colors } = useTheme();
   const look = LOOK.not_started;
   return (
@@ -46,7 +47,7 @@ export function PlaceTag({ place }: { place: MissionPlace }) {
       testID="mission-card-place"
       accessible
       accessibilityLabel={PLACE_TAG[place]}
-      className={`flex-row items-center gap-1 self-start rounded-md border px-2 py-0.5 ${look.box}`}>
+      className={`flex-row items-center gap-1 rounded-md border px-2 py-0.5 ${inline ? '' : 'self-start'} ${look.box}`}>
       <Icon name={place === 'synced' ? 'cloud-check-outline' : 'cellphone'} size={12} color={colors['text-muted']} />
       <Text numberOfLines={1} className={`font-mono-bold text-[11px] uppercase tracking-[1.5px] ${look.text}`}>
         {PLACE_TAG[place]}

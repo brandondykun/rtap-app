@@ -266,7 +266,7 @@ export function SharingSection({ missionId, host, personal, players, name, title
             accessible
             accessibilityLabel={personal ? PLACE_TAG.device : `${RUN_TAG[tagState ?? 'not_started']} · ${countLabel}${full ? `, ${MISSION_AT_CAPACITY}` : ''}`}
             className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
-            {personal ? <PlaceTag place="device" /> : <RunTag state={tagState ?? 'not_started'} />}
+            {personal ? <PlaceTag place="device" inline /> : <RunTag state={tagState ?? 'not_started'} inline />}
             {host && !personal ? <TeamTag text="OWNER" tone="accent" /> : null}
             {personal ? null : (
               <Text testID="team-sharing-players" className="text-sm text-text-muted">

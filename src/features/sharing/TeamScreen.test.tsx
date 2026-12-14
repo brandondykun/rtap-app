@@ -360,7 +360,7 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Force remove K9-BRAVO'));
 
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: CONFIRM_ROUTE, params: { missionId: M, kind: 'remove', name: 'Op Northfield', member: BRAVO, who: 'K9-BRAVO' } });
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: CONFIRM_ROUTE, params: { missionId: M, kind: 'force_remove', name: 'Op Northfield', member: BRAVO, who: 'K9-BRAVO' } });
     expect(await screen.findByText('Force remove?')).toBeTruthy();
     expect(screen.getByText('K9-BRAVO leaves Op Northfield at once.')).toBeTruthy();
     expect(screen.getByText('Op Northfield is deleted from their device, with no copy kept.')).toBeTruthy();
@@ -583,10 +583,16 @@ describe('TeamScreen', () => {
     expect(within(screen.getByTestId('team-requests')).queryByTestId('role-symbol-box')).toBeNull();
   });
 
-  it('Remove removes without force', async () => {
+  it('Remove asks first, saying they keep a copy, then removes without force', async () => {
     await openTeam(await sharedMission('owner'));
     await fireEvent.press(await screen.findByLabelText('More for K9-BRAVO'));
     await fireEvent.press(screen.getByLabelText('Remove K9-BRAVO'));
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: CONFIRM_ROUTE, params: { missionId: M, kind: 'remove', name: 'Op Northfield', member: BRAVO, who: 'K9-BRAVO' } });
+    expect(await screen.findByText('Remove?')).toBeTruthy();
+    expect(screen.getByText(/^K9-BRAVO leaves Op Northfield at once\.$/)).toBeTruthy();
+    expect(screen.getByText(/^They keep a copy of Op Northfield on their device\.$/)).toBeTruthy();
+    expect(api.removeMember).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(M, BRAVO, false));
   });
 
@@ -808,6 +814,8 @@ describe('TeamScreen sharing', () => {
     await openTeam(ctx);
     fireEvent.press(await screen.findByRole('button', { name: 'End sharing' }));
     expect(await screen.findByText('End sharing?')).toBeTruthy();
+    // Its End sharing has the dark disc behind the stop mark, as on Team.
+    expect(within(screen.getByTestId('team-confirm')).getByTestId('sheet-choice-disc')).toBeTruthy();
     expect(screen.getByText('Live locations turn off for everyone.')).toBeTruthy();
     expect(api.endMissionOnServer).not.toHaveBeenCalled();
 
@@ -826,6 +834,8 @@ describe('TeamScreen sharing', () => {
     const view = await openTeam(host);
     const line = within(await screen.findByTestId('team-sharing-status'));
     expect(await line.findByText('Live')).toBeTruthy();
+    // Centred in the row with OWNER and the count, not pinned to its top.
+    expect(line.getByTestId('mission-card-run').props.className).not.toContain('self-start');
     expect(line.getByText('OWNER')).toBeTruthy();
     expect(screen.getByTestId('team-sharing-caption')).toHaveTextContent('Live · your team sees updates as they happen');
     expect(screen.queryByTestId('team-hosted-by')).toBeNull();

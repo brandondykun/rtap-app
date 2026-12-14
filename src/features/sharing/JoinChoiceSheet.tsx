@@ -45,7 +45,8 @@ export function JoinChoiceSheet() {
   );
 }
 
-function Choice({ icon, title, text, disabled, onPress }: { icon: IconName; title: string; text: string; disabled: boolean; onPress: () => void }) {
+/** One way in, on Join a mission and Invite someone: its icon, what it is, and a line on how it works. */
+export function Choice({ icon, title, text, disabled, onPress }: { icon: IconName; title: string; text: string; disabled: boolean; onPress: () => void }) {
   const { colors } = useTheme();
   return (
     <Pressable

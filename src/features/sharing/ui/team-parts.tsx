@@ -33,11 +33,11 @@ export function TeamCard({ children }: { children: ReactNode }) {
   );
 }
 
-/** A small tag beside a name: OWNER in amber, YOU in grey. */
+/** A small tag beside a name or the run tag: OWNER in amber. The same box as the run tag, so they line up in a row. */
 export function TeamTag({ text, tone }: { text: string; tone: 'accent' | 'muted' }) {
   return (
-    <View className={`rounded-md px-2 py-1 ${tone === 'accent' ? 'bg-accent-tag' : 'bg-surface-raised'}`}>
-      <Text className={`font-mono-bold text-[11px] tracking-[2px] ${tone === 'accent' ? 'text-accent' : 'text-text-muted'}`}>{text}</Text>
+    <View className={`rounded-md border border-transparent px-2 py-0.5 ${tone === 'accent' ? 'bg-accent-tag' : 'bg-surface-raised'}`}>
+      <Text className={`font-mono-bold text-[11px] uppercase tracking-[1.5px] ${tone === 'accent' ? 'text-accent' : 'text-text-muted'}`}>{text}</Text>
     </View>
   );
 }
