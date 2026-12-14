@@ -51,7 +51,7 @@ const showError = (action: SharingAction, result: SharingResult<unknown>): boole
 const MAX_CONTENT_WIDTH = 720;
 
 /**
- * Manage team: the full-screen hub for who is in the mission and how others join it, opened from the menu's Team row.
+ * Manage team: the full-screen hub for who is in the mission and how others join it, opened from the map menu's Manage team row (and the Team menu's Manage team button).
  * Any active member sees the members and can open the mission's QR code; the owner also resets the code, turns "Members
  * can add people" on or off, and removes members; approvers (the owner, or any member while the switch is on) see and answer
  * join requests, see pending invites and invite by scan or typed ID; a member can leave, keeping a copy or not.

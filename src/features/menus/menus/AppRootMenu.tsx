@@ -1,3 +1,4 @@
+import { TEAM_MENU } from '@/features/live/messages';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
@@ -36,8 +37,10 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
       <LinkGroup
         links={[
           {
-            icon: 'account-group-outline',
-            title: 'Team',
+            // Manage team, as the Team menu's own button says it (and its icon): the toolbar's TEAM is the menu of who is
+            // on the map; this opens the screen to manage them.
+            icon: 'account-cog-outline',
+            title: TEAM_MENU.manage,
             subtitle: teamSubtitle,
             // Over the map; the screen closes this menu once it's in (useCloseMenuOnceShown), so it opens at once.
             onPress: () => router.push({ pathname: '/team/[missionId]', params: { missionId } }),
@@ -46,7 +49,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
             icon: 'cog-outline',
             title: 'Settings',
             subtitle: 'Grid format, units, display',
-            // As Team.
+            // As Manage team.
             onPress: () => router.push('/settings'),
           },
         ]}
@@ -56,7 +59,7 @@ export function AppRootMenu({ missionId }: MenuComponentProps<'app.root'>) {
 }
 
 /**
- * The Team row's line: how many are in the mission once it has teammates, else the invitation to share it. Read from the
+ * The Manage team row's line: how many are in the mission once it has teammates, else the invitation to share it. Read from the
  * mission's access as the map already remembers it (the same key as useMissionAccess), so it's right when the menu
  * opens; not known yet, an empty line rather than a guess.
  */

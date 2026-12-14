@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
 import { placePoint } from '@/features/map-items/commands';
 import { createMission } from '@/features/missions/commands';
@@ -24,6 +25,9 @@ beforeEach(() => {
 });
 
 const NOTE = 'New: accounts. Sign in to get ready for team sharing.';
+
+/** An icon as it renders: its glyph in the icon font. */
+const glyph = (name: string) => String.fromCodePoint(Number(MaterialCommunityIcons.getRawGlyphMap()[name as keyof ReturnType<typeof MaterialCommunityIcons.getRawGlyphMap>]));
 
 describe('AppRootMenu', () => {
   it('badges Back to missions with the number of waiting invites, and only invites', async () => {
@@ -61,9 +65,12 @@ describe('AppRootMenu', () => {
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   });
 
-  it('a Team row: Share this mission until it has teammates; it opens the Team screen for this mission at once, leaving the menu for the screen to close', async () => {
+  it('a Manage team row (not Team: that is the toolbar menu): Share this mission until it has teammates; it opens the Team screen for this mission at once, leaving the menu for the screen to close', async () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
-    const team = screen.getByRole('button', { name: 'Team' });
+    expect(screen.queryByRole('button', { name: 'Team' })).toBeNull();
+    const team = screen.getByRole('button', { name: 'Manage team' });
+    // The Team menu's own Manage team icon.
+    expect(within(team).getByText(glyph('account-cog-outline'))).toBeTruthy();
     // Once the members are read (never a guessed line first).
     expect(await screen.findByText('Share this mission')).toBeTruthy();
     await fireEvent.press(team);
@@ -76,7 +83,7 @@ describe('AppRootMenu', () => {
     await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
     const rows = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
     // Account and About moved to the missions screen's menu.
-    expect(rows.filter((l) => ['Back to missions', 'Team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Back to missions', 'Team', 'Settings']);
+    expect(rows.filter((l) => ['Back to missions', 'Manage team', 'Account', 'Settings', 'About'].includes(l))).toEqual(['Back to missions', 'Manage team', 'Settings']);
     await fireEvent.press(screen.getByText('Settings'));
     expect(useMenu.getState().stack.map((e) => e.id)).toEqual(['app.root']);
     expect(mockRouter.push).toHaveBeenCalledWith('/settings');
@@ -110,7 +117,7 @@ describe('AppRootMenu', () => {
       await renderWithProviders(<AppRootMenu params={{}} missionId="m1" />);
       expect(screen.getByText(NOTE)).toBeTruthy();
       const order = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as string);
-      expect(order.indexOf('Sign in')).toBeLessThan(order.indexOf('Team'));
+      expect(order.indexOf('Sign in')).toBeLessThan(order.indexOf('Manage team'));
     });
 
     it('tapping it opens Sign in and answers it', async () => {
