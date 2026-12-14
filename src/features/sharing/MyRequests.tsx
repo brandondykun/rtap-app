@@ -56,7 +56,7 @@ export function MyRequests() {
 }
 
 /** Shorter dashes than React Native's own dashed border draws (about 6 on, 6 off at this width). */
-const REQUEST_DASH = [4, 3] as const;
+const REQUEST_DASH = [4, 2.5] as const;
 
 /**
  * A request as a mission card still to come (its corners as theirs). Waiting stands out in amber (a dashed amber edge on an amber wash, the

@@ -71,10 +71,10 @@ describe('MyRequests', () => {
       await act(async () => card.props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 358, height: 80 } } }));
     }
     const [waitingEdge, declinedEdge] = screen.getAllByTestId('request-card-edge-rect');
-    expect(waitingEdge.props.strokeDasharray).toEqual(['4', '3']);
+    expect(waitingEdge.props.strokeDasharray).toEqual(['4', '2.5']);
     // Corners as the mission cards' (16): the 2-point stroke's middle runs 1 point in.
     expect(waitingEdge.props.rx).toBe(15);
-    expect(declinedEdge.props.strokeDasharray).toEqual(['4', '3']);
+    expect(declinedEdge.props.strokeDasharray).toEqual(['4', '2.5']);
     expect(waitingEdge.props.stroke).not.toEqual(declinedEdge.props.stroke);
     expect(waiting.props.className).toContain('bg-accent-wash');
     expect(within(waiting).getByText('Waiting for approval').props.className).toContain('text-accent');
