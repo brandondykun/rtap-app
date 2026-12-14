@@ -621,7 +621,7 @@ export const RUN_TAG: Record<'running' | 'not_started' | 'ended' | 'stopped', st
   ended: 'Ended',
   stopped: 'Stopped',
 };
-/** The popup when it's tapped: open it to look, or make a copy to keep working on your own. */
+/** The sheet when it's tapped (NotLiveSheet): open it to look, or make a copy to keep working on your own. */
 export const lockedTitle = (name: string) => `${name} isn't live`;
 export const LOCKED_MESSAGE =
   "It isn't being shared right now, so you can look at it but not change it until its host starts sharing again. Make a copy to keep working on your own.";

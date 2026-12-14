@@ -1,6 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 
-import { LOCKED_MESSAGE, lockedTitle } from '@/features/sharing/messages';
 import { HOSTING_EMPTY, JOINED_EMPTY } from '@/features/onboarding/steps';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
@@ -9,7 +8,6 @@ import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
-import { useLockedMission } from '@/stores/locked-mission';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { useToast } from '@/stores/toast';
@@ -57,7 +55,6 @@ beforeEach(() => {
   useProfile.setState({ ...DEFAULT_PROFILE, callsignPrompted: true });
   useToast.setState({ toast: null });
   useInvitesStore.setState({ invites: [], requests: [] });
-  useLockedMission.setState({ missionId: null });
   useAccount.setState({
     ...DEFAULT_ACCOUNT,
     user: { id: 'u-me', email: 'me@test', email_confirmed: true, public_id: ME, date_joined: '2026-01-01T00:00:00Z', subscription: null, op_passes: [] } as unknown as User,
@@ -124,16 +121,14 @@ function missionsRun(running: boolean) {
 const card = (name: string) => screen.getByLabelText(`Open ${name}`);
 
 describe('MissionsScreen: a shared mission that is not running', () => {
-  it("a member's mission that isn't running: its tag says so (undimmed), and a tap asks instead of opening the map", async () => {
+  it("a member's mission that isn't running: its tag says so (undimmed), and a tap opens the not-live sheet instead of the map", async () => {
     missionsRun(false);
-    await setup();
+    const { ids } = await setup();
     expect(await within(card('Op Shared')).findByText('Ended')).toBeTruthy();
     expect(within(card('Op Shared')).getByTestId('mission-card-thumb').props.className).toBeUndefined();
     await fireEvent.press(card('Op Shared'));
-    expect(await screen.findByText(lockedTitle('Op Shared'))).toBeTruthy();
-    expect(screen.getByText(LOCKED_MESSAGE)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
-    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/not-live/[missionId]', params: { missionId: ids['Op Shared'], name: 'Op Shared' } });
   });
 
   it('its own and phone-only missions stay open', async () => {
@@ -142,7 +137,6 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     await within(card('Op Shared')).findByText('Ended');
     await fireEvent.press(card('Op Mine'));
     expect(mockRouter.push).toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
-    expect(useLockedMission.getState().missionId).toBeNull();
   });
 
   it('a member of a running mission opens it as before', async () => {
@@ -151,30 +145,6 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     await within(card('Op Shared')).findByText('Live');
     await fireEvent.press(card('Op Shared'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
-  });
-
-  it('Make a copy copies it as its own mission and opens the copy', async () => {
-    missionsRun(false);
-    const { ids } = await setup();
-    await within(card('Op Shared')).findByText('Ended');
-    await fireEvent.press(card('Op Shared'));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Make a copy' }));
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledTimes(1));
-    const opened = mockRouter.push.mock.calls[0][0] as { pathname: string; params: { missionId: string } };
-    expect(opened.pathname).toBe('/missions/[missionId]');
-    expect(opened.params.missionId).not.toBe(ids['Op Shared']);
-    expect(await screen.findByLabelText('Open Op Shared (copy)')).toBeTruthy();
-    expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull();
-  });
-
-  it('Cancel closes the popup', async () => {
-    missionsRun(false);
-    await setup();
-    await within(card('Op Shared')).findByText('Ended');
-    await fireEvent.press(card('Op Shared'));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByText(lockedTitle('Op Shared'))).toBeNull());
-    expect(useLockedMission.getState().missionId).toBeNull();
   });
 
   it('started by its host while Missions stays on screen: the card says Live as soon as sync brings it, and opens', async () => {
@@ -217,15 +187,6 @@ describe('MissionsScreen: a shared mission that is not running', () => {
     expect(within(card('Op Local')).queryByTestId('mission-card-run')).toBeNull();
   });
 
-  it('Open opens it to look at, view only', async () => {
-    missionsRun(false);
-    const { ids } = await setup();
-    await within(card('Op Shared')).findByText('Ended');
-    await fireEvent.press(card('Op Shared'));
-    await fireEvent.press(await screen.findByRole('button', { name: 'Open' }));
-    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/[missionId]', params: { missionId: ids['Op Shared'] } });
-    expect(useLockedMission.getState().missionId).toBeNull();
-  });
 });
 
 const listedNames = () => screen.queryAllByLabelText(/^Open /).map((n) => (n.props.accessibilityLabel as string).slice('Open '.length));

@@ -72,6 +72,7 @@ function ThemedStack() {
         <Stack.Screen name="missions/actions/[missionId]" options={missionSheet} />
         <Stack.Screen name="missions/join" options={missionSheet} />
         <Stack.Screen name="missions/join-code" options={missionSheet} />
+        <Stack.Screen name="missions/not-live/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/invite/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/code/[missionId]" options={missionSheet} />
         <Stack.Screen name="team/cover/[missionId]" options={missionSheet} />

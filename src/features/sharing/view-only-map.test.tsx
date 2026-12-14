@@ -8,7 +8,6 @@ import type { AppDb } from '@/lib/db/app-db';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { INITIAL_DRAFT, useDraft } from '@/stores/draft';
-import { useLockedMission } from '@/stores/locked-mission';
 import { INITIAL_MENU, topMenu, useMenu } from '@/stores/menu';
 import { INITIAL_PLACING, usePlacing } from '@/stores/placing';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
@@ -78,7 +77,6 @@ beforeEach(() => {
   useSettings.setState({ ...DEFAULT_SETTINGS, longPressAddUnit: true });
   useToast.setState({ toast: null });
   useAccount.setState(DEFAULT_ACCOUNT);
-  useLockedMission.setState({ missionId: null });
 });
 
 describe('a shared mission that is not running', () => {
@@ -88,7 +86,7 @@ describe('a shared mission that is not running', () => {
     await waitFor(() => expect(screen.getByLabelText('UNIT')).toBeDisabled());
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(useLockedMission.getState().missionId).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/not-live/[missionId]' }));
   });
 
   it('a member opening a mission that was already stopped: view only, and no "stopped" toast', async () => {
@@ -159,7 +157,7 @@ describe('a shared mission that is not running', () => {
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     for (const tool of ADD_TOOLS) expect(screen.getByLabelText(tool)).toBeEnabled();
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(useLockedMission.getState().missionId).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/not-live/[missionId]' }));
   });
 
   it('running, a member: editable', async () => {
@@ -169,7 +167,7 @@ describe('a shared mission that is not running', () => {
     await act(async () => new Promise((r) => setTimeout(r, 50)));
     for (const tool of ADD_TOOLS) expect(screen.getByLabelText(tool)).toBeEnabled();
     expect(mockRouter.back).not.toHaveBeenCalled();
-    expect(useLockedMission.getState().missionId).toBeNull();
+    expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/not-live/[missionId]' }));
     await fireEvent.press(screen.getByLabelText('UNIT'));
     expect(screen.getByText('Tap map')).toBeTruthy();
   });

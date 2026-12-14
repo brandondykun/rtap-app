@@ -5,18 +5,11 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { map, NEVER, of } from 'rxjs';
 
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Backdrop } from '@/components/ui/PageChrome';
 import { Toast } from '@/components/ui/Toast';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { MissionsDevMenu } from '@/features/dev/MissionsDevMenu';
-import { copyMission } from '@/features/sharing/copy-mission';
 import {
-  COPY_FAILED,
-  LOCKED_MESSAGE,
-  OPEN_VIEW_ONLY,
-  lockedTitle,
-  MAKE_A_COPY,
   NO_LOCAL_MISSIONS,
   type MissionKind,
   type MissionPlace,
@@ -41,7 +34,6 @@ import { useCommandContext } from '@/lib/db/command-context-provider';
 import { retryRestore } from '@/lib/sync/first-copy';
 import { useAccount } from '@/stores/account';
 import { useInvitesStore } from '@/stores/invites';
-import { useLockedMission } from '@/stores/locked-mission';
 import { useProfile } from '@/stores/profile';
 import { useSettings } from '@/stores/settings';
 
@@ -142,7 +134,6 @@ export function MissionsScreen() {
     const role = shares.get(missionId)?.role ?? 'local';
     return isViewOnly(role, runState(runs.get(missionId) ?? NOT_STARTED_RUN, runsNow) === 'running');
   };
-  const lockedId = useLockedMission((s) => s.missionId);
   // Invites and join requests: fetched when Missions opens (the root fetches at launch and on foreground), every 15 s while
   // it is on screen, and on pull-down.
   const { refresh: refreshInvites, requests } = useInvites();
@@ -177,29 +168,8 @@ export function MissionsScreen() {
   const openCreate = () => router.push('/missions/new');
 
   const openMission = (missionId: string) => router.push({ pathname: '/missions/[missionId]', params: { missionId } });
-  const [copyError, setCopyError] = useState<string | null>(null);
-  const copying = useRef(false);
-  const askLocked = (missionId: string) => {
-    setCopyError(null);
-    useLockedMission.getState().show(missionId);
-  };
-  const copyLocked = async () => {
-    const missionId = useLockedMission.getState().missionId;
-    const publicId = useAccount.getState().user?.public_id;
-    if (copying.current || !missionId || !publicId) return;
-    copying.current = true;
-    setCopyError(null);
-    try {
-      const copy = await copyMission(ctx.db, missionId, { purpose: 'manual', userPublicId: publicId, now: Date.now() });
-      useLockedMission.getState().clear();
-      openMission(copy);
-    } catch (error) {
-      console.error('[sharing] make a copy failed', error);
-      setCopyError(COPY_FAILED);
-    } finally {
-      copying.current = false;
-    }
-  };
+  // A member's mission that isn't live: a sheet asks, Open (view only) or Make a copy.
+  const askLocked = (m: MissionSummary) => router.push({ pathname: '/missions/not-live/[missionId]', params: { missionId: m.id, name: m.name } });
 
   // A card's ⋯ (or long press): its sheet, with what can be done with it (Start sharing, Team, Rename, Delete or Leave).
   // With its name, so the sheet's title is right from its first frame.
@@ -218,7 +188,6 @@ export function MissionsScreen() {
   );
   // A refused mission can't be opened, so it's never the one highlighted.
   const lastOpenedId = pinnedMission(all.filter((m) => !refusedById.has(m.id)))?.id ?? null;
-  const lockedMission = lockedId !== null && isLocked(lockedId) ? (all.find((m) => m.id === lockedId) ?? null) : null;
   // Three groups: Hosting (yours, started at least once), Joined (someone else's, or one being left) and Personal (only
   // here, refused and kept here, or yours synced to the cloud and never started). All lists the groups that have
   // missions, then an empty Hosting and Joined last, each with a dashed card saying how to get a mission into it; a
@@ -269,7 +238,7 @@ export function MissionsScreen() {
       place: kind === 'local' ? placeOf(m) : null,
       now,
       lastOpened: m.id === lastOpenedId,
-      onOpen: isLocked(m.id) ? () => askLocked(m.id) : () => openMission(m.id),
+      onOpen: isLocked(m.id) ? () => askLocked(m) : () => openMission(m.id),
       onMenu: () => openMenu(m),
     };
   };
@@ -469,22 +438,6 @@ export function MissionsScreen() {
         </>
       )}
       {landscape ? null : toastHost}
-      <ConfirmDialog
-        visible={lockedMission !== null}
-        title={lockedMission ? lockedTitle(lockedMission.name) : ''}
-        message={LOCKED_MESSAGE}
-        confirmLabel={OPEN_VIEW_ONLY}
-        tone="accent"
-        onConfirm={() => {
-          const id = useLockedMission.getState().missionId;
-          useLockedMission.getState().clear();
-          if (id) openMission(id);
-        }}
-        secondaryLabel={MAKE_A_COPY}
-        onSecondary={() => void copyLocked()}
-        onCancel={() => useLockedMission.getState().clear()}
-        error={copyError}
-      />
     </View>
   );
 }
