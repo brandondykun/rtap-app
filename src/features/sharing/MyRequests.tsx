@@ -54,19 +54,26 @@ export function MyRequests() {
   );
 }
 
-/** A request as a mission card still to come: dashed, its name, and where it stands. */
+/**
+ * A request as a mission card still to come. Waiting stands out in amber (a dashed amber edge on an amber wash, the
+ * clock in an amber tile, the line in amber); Declined keeps the same shape, plain, its mark red.
+ */
 function RequestCard({ request, disabled, onClear }: { request: JoinRequest; disabled: boolean; onClear: () => void }) {
   const { colors } = useTheme();
   const declined = request.state === 'declined';
   const label = declined ? 'Dismiss' : 'Cancel';
   return (
-    <View testID="request-card" className="flex-row items-center gap-3 rounded-2xl border border-dashed border-border bg-surface/60 p-3">
-      <View className="h-11 w-11 items-center justify-center rounded-xl bg-surface-raised">
-        <Icon name={declined ? 'close-circle-outline' : 'clock-outline'} size={22} color={declined ? colors.danger : colors['text-muted']} />
+    <View
+      testID="request-card"
+      className={`flex-row items-center gap-4 rounded-[20px] border-2 border-dashed px-4 py-3.5 ${declined ? 'border-border bg-surface/60' : 'border-accent bg-accent-wash'}`}>
+      <View className={`h-[52px] w-[52px] items-center justify-center rounded-[14px] ${declined ? 'bg-surface-raised' : 'bg-accent-selected-tag'}`}>
+        <Icon name={declined ? 'close-circle-outline' : 'clock-outline'} size={28} color={declined ? colors.danger : colors.accent} />
       </View>
       <View className="flex-1 gap-0.5">
-        <Text className="text-base font-bold text-text">{request.mission_name}</Text>
-        <Text className="text-sm text-text-muted">{declined ? REQUEST_DECLINED : WAITING_FOR_APPROVAL}</Text>
+        <Text numberOfLines={1} className="text-lg font-bold text-text">
+          {request.mission_name}
+        </Text>
+        <Text className={`text-sm font-semibold ${declined ? 'text-text-muted' : 'text-accent'}`}>{declined ? REQUEST_DECLINED : WAITING_FOR_APPROVAL}</Text>
       </View>
       <Pressable
         accessibilityRole="button"
@@ -74,8 +81,8 @@ function RequestCard({ request, disabled, onClear }: { request: JoinRequest; dis
         accessibilityState={{ disabled }}
         disabled={disabled}
         onPress={onClear}
-        className={`h-10 items-center justify-center rounded-lg border border-border bg-surface-raised px-4 active:opacity-60 ${disabled ? 'opacity-50' : ''}`}>
-        <Text className="text-base font-bold text-text">{label}</Text>
+        className={`h-11 items-center justify-center rounded-lg border border-border bg-surface-raised px-4 active:opacity-60 ${disabled ? 'opacity-50' : ''}`}>
+        <Text className="text-sm font-semibold text-text">{label}</Text>
       </Pressable>
     </View>
   );

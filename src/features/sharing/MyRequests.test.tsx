@@ -61,6 +61,19 @@ describe('MyRequests', () => {
     expect(mocked.cancelRequest).not.toHaveBeenCalled();
   });
 
+  it('a waiting request stands out in amber (dashed amber edge, amber line); a declined one stays plain', async () => {
+    server([], [WAITING, DECLINED]);
+    await loaded();
+    await renderWithProviders(<MyRequests />);
+    const [waiting, declined] = screen.getAllByTestId('request-card');
+    expect(waiting.props.className).toContain('border-dashed');
+    expect(waiting.props.className).toContain('border-accent');
+    expect(within(waiting).getByText('Waiting for approval').props.className).toContain('text-accent');
+    expect(within(waiting).getByText('Op Cobra').props.className).toContain('text-lg');
+    expect(declined.props.className).not.toContain('border-accent');
+    expect(within(declined).getByText('Declined').props.className).not.toContain('text-accent');
+  });
+
   it('Dismiss on a declined request clears it without asking', async () => {
     server([], [DECLINED]);
     await loaded();
