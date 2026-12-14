@@ -75,7 +75,7 @@ export function cardHint(lastOpened: boolean, share: CardShare | null, when: str
  * A mission in the list: thumbnail, name, and its counts. A shared one (Hosting or Joined) says who hosts it with its
  * members and seats ("You host · 6/9 members", the count amber when full), then its run tag (RUNNING, ENDED, STOPPED in
  * red, NOT STARTED) and when that happened; a personal one its SYNCED or ON DEVICE tag and when it was last opened.
- * The last-opened mission stands out: amber edge, warm fill, a LAST mark and an amber chevron. The sync mark shows after
+ * The last-opened mission is marked by its LAST badge and an amber chevron, on the same edge and fill as the rest. The sync mark shows after
  * the counts only when the mission isn't synced (Waiting to upload, pulsing while it uploads; Needs fixing).
  */
 export function MissionCard({
@@ -110,7 +110,7 @@ export function MissionCard({
       hint={cardHint(lastOpened, shared, when ?? opened, tag)}
       onPress={onOpen}
       onMenu={onMenu}
-      className={`flex-row items-center gap-4 rounded-2xl p-3 ${lastOpened ? 'border-2 border-accent bg-accent-selected' : 'border border-border-subtle bg-surface'}`}>
+      className="flex-row items-center gap-4 rounded-2xl border border-border-subtle bg-surface p-3">
       <View testID="mission-card-thumb">
         <MissionThumb missionId={mission.id} snapshot={mission.snapshot} className="h-[62px] w-[62px] rounded-xl" iconSize={24} />
         {waiting > 0 ? (

@@ -209,14 +209,15 @@ describe('MissionCard, personal', () => {
 });
 
 describe('MissionCard, last opened', () => {
-  it('last opened: amber border, warm fill, LAST badge and amber chevron', async () => {
+  it('last opened: the LAST badge and amber chevron, on the same border and fill as every other card', async () => {
     await renderWithProviders(<MissionCard lastOpened mission={mission()} counts={counts} now={NOW} {...handlers()} />);
     expect(screen.getByText('Last')).toBeTruthy();
     expect(screen.getByTestId('mission-card-last-opened')).toBeTruthy();
     const card = screen.getByLabelText('Open FTIG');
-    expect(card.props.className).toContain('border-accent');
-    expect(card.props.className).toContain('bg-accent-selected');
-    expect(card.props.className).not.toMatch(/(^|\s)border(\s|$)/);
+    expect(card.props.className).toContain('border-border-subtle');
+    expect(card.props.className).toContain('bg-surface');
+    expect(card.props.className).not.toContain('border-accent');
+    expect(card.props.className).not.toContain('bg-accent-selected');
     expect(screen.getByTestId('mission-card-last-opened').props.className).toContain('bg-accent-selected-tag');
     expect(card.props.accessibilityHint).toBe('Last opened');
   });
