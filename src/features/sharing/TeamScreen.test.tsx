@@ -889,7 +889,7 @@ describe('TeamScreen sharing', () => {
     expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
     expect(screen.queryByTestId('team-sharing-when')).toBeNull();
     await act(async () => answer({ ok: true, value: mockSharing('lapsed') }));
-    expect(await screen.findByText(/^Stopped: your subscription or Op Pass no longer covers it/)).toBeTruthy();
+    expect(await screen.findByText(/^Stopped: your subscription or Op Pass has ended/)).toBeTruthy();
     jest.mocked(api.missionSharing).mockReset().mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
@@ -903,15 +903,30 @@ describe('TeamScreen sharing', () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
-  it("the host's plan ran out: the lapsed line in a red card, with See plans and Start", async () => {
+  const LAPSED = 'Stopped: your subscription or Op Pass has ended. Renew or use another Op Pass, then start sharing again.';
+
+  it("the host's plan ran out and nothing else covers it: the lapsed line in a red card, with See plans only", async () => {
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
+    const ctx = await sharedMission('owner');
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText(LAPSED)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
+    expect(screen.queryByTestId('team-sharing-when')).toBeNull();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
+  it('lapsed, but renewed (or with an Op Pass to use): Start sharing too, the same height as See plans', async () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
     const ctx = await sharedMission('owner');
     await setRun(ctx.db, M, 'stopped');
     await openTeam(ctx);
-    expect(await screen.findByText('Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start sharing again.')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Start sharing' })).toBeTruthy();
-    expect(screen.queryByTestId('team-sharing-when')).toBeNull();
+    expect(await screen.findByText(LAPSED)).toBeTruthy();
+    const start = screen.getByRole('button', { name: 'Start sharing' });
+    expect(start.props.className).toContain('h-12');
+    expect(screen.getByRole('button', { name: 'See plans' }).props.className).toContain('h-12');
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 

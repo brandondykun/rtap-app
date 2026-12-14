@@ -229,12 +229,20 @@ export function SharingSection({ missionId, host, personal, players, name, title
       </StatusCard>
     );
   } else if (lapsed) {
+    // Nothing covers it any more: renewing (See plans) comes first, so Start only shows once something would cover it
+    // (renewed, or an unused Op Pass), beside See plans at its height.
     panel = (
       <StatusCard tone="danger" icon="alert-circle" text={line ?? ''} testID="team-sharing-line">
-        <View className="flex-row gap-3">
-          <View className="flex-1">{seePlans}</View>
-          <View className="flex-[1.3]">{startButton}</View>
-        </View>
+        {needsPlan ? (
+          seePlans
+        ) : (
+          <View className="flex-row gap-3">
+            <View className="flex-1">{seePlans}</View>
+            <View className="flex-[1.3]">
+              <ShareButton kind="start" compact text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />
+            </View>
+          </View>
+        )}
       </StatusCard>
     );
   } else {

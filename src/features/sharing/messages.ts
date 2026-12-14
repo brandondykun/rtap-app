@@ -351,8 +351,8 @@ export function notRunningLine(state: 'not_started' | 'ended' | 'idle' | 'lapsed
         : 'Stopped by itself after 24 hours unused. Its host can start sharing it again.';
     case 'lapsed':
       return host
-        ? 'Stopped: your subscription or Op Pass no longer covers it. Renew or use another Op Pass, then start sharing again.'
-        : "Stopped: its host's plan no longer covers it. You can look but not change it until they start sharing again.";
+        ? 'Stopped: your subscription or Op Pass has ended. Renew or use another Op Pass, then start sharing again.'
+        : "Stopped: its host's subscription or Op Pass has ended. You can look but not change it until they start sharing again.";
   }
 }
 
