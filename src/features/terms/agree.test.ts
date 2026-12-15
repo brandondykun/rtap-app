@@ -50,11 +50,29 @@ it('device only: records the agreement on the device, with no request', async ()
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it('signed in but the account is current: device only', async () => {
+it('signed in, account not known behind: still posts the shown versions, then stores the user and the device record', async () => {
   useAccount.setState({ user: { ...USER, needs_terms: false } });
+  fetchMock.mockResolvedValue(json(200, { ...USER, needs_terms: false, email: 'new@ridgeline.team' }));
+  expect(await agree('updated', SHOWN)).toBe('ok');
+  const [req] = calls();
+  expect(req.url).toMatch(/\/api\/v1\/me\/agree-terms\/$/);
+  expect(await req.json()).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
+  expect(useAccount.getState().user?.email).toBe('new@ridgeline.team');
+  expect(useTerms.getState().agreed).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
+});
+
+it('signed in, account not known behind, offline: the device still agrees', async () => {
+  useAccount.setState({ user: { ...USER, needs_terms: false } });
+  fetchMock.mockRejectedValue(new TypeError('Network request failed'));
   expect(await agree('updated', SHOWN)).toBe('ok');
   expect(useTerms.getState().agreed).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
-  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('signed in, account not known behind, server fails: the device still agrees', async () => {
+  useAccount.setState({ user: { ...USER, needs_terms: false } });
+  fetchMock.mockResolvedValue(json(503, { code: 'terms_unavailable', detail: 'Unavailable.' }));
+  expect(await agree('first', SHOWN)).toBe('ok');
+  expect(useTerms.getState().agreed).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
 });
 
 it('account behind: posts the shown versions, then stores the user and the device record', async () => {
@@ -91,14 +109,14 @@ it('409 terms_changed: fetches the new documents and returns changed, leaving th
   expect(useAccount.getState().user?.needs_terms).toBe(true);
 });
 
-it('offline: returns offline and records nothing', async () => {
+it('account known behind, offline: returns offline and records nothing', async () => {
   useAccount.setState({ user: USER });
   fetchMock.mockRejectedValue(new TypeError('Network request failed'));
   expect(await agree('account', SHOWN)).toBe('offline');
   expect(useTerms.getState().agreed).toBeNull();
 });
 
-it('anything else: returns failed', async () => {
+it('account known behind, anything else: returns failed and records nothing', async () => {
   useAccount.setState({ user: USER });
   fetchMock.mockResolvedValue(json(503, { code: 'terms_unavailable', detail: 'Unavailable.' }));
   expect(await agree('account', SHOWN)).toBe('failed');
