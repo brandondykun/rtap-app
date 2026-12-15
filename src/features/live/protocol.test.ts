@@ -84,12 +84,13 @@ describe('closeReasonOf', () => {
     [4006, 'auth_timeout'],
     [4007, 'bad_message'],
     [4008, 'mission_not_running'],
+    [4009, 'terms_needed'],
     [1011, 'internal_error'],
   ])('maps %i to %s', (code, reason) => {
     expect(closeReasonOf(code)).toBe(reason);
   });
 
-  it.each([1000, 1006, 4000, 4009])('has no reason for %i', (code) => {
+  it.each([1000, 1006, 4000, 4010])('has no reason for %i', (code) => {
     expect(closeReasonOf(code)).toBeNull();
   });
 });

@@ -1,11 +1,11 @@
-import { refreshOnce } from '@/lib/api/client';
+import { refreshOnce, termsNeeded } from '@/lib/api/client';
 import { getApiUrl, getLiveUrl } from '@/lib/api/config';
 import { loadTokens } from '@/lib/api/tokens';
 import { reportSuspect } from '@/lib/monitoring/sentry';
 
 import { BACKOFF_MS, openLiveSocket, type SocketLike } from './live-socket';
 
-jest.mock('@/lib/api/client', () => ({ refreshOnce: jest.fn() }));
+jest.mock('@/lib/api/client', () => ({ refreshOnce: jest.fn(), termsNeeded: jest.fn() }));
 jest.mock('@/lib/api/tokens', () => ({ loadTokens: jest.fn() }));
 jest.mock('@/lib/api/config', () => ({ getApiUrl: jest.fn(), getLiveUrl: jest.fn(() => null) }));
 jest.mock('@/lib/monitoring/sentry', () => ({ reportSuspect: jest.fn() }));
@@ -198,6 +198,18 @@ describe('openLiveSocket', () => {
     expect(sockets).toHaveLength(1);
     expect(onFinalClose).toHaveBeenCalledTimes(1);
     expect(onFinalClose).toHaveBeenCalledWith(reason);
+  });
+
+  it('a terms_needed close stops reconnecting and marks the account', async () => {
+    const { onFinalClose } = open();
+    await flush();
+    authenticate();
+    latest().drop(4009, 'terms_needed');
+    jest.advanceTimersByTime(60_000);
+    await flush();
+    expect(sockets).toHaveLength(1);
+    expect(termsNeeded).toHaveBeenCalledTimes(1);
+    expect(onFinalClose).toHaveBeenCalledWith('terms_needed');
   });
 
   it('stops and reports on bad_message', async () => {

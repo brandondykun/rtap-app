@@ -25,6 +25,31 @@ export function onSessionEnded(handler: (() => void) | null): void {
   sessionEndedHandler = handler;
 }
 
+let termsNeededHandler: (() => void) | null = null;
+
+/**
+ * Registers what happens when the server says the account is behind on the Terms (a 403 `terms_needed`, or the live
+ * socket's 4009 close). The account store registers its `markNeedsTerms`; src/lib can't import stores.
+ */
+export function onTermsNeeded(handler: (() => void) | null): void {
+  termsNeededHandler = handler;
+}
+
+/** Tells the registered handler the server wants the Terms agreed. */
+export function termsNeeded(): void {
+  termsNeededHandler?.();
+}
+
+/** Reads a copy of a 403's body (the caller still gets the response unread): `terms_needed` calls the handler. */
+async function checkTermsNeeded(response: Response): Promise<void> {
+  try {
+    const body: unknown = await response.clone().json();
+    if (typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'terms_needed') termsNeeded();
+  } catch {
+    // Not JSON: not ours.
+  }
+}
+
 const requestSucceededHandlers = new Set<() => void>();
 
 /**
@@ -151,6 +176,12 @@ function send(request: Request, tokens: TokenPair | null): Promise<Response> {
  * refresh couldn't reach the server); no API URL throws UnavailableError before anything is sent.
  */
 async function authFetch(request: Request): Promise<Response> {
+  const response = await sendAuthorized(request);
+  if (response.status === 403) await checkTermsNeeded(response);
+  return response;
+}
+
+async function sendAuthorized(request: Request): Promise<Response> {
   if (!getApiUrl()) throw new UnavailableError();
   // Kept unsent for the retry: a request's body can only be read once.
   const retry = request.clone();

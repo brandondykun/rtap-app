@@ -1,6 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
-import { api, forgetTokens, migrateTokens, onRequestSucceeded, onSessionEnded, refreshOnce } from './client';
+import { api, forgetTokens, migrateTokens, onRequestSucceeded, onSessionEnded, onTermsNeeded, refreshOnce } from './client';
 import { failureMessage, NO_CONNECTION, SERVER_DETAIL, toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
@@ -392,5 +392,32 @@ describe('api client', () => {
     expect(toFailure(error)).toEqual({ kind: 'unavailable' });
     expect(fetchMock).not.toHaveBeenCalled();
     expect(sessionEndedHandler).not.toHaveBeenCalled();
+  });
+
+  describe('terms_needed', () => {
+    const termsHandler = jest.fn();
+    beforeEach(() => {
+      termsHandler.mockClear();
+      onTermsNeeded(termsHandler);
+    });
+    afterAll(() => onTermsNeeded(null));
+
+    it('a 403 terms_needed calls the handler and returns the response', async () => {
+      await saveTokens(pair(1));
+      server = { refresh: () => jsonResponse(200, pair(2)), resource: () => jsonResponse(403, { code: 'terms_needed', detail: 'Agree to the Terms.' }) };
+      const { error, response } = await api.GET('/api/v1/me/');
+      expect(termsHandler).toHaveBeenCalledTimes(1);
+      expect(response.status).toBe(403);
+      expect(error).toEqual({ code: 'terms_needed', detail: 'Agree to the Terms.' });
+    });
+
+    it('another 403 does not', async () => {
+      await saveTokens(pair(1));
+      server = { refresh: () => jsonResponse(200, pair(2)), resource: () => jsonResponse(403, { code: 'permission_denied', detail: 'x' }) };
+      await api.GET('/api/v1/me/');
+      server.resource = () => new Response('<html>Forbidden</html>', { status: 403 });
+      await api.GET('/api/v1/me/');
+      expect(termsHandler).not.toHaveBeenCalled();
+    });
   });
 });

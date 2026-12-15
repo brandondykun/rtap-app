@@ -1,7 +1,7 @@
 import Storage from 'expo-sqlite/kv-store';
 
 import type { components } from '@/lib/api/schema';
-import { api, refreshOnce } from '@/lib/api/client';
+import { api, refreshOnce, termsNeeded } from '@/lib/api/client';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
 import { DEFAULT_ACCOUNT, isSignedIn, useAccount } from './account';
@@ -146,6 +146,14 @@ describe('account store', () => {
     useAccount.getState().sessionEnded();
     await useAccount.getState().signedIn({ user: USER, tokens: TOKENS });
     expect(useAccount.getState().sessionEndedNotice).toBe(false);
+  });
+
+  it('marks the signed-in user as needing the Terms, and does nothing when signed out', () => {
+    useAccount.getState().markNeedsTerms();
+    expect(useAccount.getState().user).toBeNull();
+    useAccount.setState({ user: USER });
+    termsNeeded();
+    expect(useAccount.getState().user?.needs_terms).toBe(true);
   });
 
   it('updates the user and the pending callsign', () => {

@@ -41,6 +41,8 @@ export const CLOSE_CODES = {
   bad_message: 4007,
   /** The mission isn't running (its host ended it, it went idle, or the host's plan lapsed). */
   mission_not_running: 4008,
+  /** The account is behind on the Terms. */
+  terms_needed: 4009,
   internal_error: 1011,
 } as const;
 

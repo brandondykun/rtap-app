@@ -2,7 +2,7 @@ import Storage from 'expo-sqlite/kv-store';
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 
-import { forgetTokens, logout, onSessionEnded } from '@/lib/api/client';
+import { forgetTokens, logout, onSessionEnded, onTermsNeeded } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
 
@@ -39,6 +39,8 @@ type AccountActions = {
   /** The server ended the session: clear the tokens and user, and tell the user if they were signed in. */
   sessionEnded: () => void;
   dismissSessionEnded: () => void;
+  /** The server says the account is behind on the Terms: the gate shows at once, without a request. Nothing when signed out. */
+  markNeedsTerms: () => void;
   /** Records an account's unsent callsign edit; null removes it. */
   setPendingCallsign: (userId: string, value: string | null) => void;
   /** Decides the accounts note once: shown to an existing install (landing seen), not to a new one. */
@@ -130,6 +132,10 @@ export const useAccount = create<AccountState>()(
         set({ user: null, sessionEndedNotice: get().user !== null || get().sessionEndedNotice });
       },
       dismissSessionEnded: () => set({ sessionEndedNotice: false }),
+      markNeedsTerms: () => {
+        const { user } = get();
+        if (user) set({ user: { ...user, needs_terms: true } });
+      },
       setPendingCallsign: (userId, value) => {
         const { [userId]: _, ...others } = get().pendingCallsigns;
         set({ pendingCallsigns: value === null ? others : { ...others, [userId]: value } });
@@ -153,3 +159,4 @@ export const useAccount = create<AccountState>()(
 );
 
 onSessionEnded(() => useAccount.getState().sessionEnded());
+onTermsNeeded(() => useAccount.getState().markNeedsTerms());

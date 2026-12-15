@@ -1,4 +1,4 @@
-import { refreshOnce } from '@/lib/api/client';
+import { refreshOnce, termsNeeded } from '@/lib/api/client';
 import { getApiUrl, getLiveUrl } from '@/lib/api/config';
 import { loadTokens } from '@/lib/api/tokens';
 import { reportSuspect } from '@/lib/monitoring/sentry';
@@ -25,7 +25,7 @@ export type SocketLike = {
 /** The reasons the client stops for good: `token_invalid` once a refresh didn't help, or the server refused access. */
 export type FinalCloseReason = Extract<
   CloseReason,
-  'token_invalid' | 'session_revoked' | 'not_a_member' | 'subscription_required' | 'mission_not_running' | 'live_unavailable' | 'bad_message'
+  'token_invalid' | 'session_revoked' | 'not_a_member' | 'subscription_required' | 'mission_not_running' | 'live_unavailable' | 'bad_message' | 'terms_needed'
 >;
 
 export type LiveSocketOptions = {
@@ -43,7 +43,7 @@ export type LiveSocket = {
   close(): void;
 };
 
-const STOP_REASONS: ReadonlySet<CloseReason> = new Set(['session_revoked', 'not_a_member', 'subscription_required', 'mission_not_running', 'live_unavailable']);
+const STOP_REASONS: ReadonlySet<CloseReason> = new Set(['session_revoked', 'not_a_member', 'subscription_required', 'mission_not_running', 'live_unavailable', 'terms_needed']);
 
 const defaultCreateSocket = (url: string): SocketLike => new WebSocket(url) as unknown as SocketLike;
 
@@ -95,6 +95,7 @@ export function openLiveSocket({ missionId, onMessage, onFinalClose, createSocke
       reportSuspect('[live] socket closed with bad_message', { missionId });
       return finish('bad_message');
     }
+    if (reason === 'terms_needed') termsNeeded();
     if (reason && STOP_REASONS.has(reason)) return finish(reason as FinalCloseReason);
     // internal_error, auth_timeout, or a plain drop.
     scheduleReconnect();
