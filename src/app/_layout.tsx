@@ -20,6 +20,7 @@ import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
 import { useInvitesFollowInbox } from '@/features/sharing/inbox';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
+import { useLegalRefresh } from '@/features/terms/use-legal-refresh';
 import { usePurchasesSync } from '@/features/purchases/use-purchases-sync';
 import { isLandscape } from '@/features/map/layout';
 import { useSync } from '@/features/sync/use-sync';
@@ -127,6 +128,7 @@ function RootLayout() {
   useCallsignFlush();
   useLiveDeleteRetry();
   useMeRefresh();
+  useLegalRefresh();
   usePurchasesSync();
   useInvitesRefresh();
   useSync();
