@@ -27,7 +27,7 @@ function pendingFor(userId: string): string | null {
  * Sends the pending callsign edit to the account, if there is one and someone is signed in. Safe to call from
  * anywhere, any number of times: one PATCH at a time, and an edit made while it is out is sent right after.
  *  - Success: the account's answer replaces the stored user; the pending value is cleared unless a newer edit came.
- *  - Offline or a server error: it stays pending for the next success or foreground.
+ *  - Offline, a server error or a 403 `terms_needed`: it stays pending for the next success or foreground (or Agree).
  *  - A 4xx (the account refused it): the pending value is dropped rather than retried forever. The phone keeps the
  *    callsign it was given; nothing is shown (a bad value can't normally reach here, the phone checks it first).
  */
@@ -45,7 +45,15 @@ export async function flushPendingCallsign(): Promise<void> {
       const now = useAccount.getState();
       // Signed out, or in as someone else, while it was out: this answer is no longer for the person here.
       if (!now.user || now.user.id !== user.id) return;
-      const rejected = 'failure' in result && result.failure.kind === 'api' && result.failure.status >= 400 && result.failure.status < 500 && result.failure.status !== 401 && result.failure.status !== 429;
+      // A 403 `terms_needed` isn't a refusal of the value: it goes once the account has agreed.
+      const rejected =
+        'failure' in result &&
+        result.failure.kind === 'api' &&
+        result.failure.status >= 400 &&
+        result.failure.status < 500 &&
+        result.failure.status !== 401 &&
+        result.failure.status !== 429 &&
+        result.failure.code !== 'terms_needed';
       if ('data' in result) {
         flushed += 1;
         now.setUser(result.data);

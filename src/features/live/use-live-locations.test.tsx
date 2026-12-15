@@ -109,7 +109,7 @@ jest.mock('@/lib/api/client', () => ({ ...jest.requireActual('@/lib/api/client')
 const mockDelete = api.DELETE as jest.Mock;
 
 const MISSION = 'm-1';
-const user = (over: { public_id?: string; live_locations?: boolean } = {}) => ({
+const user = (over: { public_id?: string; live_locations?: boolean; needs_terms?: boolean } = {}) => ({
   id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
   email: 'viper1@ridgeline.team',
   email_confirmed: true,
@@ -181,6 +181,7 @@ describe('useLiveLocations: when it connects', () => {
     ['a file that does not sync', () => (mockState.synced = false)],
     ['signed out', () => useAccount.setState({ user: null })],
     ['live locations off on the server', () => useAccount.setState({ user: user({ live_locations: false }) })],
+    ['an account behind on the Terms', () => useAccount.setState({ user: user({ needs_terms: true }) })],
   ])('opens no socket for %s', async (_name, arrange) => {
     arrange();
     await render();
@@ -271,6 +272,19 @@ describe('useLiveLocations: when it connects', () => {
     mockState.running = true;
     await hook.rerender({ missionId: MISSION });
     expect(mockSockets).toHaveLength(2);
+  });
+
+  it('closed for terms_needed (4009), connects again once the account has agreed', async () => {
+    await render();
+    await act(async () => {
+      // What the socket does on a 4009: the account is marked behind, then the close is final.
+      useAccount.getState().markNeedsTerms();
+      latest().options.onFinalClose('terms_needed');
+    });
+    expect(mockSockets).toHaveLength(1);
+    await act(async () => useAccount.getState().setUser(user({ needs_terms: false })));
+    expect(mockSockets).toHaveLength(2);
+    expect(latest().closed).toBe(false);
   });
 
   it('clears teammates and opens the new mission when the mission changes', async () => {
@@ -513,6 +527,14 @@ describe('useLiveLocations: the mission switch', () => {
     expect(await offAgain(async () => response(404, { code: 'not_found', detail: 'x' }))).toBe(false);
     expect(await offAgain(async () => response(503, { code: 'live_unavailable', detail: 'x' }))).toBe(false);
     expect(await offAgain(async () => response(401, { code: 'not_authenticated', detail: 'x' }))).toBe(false);
+  });
+
+  it('keeps it pending on a 403 terms_needed (the account agrees, then it goes)', async () => {
+    await render();
+    mockDelete.mockReset().mockResolvedValue(response(403, { code: 'terms_needed', detail: 'x' }));
+    await act(async () => setSharing(MISSION, false));
+    await flush();
+    expect(useLocationSharing.getState().liveClearPending).toEqual([MISSION]);
   });
 
   it('clears every pending mission, one DELETE each', async () => {

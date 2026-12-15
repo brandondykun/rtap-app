@@ -1,14 +1,16 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { BackHandler } from 'react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { BackHandler, Text } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
 import { saveTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useProfile } from '@/stores/profile';
 import { useTerms } from '@/stores/terms';
 import { renderWithProviders } from '@/test-utils/render';
 
-import { CHANGED, EYEBROW, OFFLINE, SUBTITLE } from './messages';
-import { TermsGate } from './TermsGate';
+import { CHANGED, EYEBROW, SUBTITLE } from './messages';
+import { sendPendingAgreement } from './pending-agreement';
+import { BehindTermsGate, TermsGate } from './TermsGate';
 import type { LegalDoc, LegalPair } from './terms-state';
 
 const mockRouter = { push: jest.fn(), canDismiss: jest.fn(() => false), dismissAll: jest.fn() };
@@ -71,7 +73,8 @@ beforeEach(async () => {
   mockRouter.dismissAll.mockClear();
   mockRouter.canDismiss.mockReset().mockReturnValue(false);
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
-  useTerms.setState({ agreed: null, latest: null });
+  useTerms.setState({ agreed: null, latest: null, pendingAccount: null });
+  useProfile.setState({ landingSeen: false });
   await saveTokens(tokens);
 });
 
@@ -130,13 +133,83 @@ describe('TermsGate', () => {
     expect(screen.getByText('Updated 2026-12-01')).toBeTruthy();
   });
 
-  it('offline when the account must agree: says so under Agree', async () => {
+  it('offline when the account must agree: Agree still lets the app be used, and the account agreement waits', async () => {
     useTerms.setState({ agreed: AGREED_CURRENT });
     useAccount.setState({ user: { ...USER, needs_terms: true } });
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
     await renderWithProviders(<TermsGate />);
     await fireEvent.press(agreeButton());
-    expect(await screen.findByText(OFFLINE)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByTestId('terms-gate')).toBeNull());
+    expect(useTerms.getState().pendingAccount).toEqual({ userId: USER.id, ...AGREED_CURRENT });
+  });
+
+  it("launched with the account behind and its agreement waiting: no gate; another account's doesn't count", async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT, pendingAccount: { userId: USER.id, ...AGREED_CURRENT } });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    const view = await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-gate')).toBeNull();
+    await view.unmount();
+    useTerms.setState({ pendingAccount: { userId: 'someone-else', ...AGREED_CURRENT } });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(SUBTITLE.account)).toBeTruthy();
+  });
+
+  it('a waiting agreement answered 409: the gate comes back with the new text', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT, pendingAccount: { userId: USER.id, ...AGREED_CURRENT } });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    fetchMock.mockImplementation(async (r: Request) => {
+      if (r.url.endsWith('/me/agree-terms/')) return json(409, { code: 'terms_changed', detail: 'Changed.', data: { terms: '2026-12-20', privacy: '2026-11-11' } });
+      const kind = r.url.includes('/terms/') ? 'terms' : 'privacy';
+      return json(200, { ...doc(kind, kind === 'terms' ? '2026-12-20' : '2026-11-11'), published_at: '2026-12-20T00:00:00Z' });
+    });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-gate')).toBeNull();
+    await act(() => sendPendingAgreement());
+    expect(await screen.findByText('Updated 2026-12-20')).toBeTruthy();
+    expect(screen.getByText(SUBTITLE.updated)).toBeTruthy();
+  });
+
+  it('never agreed on a device already in use (an update from before the Terms): the updated copy', async () => {
+    useProfile.setState({ landingSeen: true });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(SUBTITLE.updated)).toBeTruthy();
+  });
+
+  it("the account turning behind fetches the server's current text, so Agree shows and sends it", async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: USER });
+    fetchMock.mockImplementation(async (r: Request) => {
+      const kind = r.url.includes('/terms/') ? 'terms' : 'privacy';
+      return json(200, { ...doc(kind, '2026-11-11'), published_at: '2026-11-11T00:00:00Z' });
+    });
+    await renderWithProviders(<TermsGate />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => useAccount.getState().markNeedsTerms());
+    await waitFor(() => expect(useTerms.getState().latest).not.toBeNull());
+    expect(fetchMock.mock.calls.map((c) => (c[0] as Request).url).some((u) => u.includes('/legal/terms/'))).toBe(true);
+  });
+
+  it('screen readers: the gate is modal (iOS), and the app under it is hidden while it shows (Android)', async () => {
+    const view = await renderWithProviders(
+      <>
+        <BehindTermsGate>
+          <Text>Under</Text>
+        </BehindTermsGate>
+        <TermsGate />
+      </>,
+    );
+    expect(screen.getByTestId('terms-gate').props.accessibilityViewIsModal).toBe(true);
+    expect(screen.getByTestId('behind-terms-gate', { includeHiddenElements: true }).props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(screen.queryByText('Under')).toBeNull(); // out of reach of a screen reader
+    await view.unmount();
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    await renderWithProviders(
+      <BehindTermsGate>
+        <Text>Under</Text>
+      </BehindTermsGate>,
+    );
+    expect(screen.getByTestId('behind-terms-gate').props.importantForAccessibility).toBe('auto');
+    expect(screen.getByText('Under')).toBeTruthy();
   });
 
   it('nothing published anywhere: no gate', async () => {

@@ -6,6 +6,11 @@ import { useTerms } from '@/stores/terms';
 import { agree } from './agree';
 import type { LegalDoc, LegalPair } from './terms-state';
 
+const mockFlushCallsign = jest.fn(async () => {});
+const mockLiveClears = jest.fn(async () => {});
+jest.mock('@/features/account/callsign-sync', () => ({ flushPendingCallsign: () => mockFlushCallsign() }));
+jest.mock('@/features/live/sharing-switch', () => ({ runPendingLiveClears: () => mockLiveClears() }));
+
 const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
 
 const USER: components['schemas']['User'] = {
@@ -40,9 +45,13 @@ beforeEach(async () => {
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
-  useTerms.setState({ agreed: null, latest: null });
+  useTerms.setState({ agreed: null, latest: null, pendingAccount: null });
+  mockFlushCallsign.mockClear();
+  mockLiveClears.mockClear();
   await saveTokens(tokens);
 });
+
+const PENDING = { userId: USER.id, terms: '2026-12-01', privacy: '2026-12-02' };
 
 it('device only: records the agreement on the device, with no request', async () => {
   expect(await agree('first', SHOWN)).toBe('ok');
@@ -109,16 +118,43 @@ it('409 terms_changed: fetches the new documents and returns changed, leaving th
   expect(useAccount.getState().user?.needs_terms).toBe(true);
 });
 
-it('account known behind, offline: returns offline and records nothing', async () => {
+it('account known behind, offline: the device agrees and the account agreement waits to be sent', async () => {
   useAccount.setState({ user: USER });
   fetchMock.mockRejectedValue(new TypeError('Network request failed'));
-  expect(await agree('account', SHOWN)).toBe('offline');
-  expect(useTerms.getState().agreed).toBeNull();
+  expect(await agree('account', SHOWN)).toBe('ok');
+  expect(useTerms.getState().agreed).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
+  expect(useTerms.getState().pendingAccount).toEqual(PENDING);
 });
 
-it('account known behind, anything else: returns failed and records nothing', async () => {
+it('account known behind, server error: the same, sent later', async () => {
   useAccount.setState({ user: USER });
   fetchMock.mockResolvedValue(json(503, { code: 'terms_unavailable', detail: 'Unavailable.' }));
+  expect(await agree('account', SHOWN)).toBe('ok');
+  expect(useTerms.getState().agreed).toEqual({ terms: '2026-12-01', privacy: '2026-12-02' });
+  expect(useTerms.getState().pendingAccount).toEqual(PENDING);
+});
+
+it('account not known behind, offline: the account agreement waits too, so it is never asked again', async () => {
+  useAccount.setState({ user: { ...USER, needs_terms: false } });
+  fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+  expect(await agree('updated', SHOWN)).toBe('ok');
+  expect(useTerms.getState().pendingAccount).toEqual(PENDING);
+});
+
+it('account known behind, refused (a 4xx): returns failed and records nothing', async () => {
+  useAccount.setState({ user: USER });
+  fetchMock.mockResolvedValue(json(400, { code: 'invalid', detail: 'No.' }));
   expect(await agree('account', SHOWN)).toBe('failed');
   expect(useTerms.getState().agreed).toBeNull();
+  expect(useTerms.getState().pendingAccount).toBeNull();
+});
+
+it('recorded by the account: sends the work owed while it was behind, and drops an older waiting agreement', async () => {
+  useAccount.setState({ user: USER });
+  useTerms.setState({ pendingAccount: { userId: USER.id, terms: '2026-11-01', privacy: '2026-11-01' } });
+  fetchMock.mockResolvedValue(json(200, { ...USER, needs_terms: false }));
+  expect(await agree('account', SHOWN)).toBe('ok');
+  expect(useTerms.getState().pendingAccount).toBeNull();
+  expect(mockFlushCallsign).toHaveBeenCalledTimes(1);
+  expect(mockLiveClears).toHaveBeenCalledTimes(1);
 });

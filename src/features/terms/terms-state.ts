@@ -21,17 +21,28 @@ export function deviceBehind(agreed: Agreed | null, current: LegalPair | null): 
   return agreed.terms < current.terms.version || agreed.privacy < current.privacy.version;
 }
 
+/**
+ * Which gate shows. `seenBefore`: the device was in use before it ever agreed (an install from before the Terms), so
+ * it reads as an update, not a first launch. `accountPending`: the signed-in account's agreement still waiting to be
+ * sent; to the current versions, it counts (the server records it once reachable).
+ */
 export function gateFor({
   agreed,
   current,
   accountNeedsTerms,
+  accountPending,
+  seenBefore,
 }: {
   agreed: Agreed | null;
   current: LegalPair | null;
   accountNeedsTerms: boolean;
+  accountPending: Agreed | null;
+  seenBefore: boolean;
 }): Gate {
   if (!current) return 'none';
-  if (!agreed) return 'first';
+  if (!agreed) return seenBefore ? 'updated' : 'first';
   if (deviceBehind(agreed, current)) return 'updated';
-  return accountNeedsTerms ? 'account' : 'none';
+  if (!accountNeedsTerms) return 'none';
+  const pendingCurrent = accountPending?.terms === current.terms.version && accountPending.privacy === current.privacy.version;
+  return pendingCurrent ? 'none' : 'account';
 }

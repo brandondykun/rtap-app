@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui/Icon';
@@ -7,37 +7,83 @@ import { AuthButton } from '@/features/account/ui/AuthButton';
 import { AuthScreen } from '@/features/account/ui/AuthScreen';
 import { FormError } from '@/features/account/ui/FormError';
 import { useAccount } from '@/stores/account';
+import { useProfile } from '@/stores/profile';
 import { useTerms } from '@/stores/terms';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { agree } from './agree';
 import bundled from './bundled-legal.json';
 import { markdownBlocks } from './markdown-blocks';
-import { CHANGED, EYEBROW, FAILED, OFFLINE, SUBTITLE, TITLE } from './messages';
+import { CHANGED, EYEBROW, FAILED, SUBTITLE, TITLE } from './messages';
+import { refreshLegal } from './refresh-legal';
 import { currentDocs, gateFor, type Gate, type LegalDoc, type LegalPair } from './terms-state';
 
 /** Delete account opens over the gate: it hides there, so the account can still be deleted. */
 const DELETE_PATH = '/account/delete';
 
-const MESSAGE = { changed: CHANGED, offline: OFFLINE, failed: FAILED } as const;
+const MESSAGE = { changed: CHANGED, failed: FAILED } as const;
+
+/**
+ * The gate to show now (null for none), decided from the stores while rendering (they hydrate synchronously), so
+ * nothing flashes either way. Hidden on Delete account, which opens over it.
+ */
+function useShownGate(): { gate: Exclude<Gate, 'none'>; docs: LegalPair } | null {
+  const agreed = useTerms((s) => s.agreed);
+  const latest = useTerms((s) => s.latest);
+  const pending = useTerms((s) => s.pendingAccount);
+  const userId = useAccount((s) => s.user?.id ?? null);
+  const accountNeedsTerms = useAccount((s) => s.user?.needs_terms === true);
+  const seenBefore = useProfile((s) => s.landingSeen);
+  const path = usePathname();
+  const current = useMemo(() => currentDocs(latest, bundled as LegalPair | null), [latest]);
+  const accountPending = pending !== null && pending.userId === userId ? pending : null;
+  const gate = gateFor({ agreed, current, accountNeedsTerms, accountPending, seenBefore });
+  if (gate === 'none' || !current || path === DELETE_PATH) return null;
+  return { gate, docs: current };
+}
 
 /**
  * Over the whole app until the device (and, signed in, the account) has agreed to the current Terms and Privacy.
- * Decided from the stores while rendering (they hydrate synchronously), so nothing flashes either way.
+ * Modal to VoiceOver (iOS); `BehindTermsGate` hides the app under it from TalkBack (Android).
  */
 export function TermsGate() {
-  const agreed = useTerms((s) => s.agreed);
-  const latest = useTerms((s) => s.latest);
-  const accountNeedsTerms = useAccount((s) => s.user?.needs_terms === true);
-  const path = usePathname();
-  const current = useMemo(() => currentDocs(latest, bundled as LegalPair | null), [latest]);
-  const gate = gateFor({ agreed, current, accountNeedsTerms });
-  if (gate === 'none' || !current || path === DELETE_PATH) return null;
+  useRefreshWhenAccountBehind();
+  const shown = useShownGate();
+  if (!shown) return null;
   return (
-    <View testID="terms-gate" style={StyleSheet.absoluteFill}>
-      <GateScreen gate={gate} docs={current} />
+    <View testID="terms-gate" style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+      <GateScreen gate={shown.gate} docs={shown.docs} />
     </View>
   );
+}
+
+/** Wraps the app under the gate: while the gate shows, screen readers can't reach anything in it. */
+export function BehindTermsGate({ children }: { children: ReactNode }) {
+  const hidden = useShownGate() !== null;
+  return (
+    <View
+      testID="behind-terms-gate"
+      style={styles.fill}
+      importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}
+      accessibilityElementsHidden={hidden}>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });
+
+/**
+ * When the server says the account is behind (a 403 or the live socket's 4009), fetches its current text, so the gate
+ * shows it and Agree sends those versions (no 409 round trip). Launch already fetches it (`useLegalRefresh`).
+ */
+function useRefreshWhenAccountBehind(): void {
+  const behind = useAccount((s) => s.user?.needs_terms === true);
+  const was = useRef(behind);
+  useEffect(() => {
+    if (behind && !was.current) void refreshLegal();
+    was.current = behind;
+  }, [behind]);
 }
 
 function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPair }) {

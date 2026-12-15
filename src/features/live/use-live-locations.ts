@@ -119,10 +119,12 @@ export function useLiveLocations(missionId: string): void {
   useOwnerStop(missionId);
   const publicId = useAccount((s) => s.user?.public_id ?? null);
   const liveOn = useAccount((s) => s.user?.live_locations === true);
+  // Behind on the Terms the server refuses the socket (4009): it opens once agreeing clears the flag.
+  const termsOk = useAccount((s) => s.user?.needs_terms !== true);
   const { covered, onTop } = useMapPlace();
   const appState = useAppStateNow();
   const foreground = appState !== 'background';
-  const connect = publicId !== null && liveOn && ctx.synced && sharesIn(role) && running === true && !covered && foreground;
+  const connect = publicId !== null && liveOn && termsOk && ctx.synced && sharesIn(role) && running === true && !covered && foreground;
 
   // DELETEs still owed (any mission): tried when the map opens, the app comes back, or someone signs in, and then on
   // the 1 s tick once the backoff after the last failure has passed.

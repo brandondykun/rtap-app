@@ -24,10 +24,12 @@ export function resetLiveClearBackoff(): void {
 /**
  * Whether a failed DELETE is settled anyway: 404 (not a member: nothing of this device is there), 503
  * `live_unavailable` (nothing is shared), a 401 (the session ended, and its positions with it) or any other refusal,
- * which a retry wouldn't change. No connection, a rate limit and a server error are tried again later.
+ * which a retry wouldn't change. No connection, a rate limit, a server error and a 403 `terms_needed` (the account
+ * agrees, then it goes: the position must not be left showing) are tried again later.
  */
 function settled(failure: ApiFailure): boolean {
   if (failure.kind !== 'api' || failure.status === 0 || failure.status === 429) return false;
+  if (failure.code === 'terms_needed') return false;
   if (failure.status >= 500) return failure.status === 503 && failure.code === 'live_unavailable';
   if (failure.status !== 401 && failure.status !== 404) reportSuspect('[live] DELETE position refused', { status: failure.status, code: failure.code });
   return true;

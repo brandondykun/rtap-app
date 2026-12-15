@@ -13,5 +13,4 @@ export const SUBTITLE: Record<Shown, string> = {
 };
 
 export const CHANGED = 'The Terms or Privacy Policy changed while you were reading. Read the new version, then agree.';
-export const OFFLINE = "Couldn't reach RTAP. Check your connection, then tap Agree again.";
 export const FAILED = "Couldn't record your agreement. Try again in a moment.";

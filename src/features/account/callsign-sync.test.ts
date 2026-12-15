@@ -252,6 +252,14 @@ describe('flushPendingCallsign', () => {
     expect(useProfile.getState().callsign).toBeNull();
   });
 
+  it('a 403 terms_needed keeps it pending: the account agrees, then it goes', async () => {
+    fetchMock.mockImplementation(async () => json(403, { code: 'terms_needed', detail: 'Agree first.' }));
+    signIn(user('VIPER 1'));
+    useAccount.setState({ pendingCallsigns: pending('EAGLE 2') });
+    await flushPendingCallsign();
+    expect(useAccount.getState().pendingCallsigns).toEqual(pending('EAGLE 2'));
+  });
+
   it('a server error (5xx) keeps it pending', async () => {
     fetchMock.mockImplementation(async () => json(503, { detail: 'down' }));
     signIn(user('VIPER 1'));

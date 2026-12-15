@@ -9,11 +9,19 @@ type TermsState = {
   agreed: Agreed | null;
   /** The newest copy fetched from the server. */
   latest: LegalPair | null;
+  /**
+   * An account's agreement made with no answer from the server (offline, a server error): sent on the next success,
+   * foreground or sign-in. Until then it satisfies the gate for that account, if it is to the current versions.
+   */
+  pendingAccount: PendingAccountAgreement | null;
   setLatest: (pair: LegalPair) => void;
   agree: (pair: LegalPair) => void;
+  setPendingAccount: (pending: PendingAccountAgreement | null) => void;
 };
 
-export const DEFAULT_TERMS: Pick<TermsState, 'agreed' | 'latest'> = { agreed: null, latest: null };
+export type PendingAccountAgreement = Agreed & { userId: string };
+
+export const DEFAULT_TERMS: Pick<TermsState, 'agreed' | 'latest' | 'pendingAccount'> = { agreed: null, latest: null, pendingAccount: null };
 
 const syncStorage: StateStorage = {
   getItem: (key) => Storage.getItemSync(key),
@@ -27,12 +35,13 @@ export const useTerms = create<TermsState>()(
       ...DEFAULT_TERMS,
       setLatest: (latest) => set({ latest }),
       agree: (pair) => set({ agreed: { terms: pair.terms.version, privacy: pair.privacy.version } }),
+      setPendingAccount: (pendingAccount) => set({ pendingAccount }),
     }),
     {
       name: 'terms',
       version: 1,
       storage: createJSONStorage(() => syncStorage),
-      partialize: ({ agreed, latest }) => ({ agreed, latest }),
+      partialize: ({ agreed, latest, pendingAccount }) => ({ agreed, latest, pendingAccount }),
     },
   ),
 );

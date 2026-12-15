@@ -34,12 +34,19 @@ describe('gateFor', () => {
   const cur = pair('2026-02-01', '2026-02-01');
   const ok = { terms: '2026-02-01', privacy: '2026-02-01' };
   const old = { terms: '2026-01-01', privacy: '2026-01-01' };
+  const base = { accountPending: null, seenBefore: false };
   it('none without current docs, even with no agreement', () =>
-    expect(gateFor({ agreed: null, current: null, accountNeedsTerms: true })).toBe('none'));
-  it('first when never agreed', () => expect(gateFor({ agreed: null, current: cur, accountNeedsTerms: false })).toBe('first'));
-  it('updated when the device is behind', () => expect(gateFor({ agreed: old, current: cur, accountNeedsTerms: false })).toBe('updated'));
+    expect(gateFor({ ...base, agreed: null, current: null, accountNeedsTerms: true })).toBe('none'));
+  it('first when never agreed', () => expect(gateFor({ ...base, agreed: null, current: cur, accountNeedsTerms: false })).toBe('first'));
+  it('updated, not first, when never agreed on a device already in use (an install from before the Terms)', () =>
+    expect(gateFor({ ...base, seenBefore: true, agreed: null, current: cur, accountNeedsTerms: false })).toBe('updated'));
+  it('updated when the device is behind', () => expect(gateFor({ ...base, agreed: old, current: cur, accountNeedsTerms: false })).toBe('updated'));
   it('updated when both account and device are behind', () =>
-    expect(gateFor({ agreed: old, current: cur, accountNeedsTerms: true })).toBe('updated'));
-  it('account when only the account is behind', () => expect(gateFor({ agreed: ok, current: cur, accountNeedsTerms: true })).toBe('account'));
-  it('none when all current', () => expect(gateFor({ agreed: ok, current: cur, accountNeedsTerms: false })).toBe('none'));
+    expect(gateFor({ ...base, agreed: old, current: cur, accountNeedsTerms: true })).toBe('updated'));
+  it('account when only the account is behind', () => expect(gateFor({ ...base, agreed: ok, current: cur, accountNeedsTerms: true })).toBe('account'));
+  it('none when the account is behind but its agreement to the current versions waits to be sent', () =>
+    expect(gateFor({ ...base, accountPending: ok, agreed: ok, current: cur, accountNeedsTerms: true })).toBe('none'));
+  it('account when the agreement waiting to be sent is to older versions', () =>
+    expect(gateFor({ ...base, accountPending: { terms: '2026-02-01', privacy: '2026-01-01' }, agreed: ok, current: cur, accountNeedsTerms: true })).toBe('account'));
+  it('none when all current', () => expect(gateFor({ ...base, agreed: ok, current: cur, accountNeedsTerms: false })).toBe('none'));
 });
