@@ -134,6 +134,7 @@ function signedInWith(subscription: TestSub | null, devPasses = 0) {
       id: 'u1',
       email: 'viper1@ridgeline.team',
       email_confirmed: true,
+      needs_terms: false,
       public_id: 'VPR123',
       preferred_callsign: 'VIPER 1',
       date_joined: '2026-11-01T00:00:00Z',

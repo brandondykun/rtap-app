@@ -18,6 +18,7 @@ const USER: User = {
   id: 'u1',
   email: 'userone@email.com',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'UQRT-9HKU',
   preferred_callsign: 'WHITE RABBIT',
   date_joined: '2026-11-20T00:00:00Z',

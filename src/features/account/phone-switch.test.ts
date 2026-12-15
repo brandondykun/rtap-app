@@ -29,6 +29,7 @@ const user = (id: string, email: string, callsign: string): User => ({
   id,
   email,
   email_confirmed: true,
+  needs_terms: false,
   public_id: id.slice(0, 6).toUpperCase(),
   preferred_callsign: callsign,
   date_joined: '2026-11-19T00:00:00Z',

@@ -14,6 +14,7 @@ const USER: components['schemas']['User'] = {
   id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
   email: 'viper@example.com',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 6',
   date_joined: '2026-11-01T00:00:00Z',

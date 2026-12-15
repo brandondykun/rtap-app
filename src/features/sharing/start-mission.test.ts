@@ -22,6 +22,7 @@ const user = (extra: Partial<User> = {}): User => ({
   id: 'u1',
   email: 'u1@test',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'PUB-1',
   date_joined: '2026-01-01T00:00:00Z',
   subscription: { plan: 'squad', source: 'dev', expires_at: new Date(NOW + HOUR).toISOString(), seats: 9, period: null },

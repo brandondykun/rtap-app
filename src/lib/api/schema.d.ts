@@ -309,6 +309,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/agree-terms/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree to the current Terms and Privacy
+         * @description Record that the signed-in user agreed to the current Terms and Privacy Policy. Send the versions the person was shown; if either is no longer the current version the answer is 409 `terms_changed` with the current versions in `data`, so the app can show the new text and ask again. Agreeing again to the current pair records nothing new. 503 `terms_unavailable` means no version of one of them is published. Works before the email is confirmed. Returns the user.
+         */
+        post: operations["v1_me_agree_terms_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/delete/": {
         parameters: {
             query?: never;
@@ -1180,6 +1200,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AgreeTermsRequest: {
+            /**
+             * Format: date
+             * @description The Terms version the person was shown (YYYY-MM-DD).
+             */
+            terms: string;
+            /**
+             * Format: date
+             * @description The Privacy Policy version the person was shown (YYYY-MM-DD).
+             */
+            privacy: string;
+        };
         AuthResponse: {
             user: components["schemas"]["User"];
             tokens: components["schemas"]["TokenPair"];
@@ -2199,6 +2231,8 @@ export interface components {
             /** Format: email */
             readonly email: string;
             readonly email_confirmed: boolean;
+            /** @description True when the user hasn't agreed to the current Terms and Privacy Policy. */
+            readonly needs_terms: boolean;
             readonly public_id: string;
             preferred_callsign?: string;
             first_name?: string;
@@ -2870,6 +2904,63 @@ export interface operations {
                 };
             };
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    v1_me_agree_terms_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgreeTermsRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["AgreeTermsRequest"];
+                "multipart/form-data": components["schemas"]["AgreeTermsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

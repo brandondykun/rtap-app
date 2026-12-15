@@ -10,6 +10,7 @@ const userOf = (id: string, over: Partial<User> = {}): User => ({
   id,
   email: `${id}@example.com`,
   email_confirmed: true,
+  needs_terms: false,
   public_id: `PUB-${id}`,
   preferred_callsign: `CALL ${id}`,
   date_joined: '2026-11-01T00:00:00Z',

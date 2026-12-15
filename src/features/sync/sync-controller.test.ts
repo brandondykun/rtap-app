@@ -73,6 +73,7 @@ const user = (id: string, sub: User['subscription']): User => ({
   id,
   email: `${id}@test`,
   email_confirmed: true,
+  needs_terms: false,
   public_id: `PUB-${id}`,
   date_joined: '2026-01-01T00:00:00Z',
   subscription: sub, subscription_ended_at: null, op_passes: [], live_locations: false, max_hosted_missions: 100,

@@ -20,6 +20,7 @@ const user = (sub: keyof typeof SEATS | null, passes: OpPass[]): User => ({
   id: 'u',
   email: 'a@b.test',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'PUB',
   date_joined: '2026-01-01T00:00:00Z',
   subscription: sub && { plan: sub, source: 'test_store', expires_at: '2099-01-01T00:00:00Z', seats: SEATS[sub], period: 'monthly' },

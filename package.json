@@ -86,7 +86,8 @@
     "typecheck": "tsc --noEmit",
     "build:map-images": "tsx scripts/build-map-images.ts",
     "postinstall": "patch-package",
-    "gen:api": "bash scripts/gen-api.sh"
+    "gen:api": "bash scripts/gen-api.sh",
+    "fetch:legal": "node scripts/fetch-legal.mjs"
   },
   "private": true,
   "license": "UNLICENSED",

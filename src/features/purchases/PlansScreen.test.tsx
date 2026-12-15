@@ -23,6 +23,7 @@ const USER: User = {
   id: 'u1',
   email: 'a@b.test',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'VPR123',
   preferred_callsign: 'VIPER 1',
   date_joined: '2026-11-19T00:00:00Z',

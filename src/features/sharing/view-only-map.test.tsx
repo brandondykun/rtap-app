@@ -40,6 +40,7 @@ function signIn(publicId: string) {
     id: 'u-me',
     email: 'me@test',
     email_confirmed: true,
+    needs_terms: false,
     public_id: publicId,
     date_joined: '2026-01-01T00:00:00Z',
     subscription: { plan: 'battalion', source: 'dev', expires_at: new Date(Date.now() + DAY).toISOString(), seats: 300 } as User['subscription'],

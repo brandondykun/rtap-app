@@ -28,6 +28,7 @@ const user = (preferred_callsign: string): User => ({
   id: ID,
   email: 'viper1@ridgeline.team',
   email_confirmed: true,
+  needs_terms: false,
   public_id: 'VPR123',
   preferred_callsign,
   date_joined: '2026-11-19T00:00:00Z',
