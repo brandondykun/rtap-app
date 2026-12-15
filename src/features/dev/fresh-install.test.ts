@@ -15,6 +15,7 @@ import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts, type PhoneAccount } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { DEFAULT_TERMS, useTerms } from '@/stores/terms';
 
 import { freshInstall } from './fresh-install';
 
@@ -210,6 +211,7 @@ it('forgets the tokens and resets every persisted store to its defaults', async 
   useProfile.setState({ callsign: 'GHOST', callsignPrompted: true, landingSeen: true });
   useSettings.setState({ showZoomButtons: false, terrain3d: true, showMgrsGrid: true });
   useMyLocation.setState({ source: 'manual', manual: { lat: 1, lon: 2 }, offNoticeClosed: true, devFakeGps: true });
+  useTerms.setState({ agreed: { terms: '2026-11-11', privacy: '2026-11-11' }, latest: null });
 
   await freshInstall();
 
@@ -219,4 +221,5 @@ it('forgets the tokens and resets every persisted store to its defaults', async 
   expect(useProfile.getState()).toMatchObject(DEFAULT_PROFILE);
   expect(useSettings.getState()).toMatchObject(DEFAULT_SETTINGS);
   expect(useMyLocation.getState()).toMatchObject(DEFAULT_MY_LOCATION);
+  expect(useTerms.getState()).toMatchObject(DEFAULT_TERMS);
 });

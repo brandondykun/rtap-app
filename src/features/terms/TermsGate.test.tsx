@@ -1,0 +1,212 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+
+import type { components } from '@/lib/api/schema';
+import { saveTokens } from '@/lib/api/tokens';
+import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
+import { useTerms } from '@/stores/terms';
+import { renderWithProviders } from '@/test-utils/render';
+
+import { CHANGED, EYEBROW, OFFLINE, SUBTITLE } from './messages';
+import { TermsGate } from './TermsGate';
+import type { LegalDoc, LegalPair } from './terms-state';
+
+const mockRouter = { push: jest.fn(), canDismiss: jest.fn(() => false), dismissAll: jest.fn() };
+const mockPath = { value: '/' };
+jest.mock('expo-router', () => ({
+  usePathname: () => mockPath.value,
+  useRouter: () => mockRouter,
+  get router() {
+    return mockRouter;
+  },
+}));
+
+const doc = (kind: LegalDoc['kind'], version: string, body = `Intro ${kind} ${version}.`): LegalDoc => ({ kind, version, title: kind === 'terms' ? 'Terms of use' : 'Privacy policy', body });
+const BUNDLED: LegalPair = { terms: doc('terms', '2026-11-11', '## Training\n\nOnly for training.\n\n- No real targeting'), privacy: doc('privacy', '2026-11-11') };
+const mockBundled: { value: LegalPair | null } = { value: BUNDLED };
+jest.mock('./bundled-legal.json', () => ({
+  __esModule: true,
+  get default() {
+    return mockBundled.value;
+  },
+}));
+
+const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
+
+const secureStore = jest.requireMock('expo-secure-store') as { __store: Map<string, string> };
+
+const USER: components['schemas']['User'] = {
+  id: '6f1c1f9e-6b3c-4c8e-9f27-2d6f0c0a1b2c',
+  email: 'viper1@ridgeline.team',
+  email_confirmed: true,
+  needs_terms: false,
+  public_id: 'VPR123',
+  date_joined: '2026-11-19T00:00:00Z',
+  subscription: null,
+  subscription_ended_at: null,
+  op_passes: [],
+  live_locations: false,
+  max_hosted_missions: 100,
+};
+const tokens = {
+  access: 'access-1',
+  refresh: 'refresh-1',
+  access_expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+  refresh_expires_at: new Date(Date.now() + 30 * 24 * 3600_000).toISOString(),
+};
+
+const fetchMock = jest.fn();
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+const AGREED_CURRENT = { terms: '2026-11-11', privacy: '2026-11-11' };
+const agreeButton = () => screen.getByRole('button', { name: 'Agree' });
+
+beforeEach(async () => {
+  secureStore.__store.clear();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock as unknown as typeof fetch;
+  mockBundled.value = BUNDLED;
+  mockPath.value = '/';
+  mockRouter.push.mockClear();
+  mockRouter.dismissAll.mockClear();
+  mockRouter.canDismiss.mockReset().mockReturnValue(false);
+  useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
+  useTerms.setState({ agreed: null, latest: null });
+  await saveTokens(tokens);
+});
+
+describe('TermsGate', () => {
+  it('nothing agreed and documents bundled: the gate shows the first-launch copy', async () => {
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(`◆ ${EYEBROW.first.toUpperCase()}`)).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Terms and Privacy' })).toBeTruthy();
+    expect(screen.getByText(SUBTITLE.first)).toBeTruthy();
+    expect(screen.getByText('Terms of use')).toBeTruthy();
+    expect(screen.getByText('Privacy policy')).toBeTruthy();
+    expect(screen.getAllByText('Updated 2026-11-11')).toHaveLength(2);
+    // Signed out: nothing to sign out of or delete.
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+
+    await fireEvent.press(agreeButton());
+    await waitFor(() => expect(useTerms.getState().agreed).toEqual(AGREED_CURRENT));
+    // Offline first launch: Agree needs no network.
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole('header', { name: 'Terms and Privacy' })).toBeNull();
+  });
+
+  it('opens a document to read, and Back returns to the list', async () => {
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use, Updated 2026-11-11' }));
+    expect(screen.getByRole('header', { name: 'Terms of use' })).toBeTruthy();
+    expect(screen.getByText('Training')).toBeTruthy();
+    expect(screen.getByText('Only for training.')).toBeTruthy();
+    expect(screen.getByText('No real targeting')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('header', { name: 'Terms and Privacy' })).toBeTruthy();
+  });
+
+  it('device current, account needs_terms: the gate shows the account copy and Agree posts', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    fetchMock.mockResolvedValue(json(200, USER));
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(`◆ ${EYEBROW.account.toUpperCase()}`)).toBeTruthy();
+    expect(screen.getByText(SUBTITLE.account)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+
+    await fireEvent.press(agreeButton());
+    await waitFor(() => expect(useAccount.getState().user?.needs_terms).toBe(false));
+    const req = fetchMock.mock.calls[0][0] as Request;
+    expect(req.url).toMatch(/\/me\/agree-terms\/$/);
+    expect(await req.json()).toEqual(AGREED_CURRENT);
+    expect(screen.queryByRole('header', { name: 'Terms and Privacy' })).toBeNull();
+  });
+
+  it('a newer fetched version: the updated copy', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT, latest: { ...BUNDLED, privacy: doc('privacy', '2026-12-01') } });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(SUBTITLE.updated)).toBeTruthy();
+    expect(screen.getByText('Updated 2026-12-01')).toBeTruthy();
+  });
+
+  it('offline when the account must agree: says so under Agree', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(agreeButton());
+    expect(await screen.findByText(OFFLINE)).toBeTruthy();
+  });
+
+  it('nothing published anywhere: no gate', async () => {
+    mockBundled.value = null;
+    await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-gate')).toBeNull();
+  });
+
+  it('agreed and current: renders nothing on the first render', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    // Decided from the hydrated stores while rendering, not in an effect: nothing is drawn, nothing is dismissed.
+    await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-gate')).toBeNull();
+    expect(mockRouter.canDismiss).not.toHaveBeenCalled();
+  });
+
+  it('hidden on /account/delete', async () => {
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    mockPath.value = '/account/delete';
+    await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-gate')).toBeNull();
+  });
+
+  it('signed in: Sign out signs out, Delete account opens Delete', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/account/delete');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(useAccount.getState().user).toBeNull());
+    // Agreed on the device and signed out: nothing more to ask.
+    expect(screen.queryByRole('header', { name: 'Terms and Privacy' })).toBeNull();
+  });
+
+  it('signed out: no Sign out button', async () => {
+    useTerms.setState({ agreed: { terms: '2026-01-01', privacy: '2026-01-01' } });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(SUBTITLE.updated)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
+  });
+
+  it('opening dismisses open modals', async () => {
+    mockRouter.canDismiss.mockReturnValue(true);
+    await renderWithProviders(<TermsGate />);
+    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the Android back button while open', async () => {
+    const add = jest.spyOn(BackHandler, 'addEventListener');
+    await renderWithProviders(<TermsGate />);
+    const handler = add.mock.calls.at(-1)?.[1];
+    expect((handler as (() => boolean) | undefined)?.()).toBe(true);
+    add.mockRestore();
+  });
+
+  it('changed: the new text and the CHANGED message show', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    fetchMock.mockImplementation(async (r: Request) => {
+      if (r.url.endsWith('/me/agree-terms/')) return json(409, { code: 'terms_changed', detail: 'Changed.', data: { terms: '2026-12-20', privacy: '2026-11-11' } });
+      const kind = r.url.includes('/terms/') ? 'terms' : 'privacy';
+      return json(200, { ...doc(kind, kind === 'terms' ? '2026-12-20' : '2026-11-11', `New ${kind}.`), published_at: '2026-12-20T00:00:00Z' });
+    });
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(agreeButton());
+    expect(await screen.findByText(CHANGED)).toBeTruthy();
+    expect(screen.getByText('Updated 2026-12-20')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use, Updated 2026-12-20' }));
+    expect(screen.getByText('New terms.')).toBeTruthy();
+    expect(useTerms.getState().agreed).toEqual(AGREED_CURRENT);
+  });
+});

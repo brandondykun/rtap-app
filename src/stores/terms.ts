@@ -13,6 +13,8 @@ type TermsState = {
   agree: (pair: LegalPair) => void;
 };
 
+export const DEFAULT_TERMS: Pick<TermsState, 'agreed' | 'latest'> = { agreed: null, latest: null };
+
 const syncStorage: StateStorage = {
   getItem: (key) => Storage.getItemSync(key),
   setItem: (key, value) => Storage.setItemSync(key, value),
@@ -22,8 +24,7 @@ const syncStorage: StateStorage = {
 export const useTerms = create<TermsState>()(
   persist(
     (set) => ({
-      agreed: null,
-      latest: null,
+      ...DEFAULT_TERMS,
       setLatest: (latest) => set({ latest }),
       agree: (pair) => set({ agreed: { terms: pair.terms.version, privacy: pair.privacy.version } }),
     }),

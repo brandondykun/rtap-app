@@ -11,6 +11,7 @@ import { DEFAULT_MY_LOCATION, useMyLocation } from '@/stores/my-location';
 import { DEFAULT_PHONE_ACCOUNTS, usePhoneAccounts } from '@/stores/phone-accounts';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
+import { DEFAULT_TERMS, useTerms } from '@/stores/terms';
 
 import { clearMissionData } from './commands';
 
@@ -75,5 +76,7 @@ export async function freshInstall(): Promise<{ failed: string[] }> {
   useSettings.setState(DEFAULT_SETTINGS);
   useMyLocation.setState(DEFAULT_MY_LOCATION);
   useLayersView.setState(INITIAL_LAYERS_VIEW);
+  // Nothing agreed: the first-launch Terms gate shows again.
+  useTerms.setState(DEFAULT_TERMS);
   return { failed };
 }

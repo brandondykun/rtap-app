@@ -20,6 +20,7 @@ import { useLiveDeleteRetry } from '@/features/live/use-live-delete-retry';
 import { useInvitesFollowInbox } from '@/features/sharing/inbox';
 import { useInvitesRefresh } from '@/features/sharing/use-invites';
 import { useMeRefresh } from '@/features/account/use-me-refresh';
+import { TermsGate } from '@/features/terms/TermsGate';
 import { useLegalRefresh } from '@/features/terms/use-legal-refresh';
 import { usePurchasesSync } from '@/features/purchases/use-purchases-sync';
 import { isLandscape } from '@/features/map/layout';
@@ -166,6 +167,8 @@ function RootLayout() {
           <ThemeProvider theme="dark">
             <StatusBar style="light" hidden={hideStatusBar} />
             <ThemedStack />
+            {/* Over everything until the device (and the account) has agreed to the current Terms and Privacy. */}
+            <TermsGate />
           </ThemeProvider>
         </CommandContextProvider>
       </KeyboardProvider>
