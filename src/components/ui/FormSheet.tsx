@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Keyboard, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -82,6 +82,9 @@ export function FormSheet({
     <View
       testID={testID}
       collapsable={false}
+      // A tap on the sheet that no field or button takes (its title, a note, between the fields) closes the keyboard.
+      onStartShouldSetResponder={() => true}
+      onResponderRelease={() => Keyboard.dismiss()}
       className={`gap-4 bg-surface ${top} ${android ? 'rounded-t-[28px]' : ''}`}
       style={{ paddingLeft: insets.left + 16, paddingRight: insets.right + 16, paddingBottom: bottomPadding }}>
       {/* A sentence-case title, large enough to stand out over the sheet's points or rows. */}

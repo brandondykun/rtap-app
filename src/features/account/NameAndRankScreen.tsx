@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Text, useWindowDimensions, View } from 'react-native';
 
+import { FieldLabel } from '@/components/ui/FieldLabel';
 import { FormSheet } from '@/components/ui/FormSheet';
 import { SheetButtons } from '@/components/ui/SheetButtons';
 import { TextField } from '@/components/ui/TextField';
@@ -61,14 +62,16 @@ export function NameAndRankScreen() {
   };
 
   // iPhone landscape shows the sheet full screen, where it can't be swiped down and the keyboard covers Cancel: the ✕
-  // closes it, and the fields sit in one row so Cancel and Save fit once the keyboard is down.
+  // closes it, and the fields sit in one row so Cancel and Save fit once the keyboard is down. Each field is labelled,
+  // so filled ones can be told apart; taller than the screen, the sheet scrolls.
   const { width, height } = useWindowDimensions();
   const landscape = isLandscape(width, height);
 
   return (
-    <FormSheet testID="name-and-rank-form" title="Name and rank" onClose={close} closeButton>
+    <FormSheet testID="name-and-rank-form" title="Name and rank" onClose={close} closeButton scroll>
       <View testID="name-and-rank-fields" className={landscape ? 'flex-row gap-3' : 'gap-4'}>
-        <View className={landscape ? 'flex-1' : undefined}>
+        <View className={`gap-2 ${landscape ? 'flex-1' : ''}`}>
+          <FieldLabel>Rank</FieldLabel>
           <TextField
             clearable
             accessibilityLabel="Rank"
@@ -82,7 +85,8 @@ export function NameAndRankScreen() {
             invalid={error !== null}
           />
         </View>
-        <View className={landscape ? 'flex-1' : undefined}>
+        <View className={`gap-2 ${landscape ? 'flex-1' : ''}`}>
+          <FieldLabel>First name</FieldLabel>
           <TextField
             clearable
             accessibilityLabel="First name"
@@ -95,7 +99,8 @@ export function NameAndRankScreen() {
             invalid={error !== null}
           />
         </View>
-        <View className={landscape ? 'flex-1' : undefined}>
+        <View className={`gap-2 ${landscape ? 'flex-1' : ''}`}>
+          <FieldLabel>Last name</FieldLabel>
           <TextField
             clearable
             accessibilityLabel="Last name"

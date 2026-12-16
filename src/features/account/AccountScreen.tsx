@@ -6,24 +6,20 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormScroll } from '@/components/ui/FormScroll';
 import { Icon, type IconName } from '@/components/ui/Icon';
-import { TextField } from '@/components/ui/TextField';
 import { Backdrop, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { isLandscape } from '@/features/map/layout';
 import { initials } from '@/features/missions/format';
 import { Avatar } from '@/features/missions/list/account-parts';
-import { useCallsignDraft } from '@/features/profile/use-callsign-draft';
 import { useScrolled } from '@/hooks/use-scrolled';
 import { useRememberedObservable } from '@/hooks/use-observable';
 import { api } from '@/lib/api/client';
 import { failureMessage } from '@/lib/api/errors';
 import { useCommandContext } from '@/lib/db/command-context-provider';
-import { CALLSIGN_MAX } from '@/lib/identity/callsign';
 import { useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
 import { useProfile } from '@/stores/profile';
 import { useTheme } from '@/theme/ThemeProvider';
 
-import { callsignRefusal, saveCallsign } from './callsign-sync';
 import { nameAndRank } from './name-and-rank';
 import { currentPasses, observeMissionNames, passText } from './op-passes';
 import { refreshMe } from './refresh-me';
@@ -39,7 +35,7 @@ const COPIED_MS = 2000;
 
 /**
  * Account, in two sections. Profile: the avatar (its badge: the email to confirm, or the plan or pass) with the
- * callsign (edited in place), name and rank, the public ID with Copy, and a note on what these are for. Sign-in & plan:
+ * callsign and name and rank (each edited in its sheet), the public ID with Copy, and a note on what these are for. Sign-in & plan:
  * the email (CONFIRMED, or a Confirm action), the plan (Free or the tier; opens Plans), any Op Passes in use or not used
  * yet, and Change password. Then Sign out and Delete account. Portrait stacks them; landscape puts Profile on the left
  * and the rest on the right. Opening it refreshes the user from the server; offline it shows the one stored on the
@@ -77,8 +73,6 @@ const SIGN_OUT_NOTE = 'Your maps stay on this device when you sign out.';
 /** Under the profile: what the callsign, name and rank, and ID are for. */
 export const PROFILE_NOTE =
   'Your default callsign and rank. Each mission can have its own, set on its Team screen. Teammates add you with your public ID or QR code.';
-/** The keyboard keeps this much clear below a focused field (the callsign's Save row). */
-const FIELD_CLEARANCE = 88;
 
 function SignedIn({ user }: { user: User }) {
   useNoKeyboardTrackingOnIOS();
@@ -90,9 +84,6 @@ function SignedIn({ user }: { user: User }) {
   const landscape = isLandscape(width, height);
   const leftScroll = useScrolled();
   const storedCallsign = useProfile((s) => s.callsign);
-  // Held here, not in the card, so an edit survives the card moving sides when the device turns.
-  const callsign = useCallsignDraft(saveCallsign);
-  const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -135,15 +126,6 @@ function SignedIn({ user }: { user: User }) {
     router.back();
   };
 
-  /** Saves the edit (closing the field) unless it breaks the callsign rule or empties it, which then shows under the field. */
-  const saveEdit = () => {
-    if (callsign.commit()) setEditing(false);
-  };
-  const cancelEdit = () => {
-    callsign.cancel();
-    setEditing(false);
-  };
-
   const [now] = useState(Date.now);
   const sub = activeSubscription(user, now);
   const plan = subscriptionText(sub, now);
@@ -160,39 +142,10 @@ function SignedIn({ user }: { user: User }) {
   );
   const nameLine = nameAndRank(user);
 
-  const callsignRow = editing ? (
-    <View className="gap-3 px-4 py-3">
-      {/* The app's regular field, as a mission's callsign on its Team screen is. */}
-      <View className="gap-2">
-        <Label>Callsign</Label>
-        <TextField
-          mono
-          clearable
-          accessibilityLabel="Callsign"
-          placeholder="e.g. VIPER 6"
-          value={callsign.text}
-          onChangeText={callsign.change}
-          onSubmitEditing={saveEdit}
-          invalid={callsign.invalid}
-          autoFocus
-          autoCapitalize="characters"
-          autoCorrect={false}
-          textContentType="none"
-          autoComplete="off"
-          maxLength={CALLSIGN_MAX + 4}
-          returnKeyType="done"
-        />
-        {callsign.invalid ? <Text className="font-mono text-sm text-danger">{callsignRefusal(callsign.text, true)}</Text> : null}
-      </View>
-      <View className="flex-row flex-wrap justify-end gap-2">
-        <CardButton title="Cancel" icon="close" onPress={cancelEdit} />
-        <CardButton title="Save" accessibilityLabel="Save callsign" icon="check" onPress={saveEdit} />
-      </View>
-    </View>
-  ) : (
+  const callsignRow = (
     <Row
       lead={<Avatar text={initials(storedCallsign ?? '')} user={user} size="landscape" ring="border-surface" />}
-      action={<SquareButton icon="pencil-outline" label="Edit callsign" onPress={() => setEditing(true)} />}>
+      action={<SquareButton icon="pencil-outline" label="Edit callsign" onPress={() => router.push('/account/callsign')} />}>
       <Label>Callsign</Label>
       {storedCallsign ? (
         <Text className="font-mono-bold text-2xl uppercase leading-[30px] tracking-[1.5px] text-text">{storedCallsign}</Text>
@@ -217,17 +170,12 @@ function SignedIn({ user }: { user: User }) {
             <Label>Public ID</Label>
             <Text className="font-mono-bold text-xl tracking-[2px] text-text">{user.public_id}</Text>
           </Row>,
-          // While the callsign's refusal shows under the field, the note steps aside for it.
-          ...(editing && callsign.invalid
-            ? []
-            : [
-                <View key="note" testID="profile-note" className="flex-row gap-3 px-4 py-3">
-                  {/* Half-way to the page's darker surface, so the note sits back from the rows above it. */}
-                  <View pointerEvents="none" className="absolute inset-0 bg-surface-sunken opacity-50" />
-                  <Icon name="information-outline" size={20} color={colors['text-muted']} />
-                  <Text className="flex-1 text-base leading-6 text-text-muted">{PROFILE_NOTE}</Text>
-                </View>,
-              ]),
+          <View key="note" testID="profile-note" className="flex-row gap-3 px-4 py-3">
+            {/* Half-way to the page's darker surface, so the note sits back from the rows above it. */}
+            <View pointerEvents="none" className="absolute inset-0 bg-surface-sunken opacity-50" />
+            <Icon name="information-outline" size={20} color={colors['text-muted']} />
+            <Text className="flex-1 text-base leading-6 text-text-muted">{PROFILE_NOTE}</Text>
+          </View>,
         ]}
       </Card>
     </Section>
@@ -351,7 +299,6 @@ function SignedIn({ user }: { user: User }) {
           <PageTopDivider testID="auth-top-divider" scrolled={leftScroll.scrolled} />
           <FormScroll
             testID="account-left-scroll"
-            bottomOffset={FIELD_CLEARANCE}
             keyboardShouldPersistTaps="handled"
             onScroll={leftScroll.onScroll}
             scrollEventThrottle={leftScroll.scrollEventThrottle}
@@ -362,7 +309,6 @@ function SignedIn({ user }: { user: User }) {
         </View>
         <FormScroll
           testID="account-right-scroll"
-          bottomOffset={FIELD_CLEARANCE}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingTop: top + 44 + 1 + 16, paddingBottom: insets.bottom + 24, paddingLeft: 12, paddingRight: insets.right + 24 }}
           showsVerticalScrollIndicator={false}>
@@ -382,7 +328,6 @@ function SignedIn({ user }: { user: User }) {
       <PageTopDivider testID="auth-top-divider" scrolled={leftScroll.scrolled} />
       <FormScroll
         testID="auth-scroll"
-        bottomOffset={FIELD_CLEARANCE}
         keyboardShouldPersistTaps="handled"
         onScroll={leftScroll.onScroll}
         scrollEventThrottle={leftScroll.scrollEventThrottle}

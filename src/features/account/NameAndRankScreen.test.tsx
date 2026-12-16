@@ -50,6 +50,22 @@ beforeEach(async () => {
 });
 
 describe('NameAndRankScreen', () => {
+  it('labels each field, in portrait and landscape, so filled fields can be told apart', async () => {
+    for (const dims of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+      Object.assign(mockDims, dims);
+      await renderWithProviders(<NameAndRankScreen />);
+      expect(screen.getByText('RANK')).toBeTruthy();
+      expect(screen.getByText('FIRST NAME')).toBeTruthy();
+      expect(screen.getByText('LAST NAME')).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+
+  it('scrolls when taller than the screen', async () => {
+    await renderWithProviders(<NameAndRankScreen />);
+    expect(screen.getByTestId('name-and-rank-form-scroll')).toBeTruthy();
+  });
+
   it('is titled Name and rank, prefilled from the user, with the hint', async () => {
     await renderWithProviders(<NameAndRankScreen />);
     expect(screen.getByRole('header', { name: 'Name and rank' })).toBeTruthy();

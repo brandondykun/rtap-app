@@ -6,7 +6,6 @@ import { findMission } from '@/features/missions/repository';
 import { NO_CONNECTION } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { loadTokens, saveTokens } from '@/lib/api/tokens';
-import { CALLSIGN_RULE } from '@/lib/identity/callsign';
 import { makeTestContext } from '@/lib/db/test-database';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useMenu } from '@/stores/menu';
@@ -296,98 +295,13 @@ describe('AccountScreen', () => {
     });
   });
 
-  describe('callsign', () => {
-    const edit = async () => {
-      await fireEvent.press(screen.getByRole('button', { name: 'Edit callsign' }));
-      return screen.getByLabelText('Callsign');
-    };
-
-    it('is shown, not a field, until Edit', async () => {
-      await renderWithProviders(<AccountScreen />);
-      expect(screen.queryByLabelText('Callsign')).toBeNull();
-      const field = await edit();
-      expect(field.props.value).toBe('VIPER 1');
-      expect(screen.getByRole('button', { name: 'Save callsign' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Edit callsign' })).toBeNull();
-    });
-
-    it('Save saves it through saveCallsign, normalised, and shows it in the card', async () => {
-      await renderWithProviders(<AccountScreen />);
-      await fireEvent.changeText(await edit(), '  viper   2 ');
-      await fireEvent.press(screen.getByRole('button', { name: 'Save callsign' }));
-      expect(saveCallsign).toHaveBeenCalledWith('  viper   2 ');
-      expect(useProfile.getState().callsign).toBe('VIPER 2');
-      expect(screen.queryByLabelText('Callsign')).toBeNull();
-      expect(within(screen.getByTestId('profile-card')).getByText('VIPER 2')).toBeTruthy();
-    });
-
-    it('Done on the keyboard saves it too', async () => {
-      await renderWithProviders(<AccountScreen />);
-      const field = await edit();
-      await fireEvent.changeText(field, 'ghost 4');
-      await fireEvent(field, 'submitEditing');
-      expect(useProfile.getState().callsign).toBe('GHOST 4');
-      expect(screen.queryByLabelText('Callsign')).toBeNull();
-    });
-
-    it('Cancel drops the edit', async () => {
-      await renderWithProviders(<AccountScreen />);
-      await fireEvent.changeText(await edit(), 'ghost 5');
-      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-      expect(saveCallsign).not.toHaveBeenCalled();
-      expect(useProfile.getState().callsign).toBe('VIPER 1');
-      expect(within(screen.getByTestId('profile-card')).getByText('VIPER 1')).toBeTruthy();
-      // Opened again, it starts from the stored one; leaving the screen saves nothing.
-      expect((await edit()).props.value).toBe('VIPER 1');
-      await screen.unmount();
-      expect(saveCallsign).not.toHaveBeenCalled();
-    });
-
-    it('an invalid one shows the rule, stays open and changes nothing', async () => {
-      await renderWithProviders(<AccountScreen />);
-      const field = await edit();
-      await fireEvent.changeText(field, 'VIPER_1!');
-      await fireEvent(field, 'submitEditing');
-      expect(screen.getByText(CALLSIGN_RULE)).toBeTruthy();
-      expect(screen.getByLabelText('Callsign')).toBeTruthy();
-      expect(useProfile.getState().callsign).toBe('VIPER 1');
-    });
-
-    it('a slow me/ that answers after an edit reached the account does not put the old callsign back', async () => {
-      let answerMe: (r: Response) => void = () => {};
-      fetchMock.mockImplementation(async (r: Request) => {
-        if (r.method === 'PATCH') return json(200, { ...USER, ...((await r.clone().json()) as object) });
-        return new Promise<Response>((resolve) => (answerMe = resolve));
-      });
-      await renderWithProviders(<AccountScreen />);
-      await waitFor(() => expect(calls()).toHaveLength(1));
-      await fireEvent.changeText(await edit(), 'viper 2');
-      await fireEvent.press(screen.getByRole('button', { name: 'Save callsign' }));
-      await waitFor(() => expect(useAccount.getState().user?.preferred_callsign).toBe('VIPER 2'));
-      // The GET sent on opening answers now, with the account as it was before the edit.
-      await act(async () => answerMe(json(200, USER)));
-      await act(async () => {});
-      expect(useProfile.getState().callsign).toBe('VIPER 2');
-      expect(useAccount.getState().user?.preferred_callsign).toBe('VIPER 2');
-      expect(useToast.getState().toast).toBeNull();
-    });
-
-    it('typed and left without Save, nothing is saved', async () => {
-      await renderWithProviders(<AccountScreen />);
-      await fireEvent.changeText(await edit(), 'ghost 3');
-      await screen.unmount();
-      expect(saveCallsign).not.toHaveBeenCalled();
-      expect(useProfile.getState().callsign).toBe('VIPER 1');
-    });
-
-    it("is the app's regular field, as a mission's callsign is: an × empties it", async () => {
-      await renderWithProviders(<AccountScreen />);
-      const field = await edit();
-      expect(field.props.className).not.toContain('text-base');
-      await fireEvent.press(screen.getByRole('button', { name: 'Clear Callsign' }));
-      expect(screen.getByLabelText('Callsign').props.value).toBe('');
-    });
+  it('Edit callsign opens the Callsign sheet, as Edit name and rank opens its sheet; no field on the screen', async () => {
+    await renderWithProviders(<AccountScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit callsign' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/account/callsign');
+    expect(screen.queryByLabelText('Callsign')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Edit name and rank' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/account/name');
   });
 
   it('Change password and Delete account open their screens', async () => {

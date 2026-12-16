@@ -1,5 +1,5 @@
-import { screen } from '@testing-library/react-native';
-import { Platform, StyleSheet, Text } from 'react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
+import { Keyboard, Platform, StyleSheet, Text } from 'react-native';
 
 import { renderWithProviders } from '@/test-utils/render';
 
@@ -98,5 +98,17 @@ describe('FormSheet scroll', () => {
     await sheet();
     expect(screen.queryByTestId('sheet-scroll')).toBeNull();
     expect(StyleSheet.flatten(screen.getByTestId('sheet').props.style).paddingBottom).toBe(32);
+  });
+});
+
+describe('FormSheet keyboard', () => {
+  it('a tap on the sheet (not on a field or button) closes the keyboard', async () => {
+    const dismiss = jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {});
+    await sheet();
+    const target = screen.getByTestId('sheet');
+    expect(target.props.onStartShouldSetResponder?.()).toBe(true);
+    await fireEvent(target, 'responderRelease');
+    expect(dismiss).toHaveBeenCalledTimes(1);
+    dismiss.mockRestore();
   });
 });

@@ -4,6 +4,7 @@ import { Platform, Switch, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuSelect } from '@/components/menu/MenuSelect';
+import { FieldLabel } from '@/components/ui/FieldLabel';
 import { FormScroll } from '@/components/ui/FormScroll';
 import { Icon } from '@/components/ui/Icon';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -37,11 +38,6 @@ const ROLE_OPTIONS = DISMOUNTED_ROLES.map((id) => {
   const sidc = teammateSidc(entityOfRole(id), false);
   return { value: id, label: t.label, keywords: t.keywords, icon: <SymbolImage sidc={sidc} width={30} height={30} />, fieldIcon: <SymbolImage sidc={sidc} width={24} height={24} /> };
 }).sort((a, b) => Number(b.value === 'dismounted-unspecified') - Number(a.value === 'dismounted-unspecified') || a.label.localeCompare(b.label));
-
-/** A field's label over it: small capitals, muted (the design's field label). */
-function FieldLabel({ children }: { children: string }) {
-  return <Text className="text-xs font-semibold uppercase tracking-widest text-text-muted">{children.toUpperCase()}</Text>;
-}
 
 /**
  * The Callsign, rank and role screen (a page over Team, from Edit in Team's You card): a callsign and
