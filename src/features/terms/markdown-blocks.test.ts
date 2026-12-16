@@ -18,16 +18,20 @@ Positions can be **wrong**. Check *every* source.
 `;
 
 describe('markdownBlocks', () => {
-  it('turns headings, paragraphs, bullets and links into plain blocks', () => {
+  it('turns headings, paragraphs, bullets and links into plain blocks, a link shown by its label alone', () => {
     expect(markdownBlocks(SAMPLE)).toEqual([
       { kind: 'paragraph', text: 'Intro line one continues here.' },
       { kind: 'heading', text: 'Accuracy' },
       { kind: 'paragraph', text: 'Positions can be wrong. Check every source.' },
       { kind: 'bullet', text: 'First item' },
-      { kind: 'bullet', text: 'Second Mapbox (https://www.mapbox.com/legal/privacy) item' },
+      {
+        kind: 'bullet',
+        text: 'Second Mapbox item',
+        runs: [{ text: 'Second ' }, { text: 'Mapbox', url: 'https://www.mapbox.com/legal/privacy' }, { text: ' item' }],
+      },
       { kind: 'bullet', text: 'Numbered item' },
       { kind: 'heading', text: 'Contact' },
-      { kind: 'paragraph', text: 'support@eratas.dev (mailto:support@eratas.dev)' },
+      { kind: 'paragraph', text: 'support@eratas.dev', runs: [{ text: 'support@eratas.dev', url: 'mailto:support@eratas.dev' }] },
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-import { BackHandler, Text } from 'react-native';
+import { BackHandler, Linking, Text } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
 import { saveTokens } from '@/lib/api/tokens';
@@ -108,6 +108,17 @@ describe('TermsGate', () => {
     expect(screen.getByText('No real targeting')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('header', { name: 'Terms and Privacy' })).toBeTruthy();
+  });
+
+  it('a link in a document shows its label alone, and opens when tapped (the support address opens email)', async () => {
+    mockBundled.value = { ...BUNDLED, privacy: doc('privacy', '2026-11-11', 'Questions: [support@eratas.dev](mailto:support@eratas.dev).') };
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Privacy policy' }));
+    expect(screen.queryByText(/mailto:/)).toBeNull();
+    await fireEvent.press(screen.getByRole('link', { name: 'support@eratas.dev' }));
+    expect(open).toHaveBeenCalledWith('mailto:support@eratas.dev');
+    open.mockRestore();
   });
 
   it('a document slides in over the list, which stays under it, out of a screen reader\'s reach', async () => {

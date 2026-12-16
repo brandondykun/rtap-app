@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
@@ -15,7 +15,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { agree } from './agree';
 import bundled from './bundled-legal.json';
-import { markdownBlocks } from './markdown-blocks';
+import { markdownBlocks, type Block } from './markdown-blocks';
 import { CHANGED, EYEBROW, FAILED, SUBTITLE, TITLE } from './messages';
 import { refreshLegal } from './refresh-legal';
 import { currentDocs, gateFor, type Gate, type LegalDoc, type LegalPair } from './terms-state';
@@ -203,15 +203,35 @@ function DocumentBody({ body }: { body: string }) {
         ) : block.kind === 'bullet' ? (
           <View key={i} className="flex-row gap-2 pl-1">
             <Text className="font-mono text-base leading-6 text-text-muted">•</Text>
-            <Text className="shrink font-mono text-base leading-6 text-text">{block.text}</Text>
+            <Text className="shrink font-mono text-base leading-6 text-text">
+              <BlockText block={block} />
+            </Text>
           </View>
         ) : (
           <Text key={i} className="font-mono text-base leading-6 text-text">
-            {block.text}
+            <BlockText block={block} />
           </Text>
         ),
       )}
     </View>
+  );
+}
+
+/** A block's text; its links in amber, shown by their label, opening when tapped (the support address opens email). */
+function BlockText({ block }: { block: Block }) {
+  if (!block.runs) return <>{block.text}</>;
+  return (
+    <>
+      {block.runs.map((run, i) =>
+        run.url ? (
+          <Text key={i} accessibilityRole="link" onPress={() => void Linking.openURL(run.url!).catch(() => {})} className="text-accent underline">
+            {run.text}
+          </Text>
+        ) : (
+          run.text
+        ),
+      )}
+    </>
   );
 }
 
