@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { Platform, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Platform, Text, useWindowDimensions, View } from 'react-native';
 import { useKeyboardController } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -35,9 +35,10 @@ type Props = {
   tone?: 'default' | 'warning';
   /**
    * Landscape: false leaves out the RTAP mark, so the aside has the left half (Account's callsign card), and shows the
-   * eyebrow over the title instead, as a warning does.
+   * eyebrow over the title instead, as a warning does. `small` keeps the eyebrow over the title too, with a small mark
+   * (logo, RTAP, the promise) low on the left in place of the big one (Terms and Privacy).
    */
-  mark?: boolean;
+  mark?: boolean | 'small';
   /**
    * Shown as a page modal (Plans): an iOS modal already starts below the status bar, so the top leaves no room for it
    * there, as Settings does. Android's modal covers the whole screen and keeps it.
@@ -45,6 +46,11 @@ type Props = {
   modal?: boolean;
   /** A smaller title, closer to the top (Plans, whose title is a sentence and whose list needs the room). */
   compact?: boolean;
+  /**
+   * The form fills the page top to bottom, in both orientations, so a spacer in it can pin its buttons low (Terms and
+   * Privacy). Otherwise it sits under the title (portrait) or centred (landscape).
+   */
+  spread?: boolean;
   /** The form: fields, buttons, errors. */
   children: ReactNode;
   /** Portrait: pinned low, centred ("New to RTAP? Create account"). Landscape: under the form, unless there is an aside. */
@@ -70,7 +76,7 @@ export function useAuthLandscape(): boolean {
  * Landscape: the left half holds back, the title, the aside (or subtitle) and the RTAP mark; the right half the form.
  * Whatever does not fit scrolls, and a focused field (with room for the button under it) stays above the keyboard.
  */
-export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, compact = false, children, footer }: Props) {
+export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, topRight, tone = 'default', mark = true, modal = false, compact = false, spread = false, children, footer }: Props) {
   useNoKeyboardTrackingOnIOS();
   const { width, height, fontScale } = useWindowDimensions();
   const warning = tone === 'warning';
@@ -83,8 +89,9 @@ export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, 
   const asideScroll = useScrolled();
 
   if (landscape) {
-    // Without the mark (whose own eyebrow heads it), the screen's eyebrow heads the title.
-    const showMark = mark && !warning;
+    // Without the big mark (whose own eyebrow heads it), the screen's eyebrow heads the title.
+    const showMark = mark === true && !warning;
+    const showSmallMark = mark === 'small' && !warning;
     const leftWidth = Math.round(width * PAGE_LEFT_SHARE);
     return (
       <View testID="auth-landscape" className="flex-1 flex-row bg-surface-sunken">
@@ -129,6 +136,7 @@ export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, 
             </View>
             <View className="min-h-6 flex-1" />
             {showMark ? <Mark /> : null}
+            {showSmallMark ? <SmallMark /> : null}
           </FormScroll>
         </View>
         <FormScroll
@@ -137,14 +145,14 @@ export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, 
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: 'center',
+            justifyContent: spread ? 'flex-start' : 'center',
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 24,
             paddingLeft: FORM_SIDE,
             paddingRight: Math.max(FORM_SIDE, insets.right + FORM_EDGE_BEYOND_SAFE_AREA),
           }}
           showsVerticalScrollIndicator={false}>
-          <View testID="auth-form" className="gap-5">
+          <View testID="auth-form" className={`gap-5 ${spread ? 'flex-1' : ''}`}>
             {children}
             {aside ? null : footer}
           </View>
@@ -188,7 +196,7 @@ export function AuthScreen({ eyebrow, topTitle, title, subtitle, aside, onBack, 
             <Subtitle>{subtitle}</Subtitle>
           </View>
         ) : null}
-        <View testID="auth-form" className="mt-9 gap-5">
+        <View testID="auth-form" className={`mt-9 gap-5 ${spread ? 'flex-1' : ''}`}>
           {children}
         </View>
         {footer ? (
@@ -236,6 +244,26 @@ function Mark() {
         ))}
       </Text>
       <Text testID="auth-mark-promise" className="mt-4 font-mono-bold text-base text-text">
+        {'Locate. Coordinate. '}
+        <Text className="text-accent">Dominate.</Text>
+      </Text>
+    </View>
+  );
+}
+
+const LOGO_MARK = require('../../../../assets/images/logo-mark.png');
+
+/** The small RTAP mark at the foot of a landscape page that keeps its eyebrow (Terms and Privacy): logo and name, then the promise. */
+function SmallMark() {
+  return (
+    <View testID="auth-mark-small" className="gap-1">
+      <View className="flex-row items-center gap-2.5">
+        <Image source={LOGO_MARK} accessibilityIgnoresInvertColors resizeMode="contain" style={{ width: 22, height: 24 }} />
+        <Text maxFontSizeMultiplier={MARK_MAX_SCALE} className="font-mono-bold text-xl tracking-[4px] text-text">
+          RTAP
+        </Text>
+      </View>
+      <Text className="font-mono-bold text-[13px] leading-5 text-text-muted">
         {'Locate. Coordinate. '}
         <Text className="text-accent">Dominate.</Text>
       </Text>

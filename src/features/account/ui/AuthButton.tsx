@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, Text } from 'react-native';
+import { ActivityIndicator, Pressable, Text, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -19,6 +19,8 @@ type Props = {
   icon?: IconName;
   /** Read in place of the title, when the title leans on what is around it ("Subscribe" under the tier picked). */
   accessibilityLabel?: string;
+  /** Its share of a row it shares with another button (Terms and Privacy in landscape: Sign out beside Agree). */
+  style?: StyleProp<ViewStyle>;
 };
 
 /**
@@ -26,7 +28,7 @@ type Props = {
  * in tracked capitals and an arrow at the right. Secondary is outlined, its title centred. Danger is the primary's size
  * in red, its icon and title centred (DELETE ACCOUNT). All grow with the text size.
  */
-export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon, accessibilityLabel }: Props) {
+export function AuthButton({ title, onPress, variant, disabled = false, busy = false, icon, accessibilityLabel, style }: Props) {
   const { colors } = useTheme();
   const inactive = disabled || busy;
   const label = title.toUpperCase();
@@ -38,6 +40,7 @@ export function AuthButton({ title, onPress, variant, disabled = false, busy = f
         {...a11y}
         onPress={onPress}
         disabled={inactive}
+        style={style}
         className={`active:opacity-60 min-h-14 flex-row items-center justify-between gap-3 rounded-2xl bg-accent px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
         <Text className="flex-1 font-mono-bold text-base tracking-[3px] text-on-accent">{label}</Text>
         {busy ? (
@@ -54,6 +57,7 @@ export function AuthButton({ title, onPress, variant, disabled = false, busy = f
         {...a11y}
         onPress={onPress}
         disabled={inactive}
+        style={style}
         className={`active:opacity-60 min-h-14 flex-row items-center justify-center gap-3 rounded-2xl bg-danger-strong px-6 py-3 ${disabled ? 'opacity-40' : ''}`}>
         {busy ? (
           <ActivityIndicator testID="auth-button-busy" color={colors.text} />
@@ -69,6 +73,7 @@ export function AuthButton({ title, onPress, variant, disabled = false, busy = f
       {...a11y}
       onPress={onPress}
       disabled={inactive}
+      style={style}
       className={`active:opacity-60 min-h-12 flex-row items-center justify-center gap-3 rounded-2xl border border-border px-5 py-2.5 ${disabled ? 'opacity-40' : ''}`}>
       {busy ? (
         <ActivityIndicator testID="auth-button-busy" color={colors.accent} />

@@ -54,4 +54,15 @@ describe('AuthButton', () => {
     expect(button.props.className).not.toContain('bg-accent');
     expect(screen.getByText('RESEND CODE')).toBeTruthy();
   });
+
+  it('takes a style, so two buttons can share a row (Terms and Privacy in landscape)', async () => {
+    await renderWithProviders(
+      <>
+        <AuthButton title="Sign out" onPress={() => {}} variant="secondary" style={{ flex: 1 }} />
+        <AuthButton title="Agree" onPress={() => {}} variant="primary" style={{ flex: 1.3 }} />
+      </>,
+    );
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveStyle({ flex: 1 });
+    expect(screen.getByRole('button', { name: 'Agree' })).toHaveStyle({ flex: 1.3 });
+  });
 });

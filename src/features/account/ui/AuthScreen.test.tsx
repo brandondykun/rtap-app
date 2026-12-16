@@ -158,6 +158,35 @@ describe('AuthScreen', () => {
     expect(screen.queryByTestId('auth-mark')).toBeNull();
   });
 
+  it('in landscape with mark="small": the eyebrow over the title, and the small RTAP mark (logo, name, promise) low on the left', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(
+      <AuthScreen eyebrow="Updated" title="Terms and Privacy" subtitle="Read them." mark="small">
+        <Text>The form</Text>
+      </AuthScreen>,
+    );
+    expect(screen.getByText('◆ UPDATED')).toBeTruthy();
+    expect(screen.getByTestId('auth-aside')).toHaveTextContent('Read them.');
+    expect(screen.queryByTestId('auth-mark')).toBeNull();
+    const small = screen.getByTestId('auth-mark-small');
+    expect(small).toHaveTextContent('RTAPLocate. Coordinate. Dominate.');
+  });
+
+  it('spread: the form fills the page top to bottom (so a spacer can pin its buttons low), in both orientations', async () => {
+    const page = (
+      <AuthScreen title="Terms and Privacy" spread>
+        <Text>The form</Text>
+      </AuthScreen>
+    );
+    const { unmount } = await renderWithProviders(page);
+    expect(screen.getByTestId('auth-form').props.className).toContain('flex-1');
+    await unmount();
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(page);
+    expect(screen.getByTestId('auth-form').props.className).toContain('flex-1');
+    expect(screen.getByTestId('auth-scroll').props.contentContainerStyle).toMatchObject({ justifyContent: 'flex-start' });
+  });
+
   it('draws the contours and grid behind', async () => {
     await renderWithProviders(<SignIn />);
     expect(screen.getByTestId('auth-contours')).toBeTruthy();

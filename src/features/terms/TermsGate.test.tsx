@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { BackHandler, Text } from 'react-native';
 
 import type { components } from '@/lib/api/schema';
@@ -64,6 +64,7 @@ const AGREED_CURRENT = { terms: '2026-11-11', privacy: '2026-11-11' };
 const agreeButton = () => screen.getByRole('button', { name: 'Agree' });
 
 beforeEach(async () => {
+  Object.assign(mockDims, { width: 390, height: 844 });
   secureStore.__store.clear();
   fetchMock.mockReset();
   globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -100,7 +101,7 @@ describe('TermsGate', () => {
 
   it('opens a document to read, and Back returns to the list', async () => {
     await renderWithProviders(<TermsGate />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use, Updated 2026-11-11' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use' }));
     expect(screen.getByRole('header', { name: 'Terms of use' })).toBeTruthy();
     expect(screen.getByText('Training')).toBeTruthy();
     expect(screen.getByText('Only for training.')).toBeTruthy();
@@ -245,6 +246,41 @@ describe('TermsGate', () => {
     expect(screen.queryByRole('header', { name: 'Terms and Privacy' })).toBeNull();
   });
 
+  it('in portrait: each document its own card, and Agree, Sign out and Delete account in order, pinned low', async () => {
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    await renderWithProviders(<TermsGate />);
+    const terms = screen.getByRole('button', { name: 'Terms of use' });
+    expect(terms.props.accessibilityHint).toBe('Updated 2026-11-11');
+    expect(screen.getByRole('button', { name: 'Privacy policy' }).props.accessibilityHint).toBe('Updated 2026-11-11');
+    expect(screen.getByTestId('auth-form').props.className).toContain('flex-1');
+    const actions = within(screen.getByTestId('terms-actions'));
+    expect(actions.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Agree', 'Sign out', 'Delete account']);
+    expect(screen.queryByTestId('terms-actions-row')).toBeNull();
+  });
+
+  it('in landscape: the eyebrow and small mark on the left; Sign out beside Agree, Delete account under them', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    useTerms.setState({ agreed: AGREED_CURRENT });
+    useAccount.setState({ user: { ...USER, needs_terms: true } });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.getByText(`◆ ${EYEBROW.account.toUpperCase()}`)).toBeTruthy();
+    expect(screen.getByTestId('auth-mark-small')).toBeTruthy();
+    const row = within(screen.getByTestId('terms-actions-row'));
+    expect(row.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Sign out', 'Agree']);
+    expect(row.getByRole('button', { name: 'Agree' })).toHaveStyle({ flex: 1.3 });
+    const actions = within(screen.getByTestId('terms-actions'));
+    expect(actions.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Sign out', 'Agree', 'Delete account']);
+  });
+
+  it('in landscape, signed out: Agree alone, full width', async () => {
+    Object.assign(mockDims, { width: 844, height: 390 });
+    await renderWithProviders(<TermsGate />);
+    expect(screen.queryByTestId('terms-actions-row')).toBeNull();
+    const actions = within(screen.getByTestId('terms-actions'));
+    expect(actions.getAllByRole('button').map((b) => b.props.accessibilityLabel)).toEqual(['Agree']);
+  });
+
   it('signed out: no Sign out button', async () => {
     useTerms.setState({ agreed: { terms: '2026-01-01', privacy: '2026-01-01' } });
     await renderWithProviders(<TermsGate />);
@@ -278,7 +314,7 @@ describe('TermsGate', () => {
     await fireEvent.press(agreeButton());
     expect(await screen.findByText(CHANGED)).toBeTruthy();
     expect(screen.getByText('Updated 2026-12-20')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use, Updated 2026-12-20' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use' }));
     expect(screen.getByText('New terms.')).toBeTruthy();
     expect(useTerms.getState().agreed).toEqual(AGREED_CURRENT);
   });

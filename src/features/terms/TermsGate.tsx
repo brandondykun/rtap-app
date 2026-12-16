@@ -1,11 +1,12 @@
 import { router, usePathname } from 'expo-router';
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Icon } from '@/components/ui/Icon';
+import { Icon, type IconName } from '@/components/ui/Icon';
 import { AuthButton } from '@/features/account/ui/AuthButton';
-import { AuthScreen } from '@/features/account/ui/AuthScreen';
+import { AuthScreen, useAuthLandscape } from '@/features/account/ui/AuthScreen';
 import { FormError } from '@/features/account/ui/FormError';
+import { Choice } from '@/features/sharing/JoinChoiceSheet';
 import { useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useTerms } from '@/stores/terms';
@@ -92,6 +93,7 @@ function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPa
   const [busy, setBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const landscape = useAuthLandscape();
 
   // Nothing stays open over the app under the gate: sheets and modals close as it opens.
   useEffect(() => {
@@ -131,46 +133,43 @@ function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPa
     );
   }
 
+  const agreeButton = (style?: { flex: number }) => <AuthButton title="Agree" variant="primary" onPress={() => void onAgree()} busy={busy} style={style} />;
+  const signOutButton = (style?: { flex: number }) => (
+    <AuthButton title="Sign out" variant="secondary" icon="logout" onPress={() => void onSignOut()} busy={signingOut} style={style} />
+  );
+
   return (
-    <AuthScreen eyebrow={EYEBROW[gate]} title={TITLE} subtitle={SUBTITLE[gate]}>
-      <DocumentList docs={docs} onOpen={setReading} />
-      <View className="gap-3">
-        <AuthButton title="Agree" variant="primary" onPress={() => void onAgree()} busy={busy} />
-        <FormError message={message} />
-      </View>
-      {signedIn ? (
-        <View className="items-center gap-4">
-          <View className="w-full">
-            <AuthButton title="Sign out" variant="secondary" icon="logout" onPress={() => void onSignOut()} busy={signingOut} />
-          </View>
-          <DeleteAccountLink />
+    <AuthScreen eyebrow={EYEBROW[gate]} title={TITLE} subtitle={SUBTITLE[gate]} mark="small" spread>
+      <View className="flex-1">
+        <DocumentList docs={docs} onOpen={setReading} />
+        <View className={`flex-1 ${landscape ? 'min-h-4' : 'min-h-6'}`} />
+        {/* Pinned low. Portrait: Agree, then Sign out under it. Landscape: Sign out beside Agree. Delete account last. */}
+        <View testID="terms-actions" className="gap-3">
+          {signedIn && landscape ? (
+            <View testID="terms-actions-row" className="flex-row gap-3">
+              {signOutButton({ flex: 1 })}
+              {agreeButton({ flex: 1.3 })}
+            </View>
+          ) : (
+            agreeButton()
+          )}
+          <FormError message={message} />
+          {signedIn && !landscape ? signOutButton() : null}
+          {signedIn ? <DeleteAccountLink /> : null}
         </View>
-      ) : null}
+      </View>
     </AuthScreen>
   );
 }
 
-/** The two documents as Account's cards show rows: the title, when it was updated, and a chevron to open it. */
+/** The two documents, each its own card as Join a mission's choices are: an icon, the title, when it was updated, a chevron. */
+const DOC_ICON: Record<LegalDoc['kind'], IconName> = { terms: 'file-document-outline', privacy: 'shield-lock-outline' };
+
 function DocumentList({ docs, onOpen }: { docs: LegalPair; onOpen: (kind: LegalDoc['kind']) => void }) {
-  const { colors } = useTheme();
   return (
-    <View testID="terms-documents" className="overflow-hidden rounded-2xl border border-border-subtle bg-surface">
-      {([docs.terms, docs.privacy] as const).map((doc, i) => (
-        <Fragment key={doc.kind}>
-          {i > 0 ? <View className="h-px bg-border-subtle" /> : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${doc.title}, Updated ${doc.version}`}
-            onPress={() => onOpen(doc.kind)}
-            className="active:opacity-60 min-h-14 flex-row items-center gap-3 p-4">
-            <Icon name="file-document-outline" size={22} color={colors.accent} />
-            <View className="shrink grow gap-0.5">
-              <Text className="text-lg font-bold text-text">{doc.title}</Text>
-              <Text className="text-sm text-text-muted">{`Updated ${doc.version}`}</Text>
-            </View>
-            <Icon name="chevron-right" size={22} color={colors['text-muted']} />
-          </Pressable>
-        </Fragment>
+    <View testID="terms-documents" className="gap-2.5">
+      {([docs.terms, docs.privacy] as const).map((doc) => (
+        <Choice key={doc.kind} icon={DOC_ICON[doc.kind]} title={doc.title} text={`Updated ${doc.version}`} disabled={false} onPress={() => onOpen(doc.kind)} />
       ))}
     </View>
   );
@@ -201,7 +200,7 @@ function DocumentBody({ body }: { body: string }) {
   );
 }
 
-/** Account's Delete account link: the account can be deleted without agreeing. */
+/** Delete account, small and red under the buttons: the account can be deleted without agreeing. */
 function DeleteAccountLink() {
   const { colors } = useTheme();
   return (
@@ -210,9 +209,9 @@ function DeleteAccountLink() {
       accessibilityLabel="Delete account"
       onPress={() => router.push(DELETE_PATH)}
       hitSlop={8}
-      className="active:opacity-60 min-h-12 flex-row items-center justify-center gap-2 px-4">
-      <Icon name="trash-can-outline" size={20} color={colors.danger} />
-      <Text className="text-lg font-bold text-danger">Delete account</Text>
+      className="active:opacity-60 min-h-11 flex-row items-center justify-center gap-1.5 self-center px-2">
+      <Icon name="trash-can-outline" size={16} color={colors.danger} />
+      <Text className="text-sm font-semibold text-danger">Delete account</Text>
     </Pressable>
   );
 }
