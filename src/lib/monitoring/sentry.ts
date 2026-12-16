@@ -1,13 +1,14 @@
 import * as Sentry from '@sentry/react-native';
-import type { ErrorEvent } from '@sentry/react-native';
+import type { Breadcrumb, ErrorEvent, TransactionEvent } from '@sentry/react-native';
 import * as Updates from 'expo-updates';
 
-import { redactLocation } from './redact';
+import { redactLocation, redactUrlIds } from './redact';
 
 /**
  * Crash and error reporting. Off in development; release builds report to the `rtap` project with the update channel as
- * the environment. Nothing that identifies the user or says where they are leaves the phone: no PII, no replay, no console
- * breadcrumbs, and grids or coordinates in messages are redacted.
+ * the environment. Nothing that identifies the user or says where they are leaves the device: no PII, no replay, no console
+ * breadcrumbs, grids or coordinates in messages are redacted, and ids and query strings are stripped from the addresses in
+ * performance data and request breadcrumbs. Performance data is sampled (10% of sessions; its quota is separate from errors').
  */
 export function initMonitoring() {
   const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -16,14 +17,45 @@ export function initMonitoring() {
     enabled: !__DEV__ && !!dsn,
     environment: Updates.channel || 'development',
     sendDefaultPii: false,
-    tracesSampleRate: 0.2,
+    tracesSampleRate: 0.1,
     integrations: [Sentry.expoRouterIntegration()],
-    beforeBreadcrumb: (crumb) => (crumb.category === 'console' ? null : crumb),
+    beforeBreadcrumb: redactBreadcrumb,
     beforeSend: redactEvent,
+    beforeSendTransaction: redactTransaction,
   });
   Sentry.setTag('expo-channel', Updates.channel || 'none');
   Sentry.setTag('expo-update-id', Updates.updateId ?? 'none');
   Sentry.setTag('expo-is-embedded-update', Updates.isEmbeddedLaunch);
+}
+
+/** Console breadcrumbs are dropped; request breadcrumbs lose ids and query strings from their address. */
+export function redactBreadcrumb(crumb: Breadcrumb): Breadcrumb | null {
+  if (crumb.category === 'console') return null;
+  if (crumb.message) crumb.message = redactLocation(crumb.message);
+  if (typeof crumb.data?.url === 'string') crumb.data.url = redactUrlIds(crumb.data.url);
+  return crumb;
+}
+
+/** Performance data: ids and query strings out of the screen name, the request address and every span. */
+export function redactTransaction(event: TransactionEvent): TransactionEvent | null {
+  if (event.transaction) event.transaction = redactUrlIds(event.transaction);
+  if (event.request?.url) event.request.url = redactUrlIds(event.request.url);
+  // The screen's own span (its data can hold `route.href`, the path with ids) and every child span.
+  redactSpanData(event.contexts?.trace?.data);
+  for (const span of event.spans ?? []) {
+    if (span.description) span.description = redactUrlIds(span.description);
+    redactSpanData(span.data);
+  }
+  return event;
+}
+
+function redactSpanData(data: Record<string, unknown> | undefined) {
+  if (!data) return;
+  delete data['http.query'];
+  delete data['http.fragment'];
+  for (const [key, value] of Object.entries(data)) {
+    if (typeof value === 'string') data[key] = redactUrlIds(value);
+  }
 }
 
 function redactEvent(event: ErrorEvent): ErrorEvent {
