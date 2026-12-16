@@ -101,7 +101,7 @@ export function TextField({ invalid = false, mono = false, dense = false, nested
         ...(isLarge ? { height: Math.max(LARGE_HEIGHT, Math.round(LARGE_FONT * fontScale * 1.4) + 20) } : null),
         ...(showTrailing ? { paddingRight: trailingWidth + 8 } : null),
       }}
-      className={`${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${isLarge ? 'px-4' : dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} ${isLarge ? 'text-base' : 'text-[18px]'} text-text ${multiline ? 'min-h-24 py-3' : isLarge ? 'py-0' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`}
+      className={`${nested ? 'rounded-lg' : 'rounded-xl'} border bg-surface-input ${isLarge ? 'px-4' : dense ? 'px-2' : 'px-3'} ${showIcon ? 'pl-11' : ''} ${clearable ? 'pr-11' : ''} ${isLarge ? 'text-[16px]' : 'text-[18px]'} text-text ${multiline ? 'min-h-24 py-3' : isLarge ? 'py-0' : 'h-12 py-0'} ${mono ? 'font-mono' : ''} ${border}`}
       {...withoutNumberPadReturnKey(rest)}
     />
   );

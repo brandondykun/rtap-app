@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { FormScroll } from '@/components/ui/FormScroll';
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { TextField } from '@/components/ui/TextField';
 import { Backdrop, PAGE_LEFT_SHARE, PAGE_PORTRAIT_SIDE, PageTopBar, PageTopButton, PageTopDivider } from '@/components/ui/PageChrome';
 import { isLandscape } from '@/features/map/layout';
 import { initials } from '@/features/missions/format';
@@ -29,7 +30,6 @@ import { refreshMe } from './refresh-me';
 import { request } from './request';
 import { activeSubscription, subscriptionText } from './subscription';
 import { AuthButton } from './ui/AuthButton';
-import { AuthField } from './ui/AuthField';
 import { Card, CardButton, Label, Section } from './ui/AccountParts';
 import { AuthScreen, useNoKeyboardTrackingOnIOS } from './ui/AuthScreen';
 import { FormError } from './ui/FormError';
@@ -162,21 +162,28 @@ function SignedIn({ user }: { user: User }) {
 
   const callsignRow = editing ? (
     <View className="gap-3 px-4 py-3">
-      <AuthField
-        label="Callsign"
-        placeholder="e.g. VIPER 6"
-        value={callsign.text}
-        onChangeText={callsign.change}
-        onSubmitEditing={saveEdit}
-        error={callsign.invalid ? callsignRefusal(callsign.text, true) : null}
-        autoFocus
-        autoCapitalize="characters"
-        autoCorrect={false}
-        textContentType="none"
-        autoComplete="off"
-        maxLength={CALLSIGN_MAX + 4}
-        returnKeyType="done"
-      />
+      {/* The app's regular field, as a mission's callsign on its Team screen is. */}
+      <View className="gap-2">
+        <Label>Callsign</Label>
+        <TextField
+          mono
+          clearable
+          accessibilityLabel="Callsign"
+          placeholder="e.g. VIPER 6"
+          value={callsign.text}
+          onChangeText={callsign.change}
+          onSubmitEditing={saveEdit}
+          invalid={callsign.invalid}
+          autoFocus
+          autoCapitalize="characters"
+          autoCorrect={false}
+          textContentType="none"
+          autoComplete="off"
+          maxLength={CALLSIGN_MAX + 4}
+          returnKeyType="done"
+        />
+        {callsign.invalid ? <Text className="font-mono text-sm text-danger">{callsignRefusal(callsign.text, true)}</Text> : null}
+      </View>
       <View className="flex-row flex-wrap justify-end gap-2">
         <CardButton title="Cancel" icon="close" onPress={cancelEdit} />
         <CardButton title="Save" accessibilityLabel="Save callsign" icon="check" onPress={saveEdit} />

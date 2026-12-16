@@ -373,11 +373,20 @@ describe('AccountScreen', () => {
       expect(useToast.getState().toast).toBeNull();
     });
 
-    it('typed and left without finishing, it is still saved', async () => {
+    it('typed and left without Save, nothing is saved', async () => {
       await renderWithProviders(<AccountScreen />);
       await fireEvent.changeText(await edit(), 'ghost 3');
       await screen.unmount();
-      expect(useProfile.getState().callsign).toBe('GHOST 3');
+      expect(saveCallsign).not.toHaveBeenCalled();
+      expect(useProfile.getState().callsign).toBe('VIPER 1');
+    });
+
+    it("is the app's regular field, as a mission's callsign is: an × empties it", async () => {
+      await renderWithProviders(<AccountScreen />);
+      const field = await edit();
+      expect(field.props.className).not.toContain('text-base');
+      await fireEvent.press(screen.getByRole('button', { name: 'Clear Callsign' }));
+      expect(screen.getByLabelText('Callsign').props.value).toBe('');
     });
   });
 
