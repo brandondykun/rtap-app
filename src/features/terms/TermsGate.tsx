@@ -1,6 +1,7 @@
 import { router, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
 import { AuthButton } from '@/features/account/ui/AuthButton';
@@ -124,21 +125,14 @@ function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPa
     setSigningOut(false);
   };
 
-  if (reading) {
-    const doc = docs[reading];
-    return (
-      <AuthScreen topTitle={TITLE} title={doc.title} subtitle={`Updated ${doc.version}`} compact onBack={() => setReading(null)}>
-        <DocumentBody body={doc.body} />
-      </AuthScreen>
-    );
-  }
-
   const agreeButton = (style?: { flex: number }) => <AuthButton title="Agree" variant="primary" onPress={() => void onAgree()} busy={busy} style={style} />;
   const signOutButton = (style?: { flex: number }) => (
     <AuthButton title="Sign out" variant="secondary" icon="logout" onPress={() => void onSignOut()} busy={signingOut} style={style} />
   );
 
-  return (
+  const doc = reading ? docs[reading] : null;
+
+  const list = (
     <AuthScreen eyebrow={EYEBROW[gate]} title={TITLE} subtitle={SUBTITLE[gate]} mark="small" spread>
       <View className="flex-1">
         <DocumentList docs={docs} onOpen={setReading} />
@@ -159,6 +153,27 @@ function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPa
         </View>
       </View>
     </AuthScreen>
+  );
+
+  // A document slides in over the list as a pushed screen would (the gate is over the app's stack, so it can't push
+  // one), and back out on Back. The list stays under it, out of a screen reader's reach meanwhile.
+  return (
+    <View style={styles.fill}>
+      <View
+        testID="terms-list"
+        style={styles.fill}
+        importantForAccessibility={doc ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={doc !== null}>
+        {list}
+      </View>
+      {doc ? (
+        <Animated.View testID="terms-reading" entering={SlideInRight.duration(280)} exiting={SlideOutRight.duration(220)} style={StyleSheet.absoluteFill}>
+          <AuthScreen topTitle={TITLE} title={doc.title} subtitle={`Updated ${doc.version}`} compact onBack={() => setReading(null)}>
+            <DocumentBody body={doc.body} />
+          </AuthScreen>
+        </Animated.View>
+      ) : null}
+    </View>
   );
 }
 

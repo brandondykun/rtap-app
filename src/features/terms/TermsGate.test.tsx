@@ -110,6 +110,18 @@ describe('TermsGate', () => {
     expect(screen.getByRole('header', { name: 'Terms and Privacy' })).toBeTruthy();
   });
 
+  it('a document slides in over the list, which stays under it, out of a screen reader\'s reach', async () => {
+    await renderWithProviders(<TermsGate />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Terms of use' }));
+    expect(screen.getByTestId('terms-reading')).toBeTruthy();
+    expect(screen.queryByTestId('terms-documents')).toBeNull();
+    const list = screen.getByTestId('terms-list', { includeHiddenElements: true });
+    expect(list.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(list.props.accessibilityElementsHidden).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByTestId('terms-list').props.importantForAccessibility).toBe('auto');
+  });
+
   it('device current, account needs_terms: the gate shows the account copy and Agree posts', async () => {
     useTerms.setState({ agreed: AGREED_CURRENT });
     useAccount.setState({ user: { ...USER, needs_terms: true } });
