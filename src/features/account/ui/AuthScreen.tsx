@@ -256,10 +256,10 @@ const LOGO_MARK = require('../../../../assets/images/logo-mark.png');
 /** The small RTAP mark at the foot of a landscape page that keeps its eyebrow (Terms and Privacy): logo and name, then the promise. */
 function SmallMark() {
   return (
-    <View testID="auth-mark-small" className="gap-1">
+    <View testID="auth-mark-small" className="gap-2">
       <View className="flex-row items-center gap-2.5">
         <Image source={LOGO_MARK} accessibilityIgnoresInvertColors resizeMode="contain" style={{ width: 22, height: 24 }} />
-        <Text maxFontSizeMultiplier={MARK_MAX_SCALE} className="font-mono-bold text-xl tracking-[4px] text-text">
+        <Text maxFontSizeMultiplier={MARK_MAX_SCALE} className="font-mono-bold text-2xl tracking-[4px] text-text">
           RTAP
         </Text>
       </View>
