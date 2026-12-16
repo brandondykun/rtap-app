@@ -258,7 +258,7 @@ function SmallMark() {
   return (
     <View testID="auth-mark-small" className="gap-2">
       <View className="flex-row items-center gap-2.5">
-        <Image source={LOGO_MARK} accessibilityIgnoresInvertColors resizeMode="contain" style={{ width: 22, height: 24 }} />
+        <Image source={LOGO_MARK} accessibilityIgnoresInvertColors resizeMode="contain" style={{ width: 18, height: 20 }} />
         <Text maxFontSizeMultiplier={MARK_MAX_SCALE} className="font-mono-bold text-2xl tracking-[4px] text-text">
           RTAP
         </Text>
