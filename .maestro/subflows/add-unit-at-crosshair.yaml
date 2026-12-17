@@ -1,0 +1,17 @@
+# On a mission's map: add a unit at the crosshair named ${NAME}, then close its view.
+appId: ${APP_ID}
+---
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: ${NAME}
+- hideKeyboard
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: ${NAME}
+    timeout: 10000
+- tapOn: "Close"

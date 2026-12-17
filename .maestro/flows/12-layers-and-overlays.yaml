@@ -1,0 +1,72 @@
+# Release checks: Map → Layers (tabs, an empty tab, open a row and come back), Overlays (add, duplicate name,
+# rename, hide/show, delete via its sheet).
+appId: ${APP_ID}
+name: Layers and overlays
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "MAESTRO U1"
+
+# Layers: tabs, an empty tab, a row that opens and comes back.
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "MAESTRO U1"
+    timeout: 10000
+- assertVisible: "Units"
+- assertVisible: "Polys"
+- tapOn: "Points"
+- assertVisible: "No points yet"
+- tapOn: "Units"
+- tapOn: "MAESTRO U1"
+- extendedWaitUntil:
+    visible: "Edit"
+    timeout: 10000
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "No.*|.*1 unit.*|MAESTRO U1"
+    timeout: 10000
+
+# Overlays (open the collapsed Overlays bar, then Manage overlays): add one; the same name again is refused.
+- tapOn: "Overlays, .* on"
+- tapOn: "Manage overlays"
+- extendedWaitUntil:
+    visible: "Items not in any other overlay"
+    timeout: 10000
+- tapOn: "New overlay name"
+- inputText: "Phase 1"
+- tapOn: "Add overlay"
+- extendedWaitUntil:
+    visible: "Phase 1"
+    timeout: 5000
+- tapOn: "New overlay name"
+- inputText: "Phase 1"
+- tapOn: "Add overlay"
+- assertVisible: "There is already an overlay named Phase 1.*"
+- tapOn: "Clear New overlay name"
+- hideKeyboard
+
+# Rename (tap the row), hide and show, then delete through the sheet.
+- tapOn: "Phase 1"
+- tapOn: "Clear Rename Phase 1"
+- inputText: "Phase 2"
+- tapOn: "Save name"
+- extendedWaitUntil:
+    visible: "Phase 2"
+    timeout: 5000
+- tapOn: "Hide Phase 2"
+- tapOn: "Show Phase 2"
+- tapOn: "Delete Phase 2"
+- extendedWaitUntil:
+    visible: "Delete overlay?"
+    timeout: 5000
+- assertVisible: ".*Its items are not deleted.*"
+- assertVisible: "Cancel"
+- tapOn:
+    text: "Delete"
+    below: "Delete overlay?"
+- extendedWaitUntil:
+    notVisible: "Phase 2"
+    timeout: 5000
