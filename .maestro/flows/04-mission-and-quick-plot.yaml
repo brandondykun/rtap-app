@@ -6,17 +6,7 @@ name: Mission and quick plot
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/open-new-mission.yaml
 
-# PLOT sits past the end of the toolbar on a portrait device: swipe the toolbar left.
-- repeat:
-    while:
-      notVisible: "PLOT"
-    times: 4
-    commands:
-      - swipe:
-          start: 85%, 8%
-          end: 15%, 8%
-          duration: 400
-- tapOn: "PLOT"
+- runFlow: ../subflows/open-quick-plot.yaml
 - assertVisible: "Easting"
 - assertVisible: "Northing"
 

@@ -1,0 +1,16 @@
+# On a mission's map: open PLOT (past the end of the toolbar on a portrait device, so swipe the toolbar left).
+appId: ${APP_ID}
+---
+- repeat:
+    while:
+      notVisible: "PLOT"
+    times: 4
+    commands:
+      - swipe:
+          start: 85%, 8%
+          end: 15%, 8%
+          duration: 400
+- tapOn: "PLOT"
+- extendedWaitUntil:
+    visible: "Easting"
+    timeout: 5000
