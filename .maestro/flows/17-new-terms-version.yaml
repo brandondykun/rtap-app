@@ -1,0 +1,59 @@
+# Release checks: Terms and Privacy agreement → New version, signed in (the gate, the server's refusal, and Agree;
+# not the open sync pass or live connection). Test user 2 publishes a new Privacy version through the API
+# (test-setup/legal/); user 1, signed in on the device, sees the gate when the app comes back to the foreground.
+# The new version stays published: the next sign-in's reset agrees to it.
+appId: ${APP_ID}
+name: New Terms version
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: syncPass
+      AS: "1"
+
+# A new Privacy version: the server refuses user 1's new requests until they agree.
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: publishLegal
+      AS: "2"
+      KINDS: privacy
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: expectTermsNeeded
+      AS: "1"
+
+# Back to the foreground: the app fetches the current versions and shows the gate, signed in.
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Terms and Privacy"
+- assertVisible: "Agree"
+- assertVisible: "Sign out"
+- assertVisible: "Delete account"
+
+# Agree: back on Missions, and the server takes requests again.
+- tapOn: "Agree"
+- extendedWaitUntil:
+    notVisible:
+      id: "terms-gate"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: syncPass
+      AS: "1"

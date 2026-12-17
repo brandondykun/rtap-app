@@ -13,12 +13,16 @@ var email = who === '1' ? USER1_EMAIL : who === '2' ? USER2_EMAIL : null;
 var password = who === '1' ? USER1_PASSWORD : who === '2' ? USER2_PASSWORD : null;
 if (!email) throw new Error('AS must be 1 or 2 (got ' + who + ')');
 
-function call(method, path, body, token) {
+function send(method, path, body, token) {
   var headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
   var options = { headers: headers };
   if (body !== undefined) options.body = JSON.stringify(body);
-  var res = method === 'GET' ? http.get(base + path, options) : http.post(base + path, options);
+  return method === 'GET' ? http.get(base + path, options) : http.post(base + path, options);
+}
+
+function call(method, path, body, token) {
+  var res = send(method, path, body, token);
   if (res.status < 200 || res.status >= 300) {
     throw new Error(method + ' ' + path + ' as user ' + who + ' answered ' + res.status + ': ' + res.body);
   }
@@ -65,6 +69,15 @@ switch (ACTION) {
     break;
   case 'testPlan': // A running Battalion plan from the staging test endpoint, so this user can share missions.
     as('POST', 'subscriptions/test/', { plan: 'battalion' });
+    break;
+  case 'expectTermsNeeded': // The server refuses this user's new requests (a sync pass) until they agree.
+    var refused = send('POST', 'sync/token/', {}, token());
+    if (refused.status !== 403 || json(refused.body).code !== 'terms_needed') {
+      throw new Error('Expected 403 terms_needed for user ' + who + ', got ' + refused.status + ': ' + refused.body);
+    }
+    break;
+  case 'syncPass': // A new sync pass for this user (fails while the account is behind on the Terms).
+    as('POST', 'sync/token/', {});
     break;
   default:
     throw new Error('Unknown ACTION ' + ACTION);
