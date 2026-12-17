@@ -1,0 +1,45 @@
+# Release checks: Team screen → Opens as a modal with ✕ (Android: full screen), Personal mission;
+# Purchases → No plan on Team. Signs in as test user 1, who has no plan or pass.
+# Plans only has to open: on Android its prices load once the Play products exist.
+appId: ${APP_ID}
+name: Team on a personal mission
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Map menu → Manage team: full screen, the mission never shared.
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+- assertVisible: "Maestro Alpha"
+- assertVisible: ".*On device"
+
+# No plan: Start sharing opens "Sharing needs a plan or pass"; See plans opens Plans.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Sharing needs a plan or pass"
+    timeout: 10000
+- tapOn: "See plans"
+- extendedWaitUntil:
+    visible: "To start sharing, pick a plan or an Op Pass.*"
+    timeout: 15000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+
+# ✕ closes it, back on the map with the map menu already closed.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- assertNotVisible: "Manage team"
