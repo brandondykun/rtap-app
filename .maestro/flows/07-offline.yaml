@@ -1,0 +1,43 @@
+# Release checks: Terms and Privacy agreement → Fresh install, no connection; Sign in → Offline.
+# Airplane mode goes on for this test and off at the end (scripts/e2e.sh also turns it off whatever happens).
+appId: ${APP_ID}
+name: Offline
+---
+- setAirplaneMode: enabled
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+
+# A fresh install with no connection shows the gate from the text bundled in the build; Agree opens the app.
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 20000
+- assertVisible: ".*Before you start"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible: "GET STARTED"
+    timeout: 10000
+
+# Sign in with no connection.
+- repeat:
+    while:
+      notVisible: "Pick up where your team left off."
+    times: 15
+    commands:
+      - tapOn: "GET STARTED"
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn: "Email"
+- inputText: ${USER1_EMAIL}
+- tapOn: "Password"
+- inputText: ${USER1_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- extendedWaitUntil:
+    visible: "No connection. Try again when you have signal."
+    timeout: 15000
+
+- setAirplaneMode: disabled

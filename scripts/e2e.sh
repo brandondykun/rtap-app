@@ -53,8 +53,11 @@ fi
 
 # Animations off for steadier runs; turned back on when the run ends.
 scales() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" "$1"; done; }
+# Offline tests turn airplane mode on; whatever happens, the run ends with it off and animations back on.
+online() { adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
+online
 scales 0
-trap 'scales 1' EXIT
+trap 'scales 1; online' EXIT
 
 out="build/maestro/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
