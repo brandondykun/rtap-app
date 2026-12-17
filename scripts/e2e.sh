@@ -7,6 +7,22 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_ID="${APP_ID:-com.eratas.rtap.preview}"
 
+# Test accounts from .maestro/.env.local (git-ignored): the Android ones reach the flows as A_EMAIL, A_PASSWORD,
+# A_CALLSIGN and B_…. Read line by line (not sourced), so a password with symbols or spaces stays exactly as typed.
+accounts=()
+env_file=".maestro/.env.local"
+if [ -f "$env_file" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in '' | '#'*) continue ;; esac
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+      TEST_ANDROID_[AB]_EMAIL | TEST_ANDROID_[AB]_PASSWORD | TEST_ANDROID_[AB]_CALLSIGN)
+        [ -n "$value" ] && accounts+=(-e "${key#TEST_ANDROID_}=$value") ;;
+    esac
+  done <"$env_file"
+fi
+
 if ! adb get-state >/dev/null 2>&1; then
   echo "No Android device found. Plug it in, unlock it and allow USB debugging, then run this again." >&2
   exit 1
@@ -40,5 +56,5 @@ trap 'scales 1' EXIT
 
 out="build/maestro/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
-maestro test --no-reinstall-driver -e APP_ID="$APP_ID" --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
+maestro test --no-reinstall-driver -e APP_ID="$APP_ID" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
 echo "Report and failure screenshots: $out"
