@@ -1,0 +1,66 @@
+# Release checks: Asking to join with the mission code → Mission code draws. Also the host's side of a request: it
+# shows on Team by itself, and Approve adds the person (the checklist's Approve row is the joiner's side).
+# Test user 1 (given a Battalion test plan through the API) creates and shares "Maestro Alpha" on the device; test
+# user 2 asks to join with the code read off the mission code screen, and user 1 approves on Team.
+appId: ${APP_ID}
+name: Ask to join
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Map menu → Manage team → Start sharing.
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "1/300 members"
+
+# The mission code draws, with the code to type under it: 8 letters and numbers in fours, never 0, O, 1, I, L or U.
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+      text: "[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}"
+    timeout: 20000
+- assertVisible:
+    id: "mission-code-qr"
+- assertNotVisible:
+    id: "mission-code-failed"
+# The code is read off the screen, as a person would type it.
+- copyTextFrom:
+    id: "mission-code-code"
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: requestJoin
+      AS: "2"
+      CODE: ${maestro.copiedText}
+- tapOn: "Close"
+
+# The request shows on Team by itself; Approve, and user 2 is a teammate.
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- tapOn: "Approve ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "2/300 members"
+    timeout: 20000
+- assertVisible: "Teammates · 1"
+- assertVisible: "${USER2_CALLSIGN}"
+- assertNotVisible: "Approve ${USER2_CALLSIGN}"
