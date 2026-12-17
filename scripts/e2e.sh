@@ -7,8 +7,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_ID="${APP_ID:-com.eratas.rtap.preview}"
 
-# Test accounts from .maestro/.env.local (git-ignored): the Android ones reach the flows as A_EMAIL, A_PASSWORD,
-# A_CALLSIGN and B_…. Read line by line (not sourced), so a password with symbols or spaces stays exactly as typed.
+# Test accounts from .maestro/.env.local (git-ignored): TEST_ANDROID_<n>_EMAIL / _PASSWORD / _CALLSIGN reach the flows
+# as USER<n>_EMAIL / USER<n>_PASSWORD / USER<n>_CALLSIGN (user 1 is the main account, 2 the second person, and so on).
+# Read line by line (not sourced), so a password with symbols or spaces stays exactly as typed.
 accounts=()
 env_file=".maestro/.env.local"
 if [ -f "$env_file" ]; then
@@ -16,10 +17,9 @@ if [ -f "$env_file" ]; then
     case "$line" in '' | '#'*) continue ;; esac
     key="${line%%=*}"
     value="${line#*=}"
-    case "$key" in
-      TEST_ANDROID_[AB]_EMAIL | TEST_ANDROID_[AB]_PASSWORD | TEST_ANDROID_[AB]_CALLSIGN)
-        [ -n "$value" ] && accounts+=(-e "${key#TEST_ANDROID_}=$value") ;;
-    esac
+    if [[ "$key" =~ ^TEST_ANDROID_([0-9]+)_(EMAIL|PASSWORD|CALLSIGN)$ ]] && [ -n "$value" ]; then
+      accounts+=(-e "USER${BASH_REMATCH[1]}_${BASH_REMATCH[2]}=$value")
+    fi
   done <"$env_file"
 fi
 
