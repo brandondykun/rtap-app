@@ -1,6 +1,8 @@
 # From Missions, signed out: sign in as test user 1 (USER1_EMAIL / USER1_PASSWORD from .maestro/.env.local).
+# Resets user 1 on the server first, so every flow starts from the same account state.
 appId: ${APP_ID}
 ---
+- runFlow: reset-user1.yaml
 - tapOn:
     text: "Sign in"
     below: "Sign in to join your team"

@@ -1,0 +1,8 @@
+# Test user 1 back to a known state on the server (no missions, invites or requests; current Terms agreed).
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: reset
+      AS: "1"

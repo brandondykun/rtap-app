@@ -1,0 +1,9 @@
+# Test users 1 and 2 back to a known state on the server, one after the other.
+appId: ${APP_ID}
+---
+- runFlow: reset-user1.yaml
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: reset
+      AS: "2"

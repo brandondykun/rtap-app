@@ -11,6 +11,7 @@ APP_ID="${APP_ID:-com.eratas.rtap.preview}"
 # as USER<n>_EMAIL / USER<n>_PASSWORD / USER<n>_CALLSIGN (user 1 is the main account, 2 the second person, and so on).
 # Read line by line (not sourced), so a password with symbols or spaces stays exactly as typed.
 accounts=()
+api_url="https://staging-api.rtap.app"
 env_file=".maestro/.env.local"
 if [ -f "$env_file" ]; then
   while IFS= read -r line || [ -n "$line" ]; do
@@ -21,8 +22,17 @@ if [ -f "$env_file" ]; then
     if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
     if [[ "$key" =~ ^TEST_ANDROID_([0-9]+)_(EMAIL|PASSWORD|CALLSIGN)$ ]] && [ -n "$value" ]; then
       accounts+=(-e "USER${BASH_REMATCH[1]}_${BASH_REMATCH[2]}=$value")
+    elif [ "$key" = API_URL ] && [ -n "$value" ]; then
+      api_url="$value"
     fi
   done <"$env_file"
+fi
+
+# Flows reset the test accounts and act as the second person through this API (.maestro/scripts/api.js).
+# Never production: the test-setup endpoints exist on staging only, and the flows wipe the test accounts' data.
+if [[ "$api_url" =~ ://api\.rtap\.app ]]; then
+  echo "API_URL points at production ($api_url). The Maestro flows run against staging only." >&2
+  exit 1
 fi
 
 if ! adb get-state >/dev/null 2>&1; then
@@ -61,5 +71,5 @@ trap 'scales 1; online' EXIT
 
 out="build/maestro/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
-maestro test --no-reinstall-driver -e APP_ID="$APP_ID" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
+maestro test --no-reinstall-driver -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
 echo "Report and failure screenshots: $out"

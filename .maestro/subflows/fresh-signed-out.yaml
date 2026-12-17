@@ -10,13 +10,16 @@ appId: ${APP_ID}
     visible: "GET STARTED"
     timeout: 20000
 # Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
-# checked by hand 2026-12-17). Tap again until Sign in opens.
+# checked by hand 2026-12-17). Tap again until Sign in opens. The tap is optional: a late tap can open Sign in just
+# after the check, leaving no GET STARTED for the next one.
 - repeat:
     while:
       notVisible: "Pick up where your team left off."
     times: 15
     commands:
-      - tapOn: "GET STARTED"
+      - tapOn:
+          text: "GET STARTED"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 2000
 - tapOn: "Continue without an account"
