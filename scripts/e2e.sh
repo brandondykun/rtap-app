@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Run the Maestro flows against the build already installed on a plugged-in Android device.
+#   scripts/e2e.sh                 all flows
+#   scripts/e2e.sh .maestro/flows/01-welcome-and-sign-in.yaml
+# APP_ID defaults to the preview build. Flows clear that app's data, so use test accounts only.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+APP_ID="${APP_ID:-com.eratas.rtap.preview}"
+
+if ! adb get-state >/dev/null 2>&1; then
+  echo "No Android device found. Plug it in, unlock it and allow USB debugging, then run this again." >&2
+  exit 1
+fi
+if ! adb shell pm path "$APP_ID" >/dev/null 2>&1; then
+  echo "$APP_ID isn't installed on the device. Install the preview build first." >&2
+  exit 1
+fi
+
+# Maestro's own install of its two helper apps hangs on the Pixel (it waits on the device forever), while a plain
+# `adb install` of the same files works. So install them here, from this Maestro version, whenever they're missing
+# or Maestro has changed, and tell Maestro not to reinstall them.
+version="$(maestro --version 2>/dev/null | tail -1)"
+stamp="build/maestro/driver-$(adb get-serialno)"
+if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ] || ! adb shell pm path dev.mobile.maestro >/dev/null 2>&1 \
+  || ! adb shell pm path dev.mobile.maestro.test >/dev/null 2>&1; then
+  echo "Installing Maestro $version's helper apps on the device..."
+  jar="$(dirname "$(readlink -f "$(command -v maestro)")")/../lib/maestro-client.jar"
+  apks="$(mktemp -d)"
+  unzip -q -o "$jar" maestro-app.apk maestro-server.apk -d "$apks"
+  adb install -r -t "$apks/maestro-app.apk" >/dev/null
+  adb install -r -t "$apks/maestro-server.apk" >/dev/null
+  rm -rf "$apks"
+  mkdir -p build/maestro && echo "$version" > "$stamp"
+fi
+
+# Animations off for steadier runs; turned back on when the run ends.
+scales() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" "$1"; done; }
+scales 0
+trap 'scales 1' EXIT
+
+out="build/maestro/$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$out"
+maestro test --no-reinstall-driver -e APP_ID="$APP_ID" --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
+echo "Report and failure screenshots: $out"

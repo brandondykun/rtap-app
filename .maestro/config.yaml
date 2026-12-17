@@ -1,0 +1,6 @@
+# Maestro suite: runs every flow in flows/, in name order.
+# Run with scripts/e2e.sh (installs nothing; tests the build already on the device).
+flows:
+  - flows/*
+executionOrder:
+  continueOnFailure: true
