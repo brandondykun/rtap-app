@@ -1,0 +1,103 @@
+# Release checks: Leaving, removing, deleting → Removed while on the map, Owner removes a member, Notices stay
+# dismissed (the removal notice; the others are dismissed the same way), Owner force removes a member, Owner deletes the mission. Test user 2 hosts "Maestro Host" and acts
+# through the API; test user 1 joins through the API each time (joining isn't what this checks).
+appId: ${APP_ID}
+name: Removed and deleted
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Removed while on the map: the map explains it and offers the copy or Missions.
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
+- extendedWaitUntil:
+    visible: "Removed from mission"
+    timeout: 45000
+- assertVisible: "You've been removed from Maestro Host. Your copy is kept on this device: open it to keep working, or go to Missions."
+- assertVisible: "Open my copy"
+- tapOn: "Go to Missions"
+
+# On Missions: the copy, only on this device; no notice, as the map already said it. The host's Activity shows the
+# removal.
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+- assertVisible: "Joined, 0 missions"
+- assertNotVisible:
+    id: "notice-card"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "removed", TARGET: "${output.publicId1}" }
+
+# Removed again while on Missions: the notice says so, and a second copy is kept.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
+- extendedWaitUntil:
+    visible: "You were removed from Maestro Host. Your copy is kept on this device."
+    timeout: 45000
+- assertVisible: "Personal, 2 missions"
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+
+# Dismissed, the notice stays gone after the app restarts.
+- tapOn: "Dismiss: You were removed from Maestro Host.*"
+- extendedWaitUntil:
+    notVisible:
+      id: "notice-card"
+    timeout: 10000
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Personal, 2 missions"
+    timeout: 10000
+- assertNotVisible:
+    id: "notice-card"
+
+# Force removed: the mission goes from the device, with a notice.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
+- extendedWaitUntil:
+    visible: "Maestro Host was removed from this device by its owner."
+    timeout: 45000
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "Personal, 2 missions"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "force_removed", TARGET: "${output.publicId1}" }
+- tapOn: "Dismiss: Maestro Host was removed.*"
+
+# The owner deletes the mission: a notice, and a copy is kept.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Maestro Host was deleted by its owner. Your copy is kept on this device."
+    timeout: 45000
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "Personal, 3 missions"

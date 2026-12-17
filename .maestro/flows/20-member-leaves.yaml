@@ -1,0 +1,68 @@
+# Release checks: Leaving, removing, deleting → Leave without a copy, Leave, keeping a copy. Test user 2 hosts
+# "Maestro Host" and invites test user 1, who joins through the API (joining isn't what this checks) and leaves on
+# the device. The host's side (members, Activity) is checked through the API.
+appId: ${APP_ID}
+name: Member leaves
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Leave without a copy: the mission goes from the device entirely.
+- runFlow: ../subflows/open-host-team.yaml
+- tapOn: "Leave mission"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host?"
+    timeout: 10000
+- tapOn: "Leave without a copy"
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- assertNotVisible: "Maestro Host"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "false" }
+
+# Back in, then Leave → Keep a copy: the mission stays on the device as a personal one, and the host's Team no
+# longer lists user 1, whose leaving shows in Activity.
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+- tapOn: "Leave mission"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host?"
+    timeout: 10000
+- tapOn: "Keep a copy"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+# The copy stays open on the map; on Missions it's a personal mission, only on this device.
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertVisible: "Maestro Host"
+- assertVisible: "Personal, 1 mission"
+- assertVisible: "Joined, 0 missions"
+- assertVisible: "ON DEVICE"
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "false" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "left", TARGET: "${output.publicId1}" }

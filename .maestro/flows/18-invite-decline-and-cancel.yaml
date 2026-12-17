@@ -1,0 +1,74 @@
+# Release checks: Inviting someone → Invite card and badge, Decline, Owner cancels an invite. Test user 2 (with a
+# name and rank) hosts "Maestro Host" through the API and invites test user 1, who is on a map on the device.
+appId: ${APP_ID}
+name: Invite decline and cancel
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/open-new-mission.yaml
+
+# The invite arrives while user 1 is on a map: Back to missions in the map menu carries a badge with the count.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+- tapOn: "Menu"
+- extendedWaitUntil:
+    visible:
+      id: "invites-badge"
+    timeout: 45000
+# The count is a sibling of the badge in Maestro's tree, not inside it: an exact "1" right of the row's title.
+- assertVisible:
+    text: "1"
+    rightOf: "Back to missions"
+- tapOn: "Back to missions"
+
+# The card: the mission, who invited with rank and name, and the member count.
+- extendedWaitUntil:
+    visible:
+      id: "invite-card"
+    timeout: 15000
+- assertVisible: "Maestro Host"
+- assertVisible: "Invited by ${USER2_CALLSIGN} · SGT Avery Maestro · 1 member"
+
+# Decline: the card goes, and the host has no pending invite.
+- tapOn: "Decline"
+- extendedWaitUntil:
+    notVisible:
+      id: "invite-card"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectNoPendingInvites, AS: "2", MISSION_ID: "${output.missionId}" }
+
+# Invited again, then the host cancels: the card shows, then goes by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+- extendedWaitUntil:
+    visible:
+      id: "invite-card"
+    timeout: 45000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: cancelInvite, AS: "2", MISSION_ID: "${output.missionId}", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    notVisible:
+      id: "invite-card"
+    timeout: 45000
+- assertNotVisible: "Maestro Host"

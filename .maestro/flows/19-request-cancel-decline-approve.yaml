@@ -1,0 +1,139 @@
+# Release checks: Asking to join with the mission code → Type the code (wrong code, lower case without the dash),
+# Cancel asks first (with Keep waiting, and offline), Decline (Declined, Dismiss), Approve. Test user 2 hosts
+# "Maestro Host" through the API and answers user 1's requests there; user 1 types the code on the device.
+appId: ${APP_ID}
+name: Request cancel, decline and approve
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.codeLower = output.joinCode.replace('-', '').toLowerCase()}
+
+# A code of the right shape that matches no mission.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- extendedWaitUntil:
+    visible:
+      id: "join-code-form"
+    timeout: 10000
+- tapOn: "Mission code"
+- inputText: "22222222"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+
+# The real code, typed in lower case without the dash: the sheet closes and the request waits under JOINED.
+- tapOn: "Mission code"
+- eraseText: 10
+- inputText: ${output.codeLower}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Request sent to Maestro Host"
+    timeout: 15000
+- assertNotVisible:
+    id: "join-code-form"
+- extendedWaitUntil:
+    visible:
+      id: "request-card"
+    timeout: 15000
+- assertVisible: "Waiting for approval"
+
+# Cancel asks first in a sheet; Keep waiting keeps the request.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Cancel request?"
+    timeout: 10000
+- assertVisible: "Keep waiting"
+- tapOn: "Keep waiting"
+- extendedWaitUntil:
+    notVisible: "Cancel request?"
+    timeout: 10000
+- assertVisible: "Waiting for approval"
+
+# Offline, Cancel request says so in the sheet, which stays; back online it goes through.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Cancel request?"
+    timeout: 10000
+- setAirplaneMode: enabled
+- tapOn: "Cancel request"
+- extendedWaitUntil:
+    visible: "You're offline.*"
+    timeout: 20000
+- assertVisible: "Cancel request?"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Cancel request"
+    timeout: 10000
+- repeat:
+    while:
+      visible: "Cancel request?"
+    times: 6
+    commands:
+      - tapOn:
+          text: "Cancel request"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 20000
+
+# Asked again; the host declines: Declined shows by itself, and Dismiss clears it.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- tapOn: "Mission code"
+- inputText: ${output.joinCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Waiting for approval"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: declineRequest, AS: "2", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    visible: "Declined"
+    timeout: 45000
+- tapOn: "Dismiss"
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 15000
+
+# Asked once more; the host approves: the request goes and the mission arrives by itself.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- tapOn: "Mission code"
+- inputText: ${output.joinCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Waiting for approval"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "2", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "Maestro Host"
+    timeout: 45000
+- assertVisible: "Host ${USER2_CALLSIGN}.*"

@@ -1,0 +1,12 @@
+# From Missions: open user 2's "Maestro Host" and its Team screen (Menu → Manage team).
+appId: ${APP_ID}
+---
+- tapOn: "Maestro Host"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Hosted by ${USER2_CALLSIGN}"
+    timeout: 20000

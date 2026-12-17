@@ -18,7 +18,8 @@ function send(method, path, body, token) {
   if (token) headers.Authorization = 'Bearer ' + token;
   var options = { headers: headers };
   if (body !== undefined) options.body = JSON.stringify(body);
-  return method === 'GET' ? http.get(base + path, options) : http.post(base + path, options);
+  options.method = method;
+  return http.request(base + path, options);
 }
 
 function call(method, path, body, token) {
@@ -55,8 +56,50 @@ switch (ACTION) {
   case 'myPublicId': // → output.publicId1 / output.publicId2
     output['publicId' + who] = as('GET', 'me/').public_id;
     break;
-  case 'invite': // MISSION_ID, PUBLIC_ID
-    as('POST', 'missions/' + MISSION_ID + '/invites/', { public_id: PUBLIC_ID });
+  case 'invite': // MISSION_ID, PUBLIC_ID → output.inviteId
+    output.inviteId = as('POST', 'missions/' + MISSION_ID + '/invites/', { public_id: PUBLIC_ID }).id;
+    break;
+  case 'cancelInvite': // MISSION_ID, INVITE_ID (the host takes back a pending invite)
+    as('DELETE', 'missions/' + MISSION_ID + '/invites/' + INVITE_ID + '/');
+    break;
+  case 'expectNoPendingInvites': // MISSION_ID: the host sees no pending invite (declined, cancelled or accepted)
+    var pending = as('GET', 'missions/' + MISSION_ID + '/invites/');
+    if (pending.length !== 0) throw new Error('Expected no pending invites, found ' + JSON.stringify(pending));
+    break;
+  case 'acceptInvite': // INVITE_ID → output.missionId (joining through the API, for flows about what comes after)
+    output.missionId = as('POST', 'invites/' + INVITE_ID + '/accept/', {}).mission_id;
+    break;
+  case 'pendingRequestId': // MISSION_ID → output.requestId: the one request waiting on the host
+    var waiting = as('GET', 'missions/' + MISSION_ID + '/join-requests/');
+    if (waiting.length !== 1) throw new Error('Expected one waiting request, found ' + waiting.length);
+    output.requestId = waiting[0].id;
+    break;
+  case 'declineRequest': // MISSION_ID, REQUEST_ID
+    as('POST', 'missions/' + MISSION_ID + '/join-requests/' + REQUEST_ID + '/decline/', {});
+    break;
+  case 'removeMember': // MISSION_ID, PUBLIC_ID, FORCE ("true": the mission goes from their device too)
+    as('POST', 'missions/' + MISSION_ID + '/members/' + PUBLIC_ID + '/remove/', { force: String(FORCE) === 'true' });
+    break;
+  case 'expectMember': // MISSION_ID, PUBLIC_ID, IS ("true" or "false"): whether they're an active member
+    var ids = as('GET', 'missions/' + MISSION_ID + '/members/').map(function (m) { return m.public_id; });
+    if ((ids.indexOf(PUBLIC_ID) >= 0) !== (String(IS) === 'true')) {
+      throw new Error('Expected ' + PUBLIC_ID + (String(IS) === 'true' ? ' among ' : ' not among ') + 'the members: ' + ids.join(', '));
+    }
+    break;
+  case 'expectEvent': // MISSION_ID, EVENT ("left", "removed", "force_removed"...), TARGET (public id): in Activity
+    var page = as('GET', 'missions/' + MISSION_ID + '/events/');
+    var events = page.results || page;
+    var found = events.some(function (e) { return e.action === EVENT && e.target_public_id === TARGET; });
+    if (!found) throw new Error('No ' + EVENT + ' event for ' + TARGET + ' in ' + JSON.stringify(events.map(function (e) { return e.action; })));
+    break;
+  case 'deleteMission': // MISSION_ID: the host deletes it, as the app does (a sync upload)
+    as('POST', 'sync/upload/', { operations: [{ op: 'DELETE', type: 'missions', id: MISSION_ID }] });
+    break;
+  case 'membersCanAdd': // MISSION_ID, ON ("true" or "false")
+    as('PATCH', 'missions/' + MISSION_ID + '/settings/', { members_can_invite: String(ON) === 'true' });
+    break;
+  case 'setNameAndRank': // FIRST, LAST, RANK (on the account)
+    as('PATCH', 'me/', { first_name: FIRST, last_name: LAST, rank: RANK });
     break;
   case 'requestJoin': // CODE → output.requestId
     output.requestId = as('POST', 'join-requests/', { code: CODE }).id;

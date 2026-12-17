@@ -1,0 +1,13 @@
+# User 2 invites user 1 to the mission in output.missionId (output.publicId1 set), user 1 accepts through the API,
+# and the mission arrives on the device's Missions list by sync.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "1", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    visible: "Host ${USER2_CALLSIGN}.*"
+    timeout: 45000
