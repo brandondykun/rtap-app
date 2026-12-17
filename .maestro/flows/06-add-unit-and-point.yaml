@@ -1,0 +1,70 @@
+# Release checks: Map → Add a unit, Add a point, View and edit an item (parts), Layers (finds the unit).
+# Items go at the crosshair (CTR), so the test works wherever the device is.
+appId: ${APP_ID}
+name: Add a unit and a point
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# UNIT → CTR → Add unit. With no name, Add stays disabled.
+- tapOn: "UNIT"
+- assertVisible: "Tap map"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- assertVisible:
+    text: "Add"
+    enabled: false
+- tapOn: "Name"
+- inputText: "MAESTRO U1"
+- hideKeyboard
+- tapOn: "Add"
+
+# The new unit opens read-only, with its actions (Ring only shows once it has a ring).
+- extendedWaitUntil:
+    visible: "MAESTRO U1"
+    timeout: 10000
+- assertVisible: "Center"
+- assertVisible: "Delete"
+- tapOn: "Hide"
+- assertVisible: "Show"
+- tapOn: "Show"
+- assertVisible: "Hide"
+# Edit unlocks, Cancel locks again.
+- tapOn: "Edit"
+- assertVisible: "EDIT UNIT"
+- tapOn: "Cancel"
+- assertVisible: "Edit"
+- tapOn: "Close"
+
+# POINT, the same way, then Delete (tap twice).
+- tapOn: "POINT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD POINT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO P1"
+- hideKeyboard
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO P1"
+    timeout: 10000
+# Delete arms for 4 s ("Tap again"), and finding a button over the live map takes Maestro longer than that, so
+# find it once and tap twice.
+- tapOn:
+    text: "Delete"
+    repeat: 2
+    delay: 700
+- extendedWaitUntil:
+    notVisible: "MAESTRO P1"
+    timeout: 10000
+
+# Layers lists the unit.
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "MAESTRO U1"
+    timeout: 10000

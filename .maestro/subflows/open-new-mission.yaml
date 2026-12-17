@@ -1,0 +1,15 @@
+# From the empty Missions screen: create "Maestro Alpha" and open its map.
+appId: ${APP_ID}
+---
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
