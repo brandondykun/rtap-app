@@ -17,6 +17,8 @@ if [ -f "$env_file" ]; then
     case "$line" in '' | '#'*) continue ;; esac
     key="${line%%=*}"
     value="${line#*=}"
+    # One pair of surrounding quotes is optional: "Test Android 1" and Test Android 1 are the same.
+    if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
     if [[ "$key" =~ ^TEST_ANDROID_([0-9]+)_(EMAIL|PASSWORD|CALLSIGN)$ ]] && [ -n "$value" ]; then
       accounts+=(-e "USER${BASH_REMATCH[1]}_${BASH_REMATCH[2]}=$value")
     fi

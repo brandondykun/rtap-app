@@ -1,0 +1,17 @@
+# From Missions, signed out: sign in as test user 1 (USER1_EMAIL / USER1_PASSWORD from .maestro/.env.local).
+appId: ${APP_ID}
+---
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${USER1_EMAIL}
+- tapOn: "Password"
+- inputText: ${USER1_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    below: "Password"

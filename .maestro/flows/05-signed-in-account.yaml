@@ -1,0 +1,53 @@
+# Release checks: Sign in; Accounts → My code, Sign out; Name and rank → the sheet's fields (cancelled, so the
+# account isn't changed). Signs in as test user 1 (USER1_* from .maestro/.env.local).
+appId: ${APP_ID}
+name: Signed-in account
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+
+# Back on Missions, signed in: the header shows the account's callsign.
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- assertVisible: ${USER1_CALLSIGN}
+- assertNotVisible: "Sign in to join your team"
+
+# Menu → Account. Wait for the "Callsign set to … from your account" message to go: it covers the menu button.
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+
+# My code: the QR draws
+- tapOn: "Show my code"
+- extendedWaitUntil:
+    visible:
+      id: "my-code-qr"
+    timeout: 10000
+- pressKey: back
+
+# Name and rank: the three fields, then Cancel
+- tapOn: "Edit name and rank"
+- extendedWaitUntil:
+    visible: "Name and rank"
+    timeout: 10000
+- assertVisible: "Rank"
+- assertVisible: "First name"
+- assertVisible: "Last name"
+- tapOn: "Cancel"
+- assertNotVisible:
+    id: "name-and-rank-form"
+
+# Sign out: straight back, signed out
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 10000
