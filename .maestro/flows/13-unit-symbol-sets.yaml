@@ -1,0 +1,52 @@
+# Release checks: Map → Unit symbol sets (Land · Air · Dismounted in words, each with its own unit types, Echelon for
+# Land only; an air unit reopens with its set and type). Swipes stay inside the panel (swiping the map pans it).
+appId: ${APP_ID}
+name: Unit symbol sets
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO AIR"
+- hideKeyboard
+
+# Down to the symbol set.
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- assertVisible: "Land"
+- assertVisible: "Air"
+- assertVisible: "Echelon: .*"
+
+# Dismounted and Air have no echelon; Air lists aircraft.
+- tapOn: "Dismounted"
+- assertNotVisible: "Echelon: .*"
+- tapOn: "Air"
+- assertNotVisible: "Echelon: .*"
+- tapOn: "Unit type: .*"
+- tapOn: "Fixed wing"
+- extendedWaitUntil:
+    visible: "Unit type: Fixed wing"
+    timeout: 5000
+- tapOn: "Add"
+
+# Saved: Edit shows Air and Fixed wing again.
+- extendedWaitUntil:
+    visible: "MAESTRO AIR"
+    timeout: 10000
+- tapOn: "Edit"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- assertVisible:
+    text: "Air"
+    selected: true
+- assertVisible: "Unit type: Fixed wing"
+- tapOn: "Cancel"
