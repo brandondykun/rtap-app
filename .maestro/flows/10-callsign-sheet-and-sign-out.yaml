@@ -1,0 +1,49 @@
+# Release checks: Accounts → First-launch callsign sheet (doesn't come back after Not now), Sign out (instant, back to
+# Missions; the mission stays on the device). Signs in as test user 1.
+appId: ${APP_ID}
+name: Callsign sheet and sign out
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+
+# Not now was tapped in the setup: after a restart the sheet doesn't come back.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Choose your callsign"
+
+# Signed in, on a mission's map: sign out from the map's menu.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Account is on the Missions menu: back to missions, then Menu → Account → Sign out.
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+
+# Straight back to Missions, signed out, with the mission still on the device.
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 10000
+- assertVisible: "Maestro Alpha"
