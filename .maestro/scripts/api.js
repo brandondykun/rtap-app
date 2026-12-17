@@ -119,6 +119,10 @@ switch (ACTION) {
       throw new Error('No joined row as ' + CALLSIGN + ': ' + JSON.stringify(joins.map(function (e) { return e.subject_name; })));
     }
     break;
+  case 'leave': // MISSION_ID, KEEP_COPY ("true" or "false"): this user leaves, as the app does
+    var departure = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
+    as('POST', 'missions/' + MISSION_ID + '/leave/', { token: departure, keep_copy: String(KEEP_COPY) === 'true' });
+    break;
   case 'deleteMission': // MISSION_ID: the host deletes it, as the app does (a sync upload)
     as('POST', 'sync/upload/', { operations: [{ op: 'DELETE', type: 'missions', id: MISSION_ID }] });
     break;
@@ -128,8 +132,10 @@ switch (ACTION) {
   case 'setNameAndRank': // FIRST, LAST, RANK (on the account)
     as('PATCH', 'me/', { first_name: FIRST, last_name: LAST, rank: RANK });
     break;
-  case 'requestJoin': // CODE → output.requestId
-    output.requestId = as('POST', 'join-requests/', { code: CODE }).id;
+  case 'requestJoin': // CODE → output.requestId, output.requestMissionId
+    var sent = as('POST', 'join-requests/', { code: CODE });
+    output.requestId = sent.id;
+    output.requestMissionId = sent.mission_id;
     break;
   case 'approve': // MISSION_ID, REQUEST_ID
     as('POST', 'missions/' + MISSION_ID + '/join-requests/' + REQUEST_ID + '/approve/', {});

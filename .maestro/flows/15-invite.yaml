@@ -75,6 +75,7 @@ name: Invite
 # A member has no Mission settings or Invite, and the mission code names who approves.
 - assertNotVisible: "Mission settings"
 - assertNotVisible: "Invite someone"
+- assertNotVisible: "More for .*"
 - tapOn: "Show mission code"
 - extendedWaitUntil:
     visible: "Anyone who scans or types this code asks to join. ${USER2_CALLSIGN} approves requests."

@@ -1,0 +1,128 @@
+# Release checks: Team screen → The right ⋯ actions (the host's side); Name and rank → Shown to the team (on a join
+# request and on Team); Activity → Member events (joined, left, removed, force removed), Blue dot for unseen changes.
+# Test user 1 hosts "Maestro Alpha" on the device with a Battalion test plan; test user 2 (with a name and rank) asks
+# to join and leaves through the API, and user 1 approves and removes on the device.
+appId: ${APP_ID}
+name: Host manages members
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+
+# A request shows the person's rank and name; once approved, so does their Teammates row.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- assertVisible: "SGT Avery Maestro"
+- tapOn: "Approve ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "2/300 members"
+    timeout: 20000
+- assertVisible: "SGT Avery Maestro"
+
+# User 2 leaves (keeping a copy).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.requestMissionId}", KEEP_COPY: "true" }
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 30000
+
+# Back in; the host's ⋯ offers Remove and Force remove. Remove asks first, saying they keep a copy.
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- tapOn: "More for ${USER2_CALLSIGN}"
+- assertVisible: "Remove ${USER2_CALLSIGN}"
+- assertVisible: "Force remove ${USER2_CALLSIGN}"
+- tapOn: "Remove ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "Remove?"
+    timeout: 10000
+- assertVisible: ".*They keep a copy.*"
+- tapOn:
+    text: "Remove"
+    below: "Remove?"
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 20000
+
+# Back in again; Force remove asks first, saying it can't be undone.
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- tapOn: "More for ${USER2_CALLSIGN}"
+- tapOn: "Force remove ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "Force remove?"
+    timeout: 10000
+- assertVisible: "This can't be undone."
+- tapOn:
+    text: "Force remove"
+    below: "Force remove?"
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 20000
+
+# Back on the map: Activity carries the blue dot for others' changes, and lists each member event.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "activity-dot"
+    timeout: 30000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "You force removed ${USER2_CALLSIGN} from the mission"
+    timeout: 15000
+- assertVisible: "You removed ${USER2_CALLSIGN}"
+- assertVisible: "${USER2_CALLSIGN} joined the mission"
+# Older rows are further down: swipe inside the panel (a swipe higher up would pan the map).
+- repeat:
+    while:
+      notVisible: "${USER2_CALLSIGN} left the mission"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN} left the mission"
+
+# Opened, Activity's dot goes.
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-dot"
+    timeout: 10000

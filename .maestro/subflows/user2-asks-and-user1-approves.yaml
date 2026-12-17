@@ -1,0 +1,14 @@
+# On user 1's Team (a mission user 1 hosts and shares; its code in maestro.copiedText): user 2 asks to join through
+# the API, and user 1 approves on the device.
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- tapOn: "Approve ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "2/300 members"
+    timeout: 20000
