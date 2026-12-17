@@ -1,0 +1,45 @@
+# Release checks: Screens and Android → Settings layout (portrait), MGRS grid options; Map → Units of measure.
+appId: ${APP_ID}
+name: Settings
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Map menu → Settings: Units first, then Location; no callsign field.
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- assertVisible: "Units"
+- assertVisible:
+    text: "Location"
+    below: "Units"
+- assertNotVisible: "Callsign"
+
+# Units: Lat/Lon, Mils, Feet
+- tapOn: "Lat/Lon"
+- tapOn: "Mils"
+- tapOn: "Feet"
+
+# MGRS grid: its other settings show only while Show MGRS grid is on (off on a fresh install).
+- scrollUntilVisible:
+    element: "Show MGRS grid"
+    direction: DOWN
+- assertNotVisible: "Show grid labels"
+- tapOn: "Show MGRS grid"
+- scrollUntilVisible:
+    element: "Show grid labels"
+    direction: DOWN
+- assertVisible: "Show 100 m grid lines"
+- tapOn: "Show MGRS grid"
+- assertNotVisible: "Show grid labels"
+
+# The readouts follow the units.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- assertVisible: ".*[0-9]° [NS] .*[0-9]° [EW].*"
+- assertVisible: ".*[0-9] mils.*"
+- assertVisible: ".*[0-9] ft.*"
