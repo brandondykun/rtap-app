@@ -1,0 +1,81 @@
+# Release checks: Inviting someone → Accept; Team screen → Member view. An invite reaches the invitee without a
+# refresh, Accept joins the mission, and the member's Team shows the host, no owner controls, and the mission code. Test user 2 hosts "Maestro Host" and invites test user 1 through the API (.maestro/scripts/api.js);
+# user 1 answers on the device.
+appId: ${APP_ID}
+name: Invite
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# User 2 hosts a running mission and invites user 1 by public ID.
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: myPublicId
+      AS: "1"
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: createMission
+      AS: "2"
+      NAME: "Maestro Host"
+      START: "true"
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: invite
+      AS: "2"
+      MISSION_ID: ${output.missionId}
+      PUBLIC_ID: ${output.publicId1}
+
+# The invite arrives on Missions by itself (the synced inbox stamp), from user 2's callsign.
+- extendedWaitUntil:
+    visible:
+      id: "invite-card"
+    timeout: 45000
+- assertVisible: "Maestro Host"
+- assertVisible: "Invited by ${USER2_CALLSIGN}.*"
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "You joined Maestro Host.*"
+    timeout: 15000
+- extendedWaitUntil:
+    notVisible:
+      id: "invite-card"
+    timeout: 15000
+
+# The mission syncs onto the list; open it, and Team lists user 2.
+- extendedWaitUntil:
+    visible: "Maestro Host"
+    timeout: 45000
+- extendedWaitUntil:
+    notVisible: "You joined Maestro Host.*"
+    timeout: 15000
+- tapOn: "Maestro Host"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Hosted by ${USER2_CALLSIGN}"
+    timeout: 20000
+- assertVisible: "2 members"
+- assertVisible:
+    text: "OWNER"
+    rightOf: "${USER2_CALLSIGN}"
+- assertVisible: "Leave mission"
+# A member has no Mission settings or Invite, and the mission code names who approves.
+- assertNotVisible: "Mission settings"
+- assertNotVisible: "Invite someone"
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible: "Anyone who scans or types this code asks to join. ${USER2_CALLSIGN} approves requests."
+    timeout: 15000
