@@ -1,0 +1,54 @@
+# Release checks: Missions → create one; Quick plot → Open, Validation, Plot, Clear, Stays open.
+# Zone and square come from the crosshair, so the test types only easting and northing (works anywhere).
+appId: ${APP_ID}
+name: Mission and quick plot
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+
+# PLOT sits past the end of the toolbar on a portrait device: swipe the toolbar left.
+- repeat:
+    while:
+      notVisible: "PLOT"
+    times: 4
+    commands:
+      - swipe:
+          start: 85%, 8%
+          end: 15%, 8%
+          duration: 400
+- tapOn: "PLOT"
+- assertVisible: "Easting"
+- assertVisible: "Northing"
+
+# Validation (easting has the keyboard)
+- inputText: "1234"
+- tapOn: "Northing"
+# Shorter northing is still being typed (no message); longer is refused.
+- inputText: "56789"
+- assertVisible: "Easting and northing need the same number of digits"
+- eraseText: 1
+- assertVisible: "Valid.*from you"
+
+# Plot → TEMP POINT, then Clear
+# Text matching ignores case, so pick the Plot button under the fields, not the toolbar's PLOT.
+- tapOn:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+- extendedWaitUntil:
+    visible: "TEMP POINT"
+    timeout: 10000
+- assertVisible: "not saved"
+- tapOn: "Clear"
+- assertNotVisible: "TEMP POINT"

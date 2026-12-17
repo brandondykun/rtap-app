@@ -5,11 +5,13 @@ name: Welcome and sign in
 ---
 - launchApp:
     clearState: true
+    permissions:
+      all: allow
 - extendedWaitUntil:
     visible: "GET STARTED"
     timeout: 20000
-# After a fresh install, GET STARTED ignores taps for the first several seconds (seen on the Pixel 7a,
-# 2026-12-17: 5–20 s; under investigation). Tap again, as a person would, until Sign in opens.
+# Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
+# checked by hand 2026-12-17). Tap again until Sign in opens.
 - repeat:
     while:
       notVisible: "Pick up where your team left off."

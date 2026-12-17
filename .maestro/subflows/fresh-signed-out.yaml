@@ -1,0 +1,30 @@
+# A fresh install, signed out, on Missions: clear the app's data, GET STARTED, Continue without an account,
+# Not now on the callsign sheet.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "GET STARTED"
+    timeout: 20000
+# Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
+# checked by hand 2026-12-17). Tap again until Sign in opens.
+- repeat:
+    while:
+      notVisible: "Pick up where your team left off."
+    times: 15
+    commands:
+      - tapOn: "GET STARTED"
+      - waitForAnimationToEnd:
+          timeout: 2000
+- tapOn: "Continue without an account"
+- extendedWaitUntil:
+    visible: "Choose your callsign"
+    timeout: 15000
+- tapOn: "Not now"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
