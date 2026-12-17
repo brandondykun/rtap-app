@@ -1,0 +1,62 @@
+# Release checks: Screens and Android → Last-opened mission card (the LAST tag follows the mission opened last);
+# Mission rank and callsign → About explains it.
+appId: ${APP_ID}
+name: Last opened and About
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# A second mission, made from the list's New (it opens straight away), then back to Missions.
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+# (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
+- assertVisible:
+    text: "Maestro Bravo"
+    above: "Maestro Alpha"
+- assertVisible:
+    id: "mission-card-last-opened"
+    above: "Maestro Alpha"
+
+# Open Alpha and come back: the tag moves.
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Maestro Bravo"
+    timeout: 10000
+# (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
+- assertVisible:
+    text: "Maestro Alpha"
+    above: "Maestro Bravo"
+- assertVisible:
+    id: "mission-card-last-opened"
+    above: "Maestro Bravo"
+
+# About explains callsign and rank.
+- tapOn: "Menu"
+- tapOn: "About"
+# About is long: scroll faster and for longer than the default.
+- scrollUntilVisible:
+    element: "Your account callsign and rank are used in every mission.*"
+    direction: DOWN
+    speed: 80
+    timeout: 90000
+- scrollUntilVisible:
+    element: "A mission can have its own.*"
+    direction: DOWN
