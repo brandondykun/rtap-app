@@ -1,0 +1,55 @@
+# Release checks: Starting and ending a mission → Invites to a stopped mission wait. Test user 2 starts and ends
+# "Maestro Host", then invites test user 1 through the API; user 1's Accept waits until the host starts it again.
+appId: ${APP_ID}
+name: Invite to a stopped mission
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+
+# Accept while it's stopped: it says why, and the invite stays.
+- extendedWaitUntil:
+    visible:
+      id: "invite-card"
+    timeout: 45000
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again."
+    timeout: 15000
+- assertVisible:
+    id: "invite-card"
+- extendedWaitUntil:
+    notVisible: "That mission isn't being shared right now.*"
+    timeout: 15000
+
+# The host starts it again: Accept works, and the mission arrives.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "You joined Maestro Host.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Host ${USER2_CALLSIGN}.*"
+    timeout: 45000
+- assertNotVisible:
+    id: "invite-card"

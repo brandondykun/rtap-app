@@ -10,6 +10,7 @@ var base = API_URL.replace(/\/+$/, '') + '/api/v1/';
 if (/\/\/api\.rtap\.app/.test(base)) throw new Error('api.js never runs against production');
 var who = String(AS);
 var email = who === '1' ? USER1_EMAIL : who === '2' ? USER2_EMAIL : null;
+var callsign = who === '1' ? USER1_CALLSIGN : who === '2' ? USER2_CALLSIGN : null;
 var password = who === '1' ? USER1_PASSWORD : who === '2' ? USER2_PASSWORD : null;
 if (!email) throw new Error('AS must be 1 or 2 (got ' + who + ')');
 
@@ -45,8 +46,19 @@ function as(method, path, body) {
 }
 
 switch (ACTION) {
-  case 'reset': // Back to a known state: no missions, invites or requests; current Terms agreed.
+  case 'reset': // Back to a known state: no missions, invites or requests; current Terms agreed; the account's callsign
+    // from .env.local, with no name or rank (a flow that changed them and failed part way leaves nothing behind).
     as('POST', 'test-setup/reset/', {});
+    as('PATCH', 'me/', { preferred_callsign: callsign, first_name: '', last_name: '', rank: '' });
+    break;
+  case 'setAccountCallsign': // CALLSIGN (the account's; reset puts it back)
+    as('PATCH', 'me/', { preferred_callsign: CALLSIGN });
+    break;
+  case 'startMission': // MISSION_ID (the host needs a plan: testPlan)
+    as('POST', 'missions/' + MISSION_ID + '/start/', {});
+    break;
+  case 'endMission': // MISSION_ID
+    as('POST', 'missions/' + MISSION_ID + '/end/', {});
     break;
   case 'createMission': // NAME, START ("true" to start it running) → output.missionId, output.joinCode
     var mission = as('POST', 'test-setup/missions/', { name: NAME, start: String(START) === 'true' });
@@ -91,6 +103,21 @@ switch (ACTION) {
     var events = page.results || page;
     var found = events.some(function (e) { return e.action === EVENT && e.target_public_id === TARGET; });
     if (!found) throw new Error('No ' + EVENT + ' event for ' + TARGET + ' in ' + JSON.stringify(events.map(function (e) { return e.action; })));
+    break;
+  case 'expectCallsignEvent': // MISSION_ID, TARGET, FROM, TO: Activity has "FROM is now TO here" for that member
+    var log = as('GET', 'missions/' + MISSION_ID + '/events/');
+    var changes = (log.results || log).filter(function (e) { return e.action === 'callsign_changed' && e.target_public_id === TARGET; });
+    var hit = changes.some(function (e) {
+      return e.subject_name.toUpperCase() === String(FROM).toUpperCase() && e.values.callsign.toUpperCase() === String(TO).toUpperCase();
+    });
+    if (!hit) throw new Error('No callsign change ' + FROM + ' → ' + TO + ' in ' + JSON.stringify(changes.map(function (e) { return [e.subject_name, e.values]; })));
+    break;
+  case 'expectJoinedAs': // MISSION_ID, TARGET, CALLSIGN: Activity's "joined" row for that member shows CALLSIGN
+    var joinedLog = as('GET', 'missions/' + MISSION_ID + '/events/');
+    var joins = (joinedLog.results || joinedLog).filter(function (e) { return e.action === 'joined' && e.target_public_id === TARGET; });
+    if (!joins.some(function (e) { return e.subject_name.toUpperCase() === String(CALLSIGN).toUpperCase(); })) {
+      throw new Error('No joined row as ' + CALLSIGN + ': ' + JSON.stringify(joins.map(function (e) { return e.subject_name; })));
+    }
     break;
   case 'deleteMission': // MISSION_ID: the host deletes it, as the app does (a sync upload)
     as('POST', 'sync/upload/', { operations: [{ op: 'DELETE', type: 'missions', id: MISSION_ID }] });

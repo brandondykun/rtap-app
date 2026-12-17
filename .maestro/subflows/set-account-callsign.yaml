@@ -1,0 +1,27 @@
+# From Missions, signed in: Menu → Account → Edit callsign, set it to CALLSIGN, and come back to Missions.
+appId: ${APP_ID}
+---
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Callsign"
+- eraseText: 30
+- inputText: ${CALLSIGN}
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 15000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000

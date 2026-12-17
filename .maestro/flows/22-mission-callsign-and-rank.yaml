@@ -1,0 +1,92 @@
+# Release checks: Mission rank and callsign → The card on Team, The screen, Taken callsign refused, Set a mission
+# callsign and rank, Clear back to the account values. Test user 1 joins user 2's "Maestro Host" through the API and
+# sets a callsign and rank for that mission on the device; the host's side (Activity) is checked through the API.
+appId: ${APP_ID}
+name: Mission callsign and rank
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+
+# The You card: the account's callsign, no rank yet (Add rank and role), and Edit.
+- assertVisible:
+    id: "team-you-callsign"
+    text: "${USER1_CALLSIGN}"
+- assertVisible: "Add rank and role"
+
+# The screen names the mission; empty fields show the account's values; Rank is Optional; ✕ closes it.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- assertVisible: "For Maestro Host"
+- assertVisible:
+    id: "rank-optional"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Hosted by ${USER2_CALLSIGN}"
+    timeout: 10000
+
+# Another member's callsign is refused, and the screen stays open.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Callsign"
+- inputText: ${USER2_CALLSIGN}
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "The callsign .* is already taken in this mission. Callsigns within a mission must be unique. Choose another."
+    timeout: 15000
+- assertVisible: "Callsign, rank and role"
+
+# A callsign and rank for this mission: the You card shows them, and the host's Activity has the change.
+- tapOn: "Callsign"
+- eraseText: 30
+- inputText: "MAESTRO 7"
+- tapOn: "Rank"
+- inputText: "CPL"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "MAESTRO 7"
+    timeout: 15000
+- assertVisible: "CPL.*"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectCallsignEvent, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", FROM: "${USER1_CALLSIGN}", TO: "MAESTRO 7" }
+
+# Both fields emptied: back to the account's callsign and no rank.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Callsign"
+- eraseText: 30
+- tapOn: "Rank"
+- eraseText: 10
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "${USER1_CALLSIGN}"
+    timeout: 15000
+- assertVisible: "Add rank and role"

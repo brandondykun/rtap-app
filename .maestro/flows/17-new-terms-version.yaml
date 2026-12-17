@@ -1,11 +1,34 @@
-# Release checks: Terms and Privacy agreement → New version, signed in (the gate, the server's refusal, and Agree;
-# not the open sync pass or live connection). Test user 2 publishes a new Privacy version through the API
+# Release checks: Terms and Privacy agreement → New version, signed out; New version, signed in (the gate, the
+# server's refusal, and Agree; not the open sync pass or live connection). Test user 2 publishes a new Privacy version through the API
 # (test-setup/legal/); user 1, signed in on the device, sees the gate when the app comes back to the foreground.
 # The new version stays published: the next sign-in's reset agrees to it.
 appId: ${APP_ID}
 name: New Terms version
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
+
+# Signed out: a new Privacy version shows the gate with Agree only, once the app comes back to the foreground.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Agree"
+- assertNotVisible: "Sign out"
+- assertNotVisible: "Delete account"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertNotVisible:
+    id: "terms-gate"
+
 - runFlow: ../subflows/sign-in-user1.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
