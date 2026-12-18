@@ -140,6 +140,9 @@ switch (ACTION) {
   case 'declineInvite': // INVITE_ID
     as('POST', 'invites/' + INVITE_ID + '/decline/', {});
     break;
+  case 'testPass': // PLAN: an unused test Op Pass on that plan (squad when unset)
+    as('POST', 'subscriptions/test/pass/', { plan: typeof PLAN !== 'undefined' && PLAN ? String(PLAN) : 'squad' });
+    break;
   case 'fillSeats': // MISSION_ID, PLAYERS: placeholder members until the mission has that many (host included)
     as('POST', 'missions/' + MISSION_ID + '/dev/seats/', { players: Number(PLAYERS) });
     break;

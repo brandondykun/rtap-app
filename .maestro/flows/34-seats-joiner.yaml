@@ -1,0 +1,60 @@
+# Release checks: Starting and ending a mission → Seats, the joiner's side. Test user 2 hosts "Maestro Host" on Squad
+# (9 seats, a test plan), fills it with placeholder players and invites test user 1, through the API; user 1's Accept
+# on the device says it's full, and works once there's room.
+appId: ${APP_ID}
+name: Seats, the joiner's side
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "2", PLAN: squad }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "false" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "2", MISSION_ID: "${output.missionId}", PLAYERS: "9" }
+
+# Full: Accept says so, and the invite stays.
+- extendedWaitUntil:
+    visible:
+      id: "invite-card"
+    timeout: 45000
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "That mission is full \\(9 of 9 members\\), so you couldn't join. Ask its host to make room, then tap Accept again."
+    timeout: 15000
+- assertVisible:
+    id: "invite-card"
+
+# A seat frees up: Accept works.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "2", MISSION_ID: "${output.missionId}", PLAYERS: "8" }
+- extendedWaitUntil:
+    notVisible: "That mission is full.*"
+    timeout: 15000
+- tapOn: "Accept"
+- extendedWaitUntil:
+    visible: "You joined Maestro Host.*"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Host ${USER2_CALLSIGN}.*"
+    timeout: 45000
