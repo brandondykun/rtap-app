@@ -45,4 +45,3 @@ example
 # subagent-driven-development workspace
 .superpowers/
 .env
-/build/maestro/

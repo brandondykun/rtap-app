@@ -47,6 +47,10 @@ fi
 # Maestro's own install of its two helper apps hangs on the Pixel (it waits on the device forever), while a plain
 # `adb install` of the same files works. So install them here, from this Maestro version, whenever they're missing
 # or Maestro has changed, and tell Maestro not to reinstall them.
+# Run output (reports, screenshots of the real location) stays out of git through a .gitignore inside the folder:
+# a line in the root .gitignore would change the native fingerprint, so preview builds would stop taking updates.
+mkdir -p build/maestro && echo '*' > build/maestro/.gitignore
+
 version="$(maestro --version 2>/dev/null | tail -1)"
 stamp="build/maestro/driver-$(adb get-serialno)"
 if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ] || ! adb shell pm path dev.mobile.maestro >/dev/null 2>&1 \
@@ -58,7 +62,7 @@ if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ] || ! adb shell pm path dev.mo
   adb install -r -t "$apks/maestro-app.apk" >/dev/null
   adb install -r -t "$apks/maestro-server.apk" >/dev/null
   rm -rf "$apks"
-  mkdir -p build/maestro && echo "$version" > "$stamp"
+  echo "$version" > "$stamp"
 fi
 
 # Animations off for steadier runs; turned back on when the run ends.
