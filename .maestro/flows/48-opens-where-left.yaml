@@ -1,0 +1,41 @@
+# Release checks: Map → Open a mission (it opens where you left it: the crosshair reads the same grid after leaving and
+# coming back).
+appId: ${APP_ID}
+name: Opens where you left it
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+- extendedWaitUntil:
+    visible:
+      id: "readout-range"
+      text: "[0-9]+ m"
+    timeout: 15000
+
+# Pan away, note the crosshair's grid, leave and come back: the same grid.
+- swipe:
+    start: 50%, 40%
+    end: 15%, 20%
+    duration: 800
+- waitForAnimationToEnd:
+    timeout: 3000
+- copyTextFrom:
+    id: "readout-coordinate"
+    index: 0
+- evalScript: ${output.ctrBefore = maestro.copiedText}
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- copyTextFrom:
+    id: "readout-coordinate"
+    index: 0
+- assertTrue: ${maestro.copiedText === output.ctrBefore}
+
