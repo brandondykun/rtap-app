@@ -40,14 +40,45 @@ export function termsNeeded(): void {
   termsNeededHandler?.();
 }
 
-/** Reads a copy of a 403's body (the caller still gets the response unread): `terms_needed` calls the handler. */
-async function checkTermsNeeded(response: Response): Promise<void> {
+/**
+ * Reads a copy of a 403's body (the caller still gets the response unread): `terms_needed` calls the handler, unless an
+ * agreement was recorded since the request was sent (`agreedBefore`, the count then), and tells the refusal listeners.
+ */
+async function checkTermsNeeded(response: Response, agreedBefore: number): Promise<void> {
+  let body: unknown;
   try {
-    const body: unknown = await response.clone().json();
-    if (typeof body === 'object' && body !== null && (body as { code?: unknown }).code === 'terms_needed') termsNeeded();
+    body = await response.clone().json();
   } catch {
-    // Not JSON: not ours.
+    return; // Not JSON: not ours.
   }
+  if (typeof body !== 'object' || body === null || (body as { code?: unknown }).code !== 'terms_needed') return;
+  if (agreements === agreedBefore) termsNeeded();
+  termsRefusedHandlers.forEach((handler) => handler());
+}
+
+/**
+ * Counts the account's agreements to the Terms the server recorded, so an answer to a request sent before one (a
+ * `terms_needed` refusal, or a `me/` still saying behind) can tell it's older news and not undo it.
+ */
+let agreements = 0;
+export const termsAgreementCount = (): number => agreements;
+/** The server recorded the account's agreement (the agree call's success). */
+export function termsAgreed(): void {
+  agreements += 1;
+}
+
+const termsRefusedHandlers = new Set<() => void>();
+
+/**
+ * Registers what happens on every 403 `terms_needed` (proof the server is reachable and still counts the account
+ * behind), and returns the call that removes it: a waiting agreement goes then. A handler must not loop through the
+ * client.
+ */
+export function onTermsRefused(handler: () => void): () => void {
+  termsRefusedHandlers.add(handler);
+  return () => {
+    termsRefusedHandlers.delete(handler);
+  };
 }
 
 const requestSucceededHandlers = new Set<() => void>();
@@ -176,8 +207,9 @@ function send(request: Request, tokens: TokenPair | null): Promise<Response> {
  * refresh couldn't reach the server); no API URL throws UnavailableError before anything is sent.
  */
 async function authFetch(request: Request): Promise<Response> {
+  const agreedBefore = agreements;
   const response = await sendAuthorized(request);
-  if (response.status === 403) await checkTermsNeeded(response);
+  if (response.status === 403) await checkTermsNeeded(response, agreedBefore);
   return response;
 }
 

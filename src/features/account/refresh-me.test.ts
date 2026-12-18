@@ -1,4 +1,5 @@
 import type { components } from '@/lib/api/schema';
+import { termsAgreed } from '@/lib/api/client';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 
 import { refreshMe } from './refresh-me';
@@ -41,4 +42,13 @@ it('drops an answer for someone who is no longer signed in', async () => {
   await refreshMe();
   expect(useAccount.getState().user?.id).toBe('u2');
   expect(useAccount.getState().user?.email).toBe('a@b.test');
+});
+
+it("drops an answer sent before the account's agreement was recorded (it still says behind)", async () => {
+  globalThis.fetch = jest.fn(async () => {
+    termsAgreed();
+    return json(200, { ...USER, needs_terms: true });
+  }) as unknown as typeof fetch;
+  await refreshMe();
+  expect(useAccount.getState().user?.needs_terms).toBe(false);
 });

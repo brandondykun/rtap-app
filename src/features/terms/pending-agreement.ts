@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 import { flushPendingCallsign } from '@/features/account/callsign-sync';
 import { request } from '@/features/account/request';
 import { runPendingLiveClears } from '@/features/live/sharing-switch';
-import { api, onRequestSucceeded } from '@/lib/api/client';
+import { api, onRequestSucceeded, onTermsRefused, termsAgreed } from '@/lib/api/client';
 import type { ApiFailure } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
 import { useAccount } from '@/stores/account';
@@ -22,6 +22,8 @@ export function failsForNow(failure: ApiFailure): boolean {
 
 /** The account recorded the agreement: store its answer, then send what was held back while it was behind. */
 export function accountAgreed(user: User): void {
+  // Counted first: a `me/` or refusal for a request sent before this is older news (see termsAgreementCount).
+  termsAgreed();
   useAccount.getState().setUser(user);
   void flushPendingCallsign();
   void runPendingLiveClears();
@@ -68,12 +70,14 @@ export async function sendPendingAgreement(): Promise<void> {
 
 /**
  * Sends a waiting account agreement as soon as the server looks reachable: on mount, whenever the app comes to the
- * foreground, after any successful signed-in request, and after a sign-in (or a switch to another account). Mounted
- * once at the root.
+ * foreground, after any successful signed-in request, after a `terms_needed` refusal (back online with the app open,
+ * sync's own retries are refused until it goes), and after a sign-in (or a switch to another account). Mounted once at
+ * the root.
  */
 export function usePendingAgreementSend(): void {
   useEffect(() => {
     const stopRequests = onRequestSucceeded(() => void sendPendingAgreement());
+    const stopRefused = onTermsRefused(() => void sendPendingAgreement());
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') void sendPendingAgreement();
     });
@@ -83,6 +87,7 @@ export function usePendingAgreementSend(): void {
     void sendPendingAgreement();
     return () => {
       stopRequests();
+      stopRefused();
       sub.remove();
       stopAccount();
     };

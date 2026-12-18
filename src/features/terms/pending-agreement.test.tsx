@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 
-import { api, onRequestSucceeded } from '@/lib/api/client';
+import { api, onRequestSucceeded, termsAgreementCount } from '@/lib/api/client';
 import type { components } from '@/lib/api/schema';
 import { saveTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
@@ -62,6 +62,13 @@ describe('sendPendingAgreement', () => {
     expect(useTerms.getState().pendingAccount).toBeNull();
     expect(mockFlushCallsign).toHaveBeenCalled();
     expect(mockLiveClears).toHaveBeenCalled();
+  });
+
+  it("200: counts the agreement, so answers to requests sent before it don't undo it", async () => {
+    const before = termsAgreementCount();
+    fetchMock.mockResolvedValue(json(200, { ...USER, needs_terms: false }));
+    await sendPendingAgreement();
+    expect(termsAgreementCount()).toBe(before + 1);
   });
 
   it('409 terms_changed: drops it and fetches the new documents, so the gate asks again with them', async () => {
@@ -153,6 +160,26 @@ describe('usePendingAgreementSend', () => {
     useAccount.setState({ user: USER });
     await settle();
     expect(agreePosts()).toHaveLength(1);
+    await unmount();
+  });
+
+  it("sends when the server refuses a request for the Terms: online again, with the app open (sync's own retries)", async () => {
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    const { unmount } = await renderHook(() => usePendingAgreementSend());
+    await settle();
+    expect(agreePosts()).toHaveLength(1);
+    expect(useTerms.getState().pendingAccount).toEqual(PENDING);
+
+    // Back online: sync asks for a pass and is refused; the waiting agreement goes, and the account is up to date.
+    fetchMock.mockReset().mockImplementation(async (r: Request) =>
+      r.url.endsWith('/me/agree-terms/') ? json(200, { ...USER, needs_terms: false }) : json(403, { code: 'terms_needed', detail: 'x' }),
+    );
+    await api.POST('/api/v1/sync/token/');
+    await settle();
+    await settle();
+    expect(agreePosts()).toHaveLength(1);
+    expect(useTerms.getState().pendingAccount).toBeNull();
+    expect(useAccount.getState().user?.needs_terms).toBe(false);
     await unmount();
   });
 });

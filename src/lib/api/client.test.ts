@@ -1,6 +1,6 @@
 import Storage from 'expo-sqlite/kv-store';
 
-import { api, forgetTokens, migrateTokens, onRequestSucceeded, onSessionEnded, onTermsNeeded, refreshOnce } from './client';
+import { api, forgetTokens, migrateTokens, onRequestSucceeded, onSessionEnded, onTermsNeeded, onTermsRefused, refreshOnce, termsAgreed } from './client';
 import { failureMessage, NO_CONNECTION, SERVER_DETAIL, toFailure } from './errors';
 import type { components } from './schema';
 import { loadTokens, saveTokens } from './tokens';
@@ -409,6 +409,35 @@ describe('api client', () => {
       expect(termsHandler).toHaveBeenCalledTimes(1);
       expect(response.status).toBe(403);
       expect(error).toEqual({ code: 'terms_needed', detail: 'Agree to the Terms.' });
+    });
+
+    it("a refusal to a request sent before the account's agreement was recorded doesn't mark it behind again", async () => {
+      await saveTokens(pair(1));
+      server = {
+        refresh: () => jsonResponse(200, pair(2)),
+        resource: () => {
+          // The agreement is recorded while this request is out: its refusal is older news.
+          termsAgreed();
+          return jsonResponse(403, { code: 'terms_needed', detail: 'Agree to the Terms.' });
+        },
+      };
+      await api.GET('/api/v1/me/');
+      expect(termsHandler).not.toHaveBeenCalled();
+    });
+
+    it('every terms_needed refusal tells the refusal listeners (a waiting agreement can go now)', async () => {
+      const refused = jest.fn();
+      const stop = onTermsRefused(refused);
+      await saveTokens(pair(1));
+      server = { refresh: () => jsonResponse(200, pair(2)), resource: () => jsonResponse(403, { code: 'terms_needed', detail: 'x' }) };
+      await api.POST('/api/v1/sync/token/');
+      server.resource = () => jsonResponse(403, { code: 'permission_denied', detail: 'x' });
+      await api.GET('/api/v1/me/');
+      expect(refused).toHaveBeenCalledTimes(1);
+      stop();
+      server.resource = () => jsonResponse(403, { code: 'terms_needed', detail: 'x' });
+      await api.GET('/api/v1/me/');
+      expect(refused).toHaveBeenCalledTimes(1);
     });
 
     it('another 403 does not', async () => {
