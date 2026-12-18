@@ -1,0 +1,15 @@
+# On user 1's Team: + Invite → Enter ID → output.typedId2 → Send invite; the pending invite shows on Team.
+appId: ${APP_ID}
+---
+- tapOn: "Invite someone"
+- tapOn: "Enter ID"
+- extendedWaitUntil:
+    visible:
+      id: "invite-id-form"
+    timeout: 10000
+- tapOn: "Public ID"
+- inputText: ${output.typedId2}
+- tapOn: "Send invite"
+- extendedWaitUntil:
+    visible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 20000

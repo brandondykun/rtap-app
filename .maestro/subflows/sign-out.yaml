@@ -1,0 +1,15 @@
+# From Missions, signed in: Menu → Account → Sign out, back on Missions signed out.
+appId: ${APP_ID}
+---
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 10000

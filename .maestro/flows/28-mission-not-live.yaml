@@ -1,0 +1,94 @@
+# Release checks: Starting and ending a mission → Paused on Missions; Idle end (the member's side of End and Start:
+# the open map turns view only at once, the card locks and unlocks by itself). Test user 2 hosts "Maestro Host" and
+# ends and starts it through the API; test user 1 is a member on the device.
+appId: ${APP_ID}
+name: Mission not live
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# On the map while the host ends it: a toast says so, and the add tools grey out.
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again."
+    timeout: 30000
+- assertVisible:
+    text: "UNIT"
+    enabled: false
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+
+# On Missions: the card carries the ENDED tag, by its host; a tap asks in a sheet. ✕ closes it.
+- extendedWaitUntil:
+    visible: "ENDED"
+    timeout: 15000
+- assertVisible: "By its host.*"
+- tapOn: "Maestro Host"
+- extendedWaitUntil:
+    visible: "Maestro Host isn't live"
+    timeout: 10000
+- assertVisible: "This mission isn't being shared right now, so you can view the map, but you cannot make changes until the host starts sharing again. Make a copy to keep working on your own."
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Maestro Host isn't live"
+    timeout: 10000
+
+# Open: the map, view only.
+- tapOn: "Maestro Host"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertVisible:
+    text: "UNIT"
+    enabled: false
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+
+# Make a copy: the copy opens, editable, and stays as a personal mission.
+- extendedWaitUntil:
+    visible: "ENDED"
+    timeout: 15000
+- tapOn: "Maestro Host"
+- tapOn: "Make a copy"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+
+# The host starts it again: the member's card unlocks by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    notVisible: "ENDED"
+    timeout: 30000
+- assertVisible: "LIVE"

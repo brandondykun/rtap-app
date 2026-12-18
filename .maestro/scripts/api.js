@@ -123,6 +123,14 @@ switch (ACTION) {
     var departure = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
     as('POST', 'missions/' + MISSION_ID + '/leave/', { token: departure, keep_copy: String(KEEP_COPY) === 'true' });
     break;
+  case 'expectInvite': // NAME, IS ("true" or "false"): whether this user has a pending invite to that mission
+    var mine = as('GET', 'invites/').filter(function (i) { return i.mission.name === NAME; });
+    if ((mine.length > 0) !== (String(IS) === 'true')) throw new Error('Expected ' + (String(IS) === 'true' ? 'an' : 'no') + ' invite to ' + NAME + ' for user ' + who + ', found ' + mine.length);
+    if (mine.length > 0) output.inviteId = mine[0].id;
+    break;
+  case 'declineInvite': // INVITE_ID
+    as('POST', 'invites/' + INVITE_ID + '/decline/', {});
+    break;
   case 'deleteMission': // MISSION_ID: the host deletes it, as the app does (a sync upload)
     as('POST', 'sync/upload/', { operations: [{ op: 'DELETE', type: 'missions', id: MISSION_ID }] });
     break;

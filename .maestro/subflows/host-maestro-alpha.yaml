@@ -1,0 +1,14 @@
+# Signed in as user 1 with a test plan (sign-in-user1 with PLAN: battalion), on the empty Missions screen: create
+# "Maestro Alpha", start sharing it from Team, and stay on Team.
+appId: ${APP_ID}
+---
+- runFlow: open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000

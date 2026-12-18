@@ -1,0 +1,48 @@
+# Release checks: Inviting someone → Invite by typing their ID; Team screen → Invites and requests arrive on their own
+# (the host's side: a declined invite drops from Team by itself; a cancelled one leaves the invitee's list). Test user 1
+# hosts "Maestro Alpha" on the device with a Battalion test plan; test user 2 answers through the API.
+appId: ${APP_ID}
+name: Host invites by ID
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- evalScript: ${output.typedId2 = output.publicId2.replace('-', '').toLowerCase()}
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+# + Invite → Enter ID → user 2's public ID, typed in lower case without the dash → Send invite: user 2 has it, and
+# it waits on Team.
+- runFlow: ../subflows/invite-user2-by-id.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "2", NAME: "Maestro Alpha", IS: "true" }
+
+# User 2 declines: the pending invite drops from the open Team by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: declineInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 30000
+
+# Invited again, then cancelled on Team: it leaves user 2's list.
+- runFlow: ../subflows/invite-user2-by-id.yaml
+- tapOn: "Cancel invite to ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "2", NAME: "Maestro Alpha", IS: "false" }
