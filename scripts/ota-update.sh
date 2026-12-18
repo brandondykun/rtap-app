@@ -66,9 +66,11 @@ if [ ${#stale[@]} -gt 0 ]; then
     exit 0
   fi
 fi
-if [ ${#matched[@]} -eq 2 ]; then platform=all; else platform="${matched[0]}"; fi
-
-rm -rf dist
-eas update --channel "$channel" --environment "$channel" --platform "$platform" --message "$message" --non-interactive
-# env:exec runs the upload with this environment's EAS variables, so SENTRY_AUTH_TOKEN never sits on this machine.
-eas env:exec "$channel" 'npx sentry-expo-upload-sourcemaps dist' --non-interactive
+# One platform at a time: "all" would export web too, which the config doesn't leave out (and listing platforms there
+# would change the fingerprint).
+for platform in "${matched[@]}"; do
+  rm -rf dist
+  eas update --channel "$channel" --environment "$channel" --platform "$platform" --message "$message" --non-interactive
+  # env:exec runs the upload with this environment's EAS variables, so SENTRY_AUTH_TOKEN never sits on this machine.
+  eas env:exec "$channel" 'npx sentry-expo-upload-sourcemaps dist' --non-interactive
+done
