@@ -17,7 +17,7 @@ import { MAP_IMAGES } from '../images/map-images';
 import { ornamentPositions, type Insets } from '../layout';
 import { needsNewGrid } from '../layers/mgrs-grid';
 import { terrainExaggeration, THREE_D_PITCH } from '../terrain/three-d';
-import { cameraFromMapState, MIN_ZOOM, toCameraStop, viewFromMapState } from './camera';
+import { cameraFromMapState, isNearCamera, MIN_ZOOM, toCameraStop, viewFromMapState } from './camera';
 import { scheduleCameraPublish } from './camera-publish';
 import { createLatestThrottle } from './frame-throttle';
 import { BASEMAP_LABELS, BASEMAP_STYLE_URLS } from './mapbox';
@@ -110,8 +110,17 @@ export function MapCanvas({ cameraRef, mapRef, initialCamera, onCameraIdle, onUs
     useInteraction.getState().setCamera(initialCamera);
   }, [initialCamera]);
 
+  // Mapbox reports its own default camera (0,0) once as it mounts, before the opening camera is applied, and on a
+  // reopen sends no change for the opening camera after it: until the map is known to be at the opening camera (it
+  // reports it, the user moves it, or it goes idle), the seeded readout stands.
+  const settled = useRef(false);
+
   const onCameraChanged = (state: MapState) => {
     const camera = cameraFromMapState(state);
+    if (!settled.current) {
+      if (!state.gestures.isGestureActive && !(camera && isNearCamera(camera, initialCamera))) return;
+      settled.current = true;
+    }
     if (camera) publishCamera(camera);
     // Checked during gestures too, so new grid lines are drawn before they scroll into view.
     const view = viewFromMapState(state);
@@ -122,7 +131,11 @@ export function MapCanvas({ cameraRef, mapRef, initialCamera, onCameraIdle, onUs
 
   const onMapIdle = (state: MapState) => {
     const camera = cameraFromMapState(state);
-    if (camera) onCameraIdle(camera);
+    settled.current = true;
+    if (camera) {
+      publishCamera(camera);
+      onCameraIdle(camera);
+    }
     const view = viewFromMapState(state);
     latestView.current = view ?? latestView.current;
     if (view) refreshGridView(view);

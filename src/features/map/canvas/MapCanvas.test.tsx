@@ -178,6 +178,54 @@ describe('MapCanvas', () => {
     expect(props.onUserGesture).toHaveBeenCalled();
   });
 
+  describe('before the map has applied the opening camera', () => {
+    // Mapbox reports its own default camera (0,0 at zoom 3) once as it mounts, before the opening camera is applied;
+    // reopening a mission, it then sends no change for the opening camera, only idles.
+    const state = (lon: number, lat: number, zoom: number, gesture = false) => ({
+      properties: { center: [lon, lat], zoom, heading: 0 },
+      gestures: { isGestureActive: gesture },
+    });
+    const handlers = () => mapboxMock().__props.MapView.main as Record<string, (s: unknown) => void>;
+    const frame = () => act(async () => rafQueue.splice(0).forEach((run) => run()));
+    const opening = { lat: 38.8977, lon: -77.0365 };
+
+    it("keeps the readout on the opening camera, not Mapbox's default", async () => {
+      await renderCanvas();
+      await act(async () => handlers().onCameraChanged(state(0, 0, 3)));
+      await frame();
+      expect(useInteraction.getState().cameraCenter).toEqual(opening);
+    });
+
+    it('follows the camera once Mapbox reports the opening camera', async () => {
+      await renderCanvas();
+      await act(async () => handlers().onCameraChanged(state(0, 0, 3)));
+      // Mapbox rounds the zoom and adds float noise.
+      await act(async () => handlers().onCameraChanged(state(-77.03649999999999, 38.89770000000001, 13.0004)));
+      await frame();
+      await act(async () => handlers().onCameraChanged(state(-77.1, 38.9, 13)));
+      await frame();
+      expect(useInteraction.getState().cameraCenter).toEqual({ lat: 38.9, lon: -77.1 });
+    });
+
+    it('follows the camera once the map goes idle, and publishes where it settled', async () => {
+      await renderCanvas();
+      await act(async () => handlers().onCameraChanged(state(0, 0, 3)));
+      await act(async () => handlers().onMapIdle(state(-77.04, 38.9, 13)));
+      await frame();
+      expect(useInteraction.getState().cameraCenter).toEqual({ lat: 38.9, lon: -77.04 });
+      await act(async () => handlers().onCameraChanged(state(-77.1, 38.9, 13)));
+      await frame();
+      expect(useInteraction.getState().cameraCenter).toEqual({ lat: 38.9, lon: -77.1 });
+    });
+
+    it('follows a gesture at once', async () => {
+      await renderCanvas();
+      await act(async () => handlers().onCameraChanged(state(-77.1, 38.9, 13, true)));
+      await frame();
+      expect(useInteraction.getState().cameraCenter).toEqual({ lat: 38.9, lon: -77.1 });
+    });
+  });
+
   describe('MGRS grid view', () => {
     const at = (lon: number, zoom = 11) => ({
       properties: { center: [lon, 38.9], zoom, heading: 0, bounds: { ne: [lon + 0.1, 39], sw: [lon - 0.1, 38.8] } },

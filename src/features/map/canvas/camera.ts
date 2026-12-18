@@ -62,6 +62,15 @@ export function cameraFromMapState(state: MapStateLike): MissionCamera | null {
   return isValidCamera(camera) ? camera : null;
 }
 
+/** Whether the map is at `target`, give or take the float noise and zoom rounding in Mapbox's camera reports. */
+export function isNearCamera(camera: MissionCamera, target: MissionCamera): boolean {
+  return (
+    Math.abs(camera.center.lat - target.center.lat) < 1e-6 &&
+    Math.abs(camera.center.lon - target.center.lon) < 1e-6 &&
+    Math.abs(camera.zoom - target.zoom) < 0.01
+  );
+}
+
 type MapBoundsLike = { properties: { zoom: number; bounds?: { ne: number[]; sw: number[] } } };
 
 /** Map state → its bounds and zoom, or null when the state has no finite bounds. */
