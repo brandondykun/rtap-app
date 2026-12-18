@@ -1,0 +1,106 @@
+# Release checks: Terms and Privacy agreement → Account behind while offline; Sign out and Delete account while behind
+# (Sign out). Test user 2 publishes new Privacy versions through the API; test user 1 is signed in on the device.
+appId: ${APP_ID}
+name: Terms gate offline and sign out
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# The gate shows; then offline, and it's still there after a restart.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- setAirplaneMode: enabled
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Agree"
+
+# Agree offline opens the app, which works offline: a new mission opens its map.
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertNotVisible:
+    id: "terms-gate"
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Back online with the app open, the agreement reaches the server by itself (sync's refused retries send it), and the
+# gate doesn't ask again.
+- setAirplaneMode: disabled
+- evalScript: ${output.agreed = false}
+- repeat:
+    while:
+      true: ${output.agreed !== true}
+    times: 12
+    commands:
+      # A pause: Missions stays on screen, so this waits its whole timeout.
+      - extendedWaitUntil:
+          notVisible:
+            id: "missions-screen"
+          timeout: 5000
+          optional: true
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: checkAgreed, AS: "1" }
+- assertTrue: ${output.agreed === true}
+- assertNotVisible:
+    id: "terms-gate"
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertNotVisible:
+    id: "terms-gate"
+
+# Another new version: Sign out on the gate signs the device out.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Sign out"
+- tapOn: "Sign out"
+# Signed out, the device itself hasn't agreed to the new version: the signed-out gate, Agree only; then Missions.
+- extendedWaitUntil:
+    visible: "The Terms or Privacy Policy changed. Read them, then agree to keep using RTAP."
+    timeout: 20000
+- assertNotVisible: "Sign out"
+- assertNotVisible: "Delete account"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 20000
+- assertNotVisible:
+    id: "terms-gate"
