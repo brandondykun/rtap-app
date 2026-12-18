@@ -184,6 +184,9 @@ switch (ACTION) {
       throw new Error('Expected 403 terms_needed for user ' + who + ', got ' + refused.status + ': ' + refused.body);
     }
     break;
+  case 'checkAgreed': // → output.agreed: whether the server takes this user's requests (agreed to the current Terms)
+    output.agreed = send('POST', 'sync/token/', {}, token()).status === 200;
+    break;
   case 'syncPass': // A new sync pass for this user (fails while the account is behind on the Terms).
     as('POST', 'sync/token/', {});
     break;
