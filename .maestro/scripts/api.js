@@ -2,17 +2,26 @@
 //   - runScript:
 //       file: ../scripts/api.js
 //       env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
-// AS picks USER1_* or USER2_* (from .maestro/.env.local, passed in by scripts/e2e.sh). Each user signs in once
+// AS picks USER1_*, USER2_* or USER3_* (from .maestro/.env.local, passed in by scripts/e2e.sh). Each user signs in once
 // per flow; the token is kept in output.token1 / output.token2. Any answer other than 2xx fails the step.
 // Results land on `output` (see each action). test-setup/ endpoints exist on staging only.
 
 var base = API_URL.replace(/\/+$/, '') + '/api/v1/';
 if (/\/\/api\.rtap\.app/.test(base)) throw new Error('api.js never runs against production');
 var who = String(AS);
-var email = who === '1' ? USER1_EMAIL : who === '2' ? USER2_EMAIL : null;
-var callsign = who === '1' ? USER1_CALLSIGN : who === '2' ? USER2_CALLSIGN : null;
-var password = who === '1' ? USER1_PASSWORD : who === '2' ? USER2_PASSWORD : null;
-if (!email) throw new Error('AS must be 1 or 2 (got ' + who + ')');
+if (!/^[1-9]$/.test(who)) throw new Error('AS must be a test user number (got ' + who + ')');
+// USER<n>_* come from TEST_ANDROID_<n>_* in .env.local (scripts/e2e.sh); a flow uses only the users it names.
+function user(field) {
+  try {
+    return eval('USER' + who + '_' + field);
+  } catch (e) {
+    return null;
+  }
+}
+var email = user('EMAIL');
+var password = user('PASSWORD');
+var callsign = user('CALLSIGN');
+if (!email) throw new Error('No test user ' + who + ': set TEST_ANDROID_' + who + '_EMAIL, _PASSWORD and _CALLSIGN in .maestro/.env.local');
 
 function send(method, path, body, token) {
   var headers = { 'Content-Type': 'application/json' };
@@ -131,6 +140,9 @@ switch (ACTION) {
   case 'declineInvite': // INVITE_ID
     as('POST', 'invites/' + INVITE_ID + '/decline/', {});
     break;
+  case 'fillSeats': // MISSION_ID, PLAYERS: placeholder members until the mission has that many (host included)
+    as('POST', 'missions/' + MISSION_ID + '/dev/seats/', { players: Number(PLAYERS) });
+    break;
   case 'deleteMission': // MISSION_ID: the host deletes it, as the app does (a sync upload)
     as('POST', 'sync/upload/', { operations: [{ op: 'DELETE', type: 'missions', id: MISSION_ID }] });
     break;
@@ -151,8 +163,8 @@ switch (ACTION) {
   case 'publishLegal': // KINDS: "terms", "privacy" or "terms,privacy"
     as('POST', 'test-setup/legal/', { kinds: String(KINDS).split(',').map(function (k) { return k.trim(); }) });
     break;
-  case 'testPlan': // A running Battalion plan from the staging test endpoint, so this user can share missions.
-    as('POST', 'subscriptions/test/', { plan: 'battalion' });
+  case 'testPlan': // A running test plan (PLAN: "squad"...; Battalion when unset) from the staging test endpoint
+    as('POST', 'subscriptions/test/', { plan: typeof PLAN !== 'undefined' && PLAN ? String(PLAN) : 'battalion' });
     break;
   case 'expectTermsNeeded': // The server refuses this user's new requests (a sync pass) until they agree.
     var refused = send('POST', 'sync/token/', {}, token());

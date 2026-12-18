@@ -1,16 +1,17 @@
 # From Missions, signed out: sign in as test user 1 (USER1_EMAIL / USER1_PASSWORD from .maestro/.env.local).
-# Resets user 1 on the server first, so every flow starts from the same account state. With PLAN: battalion,
-# user 1 then gets a running test plan (after the reset, which ends test plans), so the app sees it at sign-in.
+# Resets user 1 on the server first, so every flow starts from the same account state. With PLAN (battalion, squad...),
+# user 1 then gets that running test plan (after the reset, which ends test plans), so the app sees it at sign-in.
 appId: ${APP_ID}
 ---
 - runFlow: reset-user1.yaml
 - runScript:
     when:
-      true: ${typeof PLAN !== 'undefined' && PLAN === 'battalion'}
+      true: ${typeof PLAN !== 'undefined' && PLAN !== ''}
     file: ../scripts/api.js
     env:
       ACTION: testPlan
       AS: "1"
+      PLAN: ${PLAN}
 - tapOn:
     text: "Sign in"
     below: "Sign in to join your team"

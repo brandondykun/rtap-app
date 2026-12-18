@@ -1,0 +1,100 @@
+# Release checks: Mission rank and callsign → Changing the account callsign (a mission with its own callsign keeps it;
+# where the new one is taken, the old one stays, with a notice and a note; following it is flow 23). Test user 1 joins
+# user 2's "Maestro Host" and user 3's "Maestro Third" through the API, sets a callsign in Maestro Host, then takes
+# user 3's callsign on the account. The next sign-in's reset puts user 1's callsign back.
+appId: ${APP_ID}
+name: Account callsign kept
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: reset, AS: "3" }
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+
+# User 3's mission first, then user 2's (join-host-mission leaves output.missionId on Maestro Host).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "3", NAME: "Maestro Third", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "3", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "1", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    visible: "Host ${USER3_CALLSIGN}.*"
+    timeout: 45000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# A callsign of its own in Maestro Host.
+- runFlow: ../subflows/open-host-team.yaml
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Callsign"
+- inputText: "MAESTRO 7"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "MAESTRO 7"
+    timeout: 15000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# The account takes user 3's callsign: Maestro Third (where it's taken) keeps the old one, with a one-time notice.
+- runFlow:
+    file: ../subflows/set-account-callsign.yaml
+    env: { CALLSIGN: "${USER3_CALLSIGN}" }
+- extendedWaitUntil:
+    visible: "${USER3_CALLSIGN} is already taken in Maestro Third, so you're still ${USER1_CALLSIGN} there. Change it on its Team screen."
+    timeout: 30000
+- tapOn: "Dismiss: .*already taken in Maestro Third.*"
+
+# Maestro Third's You card: still the old callsign, with the note.
+- tapOn: "Host ${USER3_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Hosted by ${USER3_CALLSIGN}"
+    timeout: 20000
+- assertVisible:
+    id: "team-you-callsign"
+    text: "${USER1_CALLSIGN}"
+- assertVisible: "${USER3_CALLSIGN} is already taken in this mission, so you're still ${USER1_CALLSIGN} here. Tap Edit to change it."
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Maestro Host keeps the callsign set there.
+- runFlow: ../subflows/open-host-team.yaml
+- assertVisible:
+    id: "team-you-callsign"
+    text: "MAESTRO 7"

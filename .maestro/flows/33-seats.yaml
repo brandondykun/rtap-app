@@ -1,0 +1,65 @@
+# Release checks: Starting and ending a mission → Seats. Test user 1 hosts "Maestro Alpha" on Squad (9 seats, a test
+# plan) on the device; the API fills its seats with placeholder players and test user 2 asks to join.
+appId: ${APP_ID}
+name: Seats
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- assertVisible: "1/9 members"
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+
+# Every seat taken: Team reads 9/9, and approving a tenth person says the mission is full.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.requestMissionId}", PLAYERS: "9" }
+- extendedWaitUntil:
+    visible: "9/9 members"
+    timeout: 30000
+- tapOn: "Approve ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "This mission is full \\(9 of 9 members\\), so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again."
+    timeout: 15000
+
+# Ten members on a nine-seat plan: once ended, Team says why it can't start again, instead of offering Start sharing.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.requestMissionId}", PLAYERS: "10" }
+- extendedWaitUntil:
+    visible: "10/9 members"
+    timeout: 30000
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Too many members to share it: 10, and your plan allows 9. Remove 1 member below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing."
+    timeout: 20000
+- assertVisible: "See plans"
+- assertNotVisible: "Start sharing"

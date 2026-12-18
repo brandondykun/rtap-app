@@ -1,0 +1,100 @@
+# Release checks: Members can add people → Switch on, Switch off. Test user 2 hosts "Maestro Host" and flips the
+# switch through the API; test user 1 is a member on the device; test user 3 asks to join and is invited, through the
+# API.
+appId: ${APP_ID}
+name: Members can add people
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: reset, AS: "3" }
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "3" }
+- evalScript: ${output.typedId3 = output.publicId3.replace('-', '').toLowerCase()}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+- assertNotVisible: "Invite someone"
+
+# Switch on: user 1's Team gains + Invite within seconds, and the mission code says requests come to them.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "true" }
+- extendedWaitUntil:
+    visible: "Invite someone"
+    timeout: 30000
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible: "Anyone who scans or types this code asks to join. Requests show on Team, where you can approve them."
+    timeout: 15000
+- tapOn: "Close"
+
+# User 3 asks to join: the request shows on user 1's Team, and user 1's Approve adds them.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "3", CODE: "${output.joinCode}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER3_CALLSIGN}"
+    timeout: 30000
+- tapOn: "Approve ${USER3_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "3 members"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}", IS: "true" }
+
+# User 3 leaves; user 1 invites them by ID.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "3", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+- extendedWaitUntil:
+    visible: "2 members"
+    timeout: 30000
+- tapOn: "Invite someone"
+- tapOn: "Enter ID"
+- extendedWaitUntil:
+    visible:
+      id: "invite-id-form"
+    timeout: 10000
+- tapOn: "Public ID"
+- inputText: ${output.typedId3}
+- tapOn: "Send invite"
+- extendedWaitUntil:
+    visible: "Cancel invite to ${USER3_CALLSIGN}"
+    timeout: 20000
+
+# Switch off: user 1's controls go within seconds, and the invite user 1 sent still works.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "false" }
+- extendedWaitUntil:
+    notVisible: "Invite someone"
+    timeout: 30000
+- assertNotVisible: "Cancel invite to ${USER3_CALLSIGN}"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "3", NAME: "Maestro Host", IS: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "3", INVITE_ID: "${output.inviteId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}", IS: "true" }
+- extendedWaitUntil:
+    visible: "3 members"
+    timeout: 30000
