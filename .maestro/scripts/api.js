@@ -169,6 +169,12 @@ switch (ACTION) {
     output.requestId = sent.id;
     output.requestMissionId = sent.mission_id;
     break;
+  case 'expectCodeRefused': // CODE: asking to join with it is refused as not valid (a code that was reset)
+    var tried = send('POST', 'join-requests/', { code: CODE }, token());
+    if (tried.status !== 404 || json(tried.body).code !== 'join_code_invalid') {
+      throw new Error('Expected 404 join_code_invalid for code ' + CODE + ', got ' + tried.status + ': ' + tried.body);
+    }
+    break;
   case 'approve': // MISSION_ID, REQUEST_ID
     as('POST', 'missions/' + MISSION_ID + '/join-requests/' + REQUEST_ID + '/approve/', {});
     break;

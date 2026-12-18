@@ -1,0 +1,175 @@
+# Release checks: Map → Layers (counts, unit chips with an empty one dimmed, search, Show all / Hide all, rings on and
+# off, hide per row, and a hidden unit is gone from the map). The 99+ cap and the Top button need 100 items; the
+# LayersMenu component tests cover them.
+appId: ${APP_ID}
+name: Layers filters and hiding
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# A friendly artillery unit with a ring.
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO ARTY"
+- hideKeyboard
+- tapOn: "Friendly"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Unit type: .*"
+- tapOn: "Artillery"
+- extendedWaitUntil:
+    visible: "Unit type: Artillery"
+    timeout: 5000
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Threat range"
+- inputText: "2000"
+- hideKeyboard
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO ARTY"
+    timeout: 10000
+- tapOn: "Close"
+
+# A hostile unit somewhere else, left at the crosshair.
+- swipe:
+    start: 50%, 35%
+    end: 80%, 60%
+    duration: 800
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO HOSTILE"
+- hideKeyboard
+- tapOn: "Hostile"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE"
+    timeout: 10000
+- tapOn: "Close"
+
+# Counts and chips: All picked, Friendly and Hostile with one each, the empty ones dimmed.
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE"
+    timeout: 10000
+- assertVisible: "2 units"
+- assertVisible:
+    text: "All, 2 units"
+    selected: true
+- assertVisible:
+    text: "Friendly, 1 unit"
+    enabled: true
+- assertVisible:
+    text: "Hostile, 1 unit"
+    enabled: true
+- assertVisible:
+    text: "Neutral, 0 units"
+    enabled: false
+- assertVisible:
+    text: "Unknown, 0 units"
+    enabled: false
+
+# A chip lists only its affiliation.
+- tapOn: "Hostile, 1 unit"
+- extendedWaitUntil:
+    notVisible: "MAESTRO ARTY"
+    timeout: 5000
+- assertVisible: "MAESTRO HOSTILE"
+- assertVisible: "1 hostile.*"
+- tapOn: "All, 2 units"
+- extendedWaitUntil:
+    visible: "MAESTRO ARTY"
+    timeout: 5000
+
+# Search narrows the list and counts the matches.
+- tapOn: "Open search"
+- tapOn: "Search"
+- inputText: "arty"
+- extendedWaitUntil:
+    notVisible: "MAESTRO HOSTILE"
+    timeout: 5000
+- assertVisible: "MAESTRO ARTY"
+- assertVisible: "1 of 2 units"
+- tapOn: "Close search"
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE"
+    timeout: 5000
+
+# Rings: a new unit's ring starts off. Its row turns it on (the header then offers Hide all rings); the header turns
+# them all off and on.
+- tapOn: "Show ring for MAESTRO ARTY"
+- extendedWaitUntil:
+    visible: "Hide ring for MAESTRO ARTY"
+    timeout: 5000
+- tapOn: "Hide all rings"
+- extendedWaitUntil:
+    visible: "Show ring for MAESTRO ARTY"
+    timeout: 5000
+- tapOn: "Show all rings"
+- extendedWaitUntil:
+    visible: "Hide ring for MAESTRO ARTY"
+    timeout: 5000
+
+# Hide one row: Show all appears; Show all brings it back; Hide all hides both.
+- tapOn: "Hide MAESTRO HOSTILE"
+- extendedWaitUntil:
+    visible: "Show MAESTRO HOSTILE"
+    timeout: 5000
+- assertVisible: "Show all"
+- tapOn: "Show all"
+- extendedWaitUntil:
+    visible: "Hide MAESTRO HOSTILE"
+    timeout: 5000
+- assertVisible: "Hide MAESTRO ARTY"
+- tapOn: "Hide all"
+- extendedWaitUntil:
+    visible: "Show MAESTRO ARTY"
+    timeout: 5000
+- assertVisible: "Show MAESTRO HOSTILE"
+
+# A hidden unit is gone from the map: tapping the crosshair, where it sits, opens nothing. Shown again, it opens.
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Show MAESTRO HOSTILE"
+    timeout: 5000
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    notVisible: "MAESTRO HOSTILE"
+    timeout: 3000
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE"
+    timeout: 3000
+    optional: true
+- assertNotVisible: "MAESTRO HOSTILE"
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "Show all"
+    timeout: 10000
+- tapOn: "Show all"
+- extendedWaitUntil:
+    visible: "Hide MAESTRO HOSTILE"
+    timeout: 5000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Hide MAESTRO HOSTILE"
+    timeout: 5000
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE"
+    timeout: 10000

@@ -1,5 +1,5 @@
 # Release checks: Accounts → First-launch callsign sheet (doesn't come back after Not now), Sign out (instant, back to
-# Missions; the mission stays on the device). Signs in as test user 1.
+# Missions; the mission and the account's callsign stay on the device). Signs in as test user 1.
 appId: ${APP_ID}
 name: Callsign sheet and sign out
 ---
@@ -47,3 +47,10 @@ name: Callsign sheet and sign out
     visible: "Sign in to join your team"
     timeout: 10000
 - assertVisible: "Maestro Alpha"
+# The account's callsign stays as the device's: Create account's Callsign field starts with it.
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+# (Shown in capitals; Maestro matches text ignoring case.)
+- assertVisible: "${USER1_CALLSIGN}"

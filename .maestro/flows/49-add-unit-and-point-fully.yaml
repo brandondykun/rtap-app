@@ -1,0 +1,201 @@
+# Release checks: Map → Add a unit (every field: tap map, name, affiliation, type, echelon, ring, notes, location by
+# Center and by Map; the unit shows on the map), Unit symbol sets (a dismounted unit draws and reopens with its set and
+# type), Add a point (the same way). "Shows on the map" is checked by tapping the map where the item is: only a drawn
+# symbol opens its view.
+appId: ${APP_ID}
+name: Add a unit and a point fully
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# UNIT → "Tap map" → a tap on the map opens Add unit there.
+- tapOn: "UNIT"
+- assertVisible: "Tap map"
+- tapOn:
+    point: 30%, 30%
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- copyTextFrom: "Northing"
+- evalScript: ${output.tapped = maestro.copiedText}
+
+# Name and affiliation.
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO ARTY"
+- hideKeyboard
+- tapOn: "Hostile"
+
+# Location: Map, then a tap, moves it there; after panning the map, Center (CTR) moves it to the crosshair.
+- tapOn: "Map"
+- assertVisible: "Tap the map where the unit should go"
+- tapOn:
+    point: 25%, 25%
+- extendedWaitUntil:
+    notVisible: "Tap the map where the unit should go"
+    timeout: 5000
+- copyTextFrom: "Northing"
+- assertTrue: ${maestro.copiedText !== output.tapped}
+- evalScript: ${output.picked = maestro.copiedText}
+- swipe:
+    start: 50%, 25%
+    end: 50%, 40%
+    duration: 800
+- tapOn: "Center"
+- copyTextFrom: "Northing"
+- assertTrue: ${maestro.copiedText !== output.picked}
+
+# Type, echelon, ring and notes, further down the form.
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Unit type: .*"
+- tapOn: "Artillery"
+- extendedWaitUntil:
+    visible: "Unit type: Artillery"
+    timeout: 5000
+- tapOn: "Echelon: .*"
+- tapOn: "Platoon"
+- extendedWaitUntil:
+    visible: "Echelon: Platoon"
+    timeout: 5000
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Threat range"
+- inputText: "3000"
+- hideKeyboard
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Notes"
+- inputText: "Maestro notes"
+- hideKeyboard
+- tapOn: "Add"
+
+# The view shows every part.
+- extendedWaitUntil:
+    visible: "MAESTRO ARTY"
+    timeout: 10000
+- assertVisible: "Hostile · Land.*"
+- assertVisible: ".*Artillery · Platoon.*"
+- assertVisible: ".*3000 m.*"
+- assertVisible: ".*Maestro notes.*"
+- assertVisible:
+    text: "Ring"
+    enabled: true
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "MAESTRO ARTY"
+    timeout: 5000
+
+# It is on the map: tapping the crosshair, where it was put, opens it (only a drawn symbol takes the tap).
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO ARTY"
+    timeout: 10000
+- tapOn: "Close"
+
+# A dismounted unit, somewhere else: draws, and reopens with its set and type.
+- swipe:
+    start: 50%, 35%
+    end: 80%, 60%
+    duration: 800
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO CDR"
+- hideKeyboard
+# A new unit starts with the last one's affiliation.
+- tapOn: "Friendly"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Dismounted"
+- tapOn: "Unit type: .*"
+# (Near the top of the list: typing into search is flaky, as Maestro can drop a letter.)
+- tapOn: "Commander"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- extendedWaitUntil:
+    visible: "Unit type: Commander"
+    timeout: 5000
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO CDR"
+    timeout: 10000
+- assertVisible: "Friendly · Dismounted.*"
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "MAESTRO CDR"
+    timeout: 5000
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO CDR"
+    timeout: 10000
+- tapOn: "Edit"
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- assertVisible:
+    text: "Dismounted"
+    selected: true
+- assertVisible: "Unit type: Commander"
+- tapOn: "Cancel"
+- tapOn: "Close"
+
+# A point, the same way: type and notes, and it draws.
+- swipe:
+    start: 50%, 35%
+    end: 80%, 60%
+    duration: 800
+- tapOn: "POINT"
+- assertVisible: "Tap map"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD POINT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO CCP"
+- hideKeyboard
+- tapOn: "Point type: .*"
+- tapOn: "Casualty collection point"
+- extendedWaitUntil:
+    visible: "Point type: Casualty collection point"
+    timeout: 5000
+- swipe:
+    start: 50%, 92%
+    end: 50%, 70%
+    duration: 600
+- tapOn: "Notes"
+- inputText: "Point notes"
+- hideKeyboard
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO CCP"
+    timeout: 10000
+- assertVisible: ".*Casualty collection point.*"
+- assertVisible: ".*Point notes.*"
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "MAESTRO CCP"
+    timeout: 5000
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO CCP"
+    timeout: 10000
