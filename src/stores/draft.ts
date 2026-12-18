@@ -72,12 +72,12 @@ export type DraftValues = {
    * type or Echelon is changed, which replaces it. Null otherwise.
    */
   keptSidc: string | null;
-  /** Last affiliation and types used for adding (rapid entry, and the next time Add opens). */
-  remembered: { affiliation: Affiliation; unitType: UnitType; pointType: PointType; lineType: LineType; polygonType: PolygonType };
+  /** Last affiliation, types and echelon used for adding (rapid entry, and the next time Add opens). */
+  remembered: { affiliation: Affiliation; unitType: UnitType; echelon: Echelon; pointType: PointType; lineType: LineType; polygonType: PolygonType };
 };
 
 type DraftActions = {
-  /** `unitPreset` overrides the remembered affiliation and unit type for this draft only (long-press). */
+  /** `unitPreset` overrides the remembered affiliation, unit type and echelon for this draft only (long-press). */
   startAdd: (start: { coord: LatLon | null; source: DraftCoordSource; category: ItemCategory; unitPreset?: UnitPreset }) => void;
   startEdit: (item: {
     itemId: string;
@@ -183,7 +183,7 @@ export const INITIAL_DRAFT: DraftValues = {
   focusRev: 0,
   lookTarget: null,
   lookRev: 0,
-  remembered: { affiliation: 'hostile', unitType: 'unspecified', pointType: 'checkpoint', lineType: 'phase-line', polygonType: 'objective' },
+  remembered: { affiliation: 'hostile', unitType: 'unspecified', echelon: 'unspecified', pointType: 'checkpoint', lineType: 'phase-line', polygonType: 'objective' },
 };
 
 export const HISTORY_LIMIT = 50;
@@ -240,8 +240,8 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
       category,
       affiliation: unitPreset?.affiliation ?? s.remembered.affiliation,
       unitType: unitPreset?.unitType ?? s.remembered.unitType,
-      // Not remembered: a new unit always starts at Unspecified.
-      echelon: 'unspecified',
+      // A preset (long press) is a unit of its own: it starts at Unspecified, as its type does.
+      echelon: unitPreset ? 'unspecified' : s.remembered.echelon,
       pointType: s.remembered.pointType,
       mode: 'add',
       coord: isValid(coord) ? coord : null,
@@ -293,14 +293,14 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
       name: s.nameEdited ? s.name : '',
       remembered: s.mode === 'add' ? { ...s.remembered, affiliation } : s.remembered,
     })),
-  setEchelon: (echelon) => set({ echelon, keptSidc: null }),
+  setEchelon: (echelon) => set((s) => ({ echelon, keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, echelon } : s.remembered })),
   setUnitType: (unitType) =>
     set((s) => ({ unitType, keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered })),
   setSymbolSet: (symbolSet) =>
     set((s) => {
       if (symbolSetOf(s.unitType) === symbolSet) return {};
       const unitType = UNSPECIFIED_UNIT[symbolSet];
-      return { unitType, echelon: 'unspecified', keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType } : s.remembered };
+      return { unitType, echelon: 'unspecified', keptSidc: null, remembered: s.mode === 'add' ? { ...s.remembered, unitType, echelon: 'unspecified' } : s.remembered };
     }),
   setPointType: (pointType) =>
     set((s) => ({
@@ -425,6 +425,7 @@ export const useDraft = create<DraftValues & DraftActions>()((set) => ({
       remembered: s.remembered,
       affiliation: s.remembered.affiliation,
       unitType: s.remembered.unitType,
+      echelon: s.remembered.echelon,
       pointType: s.remembered.pointType,
       coordRev: s.coordRev,
       focusRev: s.focusRev,

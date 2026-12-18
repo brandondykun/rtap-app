@@ -318,15 +318,45 @@ describe('polygon drafts', () => {
     expect(d().polygonType).toBe('engagement-area');
   });
 
-  it('defaults new units to an unspecified echelon and keeps the echelon when editing', () => {
+  it('starts new units at the echelon used last, and keeps the echelon when editing', () => {
     useDraft.getState().startAdd({ coord: null, source: 'crosshair', category: 'unit' });
     expect(useDraft.getState().echelon).toBe('unspecified');
     useDraft.getState().setEchelon('company');
     expect(useDraft.getState().echelon).toBe('company');
     useDraft.getState().startAdd({ coord: null, source: 'crosshair', category: 'unit' });
-    expect(useDraft.getState().echelon).toBe('unspecified');
+    expect(useDraft.getState().echelon).toBe('company');
     useDraft.getState().startEdit({ itemId: 'i1', coord: A, category: 'unit', affiliation: 'friend', unitType: 'armor', echelon: 'battalion', pointType: 'checkpoint', name: 'A', notes: '' });
     expect(useDraft.getState().echelon).toBe('battalion');
+  });
+
+  it('remembers the echelon across clear, but not one changed while editing', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setEchelon('platoon');
+    useDraft.getState().clear();
+    useDraft.getState().startEdit({ itemId: 'i1', coord: A, category: 'unit', affiliation: 'friend', unitType: 'armor', echelon: 'battalion', pointType: 'checkpoint', name: 'A', notes: '' });
+    useDraft.getState().setEchelon('division');
+    useDraft.getState().clear();
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    expect(useDraft.getState().echelon).toBe('platoon');
+  });
+
+  it('starts a long-press enemy unit at Unspecified without changing the remembered echelon', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setEchelon('platoon');
+    useDraft.getState().startAdd({ coord: A, source: 'press', category: 'unit', unitPreset: ENEMY_UNIT });
+    expect(useDraft.getState().echelon).toBe('unspecified');
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    expect(useDraft.getState().echelon).toBe('platoon');
+  });
+
+  it('remembers no echelon after a switch to a set without one', () => {
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    useDraft.getState().setEchelon('platoon');
+    useDraft.getState().setSymbolSet('air');
+    useDraft.getState().startAdd({ coord: A, source: 'crosshair', category: 'unit' });
+    expect(useDraft.getState()).toMatchObject({ unitType: 'air-unspecified', echelon: 'unspecified' });
+    useDraft.getState().setSymbolSet('land');
+    expect(useDraft.getState().echelon).toBe('unspecified');
   });
 });
 
