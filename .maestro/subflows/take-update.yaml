@@ -1,0 +1,31 @@
+# Runs on the channel's over-the-air update, not the code built into the installed app: clearState deletes a downloaded
+# update, and the app only switches to one on its next launch. Restart until About says "update …", then back on
+# Missions. Used by fresh-signed-out when the run is started with OTA=1 (to test an update before a new build).
+appId: ${APP_ID}
+---
+- evalScript: ${output.updateRunning = false}
+- repeat:
+    while:
+      true: ${output.updateRunning !== true}
+    times: 8
+    commands:
+      - launchApp
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 20000
+      - tapOn: "Menu"
+      - tapOn: "About"
+      - extendedWaitUntil:
+          visible:
+            id: "about-update"
+          timeout: 10000
+      - copyTextFrom:
+          id: "about-update"
+      - evalScript: ${output.updateRunning = / · update /.test(maestro.copiedText)}
+      - pressKey: back
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+- assertTrue: ${output.updateRunning === true}

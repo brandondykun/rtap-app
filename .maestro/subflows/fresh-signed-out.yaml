@@ -31,3 +31,8 @@ appId: ${APP_ID}
     visible:
       id: "missions-screen"
     timeout: 15000
+# OTA=1 scripts/e2e.sh …: test the preview channel's update rather than the installed build's own code.
+- runFlow:
+    when:
+      true: ${typeof OTA !== 'undefined' && OTA !== ''}
+    file: take-update.yaml

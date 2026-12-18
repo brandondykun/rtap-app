@@ -2,6 +2,7 @@
 # Run the Maestro flows against the build already installed on a plugged-in Android device.
 #   scripts/e2e.sh                 all flows
 #   scripts/e2e.sh .maestro/flows/01-welcome-and-sign-in.yaml
+#   OTA=1 scripts/e2e.sh …        on the channel's over-the-air update instead of the build's own code
 # APP_ID defaults to the preview build. Flows clear that app's data, so use test accounts only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -75,5 +76,7 @@ trap 'scales 1; online' EXIT
 
 out="build/maestro/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
+# OTA=1: each flow restarts the app onto the channel's over-the-air update (subflows/take-update.yaml).
+[ -n "${OTA:-}" ] && accounts+=(-e OTA=1)
 maestro test --no-reinstall-driver -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
 echo "Report and failure screenshots: $out"

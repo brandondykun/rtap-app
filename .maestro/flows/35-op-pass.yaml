@@ -1,0 +1,107 @@
+# Release checks: Starting and ending a mission → Op Pass. Test user 1 has no plan, only an unused test Squad Op Pass;
+# sharing a mission uses it, Account lists it in use there, and another mission can't share with it.
+appId: ${APP_ID}
+name: Op Pass
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PASS: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Before: Account lists it, not used yet.
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass"
+    direction: DOWN
+- assertVisible: "Not used yet. Bought .*"
+- pressKey: back
+
+# Sharing Maestro Alpha uses the pass (Squad: 9 seats).
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+# The first Start sharing asks what covers it (a pass is only used on purpose), with the pass to pick.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- assertVisible: "SQUAD OP PASS"
+- assertNotVisible: "Only one of your Op Passes.*"
+- tapOn:
+    text: "Start sharing"
+    below: "SQUAD OP PASS"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "1/9 members"
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# After: in use on Maestro Alpha, with when it expires.
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass"
+    direction: DOWN
+- assertVisible: "In use on Maestro Alpha. Expires .*"
+- pressKey: back
+
+# Another mission can't share with it.
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Sharing needs a plan or pass"
+    timeout: 10000
