@@ -1,0 +1,76 @@
+# Release checks: Starting and ending a mission → Idle end. A shared mission unused for 24 hours stops by itself (the
+# staging dev endpoint moves its last use back a day). Host's side: test user 1's Team says why, with Start sharing.
+# Member's side: test user 1's open map of test user 2's mission turns view only at once.
+appId: ${APP_ID}
+name: Idle end
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# The host's side: Maestro Alpha, shared and running, reaches the device; Team open on it while it goes idle.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 30000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Stopped by itself after 24 hours unused. Start sharing again to pick up where you left off."
+    timeout: 30000
+- assertVisible: "By itself · .*"
+- assertVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "STOPPED"
+    timeout: 15000
+- assertVisible: "By itself.*"
+
+# The member's side: on test user 2's running mission's map when it goes idle, a toast says so and the add tools
+# grey out.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again."
+    timeout: 30000
+- assertVisible:
+    text: "UNIT"
+    enabled: false

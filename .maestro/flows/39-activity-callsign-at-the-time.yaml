@@ -1,0 +1,62 @@
+# Release checks: Activity → Callsign at the time. Test user 2 joins test user 1's Maestro Alpha under the account
+# callsign, takes MAESTRO NEW for this mission, then leaves: each Activity row names them as they were then.
+appId: ${APP_ID}
+name: Activity callsign at the time
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setMissionCallsign, AS: "2", MISSION_ID: "${output.missionId}", CALLSIGN: "MAESTRO NEW" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 30000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Activity.*"
+# Newest first: left (as MAESTRO NEW), the change, then joined (as the account callsign it had then).
+- extendedWaitUntil:
+    visible: "MAESTRO NEW left the mission"
+    timeout: 30000
+# The change itself names them by the new callsign, with the old one struck through.
+- assertVisible: "MAESTRO NEW changed callsign from ${USER2_CALLSIGN} to MAESTRO NEW"
+- repeat:
+    while:
+      notVisible: "${USER2_CALLSIGN} joined the mission"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN} joined the mission"
+- assertNotVisible: "MAESTRO NEW joined the mission"
+- assertNotVisible: "${USER2_CALLSIGN} left the mission"

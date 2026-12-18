@@ -1,0 +1,109 @@
+# Release checks: Sync and the shared mark → Who hosts, on the card; Groups and filters. Test user 1 has a mission only
+# on the device (Maestro Alpha), hosts one test user 2 joins (Maestro Hosted), and joins test user 2's (Maestro Host).
+appId: ${APP_ID}
+name: Mission groups
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Maestro Hosted: user 1's, running, and user 2 joins it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Hosted", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+# Maestro Host: user 2's, and user 1 joins it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Each card says who hosts it and its members; the mission only on this device says neither.
+- extendedWaitUntil:
+    visible: "You host · 2/\\d+ members"
+    timeout: 30000
+- assertVisible: "Host ${USER2_CALLSIGN} · 2/\\d+ members"
+- assertVisible:
+    text: "ON DEVICE"
+    below: "Maestro Alpha"
+- assertNotVisible:
+    text: "(You host|Host ).*"
+    below: "Just for you, not shared yet.*"
+
+# The groups, in order, with their counts; All picked.
+- assertVisible: "All, 3 missions"
+- assertVisible: "Hosting, 1 mission"
+- assertVisible: "Joined, 1 mission"
+- assertVisible: "Personal, 1 mission"
+- assertVisible: "HOSTING  ·  1"
+- assertVisible:
+    text: "JOINED  ·  1"
+    below: "Maestro Hosted"
+- assertVisible:
+    text: "PERSONAL  ·  1"
+    below: "Maestro Host"
+
+# A filter lists only its group, and stays picked after the app restarts.
+- tapOn: "Joined, 1 mission"
+- extendedWaitUntil:
+    notVisible: "Maestro Hosted"
+    timeout: 10000
+- assertVisible: "Maestro Host"
+- assertNotVisible: "Maestro Alpha"
+- assertNotVisible: "HOSTING  ·  .*"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Maestro Host"
+    timeout: 15000
+- assertVisible:
+    text: "Joined, 1 mission"
+    selected: true
+- assertNotVisible: "Maestro Hosted"
+- assertNotVisible: "Maestro Alpha"
+- tapOn: "Hosting, 1 mission"
+- extendedWaitUntil:
+    visible: "Maestro Hosted"
+    timeout: 10000
+- assertNotVisible: "Maestro Host"
+- assertNotVisible: "Maestro Alpha"
+- tapOn: "Personal, 1 mission"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- assertNotVisible: "Maestro Host.*"
+- tapOn: "All, 3 missions"
+- extendedWaitUntil:
+    visible: "Maestro Hosted"
+    timeout: 10000

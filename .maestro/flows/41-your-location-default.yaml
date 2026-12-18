@@ -1,0 +1,61 @@
+# Release checks: Live locations → Your location on by default; Joined after an owner stop (the joiner's side). Test
+# user 2 hosts "Maestro Host" and stops everyone's location sharing before test user 1 joins: user 1's Your location is
+# on, with no notice. Then user 2 stops everyone again while user 1's map is open: the notice, and the switch off.
+appId: ${APP_ID}
+name: Your location on by default
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- assertVisible:
+    text: "Your location"
+    checked: true
+- assertVisible: "Shared.*"
+- assertNotVisible: "The mission owner stopped location sharing for everyone."
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# The owner stops everyone now: the notice, and Your location turns off.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "The mission owner stopped location sharing for everyone."
+    timeout: 30000
+- assertVisible: "To share yours again, turn on Your location on this mission's Team screen."
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- assertVisible: "Not shared"
+- assertNotVisible:
+    text: "Your location"
+    checked: true

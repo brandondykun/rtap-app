@@ -63,8 +63,17 @@ switch (ACTION) {
   case 'setAccountCallsign': // CALLSIGN (the account's; reset puts it back)
     as('PATCH', 'me/', { preferred_callsign: CALLSIGN });
     break;
+  case 'setMissionCallsign': // MISSION_ID, CALLSIGN: this user's callsign in that mission only
+    as('PATCH', 'missions/' + MISSION_ID + '/me/', { callsign: CALLSIGN });
+    break;
   case 'startMission': // MISSION_ID (the host needs a plan: testPlan)
     as('POST', 'missions/' + MISSION_ID + '/start/', {});
+    break;
+  case 'makeIdle': // MISSION_ID: the host's running mission stops as if unused for 24 hours (staging dev endpoint)
+    as('POST', 'missions/' + MISSION_ID + '/dev/idle/', {});
+    break;
+  case 'stopLocations': // MISSION_ID: the owner stops everyone's location sharing
+    as('POST', 'missions/' + MISSION_ID + '/stop-locations/', {});
     break;
   case 'endMission': // MISSION_ID
     as('POST', 'missions/' + MISSION_ID + '/end/', {});
@@ -177,6 +186,13 @@ switch (ACTION) {
     break;
   case 'syncPass': // A new sync pass for this user (fails while the account is behind on the Terms).
     as('POST', 'sync/token/', {});
+    break;
+  case 'expectOnServer': // NAMES: this user's missions on the server, exactly ("Alpha,Bravo"; "" for none)
+    var onServer = as('GET', 'test-setup/missions/').map(function (m) { return m.name; });
+    var wanted = String(NAMES).split(',').map(function (n) { return n.trim(); }).filter(Boolean).sort();
+    if (onServer.join('|') !== wanted.join('|')) {
+      throw new Error('Expected ' + (wanted.length ? wanted.join(', ') : 'no missions') + ' on the server for user ' + who + ', found ' + (onServer.join(', ') || 'none'));
+    }
     break;
   default:
     throw new Error('Unknown ACTION ' + ACTION);

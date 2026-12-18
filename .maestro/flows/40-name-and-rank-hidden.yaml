@@ -1,0 +1,70 @@
+# Release checks: Name and rank (account) → Hidden from outsiders. Test user 2 hosts "Maestro Host" with test user 3 in
+# it, both with a name and rank. Test user 1, not in it, asks to join: while waiting, nothing shows either name or rank
+# (a request shows only the mission and its count). Once approved, Team shows both.
+appId: ${APP_ID}
+name: Name and rank hidden from outsiders
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: reset, AS: "3" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "3", FIRST: "Blake", LAST: "Tester", RANK: "CPL" }
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Maestro Host: user 2's, with user 3 in it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "3" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "3", INVITE_ID: "${output.inviteId}" }
+
+# User 1 asks to join: the request card shows the mission and its count, and no one's name or rank.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "1", CODE: "${output.joinCode}" }
+- extendedWaitUntil:
+    visible: "Waiting for approval"
+    timeout: 30000
+- assertVisible: "Maestro Host"
+- assertNotVisible: ".*Avery.*"
+- assertNotVisible: ".*Blake.*"
+- assertNotVisible: ".*Tester.*"
+- assertNotVisible: ".*\\bSGT\\b.*"
+- assertNotVisible: ".*\\bCPL\\b.*"
+
+# Approved, user 1 is in the mission: Team shows both with rank and name.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "2", MISSION_ID: "${output.requestMissionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    visible: "Host ${USER2_CALLSIGN}.*"
+    timeout: 45000
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "SGT Avery Maestro"
+    timeout: 20000
+- assertVisible: "CPL Blake Tester"
