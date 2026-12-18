@@ -423,14 +423,15 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 }
 
 /**
- * The owner's Stop everyone's location sharing (red outline), and Learn more under it: only once the mission has been
- * started, and nothing until that is read.
+ * The owner's Stop everyone's location sharing (red outline), and Learn more under it: only while the mission is
+ * sharing, and nothing until that is read. Not sharing, no location is sent or kept (stopping clears them all), so it
+ * would only turn everyone's switch off for the next start while saying sharing stopped.
  */
 function StopLocations({ missionId, onPress }: { missionId: string; onPress: () => void }) {
   const router = useRouter();
   const { colors } = useTheme();
   const state = useMissionRunState(missionId);
-  if (state === null || state === 'not_started') return null;
+  if (state !== 'running') return null;
   return (
     <View className="gap-2 p-4">
       <Pressable

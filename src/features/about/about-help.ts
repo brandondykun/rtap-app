@@ -94,6 +94,6 @@ export const LOCATIONS_HELP: readonly OverlayHelp[] = [
   },
   {
     title: "The owner's stop",
-    help: "The owner can tap Stop everyone's location sharing on the Team screen. It turns everyone's Your location off. Members see a notice, and can turn theirs back on.",
+    help: "While the mission is sharing, the owner can tap Stop everyone's location sharing on the Team screen. It turns everyone's Your location off. Members see a notice, and can turn theirs back on.",
   },
 ];

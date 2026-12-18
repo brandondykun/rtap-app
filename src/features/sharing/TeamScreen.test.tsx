@@ -1313,10 +1313,19 @@ describe('TeamScreen: your location', () => {
       expect(screen.queryByRole('button', { name: 'Learn more' })).toBeNull();
     });
 
-    it('is not there for a mission that has not been started', async () => {
-      await openTeam(await asLive('owner', 'not_started'));
+    it.each(['not_started', 'ended', 'stopped'] as const)('is not there while the mission is not sharing (%s): no location is sent or kept then', async (run) => {
+      await openTeam(await asLive('owner', run));
       await screen.findByTestId('team-members');
       expect(screen.queryByRole('button', { name: STOP })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Learn more' })).toBeNull();
+    });
+
+    it('goes when sharing ends while Team is open', async () => {
+      const ctx = await asLive('owner');
+      await openTeam(ctx);
+      await screen.findByRole('button', { name: STOP });
+      await act(async () => setRun(ctx.db, M, 'ended'));
+      await waitFor(() => expect(screen.queryByRole('button', { name: STOP })).toBeNull());
     });
 
     it('is not there while live locations are off for the account', async () => {
