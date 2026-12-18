@@ -1032,6 +1032,17 @@ describe('TeamScreen seats', () => {
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '2', seats: '9' } });
   });
 
+  it('a personal mission with only an Op Pass: the first Start opens Start with…, not a refused start', async () => {
+    const ctx = makeTestContext({ synced: true, allShared: false });
+    await ctx.db.execute('INSERT INTO missions (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)', [M, 'Op Northfield']);
+    signIn(ME);
+    useAccount.setState({ user: { ...user(ME), subscription: null, op_passes: [opPass('sp', 'squad', 9)] } });
+    await openTeam(ctx);
+    await fireEvent.press(screen.getByRole('button', { name: 'Start sharing' }));
+    expect(api.startMissionOnServer).not.toHaveBeenCalled();
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/cover/[missionId]', params: { missionId: M, mode: 'start', players: '1', seats: '0' } });
+  });
+
   it('back from Plans having bought to start sharing it: starts it', async () => {
     const ctx = await sharedMission('owner');
     owns([]);

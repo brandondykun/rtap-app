@@ -147,9 +147,10 @@ export function SharingSection({ missionId, host, personal, players, name, title
   // A host with no subscription or Op Pass for it: Start sharing opens a sheet saying so, with See plans (Plans comes
   // back here and starts it once bought), rather than a Start that can only be refused.
   const needsPlan = canAct && !running && user !== null && !canStart(user, missionId, now);
-  // What Start does with what the host has (as /me last said) for this many players.
+  // What Start does with what the host has (as /me last said) for this many players. A personal mission too: its
+  // first Start with only an Op Pass opens Start with…, never a start the server refuses for want of a pick.
   const cover = coverOf(user, missionId, now);
-  const plan = canAct && !running && !needsPlan && !personal ? startPlan(cover, playerCount) : null;
+  const plan = canAct && !running && !needsPlan ? startPlan(cover, playerCount) : null;
   const over = plan?.kind === 'over' ? plan : null;
   const bigger = full ? biggerPasses(cover, seats ?? 0) : [];
   const openCover = (mode: 'start' | 'add') =>
