@@ -1,0 +1,98 @@
+# Release checks: Starting and ending a mission → No plan, and Start shares and starts. Test user 1 first has no plan:
+# Start sharing says what's needed and nothing reaches the server. Then, on a test Squad plan, starting one of two
+# missions shares just that one.
+appId: ${APP_ID}
+name: Start sharing
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Two missions on the device: Maestro Alpha, then Maestro Bravo (New opens its map).
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+
+# No plan: Start sharing says a plan or pass is needed, and the mission stays on the device.
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Sharing needs a plan or pass"
+    timeout: 10000
+- assertVisible: ".*subscription.* shares any of your missions\\."
+- assertVisible: ".*Op Pass.* shares one mission for 72 hours\\."
+- assertVisible: ".*Maestro Bravo starts sharing.* as soon as you have one\\."
+- assertVisible: "See plans"
+- tapOn: "Not now"
+- extendedWaitUntil:
+    notVisible: "Sharing needs a plan or pass"
+    timeout: 10000
+- assertVisible: "Only on this device. Start sharing to bring your team in."
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: expectOnServer
+      AS: "1"
+      NAMES: ""
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# With a Squad plan (sign in again: the app reads the plan at sign-in), start sharing Maestro Alpha.
+- runFlow: ../subflows/sign-out.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "Maestro Bravo"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+# No mission code until it's shared.
+- assertNotVisible: "Show mission code"
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "Live · 1/9 members"
+- assertVisible: "Show mission code"
+- assertNotVisible: "Only on this device.*"
+# Only that mission reached the server, running.
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: expectOnServer
+      AS: "1"
+      NAMES: "Maestro Alpha"
