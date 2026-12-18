@@ -1,0 +1,67 @@
+# Release checks: Screens and Android → Settings layout (landscape: Units alone on the left; flow 09 covers portrait);
+# Name and rank (account) → Edit name and rank (landscape: the three fields on one row, each labelled over it, and ✕
+# closes the sheet; flow 05 covers portrait). Signed in as test user 1 for Name and rank.
+appId: ${APP_ID}
+name: Landscape Settings and Name and rank
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+- setOrientation: LANDSCAPE_LEFT
+
+# Settings: Units alone on the left, Location to its right.
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- assertVisible: "Units"
+- assertVisible:
+    text: "Location"
+    rightOf: "Units"
+- assertNotVisible: "Callsign"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# Name and rank, opened in portrait and turned to landscape: Rank, First name and Last name side by side; ✕ closes it.
+- setOrientation: PORTRAIT
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- tapOn: "Edit name and rank"
+- extendedWaitUntil:
+    visible:
+      id: "name-and-rank-form"
+    timeout: 10000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Last name"
+    timeout: 10000
+- assertVisible:
+    text: "First name"
+    rightOf: "Rank"
+- assertVisible:
+    text: "Last name"
+    rightOf: "First name"
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "name-and-rank-form"
+    timeout: 10000
+- setOrientation: PORTRAIT

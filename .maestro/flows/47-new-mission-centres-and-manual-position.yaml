@@ -1,0 +1,44 @@
+# Release checks: Map → Open a mission (a new one centres on your first GPS fix), Manual position (Settings → Use my
+# position from Manual → Set: type a grid; the ME row uses it, marked MANUAL).
+appId: ${APP_ID}
+name: New mission centres and manual position
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# A new mission centres on you: the crosshair is metres from ME, not kilometres.
+- extendedWaitUntil:
+    visible:
+      id: "readout-range"
+      text: "[0-9]+ m"
+    timeout: 15000
+
+# Manual position: Settings → Manual → Set, type the easting and northing (zone and square come filled in), Set.
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- tapOn: "Manual"
+- extendedWaitUntil:
+    visible: "Not set"
+    timeout: 5000
+- tapOn:
+    text: "Set"
+    rightOf: "Not set"
+- extendedWaitUntil:
+    visible:
+      id: "manual-location-entry"
+    timeout: 10000
+- tapOn: "Easting"
+- inputText: "12345"
+- inputText: "67890"
+- tapOn:
+    text: "Set"
+    below:
+      id: "manual-location-grid-row"
+- extendedWaitUntil:
+    visible:
+      id: "gps-manual"
+    timeout: 10000
+- assertVisible: "[0-9]+[A-Z] [A-Z][A-Z] 12345 67890"

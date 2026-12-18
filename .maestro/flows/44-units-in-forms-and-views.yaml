@@ -1,0 +1,74 @@
+# Release checks: Map → Units of measure (forms and an item's view; flow 09 covers the readouts). With Lat/Lon, Mils and
+# Feet, Add unit's ALT is in ft (its location fields stay MGRS: they're for typing a grid), and the saved unit's view
+# reads LAT/LON, its direction in mils and ALT in ft. Back to MGRS, Degrees and Meters, its view follows.
+appId: ${APP_ID}
+name: Units in forms and views
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- tapOn: "Lat/Lon"
+- tapOn: "Mils"
+- tapOn: "Feet"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# Add unit: ALT in feet.
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "ALT [0-9,]+ ft"
+    timeout: 10000
+- assertVisible: "MGRS · Zone / 100K / Easting / Northing"
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO U1"
+- hideKeyboard
+- tapOn: "Add"
+
+# Its view: LAT/LON, mils, feet.
+- extendedWaitUntil:
+    visible: "MAESTRO U1"
+    timeout: 10000
+- assertVisible: "LAT/LON"
+- assertVisible: "[0-9.]+° [NS] [0-9.]+° [EW]"
+- assertVisible:
+    text: "[0-9]+ mils"
+    below: "DIR \\(GRID\\)"
+- assertVisible:
+    text: "[0-9,]+ ft"
+    below: "DIR \\(GRID\\)"
+
+# Back to MGRS, Degrees, Meters (opening the menu closes the view), then open the unit again from Layers.
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- tapOn: "MGRS"
+- tapOn: "Degrees"
+- tapOn: "Meters"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- tapOn: "LAYERS"
+- tapOn: "MAESTRO U1"
+- extendedWaitUntil:
+    visible: "DIR \\(GRID\\)"
+    timeout: 10000
+- assertNotVisible: "LAT/LON"
+- assertVisible:
+    text: "[0-9]+[A-Z] [A-Z][A-Z] [0-9]+ [0-9]+"
+    below: "MAESTRO U1"
+- assertNotVisible: ".*mils.*"
+- assertNotVisible: ".*[0-9] ft.*"

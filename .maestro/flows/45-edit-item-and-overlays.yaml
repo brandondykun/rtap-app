@@ -1,0 +1,112 @@
+# Release checks: Map → View and edit an item (Edit, then Save keeps the change; flow 06 covers Cancel), Overlays (in an
+# item's view: Add to, Take out of, Move to Base, each at once). A mission with the overlay "Phase 1" and one unit.
+appId: ${APP_ID}
+name: Edit an item and its overlays
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# An overlay, made in Layers.
+- tapOn: "LAYERS"
+- tapOn: "Overlays, .* on"
+- tapOn: "Manage overlays"
+- extendedWaitUntil:
+    visible: "Items not in any other overlay"
+    timeout: 10000
+- tapOn: "New overlay name"
+- inputText: "Phase 1"
+- tapOn: "Add overlay"
+- extendedWaitUntil:
+    visible: "Phase 1"
+    timeout: 5000
+- hideKeyboard
+- tapOn: "Back"
+- extendedWaitUntil:
+    notVisible: "Items not in any other overlay"
+    timeout: 10000
+
+# A unit: while adding, it will be in Base, with Phase 1 offered. (Swipes stay inside the panel: one higher up would pan
+# the map.)
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO U1"
+- hideKeyboard
+- repeat:
+    while:
+      notVisible: "Add to Phase 1"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 70%
+          duration: 600
+- assertVisible: "In Base"
+- assertVisible: "This item will be in Base.*"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO U1"
+    timeout: 10000
+
+# On its view, the Overlays chips act at once: Add to Phase 1, then Take out of it; Add again, then Move to Base.
+# (Scrolled inside the panel first, so the chips and the line under them are in view.)
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: 50%, 90%
+          end: 50%, 66%
+          duration: 600
+- extendedWaitUntil:
+    visible: "This item is in Base.*"
+    timeout: 5000
+- tapOn: "Add to Phase 1"
+- extendedWaitUntil:
+    visible: "Take out of Phase 1"
+    timeout: 5000
+- assertVisible: "Move to Base"
+- assertVisible: "This item is in Phase 1.*"
+- tapOn: "Take out of Phase 1"
+- extendedWaitUntil:
+    visible: "Add to Phase 1"
+    timeout: 5000
+- assertVisible: "In Base"
+- assertVisible: "This item is in Base.*"
+- tapOn: "Add to Phase 1"
+- extendedWaitUntil:
+    visible: "Move to Base"
+    timeout: 5000
+- tapOn: "Move to Base"
+- extendedWaitUntil:
+    visible: "In Base"
+    timeout: 5000
+- assertVisible: "Add to Phase 1"
+
+# Edit: a new name; Save keeps it. (Back up to the Name field, inside the panel.)
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "EDIT UNIT"
+    timeout: 10000
+- repeat:
+    while:
+      notVisible: "Clear Name"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 68%
+          end: 50%, 92%
+          duration: 600
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO U2"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "MAESTRO U2"
+    timeout: 10000
+- assertNotVisible: "MAESTRO U1"
+- assertVisible: "Edit"
