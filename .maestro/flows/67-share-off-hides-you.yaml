@@ -1,0 +1,50 @@
+# Release checks: Live locations → Share off hides you (the sharer's side). Test user 2 hosts "Maestro Host" and test
+# user 1 joins (Your location on by default). With user 1's map open, the server shows user 1's position; turning
+# Your location off on the Team screen removes it from the server at once (read back as user 2).
+appId: ${APP_ID}
+name: Share off hides you
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+
+# Map open: user 1's position reaches the server.
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# Your location off: gone from the server at once.
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- tapOn: "Your location"
+- extendedWaitUntil:
+    visible:
+      text: "Your location"
+      checked: false
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }

@@ -1,0 +1,84 @@
+# Release checks: Accounts → Create account, Confirm email (the first half). On a fresh install with the device's
+# callsign set, test user 4 (a throwaway account, purged first) creates an account: Callsign starts as the device's,
+# the strength meter shows, Create account stays disabled until the agreement is ticked, and the Terms and Privacy
+# Policy show their Updated dates. Then Confirm email: a wrong code says so, and the code (swapped in on staging,
+# standing in for the inbox) confirms; Account shows CONFIRMED.
+appId: ${APP_ID}
+name: Create account
+---
+- runFlow:
+    file: ../subflows/fresh-signed-out.yaml
+    env:
+      DEVICE_CALLSIGN: ${USER4_CALLSIGN}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
+- evalScript: ${output.email4 = USER4_EMAIL.replace(/\+/g, '\\+').replace(/\./g, '\\.')}
+
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+- assertVisible: "${USER4_CALLSIGN}"
+- tapOn: "Email"
+- inputText: ${USER4_EMAIL}
+- tapOn: "Password"
+- inputText: ${USER4_PASSWORD}
+- hideKeyboard
+- assertVisible:
+    id: "strength-meter"
+- assertVisible: ".*\\(Updated .*\\).*\\(Updated .*\\).*"
+- assertVisible:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+    enabled: false
+- tapOn: "I agree to the Terms and Privacy Policy"
+- assertVisible:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+    enabled: true
+- tapOn:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+
+# Confirm email: a wrong code, then the right one.
+- extendedWaitUntil:
+    visible: "Confirm email"
+    timeout: 20000
+- runFlow: ../subflows/dismiss-save-password.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: emailCode, AS: "1", TARGET: "4", PURPOSE: confirm_email }
+- tapOn:
+    id: "code-row"
+- inputText: ${output.wrongCode}
+- tapOn: "Verify"
+- extendedWaitUntil:
+    visible: "That code didn't work."
+    timeout: 15000
+- tapOn:
+    id: "code-row"
+- inputText: ${output.code}
+- tapOn: "Verify"
+- extendedWaitUntil:
+    notVisible: "Confirm email"
+    timeout: 20000
+
+# Back on Account, the email is confirmed.
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "CONFIRMED"
+    direction: DOWN
+- assertVisible: "${output.email4}"
+- assertNotVisible: "Not confirmed yet."
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }

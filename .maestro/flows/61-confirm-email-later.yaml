@@ -1,0 +1,77 @@
+# Release checks: Accounts → Confirm email (the rest). Test user 4 is made fresh, not confirmed, and signs in: Account
+# shows "Not confirmed yet." with Confirm. Confirm sends a code and Resend counts down from 60 s. After the wait, Change
+# moves the account to test user 5's address and sends a new code there; that code, pasted rather than typed, confirms,
+# and Account shows CONFIRMED with the new address.
+appId: ${APP_ID}
+name: Confirm email later
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "5" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4", CONFIRMED: "false" }
+- evalScript: ${output.email5 = USER5_EMAIL.replace(/\+/g, '\\+').replace(/\./g, '\\.')}
+
+# Signed in as 4, not confirmed.
+- runFlow: ../subflows/sign-in-user4.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Not confirmed yet."
+    direction: DOWN
+- assertNotVisible: "CONFIRMED"
+
+# Confirm sends a code; Resend then counts down (the server names the wait left).
+- tapOn: "Confirm email"
+- extendedWaitUntil:
+    visible: "Enter the 6-digit code we sent to"
+    timeout: 15000
+- hideKeyboard
+- tapOn: "Resend code"
+- extendedWaitUntil:
+    visible: "Resend in [0-9]+ s"
+    timeout: 10000
+
+# After the wait, Change to user 5's address sends a code there.
+- extendedWaitUntil:
+    visible: "Resend code"
+    timeout: 70000
+- tapOn: "Change"
+- tapOn: "New email"
+- inputText: ${USER5_EMAIL}
+- hideKeyboard
+- tapOn: "Send code"
+- extendedWaitUntil:
+    visible: "${output.email5}"
+    timeout: 15000
+- assertVisible: "Resend in [0-9]+ s"
+
+# The code, pasted.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: emailCode, AS: "1", TARGET: "5", PURPOSE: confirm_email }
+- setClipboard: ${output.code}
+- tapOn:
+    id: "code-row"
+- pasteText
+- tapOn: "Verify"
+- extendedWaitUntil:
+    notVisible: "Enter the 6-digit code we sent to"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "CONFIRMED"
+    direction: DOWN
+- assertVisible: "${output.email5}"
+
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "5" }

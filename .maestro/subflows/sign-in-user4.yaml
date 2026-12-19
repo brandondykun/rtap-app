@@ -1,0 +1,23 @@
+# From Missions, signed out: sign in as test user 4, the throwaway account (USER4_EMAIL / USER4_PASSWORD). No reset:
+# a flow makes the account first (api.js freshAccount). Stops at what signing in brings up (Missions, a sheet or Restore).
+appId: ${APP_ID}
+---
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${USER4_EMAIL}
+- tapOn: "Password"
+- inputText: ${USER4_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- extendedWaitUntil:
+    visible: "Save password to Google Password Manager"
+    timeout: 3000
+    optional: true
+- runFlow: dismiss-save-password.yaml

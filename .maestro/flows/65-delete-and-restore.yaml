@@ -1,0 +1,110 @@
+# Release checks: Accounts → Delete account, Restore. Test user 4 (made
+# fresh) with a mission on the device. DELETE ACCOUNT shows the 30-day timeline; Keep my account backs out. Deleting
+# with the password: "Account deleted. Sign in within 30 days to restore it." and the mission stays on the device.
+# Signing in asks "Restore account?" with the date it was requested; Sign out leaves it deleted (it asks again).
+# Signed out after deleting, the list is still the account's, so a mission made then joins it: Restore account
+# signs in with both. (The sheet from Restore, for missions only on the device, stays a hand check.)
+appId: ${APP_ID}
+name: Delete and restore
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4" }
+- runFlow: ../subflows/sign-in-user4.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+
+# Delete account: the timeline, Keep my account backs out.
+- tapOn: "Menu"
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Delete account"
+    direction: DOWN
+- tapOn: "Delete account"
+- extendedWaitUntil:
+    visible: "Enter password to confirm"
+    timeout: 10000
+- assertVisible: "TODAY"
+- assertVisible: "NEXT 30 DAYS"
+- assertVisible: "AFTER 30 DAYS"
+- tapOn: "Keep my account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+
+# Deleting: the notice, and the mission stays.
+- scrollUntilVisible:
+    element: "Delete account"
+    direction: DOWN
+- tapOn: "Delete account"
+- extendedWaitUntil:
+    visible: "Enter password to confirm"
+    timeout: 10000
+- tapOn: "Enter password to confirm"
+- inputText: ${USER4_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Delete account"
+    below: "Enter password to confirm"
+- extendedWaitUntil:
+    visible: "Account deleted. Sign in within 30 days to restore it."
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+
+# Signed out, another mission. Signing in asks to restore; Sign out leaves it deleted.
+- runFlow:
+    when:
+      visible: "Create mission"
+    commands:
+      - tapOn: "Create mission"
+- runFlow:
+    when:
+      notVisible: "Mission name"
+    commands:
+      - tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-in-user4.yaml
+- extendedWaitUntil:
+    visible: "Restore account\\?"
+    timeout: 15000
+- assertVisible: "Requested [A-Z][a-z]{2} [0-9]+.*"
+- tapOn: "Sign out"
+# Back on Sign in, still filled in, and still deleted: signing in asks again.
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- extendedWaitUntil:
+    visible: "Restore account\\?"
+    timeout: 15000
+
+# Restore account: signed in, with both missions.
+- tapOn: "Restore account"
+- runFlow: ../subflows/dismiss-save-password.yaml
+- extendedWaitUntil:
+    visible: "Maestro Bravo"
+    timeout: 20000
+- assertVisible: "Maestro Alpha"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }

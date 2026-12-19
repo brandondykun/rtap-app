@@ -1,5 +1,5 @@
 # A fresh install, signed out, on Missions: clear the app's data, GET STARTED, Continue without an account,
-# Not now on the callsign sheet.
+# Not now on the callsign sheet (or, with DEVICE_CALLSIGN, that callsign saved).
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -27,7 +27,20 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Choose your callsign"
     timeout: 15000
-- tapOn: "Not now"
+# With DEVICE_CALLSIGN, the device's callsign is set here (Save) instead.
+- runFlow:
+    when:
+      true: ${typeof DEVICE_CALLSIGN !== 'undefined' && DEVICE_CALLSIGN !== ''}
+    commands:
+      - tapOn: "Callsign"
+      - inputText: ${DEVICE_CALLSIGN}
+      - hideKeyboard
+      - tapOn: "Save"
+- runFlow:
+    when:
+      true: ${typeof DEVICE_CALLSIGN === 'undefined' || DEVICE_CALLSIGN === ''}
+    commands:
+      - tapOn: "Not now"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

@@ -1,0 +1,67 @@
+# Release checks: Sign in → Too many tries. Repeated wrong passwords for test user 4 (made fresh) until "Too many
+# tries. Wait N s."; once the wait is over, the right password signs in. Sign-in limits count per network address, so
+# the API calls come first and the flow ends only after the wait, leaving the next flow a clean limit.
+appId: ${APP_ID}
+name: Too many tries
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4" }
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Email"
+- inputText: ${USER4_EMAIL}
+- tapOn: "Password"
+- inputText: "Wrong-Password-1!"
+- hideKeyboard
+- repeat:
+    while:
+      notVisible: "Too many tries\\. Wait [0-9]+ s\\."
+    times: 15
+    commands:
+      - tapOn:
+          text: "Sign in"
+          below: "Password"
+      - waitForAnimationToEnd:
+          timeout: 3000
+- assertVisible: "Too many tries\\. Wait [0-9]+ s\\."
+
+# After the wait, the right password.
+- tapOn: "Password"
+- eraseText: 40
+- inputText: ${USER4_PASSWORD}
+- hideKeyboard
+- repeat:
+    while:
+      notVisible:
+        id: "missions-screen"
+    times: 8
+    commands:
+      - runFlow:
+          when:
+            visible: "Too many tries.*"
+          commands:
+            - extendedWaitUntil:
+                notVisible: "Too many tries.*"
+                timeout: 15000
+                optional: true
+      - tapOn:
+          text: "Sign in"
+          below: "Password"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+          optional: true
+- runFlow: ../subflows/dismiss-save-password.yaml
+- assertVisible:
+    id: "missions-screen"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }

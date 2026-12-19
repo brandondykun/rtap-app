@@ -239,6 +239,9 @@ switch (ACTION) {
     as('POST', 'me/change-password/', { current_password: password, new_password: other });
     as('POST', 'me/change-password/', { current_password: other, new_password: password });
     break;
+  case 'agreeTerms': // This user agrees to the current Terms and Privacy Policy, as the app's Agree does
+    as('POST', 'me/agree-terms/', { terms: call('GET', 'legal/terms/').version, privacy: call('GET', 'legal/privacy/').version });
+    break;
   // Throwaway accounts (staging test-setup/): run AS "1"; TARGET is the test user number the call is about (4 or 5).
   case 'freshAccount': // TARGET, CONFIRMED ("false" for not confirmed): that account made new (any old one purged), with
     // its password and callsign from .env.local, current Terms agreed → output.publicId<TARGET>

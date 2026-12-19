@@ -1,0 +1,53 @@
+# Release checks: Terms and Privacy agreement → Stopping sharing while behind, by the gate's Sign out (the gate
+# covers the whole app, so the mission's own switch can't be reached while behind). Test user 2 hosts "Maestro Host"
+# and test user 1 joins and shares with the map open: the server shows user 1 (read back as user 2). A new Terms
+# version brings up the gate; Sign out removes user 1's position from the server at once, not after 24 hours.
+appId: ${APP_ID}
+name: Stop sharing while behind
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# A new Terms version (user 2 agrees at once): the gate comes up over the map. Sign out on it stops sharing: user 1's
+# position is gone from the server at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: terms }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: agreeTerms, AS: "2" }
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 90000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+- tapOn: "Sign out"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
