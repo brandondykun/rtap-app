@@ -1,8 +1,8 @@
-// Calls the staging API as test user 1 or 2, so a flow can have the second person act through the server.
+// Calls the staging API as a test user (AS: 1, 2, 3...), so a flow can have another person act through the server.
 //   - runScript:
 //       file: ../scripts/api.js
 //       env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
-// AS picks USER1_*, USER2_* or USER3_* (from .maestro/.env.local, passed in by scripts/e2e.sh). Each user signs in once
+// AS picks USER<n>_* (from .maestro/.env.local, passed in by scripts/e2e.sh). Each user signs in once
 // per flow; the token is kept in output.token1 / output.token2. Any answer other than 2xx fails the step.
 // Results land on `output` (see each action). test-setup/ endpoints exist on staging only.
 
@@ -14,6 +14,15 @@ if (!/^[1-9]$/.test(who)) throw new Error('AS must be a test user number (got ' 
 function user(field) {
   try {
     return eval('USER' + who + '_' + field);
+  } catch (e) {
+    return null;
+  }
+}
+// TARGET's values, for the throwaway-account actions (TARGET is a test user number, like AS).
+function target(field) {
+  if (typeof TARGET === 'undefined' || !/^[1-9]$/.test(String(TARGET))) throw new Error('TARGET must be a test user number');
+  try {
+    return eval('USER' + TARGET + '_' + field);
   } catch (e) {
     return null;
   }
@@ -229,6 +238,39 @@ switch (ACTION) {
     var other = password + 'Tmp7!';
     as('POST', 'me/change-password/', { current_password: password, new_password: other });
     as('POST', 'me/change-password/', { current_password: other, new_password: password });
+    break;
+  // Throwaway accounts (staging test-setup/): run AS "1"; TARGET is the test user number the call is about (4 or 5).
+  case 'freshAccount': // TARGET, CONFIRMED ("false" for not confirmed): that account made new (any old one purged), with
+    // its password and callsign from .env.local, current Terms agreed → output.publicId<TARGET>
+    var fresh = as('POST', 'test-setup/accounts/', {
+      email: target('EMAIL'), password: target('PASSWORD'), callsign: target('CALLSIGN') || 'MAESTRO 4',
+      confirmed: !(typeof CONFIRMED !== 'undefined' && String(CONFIRMED) === 'false'),
+    });
+    output['publicId' + TARGET] = fresh.public_id;
+    break;
+  case 'purgeAccount': // TARGET: that account deleted completely (nothing if there is none)
+    as('DELETE', 'test-setup/accounts/?email=' + encodeURIComponent(target('EMAIL')));
+    break;
+  case 'emailCode': // TARGET, PURPOSE ("confirm_email" or "reset_password"): stands in for the inbox. The code the app just
+    // asked for is swapped for a new one → output.code, and output.wrongCode (six digits that aren't it)
+    output.code = as('POST', 'test-setup/email-code/', { email: target('EMAIL'), purpose: String(PURPOSE) }).code;
+    output.wrongCode = output.code === '000000' ? '111111' : '000000';
+    break;
+  case 'signIn': // This user signs in here (a second device on the account); the token is kept for expectSignedOut
+    token();
+    break;
+  case 'expectSignedOut': // This user's sign-in from signIn no longer works (its session was ended)
+    var me = send('GET', 'me/', undefined, output['token' + who]);
+    if (me.status !== 401) throw new Error('Expected user ' + who + "'s other sign-in to be ended, got " + me.status);
+    break;
+  case 'expectPositions': // MISSION_ID, PUBLIC_IDS ("" for nobody): exactly who the server shows on that mission's live map
+    // (asked several times: a position takes a moment to arrive or go)
+    var expected = String(PUBLIC_IDS).split(',').map(function (p) { return p.trim(); }).filter(Boolean).sort().join(',');
+    var shown = null;
+    for (var attempt = 0; attempt < 30 && shown !== expected; attempt++) {
+      shown = as('GET', 'test-setup/missions/' + MISSION_ID + '/positions/').map(function (p) { return p.public_id; }).sort().join(',');
+    }
+    if (shown !== expected) throw new Error('Expected live positions for ' + (expected || 'nobody') + ', the server shows ' + (shown || 'nobody'));
     break;
   default:
     throw new Error('Unknown ACTION ' + ACTION);
