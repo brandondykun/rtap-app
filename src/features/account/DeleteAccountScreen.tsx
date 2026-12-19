@@ -66,9 +66,10 @@ function Timeline({ compact }: { compact: boolean }) {
 /**
  * Delete account: what happens (signed out everywhere today, 30 days to sign back in and restore, then deleted; maps on
  * this phone are kept), the password, DELETE ACCOUNT and KEEP MY ACCOUNT. Deleting signs this phone out and returns to
- * the map with a toast. Local missions, items and the callsign are left as they are.
+ * the map with a toast. Local missions, items and the callsign are left as they are. `screens` is how many screens
+ * deleting closes: Delete and Account (2), or Delete alone over the Terms gate (1).
  */
-export function DeleteAccountScreen() {
+export function DeleteAccountScreen({ screens = 2 }: { screens?: number }) {
   const router = useRouter();
   const landscape = useAuthLandscape();
   const email = useAccount((s) => s.user?.email ?? '');
@@ -84,10 +85,10 @@ export function DeleteAccountScreen() {
     setBusy(true);
     const result = await request(() => api.POST('/api/v1/me/delete/', { body: { password } }));
     if ('data' in result) {
-      // The server has ended every session: forget this one on the phone, then close Delete and Account over the map.
+      // The server has ended every session: forget this one on the phone, then close Delete (and Account under it) over the map.
       await useAccount.getState().signOut();
       useMenu.getState().closeMenu();
-      router.dismiss(2);
+      router.dismiss(screens);
       useToast.getState().show(ACCOUNT_DELETED, 'info');
       return;
     }

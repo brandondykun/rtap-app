@@ -127,6 +127,15 @@ describe('DeleteAccountScreen', () => {
     expect(await findMission(ctx.db, m.value.id)).toMatchObject({ name: 'Op Iron' });
   });
 
+  it('opened from the Terms gate: deleting closes only Delete, so a map under the gate stays', async () => {
+    fetchMock.mockImplementation(async (r: Request) => (r.url.endsWith('/me/delete/') ? new Response(null, { status: 204 }) : new Response(null, { status: 401 })));
+    await renderWithProviders(<DeleteAccountScreen screens={1} />, makeTestContext());
+    await fireEvent.changeText(password(), 'my-password-1');
+    await fireEvent.press(del());
+    await waitFor(() => expect(useAccount.getState().user).toBeNull());
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(1);
+  });
+
   it('a wrong password says so under the field and stays signed in', async () => {
     fetchMock.mockResolvedValue(json(400, { code: 'invalid', detail: 'Invalid input.', fields: { password: ['Incorrect password.'] } }));
     await renderWithProviders(<DeleteAccountScreen />);

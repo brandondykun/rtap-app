@@ -73,6 +73,17 @@ const resend = () => screen.getByRole('button', { name: /^Resend/ });
 const disabled = (el: { props: { accessibilityState?: { disabled?: boolean } } }) => el.props.accessibilityState?.disabled === true;
 
 describe('ConfirmEmailScreen', () => {
+  it('opens counting down: a code was just sent, so Resend waits the 60 s', async () => {
+    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} />);
+    expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeTruthy();
+    expect(disabled(resend())).toBe(true);
+  });
+
+  it('opens with the wait the server named when the code went out moments ago', async () => {
+    await renderWithProviders(<ConfirmEmailScreen from="menu" screens={1} wait={42} />);
+    expect(screen.getByRole('button', { name: 'Resend in 42 s' })).toBeTruthy();
+  });
+
   it('in portrait: VERIFY EMAIL, the address with Change, six boxes, VERIFY dimmed, the spam hint and RESEND CODE', async () => {
     await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} />);
     expect(screen.getByTestId('auth-portrait')).toBeTruthy();
@@ -85,7 +96,7 @@ describe('ConfirmEmailScreen', () => {
     expect(disabled(verify())).toBe(true);
     expect(screen.getByText("Didn't get it?", { exact: false })).toBeTruthy();
     expect(screen.getByText('Check your spam folder.', { exact: false })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Resend code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeTruthy();
   });
 
   it('in landscape: the title and address on the left, the code and buttons on the right', async () => {
@@ -94,7 +105,7 @@ describe('ConfirmEmailScreen', () => {
     expect(screen.getByTestId('auth-landscape')).toBeTruthy();
     expect(screen.getByText('viper1@ridgeline.team')).toBeTruthy();
     expect(screen.getByTestId('code-box-0', { includeHiddenElements: true })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Resend code' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Verify' })).toBeTruthy();
   });
 
@@ -164,7 +175,7 @@ describe('ConfirmEmailScreen', () => {
 
   it('RESEND CODE sends a new one (a 204), then counts down 60 s', async () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} />);
+    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} wait={0} />);
     await fireEvent.press(resend());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resend in 60 s' })).toBeTruthy());
     expect(calls()[0].url).toBe('http://api.test/api/v1/auth/confirm-email/resend/');
@@ -183,7 +194,7 @@ describe('ConfirmEmailScreen', () => {
 
   it('a 429 counts down the wait it names', async () => {
     fetchMock.mockResolvedValue(json(429, { code: 'throttled', detail: 'Too many.', data: { retry_after: 30 } }));
-    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} />);
+    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} wait={0} />);
     await fireEvent.press(resend());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Resend in 30 s' })).toBeTruthy());
     expect(disabled(resend())).toBe(true);
@@ -191,7 +202,7 @@ describe('ConfirmEmailScreen', () => {
 
   it('a resend with no connection says so and can be tried again', async () => {
     fetchMock.mockRejectedValue(new TypeError('Network request failed'));
-    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} />);
+    await renderWithProviders(<ConfirmEmailScreen from="welcome" screens={2} wait={0} />);
     await fireEvent.press(resend());
     expect(await screen.findByText(NO_CONNECTION)).toBeTruthy();
     expect(disabled(resend())).toBe(false);

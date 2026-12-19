@@ -13,11 +13,13 @@ import { sendPendingAgreement } from './pending-agreement';
 import { BehindTermsGate, TermsGate } from './TermsGate';
 import type { LegalDoc, LegalPair } from './terms-state';
 
-const mockRouter = { push: jest.fn(), canDismiss: jest.fn(() => false), dismissAll: jest.fn() };
+const mockRouter = { push: jest.fn(), dismiss: jest.fn() };
+const mockStack: { names: string[] } = { names: ['index'] };
 const mockPath = { value: '/' };
 jest.mock('expo-router', () => ({
   usePathname: () => mockPath.value,
   useRouter: () => mockRouter,
+  useNavigationContainerRef: () => ({ getRootState: () => ({ routes: [{ name: '__root', state: { routes: mockStack.names.map((name) => ({ name })) } }] }) }),
   get router() {
     return mockRouter;
   },
@@ -71,8 +73,8 @@ beforeEach(async () => {
   mockBundled.value = BUNDLED;
   mockPath.value = '/';
   mockRouter.push.mockClear();
-  mockRouter.dismissAll.mockClear();
-  mockRouter.canDismiss.mockReset().mockReturnValue(false);
+  mockRouter.dismiss.mockClear();
+  mockStack.names = ['index'];
   useAccount.setState({ ...DEFAULT_ACCOUNT, user: null });
   useTerms.setState({ agreed: null, latest: null, pendingAccount: null });
   useProfile.setState({ landingSeen: false });
@@ -247,7 +249,7 @@ describe('TermsGate', () => {
     // Decided from the hydrated stores while rendering, not in an effect: nothing is drawn, nothing is dismissed.
     await renderWithProviders(<TermsGate />);
     expect(screen.queryByTestId('terms-gate')).toBeNull();
-    expect(mockRouter.canDismiss).not.toHaveBeenCalled();
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 
   it('hidden on /account/delete', async () => {
@@ -262,7 +264,7 @@ describe('TermsGate', () => {
     useAccount.setState({ user: { ...USER, needs_terms: true } });
     await renderWithProviders(<TermsGate />);
     await fireEvent.press(screen.getByRole('button', { name: 'Delete account' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/account/delete');
+    expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/delete', params: { screens: '1' } });
     await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(useAccount.getState().user).toBeNull());
     // Agreed on the device and signed out: nothing more to ask.
@@ -311,10 +313,22 @@ describe('TermsGate', () => {
     expect(screen.queryByRole('button', { name: 'Sign out' })).toBeNull();
   });
 
-  it('opening dismisses open modals', async () => {
-    mockRouter.canDismiss.mockReturnValue(true);
+  it('opening closes what is open over the missions', async () => {
+    mockStack.names = ['index', 'menu', 'settings'];
     await renderWithProviders(<TermsGate />);
-    expect(mockRouter.dismissAll).toHaveBeenCalledTimes(1);
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(2);
+  });
+
+  it('opening keeps an open map, closing only what is over it', async () => {
+    mockStack.names = ['index', 'missions/[missionId]', 'menu'];
+    await renderWithProviders(<TermsGate />);
+    expect(mockRouter.dismiss).toHaveBeenCalledWith(1);
+  });
+
+  it('nothing over the map: nothing closes', async () => {
+    mockStack.names = ['index', 'missions/[missionId]'];
+    await renderWithProviders(<TermsGate />);
+    expect(mockRouter.dismiss).not.toHaveBeenCalled();
   });
 
   it('holds the Android back button while open', async () => {

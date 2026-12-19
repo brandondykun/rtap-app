@@ -28,6 +28,8 @@ type Props = {
   screens?: number;
   /** Create account opened this account's own missions file: the mission map that was under the menu is gone. */
   switched?: boolean;
+  /** Seconds before Resend: a code was sent just before this opened (60 s), or the server named the wait left. */
+  wait?: number;
 };
 
 /**
@@ -36,7 +38,7 @@ type Props = {
  * confirmation). Leaving, by back or by success, keeps the person signed in: from the welcome on to the missions, from
  * the menu on to Account, which prompts an unconfirmed account to finish.
  */
-export function ConfirmEmailScreen({ from, screens = 1, switched = false }: Props) {
+export function ConfirmEmailScreen({ from, screens = 1, switched = false, wait: initialWait = RESEND_SECONDS }: Props) {
   const router = useRouter();
   const landscape = useAuthLandscape();
   const user = useAccount((s) => s.user);
@@ -45,7 +47,7 @@ export function ConfirmEmailScreen({ from, screens = 1, switched = false }: Prop
   const [codeError, setCodeError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [wait, setWait] = useState(0);
+  const [wait, setWait] = useState(initialWait);
   const [resending, setResending] = useState(false);
   const [changing, setChanging] = useState(false);
   const [newEmail, setNewEmail] = useState('');

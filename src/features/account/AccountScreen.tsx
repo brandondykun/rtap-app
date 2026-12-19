@@ -110,8 +110,10 @@ function SignedIn({ user }: { user: User }) {
     setConfirming(true);
     const result = await request(() => api.POST('/api/v1/auth/confirm-email/resend/'));
     setConfirming(false);
-    if ('data' in result || result.failure.kind === 'rate_limited') {
+    if ('data' in result) {
       router.push({ pathname: '/account/confirm', params: { from: 'menu', screens: '1' } });
+    } else if (result.failure.kind === 'rate_limited') {
+      router.push({ pathname: '/account/confirm', params: { from: 'menu', screens: '1', wait: String(result.failure.waitSeconds) } });
     } else {
       setConfirmError(failureMessage(result.failure));
     }

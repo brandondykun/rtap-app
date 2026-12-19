@@ -1,4 +1,4 @@
-import { router, usePathname } from 'expo-router';
+import { router, useNavigationContainerRef, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
@@ -18,6 +18,7 @@ import bundled from './bundled-legal.json';
 import { markdownBlocks, type Block } from './markdown-blocks';
 import { CHANGED, EYEBROW, FAILED, SUBTITLE, TITLE } from './messages';
 import { refreshLegal } from './refresh-legal';
+import { screensOverMap } from './screens-over-map';
 import { currentDocs, gateFor, type Gate, type LegalDoc, type LegalPair } from './terms-state';
 
 /** Delete account opens over the gate: it hides there, so the account can still be deleted. */
@@ -96,10 +97,13 @@ function GateScreen({ gate, docs }: { gate: Exclude<Gate, 'none'>; docs: LegalPa
   const [message, setMessage] = useState<string | null>(null);
   const landscape = useAuthLandscape();
 
-  // Nothing stays open over the app under the gate: sheets and modals close as it opens.
+  // Nothing stays open over the app under the gate: sheets and pages close as it opens. An open map stays, so after
+  // Agree the person is back on it and its live locations reconnect.
+  const navigation = useNavigationContainerRef();
   useEffect(() => {
-    if (router.canDismiss()) router.dismissAll();
-  }, []);
+    const over = screensOverMap(navigation.getRootState());
+    if (over > 0) router.dismiss(over);
+  }, [navigation]);
 
   // Android's back button never leaves the gate; reading a document, it goes back to the list.
   useEffect(() => {
@@ -242,7 +246,7 @@ function DeleteAccountLink() {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Delete account"
-      onPress={() => router.push(DELETE_PATH)}
+      onPress={() => router.push({ pathname: DELETE_PATH, params: { screens: '1' } })}
       hitSlop={8}
       className="active:opacity-60 min-h-11 flex-row items-center justify-center gap-1.5 self-center px-2">
       <Icon name="trash-can-outline" size={16} color={colors.danger} />

@@ -279,10 +279,11 @@ describe('AccountScreen', () => {
     });
 
     it('a code sent moments ago (429) still opens Confirm email', async () => {
-      fetchMock.mockImplementation(async (r: Request) => (r.url.endsWith('/me/') ? json(200, { ...USER, email_confirmed: false }) : json(429, { code: 'throttled', detail: 'Slow down.' })));
+      fetchMock.mockImplementation(async (r: Request) => (r.url.endsWith('/me/') ? json(200, { ...USER, email_confirmed: false }) : json(429, { code: 'throttled', detail: 'Slow down.', data: { retry_after: 42 } })));
       await renderWithProviders(<AccountScreen />);
       await fireEvent.press(screen.getByRole('button', { name: 'Confirm email' }));
-      await waitFor(() => expect(mockRouter.push).toHaveBeenCalled());
+      // With the wait the server named, so Resend counts down from it rather than looking ready.
+      await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/account/confirm', params: { from: 'menu', screens: '1', wait: '42' } }));
     });
 
     it('with no connection, says so and stays', async () => {
