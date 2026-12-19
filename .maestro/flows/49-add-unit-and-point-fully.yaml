@@ -1,7 +1,7 @@
 # Release checks: Map → Add a unit (every field: tap map, name, affiliation, type, echelon, ring, notes, location by
-# Center and by Map; the unit shows on the map), Unit symbol sets (a dismounted unit draws and reopens with its set and
-# type), Add a point (the same way). "Shows on the map" is checked by tapping the map where the item is: only a drawn
-# symbol opens its view.
+# Center and by Map; the unit shows on the map; the next unit starts with the last one's affiliation, type and
+# echelon), Unit symbol sets (a dismounted unit draws and reopens with its set and type), Add a point (the same way).
+# "Shows on the map" is checked by tapping the map where the item is: only a drawn symbol opens its view.
 appId: ${APP_ID}
 name: Add a unit and a point fully
 ---
@@ -120,6 +120,9 @@ name: Add a unit and a point fully
     start: 50%, 92%
     end: 50%, 70%
     duration: 600
+# A new unit starts with the last one's type and echelon too.
+- assertVisible: "Unit type: Artillery"
+- assertVisible: "Echelon: Platoon"
 - tapOn: "Dismounted"
 - tapOn: "Unit type: .*"
 # (Near the top of the list: typing into search is flaky, as Maestro can drop a letter.)
