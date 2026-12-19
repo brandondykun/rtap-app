@@ -27,16 +27,13 @@ name: Confirm email later
     direction: DOWN
 - assertNotVisible: "CONFIRMED"
 
-# Confirm sends a code; Resend then counts down (the server names the wait left).
+# Confirm sends a code, so the screen opens with Resend already counting down.
 - tapOn: "Confirm email"
 - extendedWaitUntil:
     visible: "Enter the 6-digit code we sent to"
     timeout: 15000
+- assertVisible: "Resend in [0-9]+ s"
 - hideKeyboard
-- tapOn: "Resend code"
-- extendedWaitUntil:
-    visible: "Resend in [0-9]+ s"
-    timeout: 10000
 
 # After the wait, Change to user 5's address sends a code there.
 - extendedWaitUntil:

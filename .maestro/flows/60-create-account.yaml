@@ -47,11 +47,12 @@ name: Create account
     text: "Create account"
     below: "I agree to the Terms and Privacy Policy"
 
-# Confirm email: a wrong code, then the right one.
+# Confirm email: Resend already counting down (the code was just sent); a wrong code, then the right one.
 - extendedWaitUntil:
     visible: "Confirm email"
     timeout: 20000
 - runFlow: ../subflows/dismiss-save-password.yaml
+- assertVisible: "Resend in [0-9]+ s"
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: emailCode, AS: "1", TARGET: "4", PURPOSE: confirm_email }
