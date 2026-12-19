@@ -203,6 +203,33 @@ switch (ACTION) {
       throw new Error('Expected ' + (wanted.length ? wanted.join(', ') : 'no missions') + ' on the server for user ' + who + ', found ' + (onServer.join(', ') || 'none'));
     }
     break;
+  case 'expectAccountCallsign': // CALLSIGN: the account's callsign on the server (asked a few times: the app sends it)
+    var onAccount = null;
+    for (var tries = 0; tries < 10 && onAccount !== CALLSIGN; tries++) onAccount = as('GET', 'me/').preferred_callsign;
+    if (onAccount !== CALLSIGN) throw new Error('Expected the account callsign ' + CALLSIGN + ' for user ' + who + ', found ' + onAccount);
+    break;
+  case 'sendPosition': // MISSION_ID: this user's device sends a live position there (map open), as the app does
+    as('POST', 'missions/' + MISSION_ID + '/position/', { lat: 38.9, lon: -77.03, heading: 90, accuracy: 5, at: Date.now(), source: 'live' });
+    break;
+  case 'stopPosition': // MISSION_ID: this user turns Your location off there, as the app does
+    as('DELETE', 'missions/' + MISSION_ID + '/position/');
+    break;
+  case 'addPoint': // MISSION_ID, NAME: this user adds a casualty collection point there, as the app does (a sync upload)
+    var now = Date.now();
+    var itemId = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
+    as('POST', 'sync/upload/', {
+      operations: [{
+        op: 'PUT', type: 'map_items', id: itemId,
+        data: { mission_id: MISSION_ID, kind: 'point', geometry: JSON.stringify({ type: 'Point', coordinates: [-77.03, 38.9] }), sidc: 'GFSPPY--------X', name: NAME, created_at: now, updated_at: now },
+      }],
+    });
+    break;
+  case 'signOutElsewhere': // Every other session of this user ends (the password is changed and straight back, as from
+    // another device), so the device under test is signed out. Both changes are one step, so the password always comes back.
+    var other = password + 'Tmp7!';
+    as('POST', 'me/change-password/', { current_password: password, new_password: other });
+    as('POST', 'me/change-password/', { current_password: other, new_password: password });
+    break;
   default:
     throw new Error('Unknown ACTION ' + ACTION);
 }

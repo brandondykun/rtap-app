@@ -1,0 +1,120 @@
+# Release checks: Live locations → Share off hides you, and Removed, left or stopped (the viewer's side). Test user 1
+# hosts "Maestro Alpha" on the device and keeps the map open; test user 2 joins and sends live positions through the
+# API. The map's Team menu lists each teammate in the same states the markers are drawn in (a test can't read the
+# map), so it shows user 2 Active while sending, and Not sharing once user 2 turns Your location off. User 2 leaves,
+# rejoins and is removed, then rejoins and the mission ends: each time user 2 goes from the menu.
+appId: ${APP_ID}
+name: Teammate locations on Team
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- evalScript: ${output.code = maestro.copiedText}
+- tapOn: "Close"
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- evalScript: ${output.missionId = output.requestMissionId}
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# On the map's Team menu: user 2 is listed, not sharing yet.
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 20000
+- assertVisible: "${USER2_CALLSIGN}"
+
+# User 2 sends a position: Active with the map open. Turns Your location off: Not sharing, at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 15000
+- assertNotVisible: "Active · map open"
+
+# Sharing again, then user 2 leaves: gone from the menu.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+- extendedWaitUntil:
+    notVisible: "${USER2_CALLSIGN}"
+    timeout: 30000
+- assertNotVisible: "Active · map open"
+
+# User 2 rejoins (user 1 approves through the API to keep the menu open) and shares; removed: gone.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${output.code}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "1", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}", FORCE: "false" }
+- extendedWaitUntil:
+    notVisible: "${USER2_CALLSIGN}"
+    timeout: 30000
+
+# Once more, then the mission ends: no locations at all.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${output.code}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "1", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Locations show while the mission is running."
+    timeout: 30000
+- assertNotVisible: "Active · map open"

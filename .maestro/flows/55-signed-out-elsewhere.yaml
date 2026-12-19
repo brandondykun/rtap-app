@@ -1,0 +1,39 @@
+# Release checks: Accounts → Signed out elsewhere. Test user 1 is signed in on the device with a mission open; through
+# the API, user 1's password is changed and changed back (as from another device), which ends every other sign-in.
+# Account then says "You're signed out.", and the map tells once that the sign-in ended. The password is back as it
+# was before the step ends.
+appId: ${APP_ID}
+name: Signed out elsewhere
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: signOutElsewhere, AS: "1" }
+
+# Account finds the sign-in gone.
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "You're signed out."
+    timeout: 30000
+- tapOn: "Back"
+
+# The map says so once; the mission is still there.
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "Your sign-in ended. Sign in again to use your account."
+    timeout: 15000

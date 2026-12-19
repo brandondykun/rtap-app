@@ -1,0 +1,92 @@
+# Release checks: Accounts → Edit callsign (online). Test user 1 opens the Callsign sheet from Account: Cancel and ✕
+# keep the old callsign; over 16 characters or other symbols shows the rule; emptied, it says one is needed; Save
+# saves, on the device and on the account (asked through the API). The next sign-in's reset puts it back.
+appId: ${APP_ID}
+name: Edit callsign
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- assertVisible: "${USER1_CALLSIGN}"
+
+# The sheet: the field holds the callsign, with the default line. Cancel keeps it.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- assertVisible: "Your default. You can set a different callsign and rank in each mission on its Team screen."
+- tapOn: "Clear Callsign"
+- inputText: "EDIT 7"
+- hideKeyboard
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "${USER1_CALLSIGN}"
+- assertNotVisible: "EDIT 7"
+
+# ✕ keeps it too.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Clear Callsign"
+- inputText: "EDIT 7"
+- hideKeyboard
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "${USER1_CALLSIGN}"
+
+# The rules: too long, a symbol, empty. Each keeps the sheet open with the reason.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Clear Callsign"
+- inputText: "ABCDEFGHIJKLMNOPQ"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
+- assertVisible:
+    id: "callsign-form"
+- tapOn: "Clear Callsign"
+- inputText: "AB!"
+- hideKeyboard
+- tapOn: "Save"
+- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
+- tapOn: "Clear Callsign"
+- tapOn: "Save"
+- assertVisible: "Set a callsign so your team can see who you are"
+- assertVisible:
+    id: "callsign-form"
+
+# Save: the new callsign on Account and on the server.
+- tapOn: "Callsign"
+- inputText: "EDIT 7"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "EDIT 7"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectAccountCallsign, AS: "1", CALLSIGN: "EDIT 7" }

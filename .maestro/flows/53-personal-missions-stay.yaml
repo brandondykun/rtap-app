@@ -1,0 +1,49 @@
+# Release checks: Personal sync → Personal missions stay on the phone. Test user 1, signed in, makes two missions and
+# a unit on the device without starting sharing: the server has none of them (asked as user 1 through the API), and
+# each mission's Activity says it stays on this device.
+appId: ${APP_ID}
+name: Personal missions stay
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Maestro Alpha, with a unit; its Activity says it stays here.
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "MAESTRO LOCAL"
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+
+# Maestro Bravo too.
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+# Made from the list's New, it opens straight away.
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Close"
+
+# Neither reached the server.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
