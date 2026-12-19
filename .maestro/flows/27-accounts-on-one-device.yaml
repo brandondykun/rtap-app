@@ -1,5 +1,5 @@
-# Release checks: Accounts → First sign-in with missions on the phone, Callsign from the account, A second account on
-# the phone, Accounts picker. A mission made signed out joins test user 1's account; test user 2 then signs in on the
+# Release checks: Accounts → First sign-in with missions on the phone, The same sheet elsewhere (the back button),
+# Callsign from the account, A second account on the phone, Accounts picker. A mission made signed out joins test user 1's account; test user 2 then signs in on the
 # same device and gets its own missions and callsign.
 appId: ${APP_ID}
 name: Accounts on one device
@@ -25,6 +25,19 @@ name: Accounts on one device
 - assertVisible: "This device has 1 mission. Signing in adds it to ${output.email1}.*"
 - assertVisible: "Cancel"
 - tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Add this device's missions to your account\\?"
+    timeout: 10000
+- assertVisible: "Pick up where your team left off."
+
+# The back button on the sheet does the same as Cancel.
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- extendedWaitUntil:
+    visible: "Add this device's missions to your account\\?"
+    timeout: 15000
+- pressKey: back
 - extendedWaitUntil:
     notVisible: "Add this device's missions to your account\\?"
     timeout: 10000

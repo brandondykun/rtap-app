@@ -35,3 +35,8 @@ appId: ${APP_ID}
 - tapOn:
     text: "Sign in"
     below: "Password"
+- extendedWaitUntil:
+    visible: "Save password to Google Password Manager"
+    timeout: 3000
+    optional: true
+- runFlow: dismiss-save-password.yaml

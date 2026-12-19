@@ -6,6 +6,7 @@ appId: ${APP_ID}
     clearState: true
     permissions:
       all: allow
+- runFlow: dismiss-save-password.yaml
 - extendedWaitUntil:
     visible: "GET STARTED"
     timeout: 20000

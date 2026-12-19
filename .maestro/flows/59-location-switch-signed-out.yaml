@@ -1,0 +1,51 @@
+# Release checks: Live locations → Switch hidden (signed out). Test user 1 joins user 2's running "Maestro Host"
+# through the API: its Team screen has Your location. Signed out, the same mission's Team has no Your location row.
+appId: ${APP_ID}
+name: Location switch signed out
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Signed in: Team has Your location.
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-out.yaml
+
+# Signed out: the mission is still here, and its Team has no Your location row.
+- extendedWaitUntil:
+    visible: "Maestro Host"
+    timeout: 10000
+- tapOn: "Maestro Host"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Maestro Host"
+    timeout: 20000
+- assertNotVisible: "Your location"

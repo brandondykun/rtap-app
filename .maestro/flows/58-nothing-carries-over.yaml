@@ -1,0 +1,89 @@
+# Release checks: Accounts → Nothing carries over between accounts. On one device, test user 1 leaves a unit's view
+# open on its map, signs out and test user 2 signs in: user 2's map opens with nothing selected. User 2 leaves an
+# unsaved Add unit and then Quick plot open; back as user 1, and as user 2 again, neither is there.
+appId: ${APP_ID}
+name: Nothing carries over
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# User 1: a unit, its view left open (selected).
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "MAESTRO ONE"
+- tapOn:
+    id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO ONE"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-out.yaml
+
+# User 2: a mission of its own opens with nothing selected.
+- runFlow: ../subflows/sign-in-user2.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+- assertNotVisible: "MAESTRO ONE"
+- assertNotVisible: "Edit"
+
+# User 2 leaves an unsaved Add unit open, and goes.
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "MAESTRO DRAFT"
+- hideKeyboard
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-out.yaml
+
+# User 1's map: no draft, and its unit no longer selected from before.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 20000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "ADD UNIT"
+- assertNotVisible: "MAESTRO DRAFT"
+
+# User 1 leaves Quick plot open with an Easting typed, and goes.
+- runFlow: ../subflows/open-quick-plot.yaml
+- tapOn: "Easting"
+- inputText: "12345"
+- hideKeyboard
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-out.yaml
+
+# User 2's map: no Quick plot, no draft.
+- runFlow: ../subflows/sign-in-user2.yaml
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 20000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "Easting"
+- assertNotVisible: "12345"
+- assertNotVisible: "ADD UNIT"
+- assertNotVisible: "MAESTRO DRAFT"
+- assertNotVisible: "MAESTRO ONE"
