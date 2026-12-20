@@ -1,0 +1,88 @@
+# Release checks: One account on two phones → Gone while open, the rest (flow 21 covers removed with a copy, and flow
+# 71 a deletion's sheet). Test user 2 hosts "Maestro Host" and test user 1 joins on the device. Deleted while the map
+# is open: the Mission deleted sheet saves a copy, and Open my copy opens it. Force removed while the map is open (no
+# copy): Removed from mission with Go to Missions alone; Android's back button goes to Missions. Missions then shows no
+# notice for what the map already said.
+appId: ${APP_ID}
+name: Gone while the map is open
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+
+# Deleted with the map open: Open my copy opens the copy.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "TEAM"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Mission deleted"
+    timeout: 45000
+- assertVisible: "Maestro Host was deleted by its host. A copy of this mission has been saved to your device. Open your copy to continue working."
+- assertVisible: "Go to Missions"
+- tapOn: "Open my copy"
+- extendedWaitUntil:
+    notVisible: "Mission deleted"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "TEAM"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+- assertNotVisible:
+    id: "notice-card"
+
+# Force removed with the map open (no copy): Go to Missions alone; back goes to Missions; no notice there.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Two", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- extendedWaitUntil:
+    visible: "Maestro Two"
+    timeout: 45000
+- tapOn: "Maestro Two"
+- extendedWaitUntil:
+    visible: "TEAM"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
+- extendedWaitUntil:
+    visible: "Removed from mission"
+    timeout: 45000
+- assertVisible: "You've been removed from Maestro Two. Go to Missions to open another mission."
+- assertVisible: "Go to Missions"
+- assertNotVisible: "Open my copy"
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- assertNotVisible: "Maestro Two"
+- assertVisible: "Personal, 1 mission"
+- assertNotVisible:
+    id: "notice-card"
