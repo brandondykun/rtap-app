@@ -1,0 +1,118 @@
+# Release checks: Starting and ending a mission → End (the member's side: flow 28 covers the toast and the greyed
+# tools; this checks the live position going), Start again picks up, Edits made while stopped; Map → Activity dot
+# red. Test user 2 hosts "Maestro Host" and test user 1 joins on the device with the map open and a unit added. User 2
+# ends it: the device's position leaves the server. User 2 starts it again: the unit is still there, a new one can be
+# added, and the position returns. Then offline while user 2 ends it, a unit added, back online: the change goes into
+# "Maestro Host (copy)" on this device, Activity is red ("needs fixing") and says "Changed while the mission wasn't
+# running.".
+appId: ${APP_ID}
+name: Ended and started, the member's side
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "Before End"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# Ended: view only, and the position leaves the server.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: false
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
+
+# Started again: the unit is still there, a new one can be added, the position returns.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 30000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "Before End"
+    timeout: 10000
+- tapOn: "Close"
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "After Start"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
+
+# Offline while the host ends it; a unit added; back online: the change goes to a copy, and Activity says why.
+- setAirplaneMode: enabled
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "While Stopped"
+- extendedWaitUntil:
+    visible: "Activity, changes waiting"
+    timeout: 15000
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Activity, needs fixing"
+    timeout: 90000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "Changed while the mission wasn't running."
+    timeout: 15000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Maestro Host \\(copy\\)"
+    timeout: 30000
+- tapOn: "Maestro Host \\(copy\\)"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "While Stopped"
+    timeout: 10000
