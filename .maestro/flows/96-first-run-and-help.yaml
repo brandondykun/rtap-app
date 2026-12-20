@@ -1,0 +1,125 @@
+# Release checks: Purchases → First run: empty Missions, How RTAP works. A fresh install, signed out, no missions:
+# "No missions yet", the line on what a mission is, Create mission, Join a mission and How RTAP works, nothing else.
+# How RTAP works opens Help: Ways to use RTAP (On your own, Join a team, Host a team), the four hosting steps, joining,
+# and the sections on plans, when sharing ends and personal missions. Signed out, Join a mission opens the sheet saying
+# an account is needed; its Sign in opens Sign in. The app menu's How RTAP works opens the same Help. In landscape the
+# empty screen's three choices are all reachable. Create mission stays on Missions (the new card is there).
+appId: ${APP_ID}
+name: First run and How RTAP works
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- assertVisible: "A mission is a map for one operation or training day\\. Keep it on this device, or share it with your team\\."
+- assertVisible: "Create mission"
+- assertVisible: "Join a mission"
+- assertVisible: "How RTAP works"
+- assertNotVisible:
+    id: "missions-empty-hosting"
+
+# How RTAP works: Help.
+- tapOn:
+    text: "How RTAP works"
+    below: "Join a mission"
+- extendedWaitUntil:
+    visible:
+      id: "help"
+    timeout: 10000
+- assertVisible: "Map with your team in four steps\\. Only the host pays\\."
+- assertVisible: "Ways to use RTAP"
+- assertVisible: "On your own.*"
+- assertVisible: "Join a team.*"
+- assertVisible: "Host a team.*"
+- repeat:
+    times: 8
+    while:
+      notVisible: "Personal missions"
+    commands:
+      - swipe:
+          start: 50%, 75%
+          end: 50%, 35%
+- assertVisible: "Personal missions"
+- pressKey: back
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 10000
+
+# Signed out, Join a mission: an account is needed; Sign in opens Sign in.
+- tapOn: "Join a mission"
+- extendedWaitUntil:
+    visible:
+      id: "join-sign-in"
+    timeout: 10000
+- assertVisible: "Joining a mission needs an account."
+- tapOn:
+    text: "Sign in"
+    below: "Joining a mission needs an account\\."
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 10000
+
+# The app menu's How RTAP works: the same Help (the join sheet gone first: it has a How RTAP works of its own).
+- repeat:
+    times: 3
+    while:
+      visible:
+        id: "join-sign-in"
+    commands:
+      - pressKey: back
+- tapOn: "Menu"
+- extendedWaitUntil:
+    visible:
+      id: "app-menu"
+    timeout: 10000
+# The menu's row, not the empty screen's own How RTAP works link behind the sheet.
+- tapOn: "Host a mission, or join one"
+- extendedWaitUntil:
+    visible:
+      id: "help"
+    timeout: 10000
+- assertVisible: "Ways to use RTAP"
+- pressKey: back
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 10000
+
+# Landscape: all three choices reachable.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 10000
+- repeat:
+    times: 4
+    while:
+      notVisible: "How RTAP works"
+    commands:
+      - swipe:
+          start: 70%, 75%
+          end: 70%, 40%
+- assertVisible: "Create mission"
+- assertVisible: "Join a mission"
+- assertVisible: "How RTAP works"
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: "Create mission"
+    timeout: 10000
+
+# Create mission stays on Missions: the new card is there.
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+- assertVisible:
+    id: "missions-screen"
+- assertNotVisible: "LAYERS"

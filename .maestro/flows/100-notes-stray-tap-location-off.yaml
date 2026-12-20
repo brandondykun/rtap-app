@@ -1,0 +1,93 @@
+# Release checks: Map → Notes, Stray map tap, Location off. Signed out, "Maestro Alpha" open with a unit "Noted":
+# its view's "No notes — tap to add" edits in place (Save keeps the note, which the view then shows). In Quick plot,
+# digits typed into Easting stay after a tap on blank map. Then the app restarts with location denied: the banner
+# "Location is off, so your position and range are hidden…" with Settings and Dismiss; dismissed, it stays gone.
+appId: ${APP_ID}
+name: Notes, stray tap and location off
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "Noted"
+
+# Notes edit in place.
+- tapOn: "LAYERS"
+- tapOn: "Noted"
+- extendedWaitUntil:
+    visible: "No notes — tap to add"
+    timeout: 10000
+- tapOn: "Add notes"
+- inputText: "Bring water"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Notes: Bring water"
+    timeout: 10000
+- assertNotVisible: "No notes — tap to add"
+# Opened from Layers: Back to Layers, then close it.
+- tapOn: "Back"
+- extendedWaitUntil:
+    visible: "Close"
+    timeout: 5000
+- tapOn: "Close"
+
+# A stray tap on the map keeps what was typed in Quick plot.
+- runFlow: ../subflows/open-quick-plot.yaml
+- tapOn: "Easting"
+- eraseText: 6
+- inputText: "123"
+- hideKeyboard
+- tapOn:
+    point: 50%, 30%
+- copyTextFrom: "Easting"
+- assertTrue: ${maestro.copiedText === '123'}
+
+# Location denied: the banner, and Dismiss keeps it gone.
+- launchApp:
+    stopApp: true
+    permissions:
+      location: deny
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 30000
+- tapOn: "Maestro Alpha"
+# Revoked, the app asks again: turned down.
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Location is off, so your position and range are hidden\\. You can turn it on any time in Settings\\."
+    timeout: 20000
+- assertVisible: "Settings"
+- tapOn: "Dismiss"
+- extendedWaitUntil:
+    notVisible: "Location is off, so your position and range are hidden.*"
+    timeout: 5000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "Location is off, so your position and range are hidden.*"
