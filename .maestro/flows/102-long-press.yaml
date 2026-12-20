@@ -1,0 +1,56 @@
+# Release checks: Map → Long press. Off on a fresh install: a long press on the map adds nothing. With Settings' "Long
+# press to add unit" on: a long press opens Add unit with an enemy unit there; while drawing a line, a long press adds
+# a point instead.
+appId: ${APP_ID}
+name: Long press
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Off: nothing.
+- longPressOn:
+    point: 50%, 55%
+- assertNotVisible: "ADD UNIT"
+
+# On: an enemy unit where pressed.
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Long press to add unit"
+    direction: DOWN
+- tapOn: "Long press to add unit"
+- assertVisible:
+    text: "Long press to add unit"
+    checked: true
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- longPressOn:
+    point: 50%, 55%
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- assertVisible: "HOS-1"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "ADD UNIT"
+    timeout: 10000
+
+# While drawing, a point.
+- tapOn: "LINE"
+- extendedWaitUntil:
+    visible: "Add line"
+    timeout: 10000
+- longPressOn:
+    point: 50%, 40%
+- extendedWaitUntil:
+    visible: "POINTS · 1"
+    timeout: 5000
+- assertNotVisible: "ADD UNIT"

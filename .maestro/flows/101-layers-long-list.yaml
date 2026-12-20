@@ -1,0 +1,55 @@
+# Release checks: Map → Layers, long lists. Test user 1 (Battalion test plan) hosts "Maestro Alpha" (made and started
+# through the API) holding 105 points. Layers' Points tab counts "99+"; scrolling down the list brings up Back to top,
+# which goes back to the first point.
+appId: ${APP_ID}
+name: Layers long list
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: addPoints, AS: "1", MISSION_ID: "${output.missionId}", COUNT: "105" }
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 45000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "99\\+"
+    timeout: 30000
+- assertVisible: "105 points"
+- tapOn: "Points.*"
+- extendedWaitUntil:
+    visible: "Maestro P001"
+    timeout: 10000
+- assertNotVisible: "Back to top"
+- repeat:
+    times: 12
+    while:
+      notVisible: "Back to top"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 55%
+- assertVisible: "Back to top"
+- assertNotVisible: "Maestro P001"
+- tapOn: "Back to top"
+- extendedWaitUntil:
+    visible: "Maestro P001"
+    timeout: 10000
