@@ -36,6 +36,7 @@ name: Gone while the map is open
     timeout: 45000
 - assertVisible: "Maestro Host was deleted by its host. A copy of this mission has been saved to your device. Open your copy to continue working."
 - assertVisible: "Go to Missions"
+- assertNotVisible: "Close"
 - tapOn: "Open my copy"
 - extendedWaitUntil:
     notVisible: "Mission deleted"
@@ -77,6 +78,7 @@ name: Gone while the map is open
 - assertVisible: "You've been removed from Maestro Two. Go to Missions to open another mission."
 - assertVisible: "Go to Missions"
 - assertNotVisible: "Open my copy"
+- assertNotVisible: "Close"
 - pressKey: back
 - extendedWaitUntil:
     visible:

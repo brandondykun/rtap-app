@@ -71,6 +71,8 @@ onFlowComplete:
 - assertVisible:
     id: "code-box-7"
 - assertVisible: "K7MQ4XRT"
+- assertVisible:
+    id: "code-dash"
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -79,10 +81,32 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
-- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- evalScript: ${output.oldCode = output.joinCode}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: resetCode, AS: "2", MISSION_ID: "${output.missionId}" }
+
+# A short code and the code from before a reset are refused.
 - tapOn: "Mission code"
 - eraseText: 12
-- inputText: ${output.codeShown}
+- inputText: "K7MQ4XR"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+- tapOn: "Mission code"
+- eraseText: 12
+- inputText: ${output.oldCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+
+# The new code in lower case with the dash.
+- evalScript: ${output.codeTyped = (output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)).toLowerCase()}
+- tapOn: "Mission code"
+- eraseText: 12
+- inputText: ${output.codeTyped}
 - assertVisible: "${output.joinCode}"
 - tapOn: "Request to join"
 - extendedWaitUntil:

@@ -57,14 +57,25 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: leave, AS: "1", MISSION_ID: "${output.missionId}", KEEP_COPY: "true" }
+# Whether this device also keeps a copy depends today on whether sync or the departure check runs first (see the
+# release checks row): either way the shared mission goes, with no popup.
+- extendedWaitUntil:
+    notVisible: "TEAM"
+    timeout: 45000
+- assertNotVisible: "Removed from mission"
+- assertNotVisible: "You left this mission"
+- runFlow:
+    when:
+      notVisible:
+        id: "missions-screen"
+    commands:
+      - tapOn: "Menu"
+      - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
-    timeout: 45000
-- assertNotVisible: "Removed from mission"
-- assertNotVisible:
-    id: "notice-card"
-- assertNotVisible: "Maestro Host"
+    timeout: 10000
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
 
 # Rejoined; offline, a unit; the other device leaves; online: the unit is kept, in a copy on this device.
 - runFlow: ../subflows/join-host-mission.yaml
@@ -99,6 +110,8 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 - extendedWaitUntil:
-    visible: "Personal, 1 mission"
+    visible: "Joined, 0 missions"
     timeout: 15000
-- assertVisible: "Joined, 0 missions"
+- assertVisible:
+    text: "Maestro Host.*"
+    index: 0

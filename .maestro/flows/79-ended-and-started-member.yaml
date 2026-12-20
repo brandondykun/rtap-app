@@ -74,6 +74,9 @@ onFlowComplete:
     file: ../subflows/add-unit-at-crosshair.yaml
     env:
       NAME: "After Start"
+- extendedWaitUntil:
+    notVisible: "Activity, changes waiting"
+    timeout: 60000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }

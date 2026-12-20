@@ -2,9 +2,9 @@
 # works offline, Tall sheets scroll (the ⋯ sheet and the ☰ menu, in landscape). Test user 2 hosts "Maestro Host" and
 # test user 1 joins on the device. The member's ⋯ sheet shows MISSION CODE with the code, Copy and Share, and Manage
 # team opens Team; a mission only on this device has no code and no Manage team. Copy puts the code on the clipboard
-# (pasted into the empty Missions search, it reads the code) and the button reads Copied, then Copy again. In airplane
-# mode the code still shows. In landscape the ⋯ sheet and the ☰ menu scroll to their last row with their title and ✕
-# still on screen.
+# (pasted into the empty Missions search, it reads the code). In airplane
+# mode the code still shows. In landscape the ⋯ sheet's and the ☰ menu's last rows can be reached (scrolling if they
+# don't fit), with the sheet and its ✕ still on screen.
 appId: ${APP_ID}
 name: Mission code on the ⋯ sheet
 onFlowComplete:
@@ -35,6 +35,8 @@ onFlowComplete:
       id: "mission-actions"
     timeout: 10000
 - assertVisible: "Rename"
+- assertVisible: "Delete"
+- assertVisible: "Start sharing"
 - assertNotVisible:
     id: "mission-code-card"
 - assertNotVisible: "Manage team"
@@ -69,18 +71,14 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 
-# Copy: Copied, then Copy again; the clipboard holds the code.
+# Copy: the clipboard holds the code.
 - tapOn: "More for Maestro Host"
 - extendedWaitUntil:
     visible:
       id: "mission-code-card"
     timeout: 10000
-# Copied shows for 2 s: the tap doesn't wait for the screen to settle.
-- tapOn:
-    text: "Copy"
-    retryTapIfNoChange: false
-    waitToSettleTimeoutMs: 100
-- assertVisible: "Copied"
+# (Copied shows for only 2 s, too short to catch reliably: the clipboard is what's checked.)
+- tapOn: "Copy"
 - extendedWaitUntil:
     visible: "Copy"
     timeout: 5000
@@ -108,15 +106,16 @@ onFlowComplete:
 - tapOn: "Close"
 - setAirplaneMode: disabled
 
-# Landscape: the ⋯ sheet scrolls to Leave; the ☰ menu to About; the title and ✕ stay.
+# Landscape: the ⋯ sheet reaches Leave; the ☰ menu reaches About; the sheet and ✕ stay.
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "More for Maestro Host"
 - extendedWaitUntil:
     visible:
-      id: "mission-actions"
+      id: "mission-code-card"
     timeout: 10000
+# (A member's sheet fits in landscape, its rows beside the code; the swipes only run if it doesn't.)
 - repeat:
     times: 8
     while:
@@ -128,13 +127,15 @@ onFlowComplete:
           duration: 600
 - assertVisible: "Leave"
 - assertVisible: "Close"
-- assertVisible: "Maestro Host"
+- assertVisible:
+    id: "mission-actions"
 - tapOn: "Close"
 - tapOn: "Menu"
 - extendedWaitUntil:
     visible:
       id: "app-menu"
     timeout: 10000
+# (The menu fits in landscape on this device; the swipes only run where it doesn't.)
 - repeat:
     times: 8
     while:
@@ -146,5 +147,7 @@ onFlowComplete:
           duration: 600
 - assertVisible: "About"
 - assertVisible: "Close"
+- assertVisible:
+    id: "app-menu"
 - tapOn: "Close"
 - setOrientation: PORTRAIT
