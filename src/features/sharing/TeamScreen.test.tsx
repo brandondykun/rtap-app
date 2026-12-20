@@ -958,6 +958,29 @@ describe('TeamScreen sharing', () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
+  it('lapsed because its pass just ran out (after Team opened): the ended pass no longer counts, so only See plans shows', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
+    const pass = (expires: number) => ({
+      id: 'p1', plan: 'platoon' as const, source: 'dev' as const, created_at: '2026-11-01T00:00:00Z', seats: 30, mission: M, expires_at: new Date(expires).toISOString(),
+    });
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [pass(Date.now() + 3_600_000)] } }));
+    const asked = jest.spyOn(refresh, 'refreshMe').mockImplementation(async () => {
+      // The server ended it a moment ago: later than when Team opened, earlier than now.
+      await new Promise((r) => setTimeout(r, 30));
+      useAccount.setState((st) => ({ user: st.user && { ...st.user, op_passes: [pass(Date.now() - 1)] } }));
+    });
+    const ctx = await sharedMission('owner');
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [pass(Date.now() + 3_600_000)] } }));
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText(LAPSED)).toBeTruthy();
+    await waitFor(() => expect(asked).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+    asked.mockRestore();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
   it('a refused Start says what happened and what to do next', async () => {
     jest.mocked(api.startMissionOnServer).mockResolvedValueOnce({
       ok: false,

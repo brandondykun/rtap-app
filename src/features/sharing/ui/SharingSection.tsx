@@ -74,7 +74,7 @@ export function SharingSection({ missionId, host, personal, players, name, title
   const router = useRouter();
   const user = useAccount((s) => s.user);
   // When the card opened: whether the account's subscription or pass still covers it is read against it.
-  const [now] = useState(Date.now);
+  const [now, setNow] = useState(Date.now);
   const { colors } = useTheme();
   // Whether it runs comes through sync. The host's card also asks the server once for why not, the plan's seats and
   // the Op Pass on it; a member's only while it runs, for the pass. Again whenever whether it runs or its players change.
@@ -192,8 +192,9 @@ export function SharingSection({ missionId, host, personal, players, name, title
   const lapsed = host && !running && status?.state === 'lapsed';
   // The server says the plan or pass that covered it ended, which this device may not have heard yet: /me is asked
   // again (once a lapse), so Start, See plans and the seats follow what the host has now, not what they had.
+  // Read against the time it answered: a plan or pass that ended after Team opened must not count as running.
   useEffect(() => {
-    if (lapsed) void refreshMe().catch(() => {});
+    if (lapsed) void refreshMe().catch(() => {}).finally(() => setNow(Date.now()));
   }, [lapsed]);
   const startButton = <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />;
   const seePlans = <SharingButton label={SEE_PLANS} text={SEE_PLANS} busy={busy !== null} onPress={() => router.push('/plans')} />;
