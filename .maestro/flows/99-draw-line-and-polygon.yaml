@@ -1,0 +1,136 @@
+# Release checks: Map → Draw a line, Draw a polygon. Signed out, "Maestro Alpha" open. LINE: with one point Save is off; at 2 points "A line needs at least 2 points" says why none can be taken away; CTR adds a point at the crosshair (the map moved
+# between), Undo takes the last one back, two points turn Save on, and Save adds the line (Layers' Lines tab counts
+# it). POLYGON: three points make one; as a circle, Set center at CTR, then a radius of 0 or over 500 km keeps Save
+# off (the app doesn't offer to save it, so the "Radius must be…" message never needs to show), 2 km saves it.
+appId: ${APP_ID}
+name: Draw a line and a polygon
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# A line: under 2 points, the message and no Save.
+- tapOn: "LINE"
+- extendedWaitUntil:
+    visible: "Add line"
+    timeout: 10000
+- assertVisible:
+    text: "Save"
+    enabled: false
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "POINTS · 1"
+    timeout: 5000
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 30%, 20%
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "POINTS · 2"
+    timeout: 5000
+# At the minimum, why its points can't be taken away.
+- assertVisible: "A line needs at least 2 points"
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "POINTS · 1"
+    timeout: 5000
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 70%, 20%
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "POINTS · 2"
+    timeout: 5000
+- assertVisible:
+    text: "Save"
+    enabled: true
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Add line"
+    timeout: 10000
+- tapOn: "Close"
+- tapOn: "LAYERS"
+- tapOn: "Lines.*"
+- assertNotVisible: "No lines yet.*"
+- tapOn: "Close"
+
+# A polygon from points: 3 make one.
+- tapOn: "POLYGON"
+- extendedWaitUntil:
+    visible: "Add polygon"
+    timeout: 10000
+- tapOn: "Add at center"
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 30%, 20%
+- tapOn: "Add at center"
+- swipe:
+    start: 50%, 30%
+    end: 50%, 15%
+- tapOn: "Add at center"
+# Three points make one: Save on.
+- assertVisible:
+    text: "Save"
+    enabled: true
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Add polygon"
+    timeout: 10000
+
+# A circle: the radius decides whether it can be saved.
+- tapOn: "POLYGON"
+- extendedWaitUntil:
+    visible: "Add polygon"
+    timeout: 10000
+- tapOn: "Circle"
+- tapOn: "Set center at crosshair"
+- repeat:
+    times: 6
+    while:
+      notVisible: "Radius"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 65%
+- assertVisible: "Radius"
+- tapOn: "km"
+- tapOn: "Radius"
+- eraseText: 10
+- inputText: "0"
+- hideKeyboard
+- assertVisible:
+    text: "Save"
+    enabled: false
+- tapOn: "Radius"
+- eraseText: 10
+- inputText: "600"
+- hideKeyboard
+- assertVisible:
+    text: "Save"
+    enabled: false
+- tapOn: "Radius"
+- eraseText: 10
+- inputText: "2"
+- hideKeyboard
+- assertVisible:
+    text: "Save"
+    enabled: true
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible: "Add polygon"
+    timeout: 10000
+- tapOn: "Close"
+- tapOn: "LAYERS"
+- tapOn: "Polys.*"
+- assertNotVisible: "No polygons yet.*"
