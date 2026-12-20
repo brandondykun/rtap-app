@@ -276,7 +276,7 @@ switch (ACTION) {
     if (me.status !== 401) throw new Error('Expected user ' + who + "'s other sign-in to be ended, got " + me.status);
     break;
   case 'resetCode': // MISSION_ID: the host resets the mission code, as Team's Reset code does → output.joinCode (the new one)
-    output.joinCode = as('POST', 'missions/' + MISSION_ID + '/join-code/reset/', {}).join_code;
+    output.joinCode = as('POST', 'missions/' + MISSION_ID + '/join-code/reset/', {}).code;
     break;
   case 'expectPositions': // MISSION_ID, PUBLIC_IDS ("" for nobody), optional SECONDS: exactly who the server shows on that
     // mission's live map (asked several times: a position takes a moment to arrive or go; with SECONDS, asked for at

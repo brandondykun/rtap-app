@@ -1,0 +1,95 @@
+# Release checks: Asking to join with the mission code → Join sheet, Code boxes, Type the code (with the dash; flow 19
+# covers lower case without it, a wrong code and Cancel). Signed out, Join a mission opens a sheet saying joining needs
+# an account. Signed in, it offers Scan QR code and Enter code. Enter code: eight boxes; typing fills them in capitals
+# left to right; backspace clears from the end; pasting "k7mq-4xrt" or "K7MQ 4XRT" fills all eight; in landscape all
+# eight boxes are on screen. Test user 2 hosts "Maestro Host"; typing its code with the dash sends the request:
+# "Request sent to Maestro Host", and it waits under JOINED.
+appId: ${APP_ID}
+name: Joining by code
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+
+# Signed out: an account is needed.
+- tapOn: "Join a mission"
+- extendedWaitUntil:
+    visible:
+      id: "join-sign-in"
+    timeout: 10000
+- assertVisible: "Joining a mission needs an account."
+- tapOn: "Close"
+
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Signed in: Scan QR code and Enter code, not the camera.
+- tapOn: "Join a mission"
+- extendedWaitUntil:
+    visible: "Enter code"
+    timeout: 10000
+- assertVisible: "Scan QR code"
+- tapOn: "Enter code"
+- extendedWaitUntil:
+    visible:
+      id: "join-code-form"
+    timeout: 10000
+
+# Typing: capitals, left to right; backspace from the end. (The boxes are hidden from screen readers by design: the
+# field over them holds what they draw.)
+- tapOn: "Mission code"
+- inputText: "k7m"
+- assertVisible: "K7M"
+- pressKey: Backspace
+- assertVisible: "K7"
+- eraseText: 10
+
+# Pasting either form fills all eight.
+- setClipboard: "k7mq-4xrt"
+- tapOn: "Mission code"
+- pasteText
+- assertVisible: "K7MQ4XRT"
+- eraseText: 12
+- setClipboard: "K7MQ 4XRT"
+- tapOn: "Mission code"
+- pasteText
+- assertVisible: "K7MQ4XRT"
+
+# Landscape: all eight boxes on screen.
+- hideKeyboard
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- assertVisible:
+    id: "code-box-0"
+- assertVisible:
+    id: "code-box-7"
+- assertVisible: "K7MQ4XRT"
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# User 2's code, typed with the dash: the request is sent and waits under JOINED.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- tapOn: "Mission code"
+- eraseText: 12
+- inputText: ${output.codeShown}
+- assertVisible: "${output.joinCode}"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Request sent to Maestro Host"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "request-card"
+    timeout: 15000
+- assertVisible: "Waiting for approval"
