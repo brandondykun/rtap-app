@@ -13,6 +13,8 @@ import { CommandContextProvider } from '@/lib/db/command-context-provider';
 import { renderWithProviders } from '@/test-utils/render';
 import { ThemeProvider } from '@/theme/ThemeProvider';
 
+import * as refresh from '@/features/account/refresh-me';
+
 import * as api from './api';
 import { copyMadeHere } from './copy-mission';
 import { TeamConfirmSheet, type TeamConfirmKind } from './TeamConfirmSheet';
@@ -937,6 +939,22 @@ describe('TeamScreen sharing', () => {
     const start = screen.getByRole('button', { name: 'Start sharing' });
     expect(start.props.className).toContain('h-12');
     expect(screen.getByRole('button', { name: 'See plans' }).props.className).toContain('h-12');
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
+  it('lapsed while this device still thinks a plan covers it: /me is asked again, so only See plans shows', async () => {
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
+    const asked = jest.spyOn(refresh, 'refreshMe').mockImplementation(async () => {
+      useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    });
+    const ctx = await sharedMission('owner');
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText(LAPSED)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull());
+    expect(screen.getByRole('button', { name: 'See plans' })).toBeTruthy();
+    expect(asked).toHaveBeenCalledTimes(1);
+    asked.mockRestore();
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 

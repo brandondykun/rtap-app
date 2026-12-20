@@ -7,6 +7,7 @@ import { Icon } from '@/components/ui/Icon';
 import { useAgeNow } from '@/features/live/age';
 import { formatAgo } from '@/features/missions/format';
 import { PlaceTag, RunTag } from '@/features/missions/list/RunTag';
+import { refreshMe } from '@/features/account/refresh-me';
 import { formatDateTime, PLAN_NAMES } from '@/features/account/subscription';
 import { useCommandContext } from '@/lib/db/command-context-provider';
 import { useAccount } from '@/stores/account';
@@ -189,6 +190,11 @@ export function SharingSection({ missionId, host, personal, players, name, title
       ? runWhen(synced, formatAgo(null, at, ageNow), { host: true, passRanOut: synced === 'stopped' && runInfo?.run.passUntil != null && runInfo.run.passUntil === runInfo.run.runsUntil })
       : null;
   const lapsed = host && !running && status?.state === 'lapsed';
+  // The server says the plan or pass that covered it ended, which this device may not have heard yet: /me is asked
+  // again (once a lapse), so Start, See plans and the seats follow what the host has now, not what they had.
+  useEffect(() => {
+    if (lapsed) void refreshMe().catch(() => {});
+  }, [lapsed]);
   const startButton = <ShareButton kind="start" text={busy === 'start' ? STARTING : undefined} busy={busy !== null} onPress={start} />;
   const seePlans = <SharingButton label={SEE_PLANS} text={SEE_PLANS} busy={busy !== null} onPress={() => router.push('/plans')} />;
 
