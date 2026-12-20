@@ -37,6 +37,7 @@ name: Mission sheet actions
 - extendedWaitUntil:
     visible: "Rename.*"
     timeout: 5000
+- assertVisible: "Maestro Alpha"
 - tapOn: "Rename.*"
 - tapOn: "Mission name"
 - eraseText: 30

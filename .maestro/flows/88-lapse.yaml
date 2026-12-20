@@ -97,7 +97,7 @@ name: Lapse
     commands:
       - runScript:
           file: ../scripts/api.js
-          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "2" }
