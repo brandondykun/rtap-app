@@ -1,0 +1,173 @@
+# Release checks: Purchases → Sync to cloud on two devices (this device's half), Personal grouping, Delete from all
+# devices (the cloud's half). Test user 1, no plan, "Maestro Alpha" made on the device (ON DEVICE): ⋯ → Sync to cloud
+# says "Sync needs a subscription" (Not now back to the rows); with an Op Pass alone, the same.
+# A Squad test plan: Sync to cloud uploads it ("Maestro Alpha is syncing to the cloud."), the card says SYNCED and the
+# server has it. Started from Team it moves to Hosting, and stays there after End sharing. "Maestro Bravo" synced too,
+# then deleted on the device: off the server.
+appId: ${APP_ID}
+name: Sync to cloud on one device
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "On device"
+    timeout: 10000
+
+# No subscription: the sheet says so; Not now goes back.
+- tapOn: "More for Maestro Alpha"
+- tapOn: "Sync to cloud.*"
+- extendedWaitUntil:
+    visible: "Sync needs a subscription"
+    timeout: 15000
+- waitForAnimationToEnd
+- tapOn: "Not now"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 10000
+- assertNotVisible: "Sync needs a subscription"
+# (See plans here doesn't open Plans on the device yet: a bug, kept by hand until it's fixed.)
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# An Op Pass alone doesn't cover syncing.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: squad }
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass"
+    direction: DOWN
+- pressKey: back
+- tapOn: "More for Maestro Alpha"
+- tapOn: "Sync to cloud.*"
+- extendedWaitUntil:
+    visible: "Sync needs a subscription"
+    timeout: 15000
+- waitForAnimationToEnd
+- waitForAnimationToEnd
+- tapOn: "Not now"
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# A plan: it uploads, the card says SYNCED, the server has it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Squad · 9 members.*"
+    timeout: 15000
+- pressKey: back
+- tapOn: "More for Maestro Alpha"
+- tapOn: "Sync to cloud.*"
+- extendedWaitUntil:
+    visible: "Maestro Alpha is syncing to the cloud."
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Synced"
+    timeout: 15000
+- assertNotVisible: "On device"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha" }
+
+# Started, it moves to Hosting, and stays there after End sharing.
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+# The unused pass fits too, so Start with opens; the subscription is picked.
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- tapOn:
+    text: "Start sharing"
+    below: "Squad Op Pass.*"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Sharing ended.*"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 15000
+- assertVisible: "Personal, 0 missions"
+
+# A second synced mission, deleted here: off the server.
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "More for Maestro Bravo"
+- tapOn: "Sync to cloud.*"
+- extendedWaitUntil:
+    visible: "Maestro Bravo is syncing to the cloud."
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha,Maestro Bravo" }
+- tapOn: "More for Maestro Bravo"
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Bravo\\?"
+    timeout: 10000
+- tapOn:
+    text: "Delete"
+    below: "Delete Maestro Bravo\\?"
+- extendedWaitUntil:
+    notVisible: "Maestro Bravo"
+    timeout: 15000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha" }
