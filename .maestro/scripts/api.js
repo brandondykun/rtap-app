@@ -193,6 +193,25 @@ switch (ACTION) {
   case 'testPlan': // A running test plan (PLAN: "squad"...; Battalion when unset) from the staging test endpoint
     as('POST', 'subscriptions/test/', { plan: typeof PLAN !== 'undefined' && PLAN ? String(PLAN) : 'battalion' });
     break;
+  case 'endPlan': // This user's test plan ends now (the store's lapse, for a flow)
+    as('DELETE', 'subscriptions/test/');
+    break;
+  case 'endPass': // SECONDS (0 when unset): this user's test Op Passes in use run out that far ahead, as if their 72 hours were up then
+    as('POST', 'test-setup/passes/end/', { seconds: typeof SECONDS !== 'undefined' && SECONDS ? Number(SECONDS) : 0 });
+    break;
+  case 'setLimit': // LIMIT: the site's hosted-missions limit (reset puts it back to 100)
+    as('PATCH', 'test-setup/limits/', { max_hosted_missions: Number(LIMIT) });
+    break;
+  case 'sweep': // GRACE (days, 0 when unset): the daily sweep on this user's missions; 30 stamps only
+    as('POST', 'missions/dev/sweep/?grace_days=' + (typeof GRACE !== 'undefined' && GRACE ? Number(GRACE) : 0), {});
+    break;
+  case 'deleteAccount': // This user deletes their own account, as Account does (restorable for 30 days)
+    as('POST', 'me/delete/', { password: password });
+    break;
+  case 'agreements': // TARGET (optional, a throwaway account) → output.agreements: how often it (or this user) agreed to the current Terms
+    var whose = typeof TARGET !== 'undefined' && TARGET ? '?email=' + encodeURIComponent(target('EMAIL')) : '';
+    output.agreements = as('GET', 'test-setup/agreements/' + whose).count;
+    break;
   case 'expectTermsNeeded': // The server refuses this user's new requests (a sync pass) until they agree.
     var refused = send('POST', 'sync/token/', {}, token());
     if (refused.status !== 403 || json(refused.body).code !== 'terms_needed') {
@@ -232,6 +251,18 @@ switch (ACTION) {
   case 'stopPosition': // MISSION_ID: this user turns Your location off there, as the app does
     as('DELETE', 'missions/' + MISSION_ID + '/position/');
     break;
+  case 'addPoints': // MISSION_ID, COUNT: this user adds that many points there in one upload ("Maestro P001"...)
+    var at = Date.now();
+    var ops = [];
+    for (var n = 1; n <= Number(COUNT); n++) {
+      var pointId = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
+      ops.push({
+        op: 'PUT', type: 'map_items', id: pointId,
+        data: { mission_id: MISSION_ID, kind: 'point', geometry: JSON.stringify({ type: 'Point', coordinates: [-77.03 + n * 0.0005, 38.9] }), sidc: 'GFSPPY--------X', name: 'Maestro P' + ('00' + n).slice(-3), created_at: at, updated_at: at },
+      });
+    }
+    as('POST', 'sync/upload/', { operations: ops });
+    break;
   case 'addPoint': // MISSION_ID, NAME: this user adds a casualty collection point there, as the app does (a sync upload)
     var now = Date.now();
     var itemId = 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return Math.floor(Math.random() * 16).toString(16); });
@@ -252,11 +283,12 @@ switch (ACTION) {
     as('POST', 'me/agree-terms/', { terms: call('GET', 'legal/terms/').version, privacy: call('GET', 'legal/privacy/').version });
     break;
   // Throwaway accounts (staging test-setup/): run AS "1"; TARGET is the test user number the call is about (4 or 5).
-  case 'freshAccount': // TARGET, CONFIRMED ("false" for not confirmed): that account made new (any old one purged), with
+  case 'freshAccount': // TARGET, CONFIRMED / AGREED ("false" for not confirmed / no Terms agreement): that account made new (any old one purged), with
     // its password and callsign from .env.local, current Terms agreed → output.publicId<TARGET>
     var fresh = as('POST', 'test-setup/accounts/', {
       email: target('EMAIL'), password: target('PASSWORD'), callsign: target('CALLSIGN') || 'MAESTRO 4',
       confirmed: !(typeof CONFIRMED !== 'undefined' && String(CONFIRMED) === 'false'),
+      agreed: !(typeof AGREED !== 'undefined' && String(AGREED) === 'false'),
     });
     output['publicId' + TARGET] = fresh.public_id;
     break;

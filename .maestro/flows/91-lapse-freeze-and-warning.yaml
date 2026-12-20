@@ -1,0 +1,120 @@
+# Release checks: Purchases → Lapse freeze and warning (this device). Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" and a hosted, ended "Maestro Hosted" (both made through the API). The plan ends:
+# a unit added to "Maestro Synced" is set aside: Activity is red with "Maestro Synced wasn't saved to the cloud: you're
+# not subscribed." and "Your changes are in Maestro Synced (copy), on this device only. See plans to sync again.", and
+# "Maestro Synced (copy)" holds the unit. Once the sweep stamps them (the API runs it with 30 days' grace), each one's ⋯
+# sheet shows its warning with the removal date. A plan again: the warnings go at once.
+appId: ${APP_ID}
+name: Lapse freeze and warning
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Hosted", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+
+# The plan ends: an edit is set aside into a copy, and Activity says why.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- tapOn: "Maestro Synced"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+# Added here; the server sets it aside at once, and the map goes back to the mission as the cloud has it (so the
+# unit's view closes by itself).
+- tapOn: "UNIT"
+- tapOn: "CTR"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- tapOn: "Name"
+- inputText: "Lapsed Unit"
+- hideKeyboard
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Activity, needs fixing"
+    timeout: 60000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "Maestro Synced wasn't saved to the cloud: you're not subscribed\\."
+    timeout: 15000
+- assertVisible: "Your changes are in Maestro Synced \\(copy\\), on this device only\\. See plans to sync again\\."
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Maestro Synced \\(copy\\)"
+    timeout: 30000
+- tapOn: "Maestro Synced \\(copy\\)"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "Lapsed Unit"
+    timeout: 10000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# The sweep stamps them: each ⋯ sheet warns, with the date.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1", GRACE: "30" }
+- tapOn: "More for Maestro Synced"
+- extendedWaitUntil:
+    visible: "Your subscription ended, so changes here no longer sync\\. On .+, Maestro Synced leaves the cloud and this device keeps its own copy, as does any other device you're signed in on\\. Subscribe again before then to keep syncing\\."
+    timeout: 45000
+- pressKey: back
+- tapOn: "More for Maestro Hosted"
+- extendedWaitUntil:
+    visible: "Your plan or Op Pass for Maestro Hosted ended, so changes no longer reach your team\\. On .+, it leaves the cloud and each device keeps its own copy\\. Renew before then to keep everything, team included\\."
+    timeout: 15000
+- pressKey: back
+
+# A plan again: the warnings go at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "More for Maestro Synced"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Your subscription ended.*"
+    timeout: 45000
+- pressKey: back
+- tapOn: "More for Maestro Hosted"
+- extendedWaitUntil:
+    visible: "Manage team.*"
+    timeout: 10000
+- assertNotVisible: "Your plan or Op Pass for Maestro Hosted ended.*"
+- pressKey: back

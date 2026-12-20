@@ -1,0 +1,55 @@
+# Release checks: Purchases → Keep on this device only (this device). Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" (made through the API). ⋯ → Keep on this device only asks first, "Keep on this
+# device only?"; Keep on device: the card says ON DEVICE, stays under Personal (never Joined), with no notice on this
+# device, and the mission is off the server.
+appId: ${APP_ID}
+name: Keep on this device only
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- extendedWaitUntil:
+    visible: "Synced"
+    timeout: 45000
+
+- tapOn: "More for Maestro Synced"
+- tapOn: "Keep on this device only.*"
+- extendedWaitUntil:
+    visible: "Keep on this device only\\?"
+    timeout: 10000
+- assertVisible: ".*Stops syncing\\..*"
+- tapOn: "Keep on device"
+- extendedWaitUntil:
+    visible: "On device"
+    timeout: 30000
+- assertNotVisible: "Synced"
+- assertVisible: "Personal, 1 mission"
+- assertVisible: "Joined, 0 missions"
+- assertNotVisible:
+    id: "notice-card"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+# Still none a moment later (the departure, once handled here, adds no notice).
+- extendedWaitUntil:
+    visible:
+      id: "notice-card"
+    timeout: 10000
+    optional: true
+- assertNotVisible:
+    id: "notice-card"

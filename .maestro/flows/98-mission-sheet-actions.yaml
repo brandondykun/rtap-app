@@ -1,0 +1,100 @@
+# Release checks: Purchases → A mission's ⋯ (the parts one device can check; flow 74 covers the code and the rows).
+# Signed out, "Maestro Alpha": a long press on the card opens its sheet too. Rename edits the name in the sheet itself
+# (Cancel goes back to the rows unchanged; Save renames it and the sheet slides away). Delete asks in the sheet ("Delete
+# Maestro Renamed?"): Cancel goes back to the rows, Delete removes it. Then a member (test user 1 joins test user 2's
+# "Maestro Host"): Leave asks in the sheet, and Cancel goes back with nothing changed.
+appId: ${APP_ID}
+name: Mission sheet actions
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+
+# A long press opens the sheet.
+- longPressOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 10000
+- assertVisible: "Rename.*"
+
+# Rename in the sheet: Cancel keeps the name; Save renames.
+- tapOn: "Rename.*"
+- extendedWaitUntil:
+    visible: "Mission name"
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 5000
+- tapOn: "Rename.*"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Renamed"
+- hideKeyboard
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible:
+      id: "mission-actions"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Maestro Renamed"
+    timeout: 10000
+- assertNotVisible: "Maestro Alpha"
+
+# Delete asks in the sheet: Cancel back to the rows; Delete removes it.
+- tapOn: "More for Maestro Renamed"
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Renamed\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 5000
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Renamed\\?"
+    timeout: 10000
+- tapOn:
+    text: "Delete"
+    below: "Delete Maestro Renamed\\?"
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 15000
+
+# A member: Leave asks in the sheet; Cancel changes nothing.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "More for Maestro Host"
+- tapOn: "Leave.*"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Manage team.*"
+    timeout: 5000
+- pressKey: back
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "true" }

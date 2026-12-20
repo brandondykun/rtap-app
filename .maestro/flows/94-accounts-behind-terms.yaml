@@ -1,0 +1,92 @@
+# Release checks: Terms and Privacy agreement → Account made in the admin, Agreement recorded once, Delete account while
+# behind. Test user 4 is made fresh with no Terms agreement (as an account made in the admin is): its first sign-in
+# brings up the gate, with Sign out and Delete account; Agree records one agreement, still one a while later and
+# after the app comes back to the foreground. Then, with "Maestro Alpha" open on the map, a new Privacy version brings
+# the gate over the map; Delete account starts the deletion as on Account ("Account deleted. Sign in within 30 days to
+# restore it."), and the map under it is still open.
+appId: ${APP_ID}
+name: Accounts behind the Terms
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4", AGREED: "false" }
+
+# Made with no agreement: the gate comes first.
+- runFlow: ../subflows/sign-in-user4.yaml
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Terms and Privacy"
+- assertVisible: "Sign out"
+- assertVisible: "Delete account"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    notVisible:
+      id: "terms-gate"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+
+# One agreement, and still one later (back to the foreground doesn't ask or record again).
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: agreements, AS: "1", TARGET: "4" }
+      - assertTrue: ${output.agreements === 1}
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- assertNotVisible:
+    id: "terms-gate"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: agreements, AS: "1", TARGET: "4" }
+- assertTrue: ${output.agreements === 1}
+
+# Behind again with the map open: Delete account from the gate; the map stays under it.
+- runFlow: ../subflows/open-new-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- tapOn: "Delete account"
+- extendedWaitUntil:
+    visible: "Enter password to confirm"
+    timeout: 10000
+- tapOn: "Enter password to confirm"
+- inputText: ${USER4_PASSWORD}
+- hideKeyboard
+- tapOn:
+    text: "Delete account"
+    below: "Enter password to confirm"
+- extendedWaitUntil:
+    visible: "Account deleted. Sign in within 30 days to restore it."
+    timeout: 15000
+# Signed out, the device itself hasn't agreed to the new version: the signed-out gate, then the map still open.
+- runFlow:
+    when:
+      visible:
+        id: "terms-gate"
+    commands:
+      - tapOn: "Agree"
+- extendedWaitUntil:
+    notVisible:
+      id: "terms-gate"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000

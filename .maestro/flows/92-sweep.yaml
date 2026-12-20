@@ -1,0 +1,93 @@
+# Release checks: Purchases → Dev sweep (this device), Offline on sweep day. Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" (made through the API). The plan ends and the sweep runs with no grace (the API's
+# dev sweep): the mission leaves the cloud, this device keeps its own copy, and Missions says "Maestro Synced is no
+# longer in the cloud because you're not subscribed. This device kept its own copy, as does any other device you're
+# signed in on. See plans to sync again." Then "Maestro Later", the same way, but with the device offline while the
+# sweep runs: back online, it still makes its copy and shows the notice.
+appId: ${APP_ID}
+name: Sweep, online and offline
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Online: the sweep takes it off; this device keeps its own copy and says so.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- extendedWaitUntil:
+    visible: "Synced"
+    timeout: 45000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1" }
+- extendedWaitUntil:
+    visible: "Maestro Synced is no longer in the cloud because you're not subscribed\\. This device kept its own copy, as does any other device you're signed in on\\. See plans to sync again\\."
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "On device"
+    timeout: 15000
+- assertNotVisible: "Synced"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+- tapOn: "Maestro Synced"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "notice-card"
+    commands:
+      - tapOn: "Dismiss.*"
+
+# Offline on sweep day: the copy and notice come once back online.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Later" }
+- extendedWaitUntil:
+    visible: "Maestro Later"
+    timeout: 45000
+- setAirplaneMode: enabled
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1" }
+- extendedWaitUntil:
+    visible: "Maestro Later"
+    timeout: 5000
+- assertNotVisible: "Maestro Later is no longer in the cloud.*"
+- setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Maestro Later is no longer in the cloud because you're not subscribed\\. This device kept its own copy, as does any other device you're signed in on\\. See plans to sync again\\."
+    timeout: 120000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+- assertVisible: "Personal, 2 missions"

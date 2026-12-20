@@ -1,0 +1,108 @@
+# Release checks: Purchases → Hosted missions limit. The site's limit set to 2 through the API (put back to 100 when
+# the flow ends, and by every reset). Test user 1 (Battalion test plan) hosts "Maestro Alpha" and "Maestro Bravo"
+# (made through the API, then ended). Start sharing a third, "Maestro Charlie", made on the device: "Max missions in
+# the cloud reached. Delete an old mission, then try again." and nothing new reaches the server. "Maestro Alpha"
+# deleted, Start sharing again: it shares.
+appId: ${APP_ID}
+name: Hosted missions limit
+onFlowComplete:
+  - runScript:
+      file: ../scripts/api.js
+      env: { ACTION: setLimit, AS: "1", LIMIT: "100" }
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Two hosted missions, both ended; the limit at 2 (Account asks /me again, so the app knows it).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- evalScript: ${output.alphaId = output.missionId}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Bravo", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setLimit, AS: "1", LIMIT: "2" }
+- extendedWaitUntil:
+    visible: "Hosting, 2 missions"
+    timeout: 45000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- pressKey: back
+
+# A third: refused, and nothing new on the server.
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Charlie"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Max missions in the cloud reached\\. Delete an old mission, then try again\\."
+    timeout: 20000
+- assertNotVisible: "End sharing"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha,Maestro Bravo" }
+
+# One deleted: the third shares.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+# Back (the message has a close of its own).
+- pressKey: back
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 45000
+- tapOn: "Maestro Charlie"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Bravo,Maestro Charlie" }
