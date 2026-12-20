@@ -1,0 +1,97 @@
+# Release checks: Purchases → Plan chip, Avatar badge, Op Passes on Account (flow 35 covers the row's "Not used yet"
+# and "In use on"; flow 57 the unconfirmed badge). Test user 1 with nothing: the chip reads free, the avatar has no
+# badge, and Account has no Op Passes row. An unused Squad test Op Pass: the chip counts it, the badge is the ticket.
+# A Squad test plan as well: the chip reads Squad · 9 with the pass, the badge is the star. The chip opens Plans.
+# Account is opened after each change so the app asks /me again.
+appId: ${APP_ID}
+name: Plan chip and avatar badge
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Nothing: free, no badge, no Op Passes on Account.
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: free\\. Opens Plans"
+    timeout: 10000
+- assertVisible: "No plan"
+- assertNotVisible:
+    id: "account-badge-op_pass"
+- assertNotVisible:
+    id: "account-badge-subscription"
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- repeat:
+    times: 4
+    commands:
+      - swipe:
+          direction: UP
+- assertNotVisible: ".*Op Pass.*"
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# An unused pass: counted on the chip; the ticket badge.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: squad }
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass"
+    direction: DOWN
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: free, 1 pass not used yet\\. Opens Plans"
+    timeout: 15000
+- assertVisible:
+    id: "account-badge-op_pass"
+- assertVisible: "Op Pass"
+- assertNotVisible:
+    id: "account-badge-subscription"
+
+# A plan as well: Squad · 9 with the pass; the star badge.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Squad · 9 members.*"
+    timeout: 15000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: Squad, 9 members, 1 pass not used yet\\. Opens Plans"
+    timeout: 15000
+- assertVisible:
+    id: "account-badge-subscription"
+- assertVisible: "Squad subscription"
+- assertNotVisible:
+    id: "account-badge-op_pass"
+
+# The chip opens Plans.
+- tapOn:
+    id: "plan-chip"
+- extendedWaitUntil:
+    visible: "Share your map with your team"
+    timeout: 15000
