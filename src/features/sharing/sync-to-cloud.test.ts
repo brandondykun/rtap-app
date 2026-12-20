@@ -8,7 +8,7 @@ import { emptyUploadQueue } from '@/lib/sync/test-fixtures';
 import * as api from './api';
 import { copyMissionIn } from './copy-mission';
 import { hostedMissionCount } from './start-mission';
-import { syncToCloud, type SyncDeps } from './sync-to-cloud';
+import { syncLeaveCopy, syncToCloud, type SyncDeps } from './sync-to-cloud';
 
 jest.mock('@/features/sync/sync-controller', () => ({ syncLimits: jest.fn(() => mockLimits) }));
 jest.mock('@/features/sync/problem-toast', () => ({ toastProblems: jest.fn(async () => {}) }));
@@ -211,5 +211,37 @@ describe('Sync to cloud of a departure copy', () => {
     await untilShared(ctx);
     await emptyUploadQueue(ctx.db);
     expect(await result).toEqual({ ok: true, value: null });
+  });
+});
+
+describe('syncLeaveCopy (the copy a leave kept)', () => {
+  it('with a subscription: synced, so it is on every device of the account', async () => {
+    const ctx = await personalMission();
+
+    expect(await syncLeaveCopy(ctx, M, deps(user()))).toBe(true);
+    expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([{ id: M }]);
+  });
+
+  it('without a subscription: stays on this device only, and /me is not asked', async () => {
+    const ctx = await personalMission();
+    const d = deps(user({ subscription: null }));
+
+    expect(await syncLeaveCopy(ctx, M, d)).toBe(false);
+    expect(d.refreshMe).not.toHaveBeenCalled();
+    expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([]);
+  });
+
+  it('an Op Pass alone: stays on this device only', async () => {
+    const ctx = await personalMission();
+
+    expect(await syncLeaveCopy(ctx, M, deps(user({ subscription: null, op_passes: [unusedPass] })))).toBe(false);
+    expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([]);
+  });
+
+  it('as many missions in the cloud as the server keeps: stays on this device only', async () => {
+    const ctx = await personalMission();
+
+    expect(await syncLeaveCopy(ctx, M, deps(user({ max_hosted_missions: 0 })))).toBe(false);
+    expect(await ctx.db.getAll('SELECT id FROM synced_missions')).toEqual([]);
   });
 });

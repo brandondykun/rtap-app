@@ -15,7 +15,8 @@ import { addNotice, addNoticeIn, noticeReason, settleUnknownNoticeIn } from './n
 /**
  * Departures: a shared mission this account no longer has keeps a copy on every phone (copy, notice, then acknowledge),
  * and the original is hidden until sync takes it off. No copy when the owner force removed the account, or the user
- * left without one (on any of the account's phones). Each departure has its token (the server's, or the leaving
+ * left without one (on any of the account's phones). A leave keeps its copy on the device it was made on only (synced
+ * from there with a subscription): the account's other devices make none, unless they hold edits not yet uploaded. Each departure has its token (the server's, or the leaving
  * phone's): each device makes its own copy per departure, under its own fresh ids, and records it by the token
  * (`copyMadeHere`), and every departure gets a fresh copy (a copy deleted after an earlier one never blocks it). The
  * copy is upserted (rows deleted from it stay deleted, edits to it are kept), so a crash between copy and
@@ -102,6 +103,13 @@ const leftHereIn = async (tx: AppDbTx, gone: Gone) =>
   gone.token !== null && (await tx.getOptional(`SELECT 1 FROM ${Tables.pendingLeaves} WHERE id = ? AND token = ?`, [gone.missionId, gone.token])) !== null;
 
 /**
+ * Whether this device makes the departure's copy: as `copies` says, except a leave made on the account's other device,
+ * whose copy is that device's (synced to every device with a subscription, see `syncLeaveCopy`; on that device only
+ * without). Edits still waiting to upload here are kept all the same (`departingInUpload`).
+ */
+const copiesHereIn = async (tx: AppDbTx, gone: Gone) => copies(gone) && (gone.reason !== 'left' || (await leftHereIn(tx, gone)));
+
+/**
  * The departure's notice, inside a write. A leave this phone made whose answer it never heard (or heard after an upload
  * did) says the user left, not "on another phone". The mission's pending leave token goes: that leave is over.
  */
@@ -133,7 +141,7 @@ async function depart(db: AppDb, gone: Gone, myPublicId: string): Promise<'done'
   return db.writeTransaction(async (tx) => {
     if (!(await onPhone(tx, gone.missionId))) return 'not_here';
     if (await handledHereIn(tx, gone)) return 'already';
-    const copyId = copies(gone)
+    const copyId = (await copiesHereIn(tx, gone))
       ? await copyMissionIn(tx, gone.missionId, { purpose: 'departure', token: gone.token ?? undefined, userPublicId: myPublicId, now })
       : null;
     await noteIn(tx, gone, now);

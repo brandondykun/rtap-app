@@ -39,7 +39,7 @@ import {
 import { missionActions, observeMissionAccess, type MissionAccess } from '@/features/sharing/roles';
 import { useSharingAnswers } from '@/features/sharing/sharing-answers';
 import { canStart, endMission } from '@/features/sharing/start-mission';
-import { syncToCloud } from '@/features/sharing/sync-to-cloud';
+import { syncLeaveCopy, syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { observeTeamMission, type TeamMission } from '@/features/sharing/team-data';
 import { MissionCodeCard } from '@/features/sharing/ui/MissionCodeCard';
 import { useWaitingCount } from '@/features/sharing/use-invites';
@@ -216,6 +216,8 @@ export function MissionActionsSheet({ missionId, name: shownName }: { missionId:
         return;
       }
       if (!r.ok) return setError(r.error.message);
+      // The copy, synced with a subscription, is on the account's other devices too (they make none of their own).
+      if (r.value) void syncLeaveCopy(ctx, r.value).catch((e) => console.warn('[sharing] leave: copy not synced', e));
       done();
     });
 

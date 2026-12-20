@@ -20,9 +20,11 @@ import { TeamScreen } from './TeamScreen';
 import { noteInvitesChanged } from './invites-changed';
 import { useMissionIntent } from './mission-intent';
 import { useSharingAnswers } from './sharing-answers';
+import { syncLeaveCopy } from './sync-to-cloud';
 import { BRAVO, M, ME, OWNER, serverMember, serverMission, setRun, sharedMission, signIn, user } from './team-fixtures';
 
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
+jest.mock('./sync-to-cloud', () => ({ ...jest.requireActual('./sync-to-cloud'), syncLeaveCopy: jest.fn(async () => true) }));
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 /** The confirm sheet Team opened (End sharing, Leave, Force remove): shown over it by TeamWithSheet until it goes. */
 const useOpenSheet = create<{ params: Record<string, string> | null }>(() => ({ params: null }));
@@ -423,6 +425,8 @@ describe('TeamScreen', () => {
     expect(mockRouter.dismissTo).toHaveBeenCalledWith('/');
     expect(mockRouter.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(mockRouter.push.mock.invocationCallOrder.at(-1)!);
     expect(await ctx.db.getOptional('SELECT name FROM missions WHERE id = ?', [copy])).toEqual({ name: 'Op Northfield' });
+    // Synced with a subscription, so it is on the account's other devices too.
+    expect(syncLeaveCopy).toHaveBeenCalledWith(expect.anything(), copy);
   });
 
   it('Leave without a copy makes none, leaves, and goes to the Missions list', async () => {
@@ -435,6 +439,7 @@ describe('TeamScreen', () => {
     expect(mockRouter.push).not.toHaveBeenCalledWith(expect.objectContaining({ pathname: '/missions/[missionId]' }));
     expect(api.leaveMission).toHaveBeenCalledWith(M, expect.any(String), false);
     expect(await ctx.db.getAll('SELECT id FROM missions WHERE created_by = ?', [BRAVO])).toEqual([]);
+    expect(syncLeaveCopy).not.toHaveBeenCalled();
   });
 
   it('Leave offline says so and makes no copy', async () => {

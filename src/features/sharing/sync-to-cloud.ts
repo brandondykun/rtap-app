@@ -33,3 +33,15 @@ export async function syncToCloud(ctx: CommandContext, missionId: string, deps: 
   if (!ctx.synced) return refused('email_not_confirmed');
   return uploadPersonal(ctx, missionId, deps);
 }
+
+/**
+ * The copy a leave kept, synced when the account has a subscription, so it is on every device of the account (they make
+ * no copy of their own, see `departures.ts`); without one (an Op Pass doesn't count, and `/me` isn't asked again) it
+ * stays on this device only, as it does when the server keeps no more missions or a row needs fixing. True once it is
+ * shared: uploaded, or queued to upload once online.
+ */
+export async function syncLeaveCopy(ctx: CommandContext, copyId: string, deps: SyncDeps = appDeps): Promise<boolean> {
+  if (!ctx.synced || !activeSubscription(deps.user(), deps.now())) return false;
+  const r = await uploadPersonal(ctx, copyId, deps);
+  return r.ok || r.error.code === 'not_uploaded';
+}

@@ -279,6 +279,20 @@ describe('watchDepartures', () => {
     sub.unsubscribe();
   });
 
+  it("left with a copy on the account's other device, its departing row seen while the mission is still here: no copy here, hidden", async () => {
+    const db = await sharedFile();
+    watch(db);
+    await until(async () => (await listed(db)).length === 1);
+
+    await member(db, ME, 'departing', 'left', TOKEN2);
+    await until(async () => (await listed(db)).length === 0);
+
+    expect(await copyOf(db, TOKEN2)).toBe('none made');
+    expect(await notices(db)).toEqual([]);
+    expect(await noted(db)).toEqual(['left (dismissed)']);
+    expect(api.ackDeparture).toHaveBeenCalledWith(M);
+  });
+
   it('a mission that leaves sync with no departure known gets the fallback notice', async () => {
     const db = await sharedFile();
     watch(db);
@@ -668,13 +682,28 @@ describe('checkDepartures', () => {
     expect(await noted(db)).toEqual(['left_no_copy (dismissed)']);
   });
 
-  it("left on another device with a copy, mission still here: copied with the leave's token and hidden", async () => {
+  it("left on another device with a copy, mission still here: no copy here (the copy is the leaving device's, synced with a subscription), hidden, no notice shown", async () => {
     const db = await sharedFile();
     jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token: TOKEN2 })]));
     await checkDepartures(db, ME);
-    expect(await listed(db)).toEqual([await copyOf(db, TOKEN2)]);
+    expect(await copyOf(db, TOKEN2)).toBe('none made');
+    expect(await listed(db)).toEqual([]);
     expect(await notices(db)).toEqual([]);
     expect(await noted(db)).toEqual(['left (dismissed)']);
+  });
+
+  it("this device's own leave (its pending token), heard of as a departure: its copy is the one kept", async () => {
+    const db = await sharedFile();
+    jest.mocked(api.leaveMission).mockResolvedValue({ ok: false, error: { code: 'not_found', message: 'Not found.' } });
+    await leave(db, M, ME, { keepCopy: true });
+    const token = jest.mocked(api.leaveMission).mock.calls.at(-1)![1];
+    const copy = await copyOf(db, token);
+    jest.mocked(api.myDepartures).mockResolvedValue(ok([departure('left', false, { token })]));
+
+    await checkDepartures(db, ME);
+
+    expect(await listed(db)).toEqual([copy]);
+    expect(await db.getAll('SELECT id FROM missions WHERE id != ?', [M])).toEqual([{ id: copy }]);
   });
 
   it('a departure from before the account was on this device makes no notice (this device never had the mission)', async () => {

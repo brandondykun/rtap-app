@@ -9,6 +9,7 @@ import { useToast } from '@/stores/toast';
 
 import { removeMember, stopLocationsOnServer } from './api';
 import { leave } from './departures';
+import { syncLeaveCopy } from './sync-to-cloud';
 import { END_CONFIRM, FORCE_REMOVE, REMOVE, KEEP_A_COPY, LEAVE_POINTS, LEAVE_WITHOUT_COPY, STOP_LOCATIONS, leaveMessages, leaveTitle, sharingMessage } from './messages';
 import { useSharingAnswers } from './sharing-answers';
 import { endMission } from './start-mission';
@@ -108,6 +109,8 @@ export function TeamConfirmSheet({
         return toMissions(null);
       }
       if (!r.ok) return setError(r.error.message);
+      // The copy, synced with a subscription, is on the account's other devices too (they make none of their own).
+      if (r.value) void syncLeaveCopy(ctx, r.value).catch((e) => console.warn('[sharing] leave: copy not synced', e));
       toMissions(r.value ?? null);
     });
 

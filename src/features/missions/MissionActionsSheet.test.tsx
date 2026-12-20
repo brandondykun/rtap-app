@@ -10,7 +10,7 @@ import { useToast } from '@/stores/toast';
 import { formatDateTime } from '@/features/account/subscription';
 import type { SheetPoint } from '@/components/ui/SheetPoints';
 import { END_CONFIRM, KEEP_A_COPY, KEEP_ON_DEVICE, LEAVE_WITHOUT_COPY, SIGN_IN_TO_SHARE, SUBSCRIBE_TO_SHARE, SUBSCRIBE_TO_SYNC, SIGN_IN_TO_SYNC } from '@/features/sharing/messages';
-import { syncToCloud } from '@/features/sharing/sync-to-cloud';
+import { syncLeaveCopy, syncToCloud } from '@/features/sharing/sync-to-cloud';
 import { useMissionIntent } from '@/features/sharing/mission-intent';
 import { setRun } from '@/features/sharing/team-fixtures';
 import type { AppDb } from '@/lib/db/app-db';
@@ -40,7 +40,7 @@ jest.mock('@/features/sharing/api', () => ({
     value: { state: 'ended', running: false, started_at: null, ended_at: null, runs_until: null, players: 2, seats: 9, op_pass_expires_at: null, op_pass_plan: null, op_pass_ends_sharing: false },
   })),
 }));
-jest.mock('@/features/sharing/sync-to-cloud', () => ({ syncToCloud: jest.fn(async () => ({ ok: true, value: null })) }));
+jest.mock('@/features/sharing/sync-to-cloud', () => ({ syncToCloud: jest.fn(async () => ({ ok: true, value: null })), syncLeaveCopy: jest.fn(async () => true) }));
 const mockDims = { width: 390, height: 844, scale: 3, fontScale: 1 };
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockDims }));
 
@@ -282,6 +282,9 @@ describe('Leave, from the sheet', () => {
     await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(id, expect.any(String), true));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(await mine('Op Iron')).toHaveLength(1);
+    // Synced with a subscription, so it is on the account's other devices too.
+    const [copy] = await mine('Op Iron');
+    expect(syncLeaveCopy).toHaveBeenCalledWith(expect.anything(), (copy as { id: string }).id);
   });
 
   it('Leave without a copy leaves with none', async () => {
@@ -289,6 +292,7 @@ describe('Leave, from the sheet', () => {
     await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(id, expect.any(String), false));
     await waitFor(() => expect(mockRouter.back).toHaveBeenCalled());
     expect(await mine('Op Iron')).toHaveLength(0);
+    expect(syncLeaveCopy).not.toHaveBeenCalled();
   });
 
   it('offline: says what to do, stays, and makes no copy', async () => {
