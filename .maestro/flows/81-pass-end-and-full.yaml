@@ -1,0 +1,203 @@
+# Release checks: Purchases → Pass end on Team, Full mission (flow 33 covers 9/9 and a tenth person refused). Test
+# user 1 has only an unused Platoon test Op Pass and hosts "Maestro Alpha" (made through the API, shown on the device):
+# started with the pass, Team says "Sharing stops <date>, when your Platoon Op Pass ends."; with a Squad test plan
+# added, "Platoon Op Pass until <date>. Your subscription covers the mission after that."; filled to 10 (past Squad's
+# 9), back to "Sharing stops…". Then "Maestro Bravo" started on Squad and filled to 9: "No seats left…" with See plans
+# (opens Plans) and no Use an Op Pass; a Platoon pass added: Use an Op Pass → Use pass gives 30 seats.
+appId: ${APP_ID}
+name: Pass end and a full mission
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PASS: platoon
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
+- evalScript: ${output.alphaId = output.missionId}
+
+# Started with the pass alone: sharing stops when it ends.
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 45000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- tapOn:
+    text: "Start sharing"
+    below: "Platoon Op Pass.*"
+- extendedWaitUntil:
+    visible: "1/30 members"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-pass"
+      text: "Sharing stops .*, when your Platoon Op Pass ends\\."
+    timeout: 10000
+
+# A Squad plan as well: the plan carries the mission on after the pass.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Squad · 9 members.*"
+    timeout: 15000
+- pressKey: back
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-pass"
+      text: "Platoon Op Pass until .*\\. Your subscription covers the mission after that\\."
+    timeout: 20000
+
+# Past Squad's 9: the pass's end stops sharing again.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.alphaId}", PLAYERS: "10" }
+- extendedWaitUntil:
+    visible: "10/30 members"
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-pass"
+      text: "Sharing stops .*, when your Platoon Op Pass ends\\."
+    timeout: 30000
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    notVisible: "End sharing"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Full on Squad, no bigger pass: No seats left, See plans opens Plans.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Bravo" }
+- extendedWaitUntil:
+    visible: "Maestro Bravo"
+    timeout: 45000
+- tapOn: "Maestro Bravo"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "1/9 members"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.missionId}", PLAYERS: "9" }
+- extendedWaitUntil:
+    visible: "9/9 members"
+    timeout: 30000
+- assertVisible:
+    id: "team-sharing-status"
+    text: ".*9/9 members, mission full"
+- assertVisible:
+    id: "team-sharing-full"
+- assertVisible: "No seats left. To add more members, upgrade your subscription or get a larger Op Pass in Plans."
+- assertNotVisible: "Use an Op Pass"
+- tapOn: "See plans"
+- extendedWaitUntil:
+    visible: "Share your map with your team"
+    timeout: 15000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "9/9 members"
+    timeout: 10000
+
+# A bigger pass: Use an Op Pass → Use pass, 30 seats at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: platoon }
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Not used yet.*"
+    direction: DOWN
+- pressKey: back
+- tapOn: "Maestro Bravo"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "No seats left. Use one of your Op Passes for more members, or upgrade your subscription or get a larger Op Pass in Plans."
+    timeout: 20000
+- tapOn: "Use an Op Pass"
+- extendedWaitUntil:
+    visible:
+      id: "cover-sheet"
+    timeout: 10000
+- assertVisible: "Room for more members on this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission."
+- assertVisible:
+    text: "Platoon Op Pass, Up to 30 members · 72 hours"
+    checked: true
+- tapOn: "Use pass"
+- extendedWaitUntil:
+    visible: "Platoon Op Pass in use: room for 30 members for the next 72 hours."
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "9/30 members"
+    timeout: 20000
+- assertNotVisible:
+    id: "team-sharing-full"
