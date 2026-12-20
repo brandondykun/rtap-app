@@ -2,8 +2,8 @@
 # Queued edits on the other phone. Test user 2 hosts "Maestro Host" and test user 1 joins on the device. Offline,
 # Leave says it couldn't reach the server and nothing changes. Then test user 1's other device (the API, signed in as
 # the same account) leaves keeping its copy while this device has the map open: with nothing unsent here, this device
-# goes back to Missions with no popup or notice (the other device's copy is its own: this account doesn't sync
-# personal missions). Rejoined, this device goes offline and adds a unit; the other device leaves; back online, the
+# goes back to Missions with no popup, notice or copy (the copy is the other device's alone: without a subscription
+# it doesn't sync). Rejoined, this device goes offline and adds a unit; the other device leaves; back online, the
 # map stays open on a copy holding the unit, the only mission on Missions.
 appId: ${APP_ID}
 name: Leaving offline and from the other device
@@ -52,13 +52,11 @@ onFlowComplete:
     visible: "TEAM"
     timeout: 10000
 
-# The other device leaves (its copy stays on that device: this account doesn't sync personal missions) while this map
-# is open: back to Missions, with no popup and no notice.
+# The other device leaves keeping a copy while this map is open: the copy is that device's alone (no subscription, so
+# it doesn't sync), so this device makes none: back to Missions, with no popup, no notice and no copy.
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: leave, AS: "1", MISSION_ID: "${output.missionId}", KEEP_COPY: "true" }
-# Whether this device also keeps a copy depends today on whether sync or the departure check runs first (see the
-# release checks row): either way the shared mission goes, with no popup.
 - extendedWaitUntil:
     notVisible: "TEAM"
     timeout: 45000
@@ -76,6 +74,7 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 - assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "No missions yet"
 
 # Rejoined; offline, a unit; the other device leaves; online: the unit is kept, in a copy on this device.
 - runFlow: ../subflows/join-host-mission.yaml
