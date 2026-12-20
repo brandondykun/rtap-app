@@ -1,0 +1,146 @@
+# Release checks: Team screen → Every sharing state, as one device reaches them (flow 33 covers too many members, flow
+# 81 the full card and the Op Pass card, flow 37 the idle stop's toast). Host: test user 1 (Squad test plan) hosts
+# "Maestro Alpha", made through the API: Not shared yet; Live · 1/9 members; Sharing ended, By you; Stopped by itself,
+# By itself. Member: test user 2 hosts "Maestro Host" and test user 1 joins: Live with Hosted by; its host ended it;
+# stopped by itself. (A member can't join a mission that never started, and the plan running out waits for batch 4.)
+appId: ${APP_ID}
+name: Team sharing states
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 45000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+
+# Host: not started.
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Not shared yet. Start sharing to bring your team in."
+    timeout: 15000
+- assertVisible: "Start sharing"
+
+# Host: live.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 1/9 members"
+
+# Host: ended, by you.
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Sharing ended. Start sharing again to pick up where you left off."
+    timeout: 20000
+- assertVisible:
+    id: "team-sharing-when"
+    text: "By you.*"
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Ended · .*"
+- assertVisible: "Start sharing"
+
+# Host: stopped by itself.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped by itself after 24 hours unused. Start sharing again to pick up where you left off."
+    timeout: 30000
+- assertVisible:
+    id: "team-sharing-when"
+    text: "By itself.*"
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Stopped · .*"
+- assertVisible: "Start sharing"
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Member: live, hosted by user 2.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 2 members"
+- assertVisible:
+    id: "team-hosted-by"
+    text: "Hosted by ${USER2_CALLSIGN}"
+- assertNotVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+
+# Member: its host ended it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Its host ended sharing. You can look but not change it until they start sharing again."
+    timeout: 30000
+- assertNotVisible: "Start sharing"
+
+# Member: stopped by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-status"
+      text: "Live · .*"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped by itself. You can look but not change it until its host starts sharing it again."
+    timeout: 30000
+- assertNotVisible: "Start sharing"
