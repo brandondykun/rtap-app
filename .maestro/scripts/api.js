@@ -274,11 +274,13 @@ switch (ACTION) {
     var me = send('GET', 'me/', undefined, output['token' + who]);
     if (me.status !== 401) throw new Error('Expected user ' + who + "'s other sign-in to be ended, got " + me.status);
     break;
-  case 'expectPositions': // MISSION_ID, PUBLIC_IDS ("" for nobody): exactly who the server shows on that mission's live map
-    // (asked several times: a position takes a moment to arrive or go)
+  case 'expectPositions': // MISSION_ID, PUBLIC_IDS ("" for nobody), optional SECONDS: exactly who the server shows on that
+    // mission's live map (asked several times: a position takes a moment to arrive or go; with SECONDS, asked for at
+    // least that long, for an app retrying on its backoff)
     var expected = String(PUBLIC_IDS).split(',').map(function (p) { return p.trim(); }).filter(Boolean).sort().join(',');
     var shown = null;
-    for (var attempt = 0; attempt < 30 && shown !== expected; attempt++) {
+    var until = Date.now() + (typeof SECONDS !== 'undefined' && SECONDS !== '' ? Number(SECONDS) * 1000 : 0);
+    for (var attempt = 0; (attempt < 30 || Date.now() < until) && shown !== expected; attempt++) {
       shown = as('GET', 'test-setup/missions/' + MISSION_ID + '/positions/').map(function (p) { return p.public_id; }).sort().join(',');
     }
     if (shown !== expected) throw new Error('Expected live positions for ' + (expected || 'nobody') + ', the server shows ' + (shown || 'nobody'));
