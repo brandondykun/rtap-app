@@ -1,0 +1,115 @@
+# Release checks: Starting and ending a mission → Lapse. Host: test user 1 (Squad test plan) hosts "Maestro Alpha",
+# Live on Team; the plan ends (the API turns the test plan off): Team's card turns red, "Stopped: your subscription or
+# Op Pass has ended…", with See plans and no Start sharing. A plan again: the mission is Live again by itself.
+# Member: test user 2 hosts "Maestro Host" and test user 1 joins with the map open and its position on the server;
+# user 2's plan ends: the map turns view only (UNIT greyed) within seconds, and Team reads the member's stopped line
+# (a member isn't told why it stopped). (The stopped mission's stored position is cleared lazily on the server, as for
+# an idle stop, and no one can see it: not checked here.)
+appId: ${APP_ID}
+name: Lapse
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Host: Live, then the plan ends.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 1/9 members"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped: your subscription or Op Pass has ended\\. Get a subscription or an Op Pass in Plans, then start sharing again\\."
+    timeout: 45000
+- assertVisible: "See plans"
+- assertNotVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+
+# A plan again (Account asks /me again).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Squad · 9 members.*"
+    timeout: 15000
+- pressKey: back
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+# Renewed while stopped by the lapse, the mission picks up by itself (the server carries a run its cover stopped on
+# once cover is back): Live again, with End sharing.
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 30000
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 1/9 members"
+- assertNotVisible: "See plans"
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Member: user 2's plan ends while the map is open.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "2" }
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: false
+    timeout: 30000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped by itself\\. You can look but not change it until its host starts sharing it again\\."
+    timeout: 20000

@@ -1,0 +1,89 @@
+# Release checks: Purchases → Missions grouped by kind (the sort and the filters, kept after a restart; flow 38 covers
+# the groups). Signed out, "Maestro Alpha" then "Maestro Bravo": Recent puts Bravo first; the sort button toggles to
+# Oldest (Alpha first) and back. The Personal filter, with Oldest, both stay after the app is closed and opened again.
+appId: ${APP_ID}
+name: Sort and filters kept
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 10000
+# Opened, so both have a time to sort by (a mission never opened sorts last either way).
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Recent: Bravo first. Oldest: Alpha first.
+- assertVisible:
+    id: "missions-sort"
+    text: "Sort: Recent\\. Tap for Oldest"
+- assertVisible:
+    text: "Maestro Alpha"
+    below: "Maestro Bravo"
+- tapOn:
+    id: "missions-sort"
+- extendedWaitUntil:
+    visible:
+      id: "missions-sort"
+      text: "Sort: Oldest\\. Tap for Recent"
+    timeout: 5000
+- assertVisible:
+    text: "Maestro Bravo"
+    below: "Maestro Alpha"
+
+# The Personal filter; both kept after the app is closed and opened again.
+- tapOn:
+    id: "missions-filter-local"
+- extendedWaitUntil:
+    visible:
+      id: "missions-filter-local"
+      selected: true
+    timeout: 5000
+- stopApp
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 30000
+- assertVisible:
+    id: "missions-filter-local"
+    selected: true
+- assertVisible:
+    id: "missions-filter-all"
+    selected: false
+- assertVisible:
+    id: "missions-sort"
+    text: "Sort: Oldest\\. Tap for Recent"
+- assertVisible:
+    text: "Maestro Bravo"
+    below: "Maestro Alpha"
