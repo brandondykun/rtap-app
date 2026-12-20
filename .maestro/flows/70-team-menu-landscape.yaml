@@ -5,6 +5,8 @@
 # drawer open (the crosshair, in the middle of the map beside the drawer, reads a 56H grid).
 appId: ${APP_ID}
 name: Team menu in landscape
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml
@@ -67,6 +69,18 @@ name: Team menu in landscape
 - assertNotVisible:
     id: "menu-panel-header"
     below: "LAYERS"
+# The drawer's long list scrolls (user 2, not sharing yet, sorts after the placeholders).
+- assertNotVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- repeat:
+    times: 12
+    while:
+      notVisible: "${USER2_CALLSIGN}, Not sharing their location"
+    commands:
+      - swipe:
+          start: 20%, 85%
+          end: 20%, 45%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
 - tapOn: "Open search"
 - inputText: "${USER2_CALLSIGN}"
 - assertVisible:
@@ -90,12 +104,12 @@ name: Team menu in landscape
           duration: 600
 - assertVisible: "${USER2_CALLSIGN}, Active · map open"
 - tapOn: "${USER2_CALLSIGN}, Active · map open"
-- waitForAnimationToEnd:
-    timeout: 5000
-- copyTextFrom:
-    id: "readout-coordinate"
-    index: 0
-- assertTrue: ${maestro.copiedText.indexOf('56H') === 0}
+- extendedWaitUntil:
+    visible:
+      id: "readout-coordinate"
+      index: 0
+      text: "56H.*"
+    timeout: 10000
 - assertVisible:
     id: "menu-panel-header"
     leftOf: "LAYERS"

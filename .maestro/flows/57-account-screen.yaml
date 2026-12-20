@@ -5,6 +5,8 @@
 # (scripts/e2e.sh turns airplane mode off whatever happens.)
 appId: ${APP_ID}
 name: Account screen
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/sign-in-user1.yaml

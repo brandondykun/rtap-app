@@ -3,6 +3,8 @@
 # closes the sheet; flow 05 covers portrait). Signed in as test user 1 for Name and rank.
 appId: ${APP_ID}
 name: Landscape Settings and Name and rank
+onFlowComplete:
+  - setOrientation: PORTRAIT
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/sign-in-user1.yaml

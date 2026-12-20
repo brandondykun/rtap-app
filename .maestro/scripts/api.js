@@ -219,13 +219,14 @@ switch (ACTION) {
     break;
   case 'sendPosition': // MISSION_ID, optional LAT and LON (default near Washington) and SOURCE ("live", map open, the
     // default; or "background"): this user's device sends a position there, as the app does
+    if (typeof SOURCE !== 'undefined' && SOURCE !== '' && SOURCE !== 'live' && SOURCE !== 'background') throw new Error('SOURCE must be live or background');
     as('POST', 'missions/' + MISSION_ID + '/position/', {
       lat: typeof LAT !== 'undefined' && LAT !== '' ? Number(LAT) : 38.9,
       lon: typeof LON !== 'undefined' && LON !== '' ? Number(LON) : -77.03,
       heading: 90,
       accuracy: 5,
       at: Date.now(),
-      source: typeof SOURCE !== 'undefined' && SOURCE === 'background' ? 'background' : 'live',
+      source: typeof SOURCE === 'undefined' || SOURCE === '' ? 'live' : String(SOURCE),
     });
     break;
   case 'stopPosition': // MISSION_ID: this user turns Your location off there, as the app does

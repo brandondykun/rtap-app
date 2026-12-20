@@ -55,6 +55,7 @@ name: Team menu when the mission stops or goes
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN}, Not sharing their location"
     timeout: 15000
+- assertVisible: "${USER1_CALLSIGN} \\(you\\), Not sharing your location"
 
 # Started again: both come back.
 - runScript:
@@ -79,6 +80,7 @@ name: Team menu when the mission stops or goes
     timeout: 45000
 - assertNotVisible:
     id: "team-you-card"
+- assertNotVisible: "TEAM"
 - tapOn: "Go to Missions"
 - extendedWaitUntil:
     visible:
@@ -97,6 +99,11 @@ name: Team menu when the mission stops or goes
 - extendedWaitUntil:
     visible: "TEAM"
     timeout: 20000
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-card"
+    timeout: 20000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
@@ -104,6 +111,9 @@ name: Team menu when the mission stops or goes
     visible: "Mission deleted"
     timeout: 45000
 - assertVisible: "Maestro Two was deleted by its host.*"
+- assertNotVisible:
+    id: "team-you-card"
+- assertNotVisible: "TEAM"
 - tapOn: "Go to Missions"
 - extendedWaitUntil:
     visible:

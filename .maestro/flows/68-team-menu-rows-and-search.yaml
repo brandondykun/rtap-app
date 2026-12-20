@@ -55,6 +55,7 @@ name: Team menu rows and search
 # Your card first, and not tappable; user 2 not sharing, not tappable.
 - assertVisible:
     id: "team-you-card"
+    above: "${USER2_CALLSIGN}, Not sharing their location"
 - assertVisible:
     text: "${USER1_CALLSIGN} \\(you\\), Active · sharing your location"
     enabled: false
@@ -73,12 +74,12 @@ name: Team menu rows and search
       enabled: true
     timeout: 15000
 - tapOn: "${USER2_CALLSIGN}, Active · map open"
-- waitForAnimationToEnd:
-    timeout: 5000
-- copyTextFrom:
-    id: "readout-coordinate"
-    index: 0
-- assertTrue: ${maestro.copiedText.indexOf('56H') === 0}
+- extendedWaitUntil:
+    visible:
+      id: "readout-coordinate"
+      index: 0
+      text: "56H.*"
+    timeout: 10000
 - assertVisible:
     id: "team-you-card"
 

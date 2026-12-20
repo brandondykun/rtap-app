@@ -7,6 +7,8 @@
 # at the end (scripts/e2e.sh also turns it off whatever happens).
 appId: ${APP_ID}
 name: Your location while offline
+onFlowComplete:
+  - setAirplaneMode: disabled
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml
@@ -50,12 +52,9 @@ name: Your location while offline
     timeout: 10000
 - setAirplaneMode: disabled
 # The switch's request waits for the connection and is retried on the app's backoff (up to 30 s apart).
-- retry:
-    maxRetries: 3
-    commands:
-      - runScript:
-          file: ../scripts/api.js
-          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "", SECONDS: "60" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "", SECONDS: "90" }
 
 # Shared again.
 - extendedWaitUntil:
@@ -125,6 +124,11 @@ name: Your location while offline
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
+# Long enough for a toast fired once the mission's data loads; shown, it would still be up for the assert.
+- extendedWaitUntil:
+    visible: "The mission owner stopped location sharing for everyone."
+    timeout: 10000
+    optional: true
 - assertNotVisible: "The mission owner stopped location sharing for everyone."
 - tapOn: "Menu"
 - tapOn: "Manage team"
@@ -141,12 +145,10 @@ name: Your location while offline
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
-- retry:
-    maxRetries: 3
-    commands:
-      - runScript:
-          file: ../scripts/api.js
-          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+# The live connection the owner's stop closed reconnects on its backoff (up to 30 s apart).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
 - assertNotVisible: "The mission owner stopped location sharing for everyone."
 
 # Joined after an owner stop: the position is accepted.
