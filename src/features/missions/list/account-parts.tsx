@@ -6,6 +6,7 @@ import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reani
 
 import { Icon } from '@/components/ui/Icon';
 import { activeSubscription, PLAN_NAMES } from '@/features/account/subscription';
+import { useAgeNow } from '@/features/live/age';
 import type { components } from '@/lib/api/schema';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -103,7 +104,8 @@ export function Avatar({
   ring?: string;
 }) {
   const { colors } = useTheme();
-  const [now] = useState(Date.now);
+  // The shared ticking clock: a plan or pass that ends drops off by itself, not only when this is drawn again.
+  const now = useAgeNow();
   const s = AVATAR[size];
   const badge = avatarBadge(user, now);
   const b = badge ? BADGE[badge] : null;
@@ -165,7 +167,8 @@ export function IdChip({ publicId }: { publicId: string }) {
 export function PlanChip({ user }: { user: User }) {
   const router = useRouter();
   const { colors } = useTheme();
-  const [now] = useState(Date.now);
+  // The shared ticking clock: a plan or pass that ends drops off by itself, not only when this is drawn again.
+  const now = useAgeNow();
   const sub = activeSubscription(user, now);
   const passes = (user.op_passes ?? []).filter((p) => p.mission === null && p.expires_at === null).length;
   const plan = sub ? `${PLAN_NAMES[sub.plan]} · ${sub.seats}` : 'Free';
