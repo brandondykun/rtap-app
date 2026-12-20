@@ -110,6 +110,8 @@ name: Sync to cloud on one device
 - tapOn:
     text: "Start sharing"
     below: "Squad Op Pass.*"
+    childOf:
+      id: "cover-sheet"
 - extendedWaitUntil:
     visible: "End sharing"
     timeout: 20000

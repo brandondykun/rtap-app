@@ -32,12 +32,22 @@ name: Plan chip and avatar badge
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "account-plan"
+    timeout: 10000
 - repeat:
     times: 4
+    while:
+      notVisible: "Change password"
     commands:
       - swipe:
-          direction: UP
-- assertNotVisible: ".*Op Pass.*"
+          start: 50%, 70%
+          end: 50%, 55%
+- assertVisible:
+    id: "account-plan"
+- assertNotVisible:
+    id: "account-passes"
 - pressKey: back
 - extendedWaitUntil:
     visible:

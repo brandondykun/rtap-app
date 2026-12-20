@@ -70,6 +70,9 @@ name: Run tags
 - extendedWaitUntil:
     visible: "By its host · .*"
     timeout: 30000
+- assertVisible:
+    id: "mission-card-run"
+    text: "Ended"
 - assertNotVisible: "Live"
 - runScript:
     file: ../scripts/api.js

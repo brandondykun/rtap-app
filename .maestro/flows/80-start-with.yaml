@@ -54,6 +54,8 @@ onFlowComplete:
       notVisible:
         text: "Start sharing"
         below: "Platoon Op Pass.*"
+        childOf:
+          id: "cover-sheet"
     commands:
       - swipe:
           from:
@@ -62,6 +64,8 @@ onFlowComplete:
 - assertVisible:
     text: "Start sharing"
     below: "Platoon Op Pass.*"
+    childOf:
+      id: "cover-sheet"
 - setOrientation: PORTRAIT
 - extendedWaitUntil:
     visible: "Platoon Op Pass.*"
@@ -75,6 +79,8 @@ onFlowComplete:
 - tapOn:
     text: "Start sharing"
     below: "Platoon Op Pass.*"
+    childOf:
+      id: "cover-sheet"
 - extendedWaitUntil:
     visible: "End sharing"
     timeout: 20000

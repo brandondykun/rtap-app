@@ -44,6 +44,8 @@ name: Pass end and a full mission
 - tapOn:
     text: "Start sharing"
     below: "Platoon Op Pass.*"
+    childOf:
+      id: "cover-sheet"
 - extendedWaitUntil:
     visible: "1/30 members"
     timeout: 20000

@@ -31,37 +31,42 @@ onFlowComplete:
     id: "team-you"
     below:
       id: "team-sharing"
+# Nothing side by side: no section to the right of the sharing card or of You.
+- assertNotVisible:
+    id: "team-you"
+    rightOf:
+      id: "team-sharing"
+- assertNotVisible:
+    id: "team-settings"
+    rightOf:
+      id: "team-you"
 
-# Down the one column: Mission settings, then Teammates, each below the one before.
+# Down the one column in short swipes: Mission settings below You, then Teammates below Mission settings, each pair on
+# screen together (below needs both).
 - repeat:
-    times: 6
+    times: 10
     while:
       notVisible:
         id: "team-settings"
     commands:
       - swipe:
-          from:
-            id: "team-scroll"
-          direction: UP
+          start: 50%, 70%
+          end: 50%, 55%
 - assertVisible:
     id: "team-settings"
+    below:
+      id: "team-you"
 - repeat:
-    times: 6
+    times: 10
     while:
       notVisible:
         id: "team-members"
     commands:
       - swipe:
-          from:
-            id: "team-scroll"
-          direction: UP
+          start: 50%, 70%
+          end: 50%, 55%
 - assertVisible:
     id: "team-members"
     below:
       id: "team-settings"
 - assertVisible: "Teammates.*"
-# Still landscape, not side by side: You is never beside Mission settings (no section left of another).
-- assertNotVisible:
-    id: "team-you"
-    leftOf:
-      id: "team-settings"
