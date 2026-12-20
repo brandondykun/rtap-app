@@ -1,0 +1,62 @@
+# Release checks: Map → Team menu statuses, and Live locations → Closing the app dims (the viewer's side). Test user 2
+# hosts "Maestro Host" and test user 1 joins on the device and opens TEAM. User 2's statuses follow what user 2 sends
+# through the API: from the background "Active · in the background", then after a minute without updates "Last seen
+# 1 min ago · was in the background"; from the map "Active · map open", then "Last seen 1 min ago · had the map open"
+# (the map dims a closed app's marker the same way); Your location off: "Not sharing their location" at once.
+appId: ${APP_ID}
+name: Team menu statuses
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Not sharing their location"
+    timeout: 20000
+
+# From the background, then silent for a minute.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", SOURCE: background }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · in the background"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Last seen 1 min ago · was in the background"
+    timeout: 90000
+
+# From the map, then silent for a minute.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · map open"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Last seen 1 min ago · had the map open"
+    timeout: 90000
+
+# Your location off: gone at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Not sharing their location"
+    timeout: 15000
