@@ -1,0 +1,150 @@
+# Release checks: Asking to join with the mission code → Code on the ⋯ sheet, Copy and Share (Copy), Mission code
+# works offline, Tall sheets scroll (the ⋯ sheet and the ☰ menu, in landscape). Test user 2 hosts "Maestro Host" and
+# test user 1 joins on the device. The member's ⋯ sheet shows MISSION CODE with the code, Copy and Share, and Manage
+# team opens Team; a mission only on this device has no code and no Manage team. Copy puts the code on the clipboard
+# (pasted into the empty Missions search, it reads the code) and the button reads Copied, then Copy again. In airplane
+# mode the code still shows. In landscape the ⋯ sheet and the ☰ menu scroll to their last row with their title and ✕
+# still on screen.
+appId: ${APP_ID}
+name: Mission code on the ⋯ sheet
+onFlowComplete:
+  - setOrientation: PORTRAIT
+  - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# A mission only on this device: no code, no Manage team.
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "More for Maestro Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 10000
+- assertVisible: "Rename"
+- assertNotVisible:
+    id: "mission-code-card"
+- assertNotVisible: "Manage team"
+- tapOn: "Close"
+
+# The member's ⋯ sheet: the code, Copy and Share; Manage team opens Team.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+- assertVisible:
+    id: "mission-code-card-code"
+    text: "${output.codeShown}"
+- assertVisible: "Share"
+- assertVisible: "Leave"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Leave mission"
+    timeout: 15000
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Copy: Copied, then Copy again; the clipboard holds the code.
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+# Copied shows for 2 s: the tap doesn't wait for the screen to settle.
+- tapOn:
+    text: "Copy"
+    retryTapIfNoChange: false
+    waitToSettleTimeoutMs: 100
+- assertVisible: "Copied"
+- extendedWaitUntil:
+    visible: "Copy"
+    timeout: 5000
+- tapOn: "Close"
+- tapOn: "Search missions"
+- tapOn: "Search by name"
+# The device's clipboard, pasted through Android's own menu (Maestro's pasteText uses its own copy).
+- longPressOn: "Search by name"
+- tapOn: "Paste"
+- assertVisible: "${output.codeShown}"
+- eraseText: 20
+- hideKeyboard
+- tapOn: "Cancel"
+
+# Offline, the code still shows.
+- setAirplaneMode: enabled
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+- assertVisible:
+    id: "mission-code-card-code"
+    text: "${output.codeShown}"
+- tapOn: "Close"
+- setAirplaneMode: disabled
+
+# Landscape: the ⋯ sheet scrolls to Leave; the ☰ menu to About; the title and ✕ stay.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 10000
+- repeat:
+    times: 8
+    while:
+      notVisible: "Leave"
+    commands:
+      - swipe:
+          start: 70%, 85%
+          end: 70%, 35%
+          duration: 600
+- assertVisible: "Leave"
+- assertVisible: "Close"
+- assertVisible: "Maestro Host"
+- tapOn: "Close"
+- tapOn: "Menu"
+- extendedWaitUntil:
+    visible:
+      id: "app-menu"
+    timeout: 10000
+- repeat:
+    times: 8
+    while:
+      notVisible: "About"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 35%
+          duration: 600
+- assertVisible: "About"
+- assertVisible: "Close"
+- tapOn: "Close"
+- setOrientation: PORTRAIT
