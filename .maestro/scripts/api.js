@@ -217,8 +217,16 @@ switch (ACTION) {
     for (var tries = 0; tries < 10 && onAccount !== CALLSIGN; tries++) onAccount = as('GET', 'me/').preferred_callsign;
     if (onAccount !== CALLSIGN) throw new Error('Expected the account callsign ' + CALLSIGN + ' for user ' + who + ', found ' + onAccount);
     break;
-  case 'sendPosition': // MISSION_ID: this user's device sends a live position there (map open), as the app does
-    as('POST', 'missions/' + MISSION_ID + '/position/', { lat: 38.9, lon: -77.03, heading: 90, accuracy: 5, at: Date.now(), source: 'live' });
+  case 'sendPosition': // MISSION_ID, optional LAT and LON (default near Washington) and SOURCE ("live", map open, the
+    // default; or "background"): this user's device sends a position there, as the app does
+    as('POST', 'missions/' + MISSION_ID + '/position/', {
+      lat: typeof LAT !== 'undefined' && LAT !== '' ? Number(LAT) : 38.9,
+      lon: typeof LON !== 'undefined' && LON !== '' ? Number(LON) : -77.03,
+      heading: 90,
+      accuracy: 5,
+      at: Date.now(),
+      source: typeof SOURCE !== 'undefined' && SOURCE === 'background' ? 'background' : 'live',
+    });
     break;
   case 'stopPosition': // MISSION_ID: this user turns Your location off there, as the app does
     as('DELETE', 'missions/' + MISSION_ID + '/position/');
