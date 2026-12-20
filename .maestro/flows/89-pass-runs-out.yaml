@@ -1,0 +1,125 @@
+# Release checks: Purchases → Over the seats, Op Passes on Account (used up), Avatar badge (ending), Run tag on
+# Missions (Op Pass ran out). Test user 1 has a Squad test plan and an unused Platoon test Op Pass; "Maestro Alpha"
+# (made through the API) starts with the pass and is filled to 12, past Squad's 9. The pass runs out (the API ends
+# it 10 seconds ahead, so it runs out at its own end): the mission stops, Team says "Too many members to share it: 12, and your plan allows 9. Remove 3 members…" with
+# See plans and no Start sharing, the card reads STOPPED, "Op Pass ran out", and Account has no Op Passes row any
+# more. Then the plan ends too: the avatar loses its badge.
+appId: ${APP_ID}
+name: A pass runs out
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+      PASS: platoon
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
+- extendedWaitUntil:
+    visible: "Maestro Alpha"
+    timeout: 45000
+- tapOn: "Maestro Alpha"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- tapOn: "Platoon Op Pass.*"
+- tapOn:
+    text: "Start sharing"
+    below: "Platoon Op Pass.*"
+- extendedWaitUntil:
+    visible: "1/30 members"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.missionId}", PLAYERS: "12" }
+- extendedWaitUntil:
+    visible: "12/30 members"
+    timeout: 30000
+
+# The pass runs out: over Squad's seats, it stops for everyone.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPass, AS: "1", SECONDS: "10" }
+- extendedWaitUntil:
+    visible: "Too many members to share it: 12, and your plan allows 9\\. Remove 3 members below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing\\."
+    timeout: 45000
+- assertVisible: "See plans"
+- assertNotVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+
+# The card: STOPPED, Op Pass ran out.
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Op Pass ran out · .*"
+    timeout: 15000
+- assertVisible:
+    id: "mission-card-run"
+    text: "Stopped"
+
+# Account: the used-up pass is gone from the Op Passes row (none left, so no row).
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible:
+      id: "account-plan"
+    timeout: 15000
+- repeat:
+    times: 4
+    while:
+      notVisible: "Change password"
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 55%
+- assertVisible:
+    id: "account-plan"
+- assertNotVisible:
+    id: "account-passes"
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- assertVisible:
+    id: "account-badge-subscription"
+
+# The plan ends too: no badge.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Free.*"
+    timeout: 15000
+- pressKey: back
+- extendedWaitUntil:
+    visible: "No plan"
+    timeout: 15000
+- assertNotVisible:
+    id: "account-badge-subscription"
+- assertNotVisible:
+    id: "account-badge-op_pass"
