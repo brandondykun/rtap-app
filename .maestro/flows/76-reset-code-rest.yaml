@@ -1,0 +1,103 @@
+# Release checks: Asking to join with the mission code → Reset code, the rest (flow 51 covers the confirm, the new
+# code and the old one refused). Test user 1 (Battalion test plan) hosts "Maestro Alpha" on the device; test user 2
+# asks to join with the code before user 1 resets it. After Reset, the green hint "Code reset. The old code no longer
+# works." shows until the sheet closes; the earlier request still waits on Team and Approve adds user 2. Then the
+# member's side: user 1 is a member of user 2's "Maestro Host" with its ⋯ sheet open on the code; user 2 resets it
+# through the API and the open sheet switches to the new code by itself.
+appId: ${APP_ID}
+name: Reset code, the rest
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+# User 2 asks with the code as it is.
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+      text: "[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- evalScript: ${output.oldCode = maestro.copiedText}
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: requestJoin
+      AS: "2"
+      CODE: ${output.oldCode}
+
+# Reset: the hint until the sheet closes.
+- tapOn: "Reset code"
+- extendedWaitUntil:
+    visible:
+      id: "reset-code"
+    timeout: 5000
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Code reset. The old code no longer works."
+    timeout: 20000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Code reset. The old code no longer works."
+    timeout: 10000
+- tapOn: "Show mission code"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- assertNotVisible: "Code reset. The old code no longer works."
+- tapOn: "Close"
+
+# The request from before the reset still waits, and Approve adds user 2.
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- tapOn: "Approve ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "2/.* members"
+    timeout: 20000
+
+# The member's side: an open code switches by itself when the host resets it.
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+      text: "${output.codeShown}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: resetCode, AS: "2", MISSION_ID: "${output.missionId}" }
+- evalScript: ${output.newShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- assertTrue: ${output.newShown !== output.codeShown}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+      text: "${output.newShown}"
+    timeout: 45000
