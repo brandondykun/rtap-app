@@ -993,6 +993,25 @@ describe('TeamScreen sharing', () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
+  it('asking again for the reason never swaps the card for a spinner', async () => {
+    let answerAgain: (v: { ok: true; value: ReturnType<typeof mockSharing> }) => void = () => {};
+    jest.mocked(api.missionSharing)
+      .mockResolvedValueOnce({ ok: true, value: mockSharing('running') })
+      .mockImplementationOnce(() => new Promise((r) => (answerAgain = r)))
+      .mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    const ctx = await sharedMission('owner');
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    // The second ask is out (the server said running at first): the card stays meanwhile.
+    await waitFor(() => expect(jest.mocked(api.missionSharing).mock.calls.length).toBe(2), { timeout: 5000 });
+    expect(screen.queryByTestId('team-sharing-loading')).toBeNull();
+    await act(async () => answerAgain({ ok: true, value: mockSharing('lapsed') }));
+    expect(await screen.findByText(LAPSED)).toBeTruthy();
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
   it('a refused Start says what happened and what to do next', async () => {
     jest.mocked(api.startMissionOnServer).mockResolvedValueOnce({
       ok: false,

@@ -195,6 +195,10 @@ export function SharingSection({ missionId, host, personal, players, name, title
   const behind = host && !personal && synced === 'stopped' && status?.running === true;
   const tries = useRef(0);
   const askAgain = sharing.again;
+  // A new stop (or another mission) gets its own tries.
+  useEffect(() => {
+    if (!behind) tries.current = 0;
+  }, [behind, missionId]);
   useEffect(() => {
     if (!behind || tries.current >= 5) return;
     const timer = setTimeout(() => {

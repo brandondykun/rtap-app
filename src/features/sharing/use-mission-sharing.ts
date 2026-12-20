@@ -23,8 +23,9 @@ export function useMissionSharing(missionId: string, enabled: boolean, askAgain:
   const [status, setStatus] = useState<MissionSharing | null>(null);
   const [retries, setRetries] = useState(0);
   const again = useCallback(() => setRetries((n) => n + 1), []);
-  // Which ask has been answered (or failed): settled while that's the current one.
-  const key = `${missionId}|${String(askAgain)}|${retries}`;
+  // Which ask has been answered (or failed): settled while that's the current one. Asking again (`again`) keeps the
+  // answer it has meanwhile: no spinner while the server catches up.
+  const key = `${missionId}|${String(askAgain)}`;
   const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const settled = answeredKey === key;
   // Bumped when what to ask changes: an older answer then has nothing to say.
@@ -47,7 +48,7 @@ export function useMissionSharing(missionId: string, enabled: boolean, askAgain:
       .catch(() => {
         if (gen === generation.current) setAnsweredKey(key);
       });
-  }, [missionId, enabled, askAgain, key]);
+  }, [missionId, enabled, askAgain, key, retries]);
 
   return { status, set, settled, again };
 }
