@@ -1,0 +1,197 @@
+# Release checks: Purchases → Start with… (flow 35 covers a single pass alone; flow 36 a plan alone on a first mission).
+# Test user 1 has a Squad test plan and an unused Platoon test Op Pass. Team → Start sharing opens Start with: Squad
+# picked, the Platoon Op Pass listed; in landscape its Start sharing is reachable. Starting with the pass: 1/30
+# members, and Account shows the pass in use. With the pass used, Start sharing on a second mission starts at once on
+# Squad (1/9). Then, signed in again with two unused Squad passes and no plan: Start with lists them once, "2 unused".
+appId: ${APP_ID}
+name: Start with
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+      PASS: platoon
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# A plan and a bigger pass: Start with, the plan picked.
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible:
+      id: "cover-sheet"
+    timeout: 10000
+- assertVisible: "Start with"
+- assertVisible: "Pick what covers this mission. An Op Pass starts its 72 hours when you tap Start sharing, and stays with this mission."
+- assertVisible:
+    text: "Squad, Up to 9 members · your subscription"
+    checked: true
+- assertVisible:
+    text: "Platoon Op Pass, Up to 30 members · 72 hours"
+    checked: false
+
+# Landscape: the sheet's Start sharing can be reached.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- repeat:
+    times: 4
+    while:
+      notVisible:
+        text: "Start sharing"
+        below: "Platoon Op Pass.*"
+    commands:
+      - swipe:
+          from:
+            id: "cover-sheet"
+          direction: UP
+- assertVisible:
+    text: "Start sharing"
+    below: "Platoon Op Pass.*"
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible: "Platoon Op Pass.*"
+    timeout: 10000
+
+# Start with the pass: 30 seats; Account shows it in use.
+- tapOn: "Platoon Op Pass.*"
+- assertVisible:
+    text: "Platoon Op Pass, Up to 30 members · 72 hours"
+    checked: true
+- tapOn:
+    text: "Start sharing"
+    below: "Platoon Op Pass.*"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "1/30 members"
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Platoon Op Pass"
+    direction: DOWN
+- assertVisible: "In use on Maestro Alpha.*"
+- pressKey: back
+
+# The pass used, only the plan covers a second mission: Start sharing starts at once.
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "New"
+- tapOn: "Mission name"
+- eraseText: 30
+- inputText: "Maestro Bravo"
+- tapOn: "Create"
+# New opens the new mission's map straight away.
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertNotVisible:
+    id: "cover-sheet"
+- assertVisible: "1/9 members"
+- tapOn: "End sharing"
+- extendedWaitUntil:
+    visible: "End sharing\\?"
+    timeout: 10000
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 20000
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Two unused Squad passes and no plan: listed once, "2 unused".
+- runFlow: ../subflows/sign-out.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PASS: squad
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: squad }
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+# Account asks /me again, so the app knows of the second pass.
+- tapOn: "Menu"
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- pressKey: back
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: ../subflows/open-new-mission.yaml
+- tapOn: "Menu"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible:
+      id: "cover-sheet"
+    timeout: 10000
+- assertVisible: "Squad Op Pass, Up to 9 members · 72 hours · 2 unused"
+- assertNotVisible: ".*your subscription"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "cover-sheet"
+    timeout: 10000
