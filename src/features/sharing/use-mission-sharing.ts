@@ -9,6 +9,8 @@ export type MissionSharingState = {
   set: (status: MissionSharing) => void;
   /** The latest ask has been answered, or failed (offline): there's nothing more to wait for. */
   settled: boolean;
+  /** Asks again now (the server may not have caught up with a stop this device already sees). */
+  again: () => void;
 };
 
 /**
@@ -19,8 +21,10 @@ export type MissionSharingState = {
  */
 export function useMissionSharing(missionId: string, enabled: boolean, askAgain: unknown = null): MissionSharingState {
   const [status, setStatus] = useState<MissionSharing | null>(null);
+  const [retries, setRetries] = useState(0);
+  const again = useCallback(() => setRetries((n) => n + 1), []);
   // Which ask has been answered (or failed): settled while that's the current one.
-  const key = `${missionId}|${String(askAgain)}`;
+  const key = `${missionId}|${String(askAgain)}|${retries}`;
   const [answeredKey, setAnsweredKey] = useState<string | null>(null);
   const settled = answeredKey === key;
   // Bumped when what to ask changes: an older answer then has nothing to say.
@@ -45,5 +49,5 @@ export function useMissionSharing(missionId: string, enabled: boolean, askAgain:
       });
   }, [missionId, enabled, askAgain, key]);
 
-  return { status, set, settled };
+  return { status, set, settled, again };
 }

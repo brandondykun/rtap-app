@@ -981,6 +981,18 @@ describe('TeamScreen sharing', () => {
     jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
   });
 
+  it("stopped on this device's clock a moment before the server agrees: Team asks again and shows the server's reason", async () => {
+    jest.mocked(api.missionSharing).mockResolvedValueOnce({ ok: true, value: mockSharing('running') }).mockResolvedValue({ ok: true, value: mockSharing('lapsed') });
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    const ctx = await sharedMission('owner');
+    useAccount.setState((st) => ({ user: st.user && { ...st.user, subscription: null, op_passes: [] } }));
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText(LAPSED, {}, { timeout: 5000 })).toBeTruthy();
+    expect(jest.mocked(api.missionSharing).mock.calls.length).toBeGreaterThanOrEqual(2);
+    jest.mocked(api.missionSharing).mockResolvedValue({ ok: true, value: mockSharing('not_started') });
+  });
+
   it('a refused Start says what happened and what to do next', async () => {
     jest.mocked(api.startMissionOnServer).mockResolvedValueOnce({
       ok: false,

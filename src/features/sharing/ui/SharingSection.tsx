@@ -190,6 +190,19 @@ export function SharingSection({ missionId, host, personal, players, name, title
       ? runWhen(synced, formatAgo(null, at, ageNow), { host: true, passRanOut: synced === 'stopped' && runInfo?.run.passUntil != null && runInfo.run.passUntil === runInfo.run.runsUntil })
       : null;
   const lapsed = host && !running && status?.state === 'lapsed';
+  // Stopped on this device's clock (its run's stop time passed) a moment before the server agrees: it answered
+  // "running", so ask again shortly, a few times, for its reason (a lapse, idle) rather than guess.
+  const behind = host && !personal && synced === 'stopped' && status?.running === true;
+  const tries = useRef(0);
+  const askAgain = sharing.again;
+  useEffect(() => {
+    if (!behind || tries.current >= 5) return;
+    const timer = setTimeout(() => {
+      tries.current += 1;
+      askAgain();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [behind, status, askAgain]);
   // The server says the plan or pass that covered it ended, which this device may not have heard yet: /me is asked
   // again (once a lapse), so Start, See plans and the seats follow what the host has now, not what they had.
   // Read against the time it answered: a plan or pass that ended after Team opened must not count as running.
