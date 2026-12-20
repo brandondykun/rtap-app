@@ -36,7 +36,7 @@ const COPIED_MS = 2000;
 /**
  * Account, in two sections. Profile: the avatar (its badge: the email to confirm, or the plan or pass) with the
  * callsign and name and rank (each edited in its sheet), the public ID with Copy, and a note on what these are for. Sign-in & plan:
- * the email (CONFIRMED, or a Confirm action), the plan (Free or the tier; opens Plans), any Op Passes in use or not used
+ * the email (Confirmed on its own line under it, or a Confirm action), the plan (Free or the tier; opens Plans), any Op Passes in use or not used
  * yet, and Change password. Then Sign out and Delete account. Portrait stacks them; landscape puts Profile on the left
  * and the rest on the right. Opening it refreshes the user from the server; offline it shows the one stored on the
  * device. Nothing here touches the maps on this device.
@@ -183,12 +183,9 @@ function SignedIn({ user }: { user: User }) {
     </Section>
   );
 
-  const emailAction = user.email_confirmed ? (
-    <View className="flex-row items-center gap-1.5 rounded-lg border border-success bg-success-subtle px-2.5 py-1">
-      <Icon name="check" size={14} color={colors.success} />
-      <Text className="font-mono-bold text-xs tracking-[2px] text-success">CONFIRMED</Text>
-    </View>
-  ) : (
+  // Confirmed reads on its own line under the address (beside it, a long address wrapped); not confirmed yet, the
+  // Confirm button stays on the row, as the step to take.
+  const emailAction = user.email_confirmed ? undefined : (
     <CardButton title="Confirm" accessibilityLabel="Confirm email" icon="email-check-outline" tone="accent" busy={confirming} onPress={() => void confirm()} />
   );
 
@@ -199,7 +196,14 @@ function SignedIn({ user }: { user: User }) {
           <Row key="email" lead={<LeadIcon name="email-outline" />} action={emailAction}>
             <Label>Email</Label>
             <Text className="text-lg font-semibold text-text">{user.email}</Text>
-            {user.email_confirmed ? null : <Text className="text-sm text-text-muted">Not confirmed yet.</Text>}
+            {user.email_confirmed ? (
+              <View testID="account-email-confirmed" className="flex-row items-center gap-1">
+                <Icon name="check-circle" size={15} color={colors.success} />
+                <Text className="text-sm font-semibold text-success">Confirmed</Text>
+              </View>
+            ) : (
+              <Text className="text-sm text-text-muted">Not confirmed yet.</Text>
+            )}
             <FormError message={confirmError} />
           </Row>,
           <Pressable

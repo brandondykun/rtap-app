@@ -92,7 +92,10 @@ describe('AccountScreen', () => {
     expect(within(profile).getByText(PROFILE_NOTE)).toBeTruthy();
     const details = screen.getByTestId('account-details');
     expect(within(details).getByText('viper1@ridgeline.team')).toBeTruthy();
-    expect(within(details).getByText('CONFIRMED')).toBeTruthy();
+    // Confirmed reads on its own line under the address, never beside it (a long address keeps the row's width).
+    expect(within(details).getByTestId('account-email-confirmed')).toBeTruthy();
+    expect(within(details).getByText('Confirmed')).toBeTruthy();
+    expect(within(details).queryByText('CONFIRMED')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirm email' })).toBeNull();
     expect(within(details).getByText('Free')).toBeTruthy();
     expect(within(details).getByRole('button', { name: 'Change password' })).toBeTruthy();
@@ -183,7 +186,7 @@ describe('AccountScreen', () => {
     expect(within(left).getByTestId('profile-card')).toBeTruthy();
     expect(within(left).queryByTestId('account-details')).toBeNull();
     const right = screen.getByTestId('account-right-scroll');
-    expect(within(right).getByText('CONFIRMED')).toBeTruthy();
+    expect(within(right).getByText('Confirmed')).toBeTruthy();
     expect(within(right).getByText('Free')).toBeTruthy();
     expect(within(right).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     expect(within(right).getByRole('button', { name: 'Delete account' })).toBeTruthy();
@@ -238,7 +241,7 @@ describe('AccountScreen', () => {
     await renderWithProviders(<AccountScreen />);
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect(within(screen.getByTestId('profile-card')).getByText('VPR123')).toBeTruthy();
-    expect(screen.getByText('CONFIRMED')).toBeTruthy();
+    expect(screen.getByText('Confirmed')).toBeTruthy();
     expect(screen.queryByText(NO_CONNECTION)).toBeNull();
     expect(useAccount.getState().user).toEqual(USER);
   });
@@ -262,9 +265,9 @@ describe('AccountScreen', () => {
       fetchMock.mockImplementation(async (r: Request) => (r.url.endsWith('/me/') ? json(200, unconfirmed) : new Response(null, { status: 204 })));
     });
 
-    it('offers Confirm on the email row instead of CONFIRMED', async () => {
+    it('offers Confirm on the email row instead of Confirmed', async () => {
       await renderWithProviders(<AccountScreen />);
-      expect(screen.queryByText('CONFIRMED')).toBeNull();
+      expect(screen.queryByTestId('account-email-confirmed')).toBeNull();
       expect(within(screen.getByTestId('account-details')).getByRole('button', { name: 'Confirm email' })).toBeTruthy();
     });
 
