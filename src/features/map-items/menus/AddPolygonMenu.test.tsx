@@ -115,6 +115,34 @@ describe('AddPolygonMenu', () => {
     expect(JSON.parse((await items(ctx))[0].style!)).toEqual({ polygonType: 'objective', shape: 'circle', center: C, radiusM: 1500 });
   });
 
+  it('says why Save is off for a radius out of range, and nothing for an empty or good one', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Circle'));
+    await fireEvent.press(screen.getByLabelText('Center'));
+    const message = 'Radius must be more than 0 and at most 500 km';
+    expect(screen.queryByText(message)).toBeNull();
+    for (const bad of ['0', '-3', 'abc', '500001']) {
+      await fireEvent.changeText(screen.getByLabelText('Radius'), bad);
+      expect(screen.getByText(message)).toBeTruthy();
+    }
+    await fireEvent.changeText(screen.getByLabelText('Radius'), '');
+    expect(screen.queryByText(message)).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Radius'), '500000');
+    expect(screen.queryByText(message)).toBeNull();
+    await fireEvent.press(screen.getByLabelText('km'));
+    await fireEvent.changeText(screen.getByLabelText('Radius'), '501');
+    expect(screen.getByText(message)).toBeTruthy();
+  });
+
+  it("keeps the area's place on the Radius heading before there is an area, so it appearing moves nothing", async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Circle'));
+    await fireEvent.press(screen.getByLabelText('Center'));
+    expect(screen.getByTestId('menu-section-Radius-trailing')).toHaveTextContent(' ');
+    await fireEvent.changeText(screen.getByLabelText('Radius'), '100');
+    expect(screen.getByTestId('menu-section-Radius-trailing')).toHaveTextContent(/m²/);
+  });
+
   it('keeps the points while switching to Circle and back, and saves only the shape showing', async () => {
     const ctx = await open();
     await act(async () => {

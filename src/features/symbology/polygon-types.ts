@@ -110,6 +110,8 @@ export function polygonFillOpacity(fill: PolygonFill): number {
 
 /** Largest circle the app accepts (500 km). */
 export const MAX_RADIUS_M = 500_000;
+/** Why a circle can't be saved with the radius typed. */
+export const RADIUS_RANGE_MESSAGE = 'Radius must be more than 0 and at most 500 km';
 
 /**
  * The style for a polygon; pass its current style when editing, to keep what this app does not know.

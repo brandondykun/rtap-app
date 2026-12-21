@@ -12,7 +12,7 @@ import { TextField } from '@/components/ui/TextField';
 import { tightUnit } from '@/components/ui/unit-gap';
 import { notifyRemoved } from '@/features/feedback/feedback';
 import { formatCoordinate } from '@/features/map/interaction/readout';
-import { POLYGON_FILLS, POLYGON_TYPES, polygonTypeInfo, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
+import { MAX_RADIUS_M, POLYGON_FILLS, POLYGON_TYPES, polygonTypeInfo, RADIUS_RANGE_MESSAGE, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
 import type { MgrsParts } from '@/lib/geo/coords/mgrs';
 import { formatDistance } from '@/lib/geo/format/measure';
 import { useDraft, type DraftMode } from '@/stores/draft';
@@ -112,6 +112,9 @@ export function PolygonForm({ missionId, mode }: { missionId: string; mode: Draf
       </>
     ) : undefined;
   const circleArea = center && radiusM ? formatArea(areaM2(circleRing(center, radiusM))) : undefined;
+  // A radius typed but out of range says why Save is off; an empty field is just not filled in yet.
+  const typedM = parseRadius(radius) * (unit === 'km' ? 1000 : 1);
+  const radiusBad = radius.trim() !== '' && !(typedM > 0 && typedM <= MAX_RADIUS_M);
 
   return (
     <View>
@@ -169,7 +172,7 @@ export function PolygonForm({ missionId, mode }: { missionId: string; mode: Draf
       ) : (
         <>
           <LocationSection />
-          <MenuSection label="Radius" trailing={circleArea && tightUnit(circleArea, 14)}>
+          <MenuSection label="Radius" trailing={circleArea && tightUnit(circleArea, 14)} reserveTrailing>
             <View className="flex-row items-center gap-2">
               <View className="flex-1">
                 <TextField mono editable={!locked} accessibilityLabel="Radius" value={radius} onChangeText={onRadius} keyboardType="decimal-pad" placeholder="500" />
@@ -178,6 +181,7 @@ export function PolygonForm({ missionId, mode }: { missionId: string; mode: Draf
                 <MenuSegmented<'m' | 'km'> options={UNITS} value={unit} onChange={onUnit} disabled={locked} />
               </View>
             </View>
+            {radiusBad ? <Text className="text-sm text-danger">{RADIUS_RANGE_MESSAGE}</Text> : null}
           </MenuSection>
         </>
       )}

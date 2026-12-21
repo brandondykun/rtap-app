@@ -2,7 +2,7 @@ import { recordChange } from '@/features/history/device-log';
 import { recordLink, selectLinks } from '@/features/history/link-changes';
 import { isKnownSidc } from '@/features/symbology/categories';
 import { lineStyle, type LineType } from '@/features/symbology/line-types';
-import { DEFAULT_POLYGON_FILL, MAX_RADIUS_M, polygonStyle, polygonStyleOf, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
+import { DEFAULT_POLYGON_FILL, MAX_RADIUS_M, polygonStyle, RADIUS_RANGE_MESSAGE, polygonStyleOf, type PolygonFill, type PolygonType } from '@/features/symbology/polygon-types';
 import type { AppDbTx } from '@/lib/db/app-db';
 import type { CommandContext } from '@/lib/db/command-context';
 import { deleteRows, insertRows, updateRow, type SqlValue } from '@/lib/db/insert-rows';
@@ -365,7 +365,7 @@ function polygonParts(shape: PolygonShapeInput): { geometry: string; shape: { ki
 const SHAPE_MESSAGES: Record<PolygonShapeError, string> = {
   invalid_coordinate: 'Coordinate is out of range',
   too_few_points: 'A polygon needs at least 3 points',
-  invalid_radius: 'Radius must be more than 0 and at most 500 km',
+  invalid_radius: RADIUS_RANGE_MESSAGE,
 };
 
 export type PlacePolygonInput = { missionId: string; polygonType: PolygonType; fill?: PolygonFill; name: string; notes?: string | null; shape: PolygonShapeInput };

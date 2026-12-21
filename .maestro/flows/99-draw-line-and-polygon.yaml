@@ -1,7 +1,7 @@
 # Release checks: Map → Draw a line, Draw a polygon. Signed out, "Maestro Alpha" open. LINE: with one point Save is off; at 2 points "A line needs at least 2 points" says why none can be taken away; CTR adds a point at the crosshair (the map moved
 # between), Undo takes the last one back, two points turn Save on, and Save adds the line (Layers' Lines tab counts
 # it). POLYGON: three points make one; as a circle, Set center at CTR, then a radius of 0 or over 500 km keeps Save
-# off (the app doesn't offer to save it, so the "Radius must be…" message never needs to show), 2 km saves it.
+# off and says why ("Radius must be more than 0 and at most 500 km"); 2 km clears the message and saves it.
 appId: ${APP_ID}
 name: Draw a line and a polygon
 ---
@@ -112,6 +112,7 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: false
+- assertVisible: "Radius must be more than 0 and at most 500 km"
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "600"
@@ -119,6 +120,7 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: false
+- assertVisible: "Radius must be more than 0 and at most 500 km"
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "2"
@@ -126,6 +128,7 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: true
+- assertNotVisible: "Radius must be more than 0 and at most 500 km"
 - tapOn: "Save"
 - extendedWaitUntil:
     notVisible: "Add polygon"
