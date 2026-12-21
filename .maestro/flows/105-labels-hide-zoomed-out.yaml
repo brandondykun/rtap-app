@@ -1,0 +1,109 @@
+# Release checks: Live locations → Labels hide zoomed out. Test user 2 hosts "Maestro Host" and sends a position off
+# Sydney (over the sea, so nothing else is written under it); test user 1 joins on the device and centers the map on
+# user 2 from the Team menu. Screenshots at zoom 14.5 (callsign shown), 12.5 (past the point labels' 13: callsign
+# gone, symbol and cone stay) and back at 14.5, the position sent again before each so it stays fresh (a
+# position over 60 s old is dimmed and loses its cone). The map's labels aren't in the screen's accessibility tree, so
+# scripts/e2e-map-labels.sh runs this flow and reads the screenshots with the Mac's text recognition; run alone, this
+# flow only takes them.
+appId: ${APP_ID}
+name: Labels hide zoomed out
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "Host ${USER2_CALLSIGN}.*"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+
+# A known zoom: all the way out (1.5), then in 13 steps of 1 to 14.5.
+# The taps don't wait for the map to settle (it never quite does), or this takes minutes.
+- repeat:
+    times: 22
+    commands:
+      - tapOn:
+          text: "Zoom out"
+          waitToSettleTimeoutMs: 300
+- repeat:
+    times: 13
+    commands:
+      - tapOn:
+          text: "Zoom in"
+          waitToSettleTimeoutMs: 300
+
+# User 2 off Sydney; the Team menu centers the map on them (keeping the zoom), then closes.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible:
+      text: "${USER2_CALLSIGN}, Active · map open"
+      enabled: true
+    timeout: 15000
+- tapOn: "${USER2_CALLSIGN}, Active · map open"
+- extendedWaitUntil:
+    visible:
+      id: "readout-coordinate"
+      index: 0
+      text: "56H.*"
+    timeout: 10000
+- tapOn: "Close"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "2" }
+- takeScreenshot: build/maestro-labels/1-zoomed-in
+
+# Two steps out (12.5): the callsign goes.
+- repeat:
+    times: 2
+    commands:
+      - tapOn:
+          text: "Zoom out"
+          waitToSettleTimeoutMs: 300
+- waitForAnimationToEnd:
+    timeout: 3000
+# Fresh (under 60 s old), so it isn't dimmed and keeps its cone.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "2" }
+- takeScreenshot: build/maestro-labels/2-zoomed-out
+
+# Back in (14.5): it returns.
+- repeat:
+    times: 2
+    commands:
+      - tapOn:
+          text: "Zoom in"
+          waitToSettleTimeoutMs: 300
+- waitForAnimationToEnd:
+    timeout: 3000
+# Fresh (under 60 s old), so it isn't dimmed and keeps its cone.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "2" }
+- takeScreenshot: build/maestro-labels/3-zoomed-in-again

@@ -178,6 +178,9 @@ switch (ACTION) {
     output.requestId = sent.id;
     output.requestMissionId = sent.mission_id;
     break;
+  case 'cancelRequest': // REQUEST_ID: this user takes back their own request to join
+    as('DELETE', 'join-requests/' + REQUEST_ID + '/');
+    break;
   case 'expectCodeRefused': // CODE: asking to join with it is refused as not valid (a code that was reset)
     var tried = send('POST', 'join-requests/', { code: CODE }, token());
     if (tried.status !== 404 || json(tried.body).code !== 'join_code_invalid') {
@@ -223,6 +226,19 @@ switch (ACTION) {
     break;
   case 'syncPass': // A new sync pass for this user (fails while the account is behind on the Terms).
     as('POST', 'sync/token/', {});
+    break;
+  case 'wait': // SECONDS: lets that long pass (Maestro has no sleep), for a flow showing something does NOT arrive by itself
+    var waitUntil = Date.now() + Number(SECONDS) * 1000;
+    while (Date.now() < waitUntil) call('GET', 'health/');
+    break;
+  case 'missionId': // NAME → output.missionId: this user's own mission of that name on the server
+    var named = as('GET', 'test-setup/missions/').filter(function (m) { return m.name === NAME; });
+    if (named.length !== 1) throw new Error('Expected one mission named ' + NAME + ' for user ' + who + ', found ' + named.length);
+    output.missionId = named[0].id;
+    break;
+  case 'quietRequest': // MISSION_ID: this user asks to join without moving anyone's inbox stamp, so only Team's pull
+    // to refresh shows it
+    output.requestId = as('POST', 'test-setup/quiet-request/', { mission_id: MISSION_ID }).id;
     break;
   case 'expectOnServer': // NAMES: this user's missions on the server, exactly ("Alpha,Bravo"; "" for none)
     var onServer = as('GET', 'test-setup/missions/').map(function (m) { return m.name; });

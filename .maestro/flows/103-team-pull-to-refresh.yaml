@@ -1,0 +1,94 @@
+# Release checks: Team screen → Pull to refresh (Android, approvers). A request made through test-setup/quiet-request/
+# moves nobody's inbox stamp, so Team can only show it by asking again: it stays off Team for 8 s, and pulling down
+# brings it in. First as the owner: test user 1 (Battalion test plan) shares "Maestro Alpha" on the device and test user
+# 2 asks quietly. Then as a member while Members can add people is on: user 1 joins user 2's "Maestro Host" and test
+# user 3 asks quietly. Switch off, the member has no requests at all, and pulling brings none.
+appId: ${APP_ID}
+name: Team pull to refresh
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: reset, AS: "3" }
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# The owner: a quiet request doesn't arrive by itself; a pull brings it.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: missionId, AS: "1", NAME: "Maestro Alpha" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: quietRequest, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "8" }
+- assertNotVisible: "Approve ${USER2_CALLSIGN}"
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 15000
+
+# A member who can add people: the same.
+- tapOn: "Close"
+- tapOn: "Menu"
+- tapOn: "Back to missions"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "true" }
+- runFlow: ../subflows/open-host-team.yaml
+- extendedWaitUntil:
+    visible: "Invite someone"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: quietRequest, AS: "3", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "8" }
+- assertNotVisible: "Approve ${USER3_CALLSIGN}"
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- extendedWaitUntil:
+    visible: "Approve ${USER3_CALLSIGN}"
+    timeout: 15000
+
+# Switch off: no requests for this member, and pulling brings none.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "false" }
+- extendedWaitUntil:
+    notVisible: "Invite someone"
+    timeout: 30000
+- assertNotVisible: "Approve ${USER3_CALLSIGN}"
+- swipe:
+    start: 50%, 30%
+    end: 50%, 75%
+    duration: 800
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: wait, AS: "1", SECONDS: "3" }
+- assertNotVisible: "Approve ${USER3_CALLSIGN}"
+- assertNotVisible: "Requests.*"
