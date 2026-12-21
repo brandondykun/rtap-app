@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Starts an EAS cloud build, asking for the profile, platform, an optional message and, for production, whether to
+# Starts an EAS cloud build, asking for the profile, platform (preview-simulator is iOS only), an optional message and, for production, whether to
 # submit it to the store when it finishes. Warns first when the latest build already has the same native code.
 #   scripts/build.sh
 set -euo pipefail
@@ -43,15 +43,23 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 
-profile=$(choose 'Profile:' 'development  RTAP (D)' 'preview      RTAP (P)' 'production   RTAP, for the App Store') || exit 1
+profile=$(choose 'Profile:' 'development        RTAP (D)' 'preview            RTAP (P)' \
+  'preview-simulator  RTAP (P) for the iOS Simulator on this Mac' 'production         RTAP, for the App Store') || exit 1
 profile="${profile%% *}"
+# The app variant the profile builds: preview-simulator is the preview app (same bundle id, channel and environment),
+# built to run on the Simulator instead of an iPhone.
+variant="${profile%-simulator}"
 # The store app is built only from a release branch, so work on main can't reach it.
 branch=$(git branch --show-current)
 if [ "$profile" = production ] && [[ "$branch" != release/* ]]; then
   echo "Production builds come from a release branch, not ${branch:-a detached HEAD}: git switch release/1.x"
   exit 1
 fi
-platform=$(choose 'Platform:' ios android all) || exit 1
+if [ "$profile" = preview-simulator ]; then
+  platform=ios
+else
+  platform=$(choose 'Platform:' ios android all) || exit 1
+fi
 
 # The runtime version is a fingerprint of the native code. If the latest build of this profile already has the same
 # one, a new build would install the same native app: ship JS changes with scripts/ota-update.sh instead.
@@ -60,9 +68,9 @@ echo
 echo 'Comparing native code with the latest builds...'
 unchanged=()
 for p in "${platforms[@]}"; do
-  local_runtime=$(APP_VARIANT="$profile" npx expo-updates runtimeversion:resolve --platform "$p" 2>/dev/null |
+  local_runtime=$(APP_VARIANT="$variant" npx expo-updates runtimeversion:resolve --platform "$p" 2>/dev/null |
     node -pe 'JSON.parse(require("fs").readFileSync(0)).runtimeVersion' 2>/dev/null) ||
-    { echo "Couldn't work out the $p fingerprint. Try: APP_VARIANT=$profile npx expo-updates runtimeversion:resolve --platform $p"; exit 1; }
+    { echo "Couldn't work out the $p fingerprint. Try: APP_VARIANT=$variant npx expo-updates runtimeversion:resolve --platform $p"; exit 1; }
   build_runtime=$(eas build:list --build-profile "$profile" --platform "$p" --status finished --limit 1 --json --non-interactive 2>/dev/null |
     node -pe 'JSON.parse(require("fs").readFileSync(0))[0]?.runtime?.version ?? ""' 2>/dev/null) ||
     { echo "Couldn't list the $profile builds on EAS. Are you logged in? (npx eas-cli@latest whoami)"; exit 1; }
