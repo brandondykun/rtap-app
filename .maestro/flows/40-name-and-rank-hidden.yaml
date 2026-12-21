@@ -44,7 +44,7 @@ name: Name and rank hidden from outsiders
 - extendedWaitUntil:
     visible: "Waiting for approval"
     timeout: 30000
-- assertVisible: "Maestro Host"
+- assertVisible: "(Open )?Maestro Host"
 - assertNotVisible: ".*Avery.*"
 - assertNotVisible: ".*Blake.*"
 - assertNotVisible: ".*Tester.*"
@@ -56,9 +56,9 @@ name: Name and rank hidden from outsiders
     file: ../scripts/api.js
     env: { ACTION: approve, AS: "2", MISSION_ID: "${output.requestMissionId}", REQUEST_ID: "${output.requestId}" }
 - extendedWaitUntil:
-    visible: "Host ${USER2_CALLSIGN}.*"
+    visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 45000
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

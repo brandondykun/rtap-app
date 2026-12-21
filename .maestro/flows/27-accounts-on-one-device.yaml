@@ -14,7 +14,7 @@ name: Accounts on one device
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # The first sign-in asks whether the device's missions join the account; Cancel stays signed out on Sign in.
@@ -67,7 +67,7 @@ name: Accounts on one device
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
-- assertVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Alpha"
 - runFlow: ../subflows/sign-out.yaml
 
 # A second account: its own (empty) missions and its own callsign (no toast: switching accounts says whose it is).
@@ -75,7 +75,7 @@ name: Accounts on one device
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
-- assertNotVisible: "Maestro Alpha"
+- assertNotVisible: "(Open )?Maestro Alpha"
 - assertVisible: "${USER2_CALLSIGN}"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -84,7 +84,7 @@ name: Accounts on one device
 - tapOn: "Missions of .*Choose account"
 - tapOn: "Open missions of ${output.email1}, ${USER1_CALLSIGN}"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - assertVisible: "Missions of ${output.email1}, ${USER1_CALLSIGN}. Choose account"
 
@@ -95,6 +95,6 @@ name: Accounts on one device
       id: "missions-screen"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 20000
 - assertVisible: "${USER1_CALLSIGN}"

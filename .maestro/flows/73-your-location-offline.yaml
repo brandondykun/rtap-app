@@ -28,7 +28,7 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -96,9 +96,9 @@ onFlowComplete:
 
 # The next open: the notice once, and Your location off.
 - extendedWaitUntil:
-    visible: "Host ${USER2_CALLSIGN}.*"
+    visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 30000
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "The mission owner stopped location sharing for everyone."
     timeout: 45000
@@ -122,7 +122,7 @@ onFlowComplete:
     timeout: 10000
 
 # Not again on the open after; turned on, it stays on and the position returns.
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -171,9 +171,9 @@ onFlowComplete:
     env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
 - runFlow: ../subflows/join-host-mission.yaml
 - extendedWaitUntil:
-    visible: "Maestro Two"
+    visible: "(Open )?Maestro Two"
     timeout: 45000
-- tapOn: "Maestro Two"
+- tapOn: "(Open )?Maestro Two"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

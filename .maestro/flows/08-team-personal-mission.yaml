@@ -20,7 +20,7 @@ name: Team on a personal mission
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
-- assertVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Alpha"
 - assertVisible: ".*On device"
 
 # No plan: Start sharing opens "Sharing needs a plan or pass"; See plans opens Plans.

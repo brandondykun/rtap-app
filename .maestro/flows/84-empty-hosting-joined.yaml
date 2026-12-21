@@ -82,7 +82,7 @@ name: Empty Hosting and Joined
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
 - evalScript: ${output.alphaId = output.missionId}
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 45000
 - extendedWaitUntil:
     visible:
@@ -138,7 +138,7 @@ name: Empty Hosting and Joined
     file: ../scripts/api.js
     env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
 - extendedWaitUntil:
-    notVisible: "Maestro Alpha"
+    notVisible: "(Open )?Maestro Alpha"
     timeout: 45000
 - extendedWaitUntil:
     visible:

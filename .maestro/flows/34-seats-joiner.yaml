@@ -56,5 +56,5 @@ name: Seats, the joiner's side
     visible: "You joined Maestro Host.*"
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Host ${USER2_CALLSIGN}.*"
+    visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 45000

@@ -43,7 +43,7 @@ name: Invite decline and cancel
     visible:
       id: "invite-card"
     timeout: 15000
-- assertVisible: "Maestro Host"
+- assertVisible: "(Open )?Maestro Host"
 - assertVisible: "Invited by ${USER2_CALLSIGN} · SGT Avery Maestro · 1 member"
 
 # Decline: the card goes, and the host has no pending invite.
@@ -71,4 +71,4 @@ name: Invite decline and cancel
     notVisible:
       id: "invite-card"
     timeout: 45000
-- assertNotVisible: "Maestro Host"
+- assertNotVisible: "(Open )?Maestro Host"

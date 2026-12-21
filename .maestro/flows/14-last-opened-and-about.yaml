@@ -20,7 +20,7 @@ name: Last opened and About
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 # (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
 - assertVisible:
@@ -31,14 +31,14 @@ name: Last opened and About
     above: "Maestro Alpha"
 
 # Open Alpha and come back: the tag moves.
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Bravo"
+    visible: "(Open )?Maestro Bravo"
     timeout: 10000
 # (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
 - assertVisible:

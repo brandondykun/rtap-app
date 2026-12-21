@@ -49,7 +49,7 @@ name: Invite to a stopped mission
     visible: "You joined Maestro Host.*"
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Host ${USER2_CALLSIGN}.*"
+    visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 45000
 - assertNotVisible:
     id: "invite-card"

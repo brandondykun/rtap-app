@@ -21,7 +21,7 @@ name: Location switch signed out
 - runFlow: ../subflows/join-host-mission.yaml
 
 # Signed in: Team has Your location.
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -37,15 +37,15 @@ name: Location switch signed out
 
 # Signed out: the mission is still here, and its Team has no Your location row.
 - extendedWaitUntil:
-    visible: "Maestro Host"
+    visible: "(Open )?Maestro Host"
     timeout: 10000
-- tapOn: "Maestro Host"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
 - tapOn: "Menu"
 - tapOn: "Manage team"
 - extendedWaitUntil:
-    visible: "Maestro Host"
+    visible: "(Open )?Maestro Host"
     timeout: 20000
 - assertNotVisible: "Your location"

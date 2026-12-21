@@ -22,9 +22,9 @@ name: Idle end
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 30000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -59,7 +59,7 @@ name: Idle end
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible:
       text: "UNIT"

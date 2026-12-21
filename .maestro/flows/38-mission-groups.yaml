@@ -49,7 +49,12 @@ name: Mission groups
 - extendedWaitUntil:
     visible: "You host · 2/\\d+ members"
     timeout: 30000
-- assertVisible: "Host ${USER2_CALLSIGN} · 2/\\d+ members"
+# Android only: iOS shows Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Host ${USER2_CALLSIGN} · 2/\\d+ members"
 - assertVisible:
     text: "ON DEVICE"
     below: "Maestro Alpha"
@@ -73,10 +78,10 @@ name: Mission groups
 # A filter lists only its group, and stays picked after the app restarts.
 - tapOn: "Joined, 1 mission"
 - extendedWaitUntil:
-    notVisible: "Maestro Hosted"
+    notVisible: "(Open )?Maestro Hosted"
     timeout: 10000
-- assertVisible: "Maestro Host"
-- assertNotVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Host"
+- assertNotVisible: "(Open )?Maestro Alpha"
 - assertNotVisible: "HOSTING  ·  .*"
 - stopApp
 - launchApp
@@ -85,25 +90,25 @@ name: Mission groups
       id: "missions-screen"
     timeout: 20000
 - extendedWaitUntil:
-    visible: "Maestro Host"
+    visible: "(Open )?Maestro Host"
     timeout: 15000
 - assertVisible:
     text: "Joined, 1 mission"
     selected: true
-- assertNotVisible: "Maestro Hosted"
-- assertNotVisible: "Maestro Alpha"
+- assertNotVisible: "(Open )?Maestro Hosted"
+- assertNotVisible: "(Open )?Maestro Alpha"
 - tapOn: "Hosting, 1 mission"
 - extendedWaitUntil:
-    visible: "Maestro Hosted"
+    visible: "(Open )?Maestro Hosted"
     timeout: 10000
-- assertNotVisible: "Maestro Host"
-- assertNotVisible: "Maestro Alpha"
+- assertNotVisible: "(Open )?Maestro Host"
+- assertNotVisible: "(Open )?Maestro Alpha"
 - tapOn: "Personal, 1 mission"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - assertNotVisible: "Maestro Host.*"
 - tapOn: "All, 3 missions"
 - extendedWaitUntil:
-    visible: "Maestro Hosted"
+    visible: "(Open )?Maestro Hosted"
     timeout: 10000

@@ -31,9 +31,9 @@ name: Signed out elsewhere
 
 # The map says so once; the mission is still there.
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "Your sign-in ended. Sign in again to use your account."
     timeout: 15000

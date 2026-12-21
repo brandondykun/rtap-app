@@ -103,7 +103,7 @@ name: Sync to cloud on one device
     env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha" }
 
 # Started, it moves to Hosting, and stays there after End sharing.
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -175,7 +175,7 @@ name: Sync to cloud on one device
     text: "Delete"
     below: "Delete Maestro Bravo\\?"
 - extendedWaitUntil:
-    notVisible: "Maestro Bravo"
+    notVisible: "(Open )?Maestro Bravo"
     timeout: 15000
 - retry:
     maxRetries: 3

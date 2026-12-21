@@ -22,7 +22,7 @@ name: Removed and deleted
 - runFlow: ../subflows/join-host-mission.yaml
 
 # Removed while on the map: the map explains it and offers the copy or Missions.
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

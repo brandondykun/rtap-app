@@ -28,7 +28,7 @@ name: Your location in one mission, and manual
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Two", START: "true" }
 - evalScript: ${output.twoId = output.missionId}
 - extendedWaitUntil:
-    visible: "Maestro Two"
+    visible: "(Open )?Maestro Two"
     timeout: 45000
 
 # User 2's Maestro Host, joined; its map open: user 1 shows there.
@@ -37,7 +37,7 @@ name: Your location in one mission, and manual
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - evalScript: ${output.hostId = output.missionId}
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -75,7 +75,7 @@ name: Your location in one mission, and manual
     timeout: 10000
 
 # Maestro Two's map: user 1 shows there, and still not in Maestro Host.
-- tapOn: "Maestro Two"
+- tapOn: "(Open )?Maestro Two"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

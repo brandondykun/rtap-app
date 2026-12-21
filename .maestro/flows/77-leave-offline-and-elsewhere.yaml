@@ -80,7 +80,7 @@ onFlowComplete:
 
 # Rejoined; offline, a unit; the other device leaves; online: the unit is kept, in a copy on this device.
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "TEAM"
     timeout: 20000

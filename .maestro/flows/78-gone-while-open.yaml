@@ -24,7 +24,7 @@ name: Gone while the map is open
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "TEAM"
     timeout: 20000
@@ -63,9 +63,9 @@ name: Gone while the map is open
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Two", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
 - extendedWaitUntil:
-    visible: "Maestro Two"
+    visible: "(Open )?Maestro Two"
     timeout: 45000
-- tapOn: "Maestro Two"
+- tapOn: "(Open )?Maestro Two"
 - extendedWaitUntil:
     visible: "TEAM"
     timeout: 20000
@@ -94,7 +94,7 @@ name: Gone while the map is open
     visible:
       id: "missions-screen"
     timeout: 10000
-- assertNotVisible: "Maestro Two"
+- assertNotVisible: "(Open )?Maestro Two"
 - assertVisible: "Personal, 1 mission"
 - assertNotVisible:
     id: "notice-card"

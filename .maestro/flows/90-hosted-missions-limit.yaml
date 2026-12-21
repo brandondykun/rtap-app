@@ -87,7 +87,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
     timeout: 45000
-- tapOn: "Maestro Charlie"
+- tapOn: "(Open )?Maestro Charlie"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

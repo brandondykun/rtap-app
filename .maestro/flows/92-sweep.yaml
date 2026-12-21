@@ -45,7 +45,7 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
-- tapOn: "Maestro Synced"
+- tapOn: "(Open )?Maestro Synced"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -70,7 +70,7 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Later" }
 - extendedWaitUntil:
-    visible: "Maestro Later"
+    visible: "(Open )?Maestro Later"
     timeout: 45000
 - setAirplaneMode: enabled
 - runScript:
@@ -80,7 +80,7 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: sweep, AS: "1" }
 - extendedWaitUntil:
-    visible: "Maestro Later"
+    visible: "(Open )?Maestro Later"
     timeout: 5000
 - assertNotVisible: "Maestro Later is no longer in the cloud.*"
 - setAirplaneMode: disabled

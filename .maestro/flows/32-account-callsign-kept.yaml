@@ -32,7 +32,7 @@ name: Account callsign kept
     file: ../scripts/api.js
     env: { ACTION: acceptInvite, AS: "1", INVITE_ID: "${output.inviteId}" }
 - extendedWaitUntil:
-    visible: "Host ${USER3_CALLSIGN}.*"
+    visible: "Host ${USER3_CALLSIGN}.*|(Open )?Maestro Third"
     timeout: 45000
 - runScript:
     file: ../scripts/api.js
@@ -72,7 +72,7 @@ name: Account callsign kept
 - tapOn: "Dismiss: .*already taken in Maestro Third.*"
 
 # Maestro Third's You card: still the old callsign, with the note.
-- tapOn: "Host ${USER3_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Third"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

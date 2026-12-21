@@ -66,12 +66,12 @@ name: Start sharing
     env:
       PLAN: squad
 - extendedWaitUntil:
-    visible: "Maestro Bravo"
+    visible: "(Open )?Maestro Bravo"
     timeout: 20000
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

@@ -24,9 +24,9 @@ name: A pass runs out
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

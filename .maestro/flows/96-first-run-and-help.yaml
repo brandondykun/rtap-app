@@ -118,7 +118,7 @@ onFlowComplete:
 - inputText: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - assertVisible:
     id: "missions-screen"

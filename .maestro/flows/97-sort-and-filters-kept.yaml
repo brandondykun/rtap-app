@@ -14,10 +14,10 @@ name: Sort and filters kept
 - inputText: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 # Opened, so both have a time to sort by (a mission never opened sorts last either way).
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

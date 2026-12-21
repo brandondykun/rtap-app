@@ -51,7 +51,7 @@ name: Create account
 - extendedWaitUntil:
     visible: "Confirm email"
     timeout: 20000
-- runFlow: ../subflows/dismiss-save-password.yaml
+- runFlow: ../subflows/after-sign-in.yaml
 - assertVisible: "Resend in [0-9]+ s"
 - runScript:
     file: ../scripts/api.js

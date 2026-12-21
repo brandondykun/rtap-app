@@ -30,7 +30,7 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: fillSeats, AS: "2", MISSION_ID: "${output.missionId}", PLAYERS: "20" }
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

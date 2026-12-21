@@ -10,10 +10,23 @@ appId: ${APP_ID}
     times: 8
     commands:
       - launchApp
+      # A cold launch on the iOS Simulator can take over 20 s, and Maestro's stop before a launch sometimes ends the
+      # app it has just launched there (the home screen shows): launch again.
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
-          timeout: 20000
+          timeout: 40000
+          optional: true
+      - runFlow:
+          when:
+            notVisible:
+              id: "missions-screen"
+          commands:
+            - launchApp
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 40000
       - tapOn: "Menu"
       - tapOn: "About"
       - extendedWaitUntil:

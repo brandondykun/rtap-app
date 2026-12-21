@@ -59,7 +59,7 @@ name: Too many tries
             id: "missions-screen"
           timeout: 10000
           optional: true
-- runFlow: ../subflows/dismiss-save-password.yaml
+- runFlow: ../subflows/after-sign-in.yaml
 - assertVisible:
     id: "missions-screen"
 - runScript:

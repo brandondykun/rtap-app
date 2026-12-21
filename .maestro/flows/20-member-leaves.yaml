@@ -31,7 +31,7 @@ name: Member leaves
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
-- assertNotVisible: "Maestro Host"
+- assertNotVisible: "(Open )?Maestro Host"
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "false" }
@@ -55,7 +55,7 @@ name: Member leaves
     visible:
       id: "missions-screen"
     timeout: 15000
-- assertVisible: "Maestro Host"
+- assertVisible: "(Open )?Maestro Host"
 - assertVisible: "Personal, 1 mission"
 - assertVisible: "Joined, 0 missions"
 - assertVisible: "ON DEVICE"

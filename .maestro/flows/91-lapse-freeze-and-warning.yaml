@@ -39,7 +39,7 @@ name: Lapse freeze and warning
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "1" }
-- tapOn: "Maestro Synced"
+- tapOn: "(Open )?Maestro Synced"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

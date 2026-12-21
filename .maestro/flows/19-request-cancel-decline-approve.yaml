@@ -139,6 +139,6 @@ name: Request cancel, decline and approve
       id: "request-card"
     timeout: 45000
 - extendedWaitUntil:
-    visible: "Maestro Host"
+    visible: "(Open )?Maestro Host"
     timeout: 45000
-- assertVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"

@@ -17,7 +17,7 @@ name: Mission sheet actions
 - inputText: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # A long press opens the sheet.
@@ -37,7 +37,7 @@ name: Mission sheet actions
 - extendedWaitUntil:
     visible: "Rename.*"
     timeout: 5000
-- assertVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Alpha"
 - tapOn: "Rename.*"
 - tapOn: "Mission name"
 - eraseText: 30
@@ -49,9 +49,9 @@ name: Mission sheet actions
       id: "mission-actions"
     timeout: 10000
 - extendedWaitUntil:
-    visible: "Maestro Renamed"
+    visible: "(Open )?Maestro Renamed"
     timeout: 10000
-- assertNotVisible: "Maestro Alpha"
+- assertNotVisible: "(Open )?Maestro Alpha"
 
 # Delete asks in the sheet: Cancel back to the rows; Delete removes it.
 - tapOn: "More for Maestro Renamed"

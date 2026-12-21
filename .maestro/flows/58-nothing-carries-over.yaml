@@ -55,9 +55,9 @@ name: Nothing carries over
 # User 1's map: no draft, and its unit no longer selected from before.
 - runFlow: ../subflows/sign-in-user1.yaml
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 20000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -76,9 +76,9 @@ name: Nothing carries over
 # User 2's map: no Quick plot, no draft.
 - runFlow: ../subflows/sign-in-user2.yaml
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 20000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

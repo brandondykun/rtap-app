@@ -22,7 +22,7 @@ name: Mission not live
 - runFlow: ../subflows/join-host-mission.yaml
 
 # On the map while the host ends it: a toast says so, and the add tools grey out.
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible:
       text: "UNIT"
@@ -45,7 +45,7 @@ name: Mission not live
     visible: "ENDED"
     timeout: 15000
 - assertVisible: "By its host.*"
-- tapOn: "Maestro Host"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "Maestro Host isn't live"
     timeout: 10000
@@ -56,7 +56,7 @@ name: Mission not live
     timeout: 10000
 
 # Open: the map, view only.
-- tapOn: "Maestro Host"
+- tapOn: "(Open )?Maestro Host"
 - tapOn: "Open"
 - extendedWaitUntil:
     visible: "LAYERS"
@@ -71,7 +71,7 @@ name: Mission not live
 - extendedWaitUntil:
     visible: "ENDED"
     timeout: 15000
-- tapOn: "Maestro Host"
+- tapOn: "(Open )?Maestro Host"
 - tapOn: "Make a copy"
 - extendedWaitUntil:
     visible:

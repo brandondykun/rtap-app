@@ -55,7 +55,7 @@ name: Lapse
     visible: "Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -86,7 +86,7 @@ name: Lapse
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible:
       text: "UNIT"

@@ -40,7 +40,7 @@ name: Invite
     visible:
       id: "invite-card"
     timeout: 45000
-- assertVisible: "Maestro Host"
+- assertVisible: "(Open )?Maestro Host"
 - assertVisible: "Invited by ${USER2_CALLSIGN}.*"
 - tapOn: "Accept"
 - extendedWaitUntil:
@@ -53,12 +53,12 @@ name: Invite
 
 # The mission syncs onto the list; open it, and Team lists user 2.
 - extendedWaitUntil:
-    visible: "Maestro Host"
+    visible: "(Open )?Maestro Host"
     timeout: 45000
 - extendedWaitUntil:
     notVisible: "You joined Maestro Host.*"
     timeout: 15000
-- tapOn: "Maestro Host"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

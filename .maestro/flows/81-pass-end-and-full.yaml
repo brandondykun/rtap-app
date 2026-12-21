@@ -26,9 +26,9 @@ name: Pass end and a full mission
 
 # Started with the pass alone: sharing stops when it ends.
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -72,7 +72,7 @@ name: Pass end and a full mission
     visible: "Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -119,9 +119,9 @@ name: Pass end and a full mission
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "1", NAME: "Maestro Bravo" }
 - extendedWaitUntil:
-    visible: "Maestro Bravo"
+    visible: "(Open )?Maestro Bravo"
     timeout: 45000
-- tapOn: "Maestro Bravo"
+- tapOn: "(Open )?Maestro Bravo"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -176,7 +176,7 @@ name: Pass end and a full mission
     element: "Not used yet.*"
     direction: DOWN
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "Maestro Bravo"
+- tapOn: "(Open )?Maestro Bravo"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

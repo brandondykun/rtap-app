@@ -19,7 +19,7 @@ name: Delete and restore
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # Delete account: the timeline, Keep my account backs out.
@@ -58,7 +58,7 @@ name: Delete and restore
     visible: "Account deleted. Sign in within 30 days to restore it."
     timeout: 15000
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # Signed out, another mission. Signing in asks to restore; Sign out leaves it deleted.
@@ -100,11 +100,11 @@ name: Delete and restore
 
 # Restore account: signed in, with both missions.
 - tapOn: "Restore account"
-- runFlow: ../subflows/dismiss-save-password.yaml
+- runFlow: ../subflows/after-sign-in.yaml
 - extendedWaitUntil:
-    visible: "Maestro Bravo"
+    visible: "(Open )?Maestro Bravo"
     timeout: 20000
-- assertVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Alpha"
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }

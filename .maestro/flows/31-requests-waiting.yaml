@@ -29,7 +29,7 @@ name: Requests waiting
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # A request arrives: the card's pill reads "1 request waiting", and tapping it opens Team with the request.
@@ -48,9 +48,9 @@ name: Requests waiting
 
 # On the map: TEAM carries the dot, and Manage team in the menu shows the count.
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -78,6 +78,6 @@ name: Requests waiting
 - assertNotVisible: "Manage team, .*waiting"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - assertNotVisible: "1 request waiting"

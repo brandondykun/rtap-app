@@ -23,9 +23,9 @@ name: Layers long list
     file: ../scripts/api.js
     env: { ACTION: addPoints, AS: "1", MISSION_ID: "${output.missionId}", COUNT: "105" }
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

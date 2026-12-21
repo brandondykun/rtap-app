@@ -30,7 +30,7 @@ name: Callsign sheet and sign out
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Alpha"
+    visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - tapOn: "Menu"
 - tapOn: "Account"
@@ -46,7 +46,7 @@ name: Callsign sheet and sign out
 - extendedWaitUntil:
     visible: "Sign in to join your team"
     timeout: 10000
-- assertVisible: "Maestro Alpha"
+- assertVisible: "(Open )?Maestro Alpha"
 # The account's callsign stays as the device's: Create account's Callsign field starts with it.
 - tapOn: "Create account"
 - extendedWaitUntil:

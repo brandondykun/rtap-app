@@ -9,9 +9,20 @@ appId: ${APP_ID}
 - runFlow: dismiss-save-password.yaml
 # A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
 # GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
+# On the iOS Simulator, Maestro's stop before a launch sometimes lands just after it, ending the app it has launched (the
+# home screen shows): launch again (data already cleared). A cold launch there can take over 20 s.
 - extendedWaitUntil:
     visible: "Terms and Privacy"
-    timeout: 20000
+    timeout: 40000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Terms and Privacy"
+    commands:
+      - launchApp
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 40000
 - assertVisible: ".*Before you start"
 - tapOn: "Agree"
 - extendedWaitUntil:

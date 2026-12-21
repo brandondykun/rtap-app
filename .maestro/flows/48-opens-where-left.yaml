@@ -28,7 +28,7 @@ name: Opens where you left it
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Maestro Alpha"
+- tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

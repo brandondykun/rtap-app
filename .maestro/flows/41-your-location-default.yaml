@@ -23,7 +23,7 @@ name: Your location on by default
     file: ../scripts/api.js
     env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

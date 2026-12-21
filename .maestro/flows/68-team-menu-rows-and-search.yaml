@@ -39,7 +39,7 @@ name: Team menu rows and search
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "Host ${USER2_CALLSIGN}.*"
+- tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -113,4 +113,4 @@ name: Team menu rows and search
 - extendedWaitUntil:
     visible: "Leave mission"
     timeout: 15000
-- assertVisible: "Maestro Host"
+- assertVisible: "(Open )?Maestro Host"
