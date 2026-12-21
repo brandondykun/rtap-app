@@ -144,7 +144,7 @@ name: Sync to cloud on one device
 - assertVisible: "Personal, 0 missions"
 
 # A second synced mission, deleted here: off the server.
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Bravo"

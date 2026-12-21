@@ -28,7 +28,7 @@ name: Personal missions stay
 - tapOn: "Back to missions"
 
 # Maestro Bravo too.
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Bravo"

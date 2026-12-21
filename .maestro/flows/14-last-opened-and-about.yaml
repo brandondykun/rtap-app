@@ -9,7 +9,7 @@ name: Last opened and About
 # A second mission, made from the list's New (it opens straight away), then back to Missions.
 - tapOn: "Menu"
 - tapOn: "Back to missions"
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Bravo"

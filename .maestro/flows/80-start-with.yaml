@@ -118,7 +118,7 @@ onFlowComplete:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Bravo"

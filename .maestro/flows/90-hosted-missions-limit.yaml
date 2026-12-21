@@ -51,7 +51,7 @@ onFlowComplete:
 - runFlow: ../subflows/go-back.yaml
 
 # A third: refused, and nothing new on the server.
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Charlie"

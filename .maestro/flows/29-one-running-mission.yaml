@@ -21,7 +21,7 @@ name: One running mission
 - tapOn: "Back to missions"
 
 # A second mission can't start sharing while the first one is.
-- tapOn: "New"
+- tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Bravo"
