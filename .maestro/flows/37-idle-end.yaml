@@ -48,7 +48,12 @@ name: Idle end
 - extendedWaitUntil:
     visible: "STOPPED"
     timeout: 15000
-- assertVisible: "By itself.*"
+# The card's run line: Android only (iOS shows Maestro the card's name alone; the line is the hint VoiceOver reads).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "By itself.*"
 
 # The member's side: on test user 2's running mission's map when it goes idle, a toast says so and the add tools
 # grey out.
