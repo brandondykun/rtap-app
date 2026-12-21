@@ -23,7 +23,7 @@ appId: ${APP_ID}
       - copyTextFrom:
           id: "about-update"
       - evalScript: ${output.updateRunning = / · update /.test(maestro.copiedText)}
-      - pressKey: back
+      - runFlow: go-back.yaml
       - extendedWaitUntil:
           visible:
             id: "missions-screen"

@@ -32,7 +32,7 @@ name: Team on a personal mission
 - extendedWaitUntil:
     visible: "To start sharing, pick a plan or an Op Pass.*"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000

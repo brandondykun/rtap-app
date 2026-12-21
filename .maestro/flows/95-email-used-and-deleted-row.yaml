@@ -35,7 +35,7 @@ name: Email already used and the deleted row
       notVisible:
         id: "missions-screen"
     commands:
-      - pressKey: back
+      - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

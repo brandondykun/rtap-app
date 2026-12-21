@@ -93,12 +93,12 @@ name: Lapse freeze and warning
 - extendedWaitUntil:
     visible: "Your subscription ended, so changes here no longer sync\\. On .+, Maestro Synced leaves the cloud and this device keeps its own copy, as does any other device you're signed in on\\. Subscribe again before then to keep syncing\\."
     timeout: 45000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Hosted"
 - extendedWaitUntil:
     visible: "Your plan or Op Pass for Maestro Hosted ended, so changes no longer reach your team\\. On .+, it leaves the cloud and each device keeps its own copy\\. Renew before then to keep everything, team included\\."
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # A plan again: the warnings go at once.
 - runScript:
@@ -111,10 +111,10 @@ name: Lapse freeze and warning
 - extendedWaitUntil:
     notVisible: "Your subscription ended.*"
     timeout: 45000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Hosted"
 - extendedWaitUntil:
     visible: "Manage team.*"
     timeout: 10000
 - assertNotVisible: "Your plan or Op Pass for Maestro Hosted ended.*"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml

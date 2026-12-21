@@ -86,15 +86,20 @@ onFlowComplete:
 
 # Offline, reopened: the last copy.
 - tapOn: "Back"
-- setAirplaneMode: enabled
-- tapOn: "Menu"
-- tapOn: "Account"
-- extendedWaitUntil:
-    visible: "Profile"
-    timeout: 10000
-- assertVisible: "${output.publicId1}"
-- scrollUntilVisible:
-    element: "Plan: Battalion · 300 members.*"
-    direction: DOWN
-- assertVisible: "${USER1_EMAIL}"
-- setAirplaneMode: disabled
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - tapOn: "Menu"
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Profile"
+          timeout: 10000
+      - assertVisible: "${output.publicId1}"
+      - scrollUntilVisible:
+          element: "Plan: Battalion · 300 members.*"
+          direction: DOWN
+      - assertVisible: "${USER1_EMAIL}"
+      - setAirplaneMode: disabled

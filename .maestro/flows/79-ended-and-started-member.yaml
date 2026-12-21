@@ -7,6 +7,8 @@
 # running.".
 appId: ${APP_ID}
 name: Ended and started, the member's side
+tags:
+  - android-only
 onFlowComplete:
   - setAirplaneMode: disabled
 ---

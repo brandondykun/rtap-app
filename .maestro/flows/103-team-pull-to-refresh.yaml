@@ -5,6 +5,8 @@
 # user 3 asks quietly. Switch off, the member has no requests at all, and pulling brings none.
 appId: ${APP_ID}
 name: Team pull to refresh
+tags:
+  - android-only
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml

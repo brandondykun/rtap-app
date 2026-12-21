@@ -1,0 +1,27 @@
+# Back from the screen or sheet on top, as a person would: Android's back button; on iOS (which has none) the ✕
+# (Close) or ‹ (Back) in the top bar or sheet. Close first: a sheet's ✕ sits over the page's ‹, which stays on the
+# screen under it. Fails when iOS shows neither, rather than doing nothing.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: "Close|Back"
+      - evalScript: ${output.wentBack = false}
+      - runFlow:
+          when:
+            visible: "Close"
+          commands:
+            - tapOn: "Close"
+            - evalScript: ${output.wentBack = true}
+      - runFlow:
+          when:
+            true: ${output.wentBack !== true}
+          commands:
+            - tapOn: "Back"

@@ -26,7 +26,7 @@ name: Op Pass
     element: "Squad Op Pass"
     direction: DOWN
 - assertVisible: "Not used yet. Bought .*"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # Sharing Maestro Alpha uses the pass (Squad: 9 seats).
 - extendedWaitUntil:
@@ -81,7 +81,7 @@ name: Op Pass
     element: "Squad Op Pass"
     direction: DOWN
 - assertVisible: "In use on Maestro Alpha. Expires .*"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # Another mission can't share with it.
 - extendedWaitUntil:

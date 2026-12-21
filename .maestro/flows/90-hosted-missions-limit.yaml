@@ -48,7 +48,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # A third: refused, and nothing new on the server.
 - tapOn: "New"
@@ -78,7 +78,7 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
 # Back (the message has a close of its own).
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000

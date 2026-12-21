@@ -2,6 +2,8 @@
 # Airplane mode goes on for this test and off at the end (scripts/e2e.sh also turns it off whatever happens).
 appId: ${APP_ID}
 name: Offline
+tags:
+  - android-only
 onFlowComplete:
   - setAirplaneMode: disabled
 ---

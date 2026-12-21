@@ -95,7 +95,7 @@ name: Mission sheet actions
 - extendedWaitUntil:
     visible: "Manage team.*"
     timeout: 5000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "true" }

@@ -111,7 +111,7 @@ onFlowComplete:
     element: "Platoon Op Pass"
     direction: DOWN
 - assertVisible: "In use on Maestro Alpha.*"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # The pass used, only the plan covers a second mission: Start sharing starts at once.
 - extendedWaitUntil:
@@ -178,7 +178,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

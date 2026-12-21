@@ -79,7 +79,17 @@ name: Gone while the map is open
 - assertVisible: "Go to Missions"
 - assertNotVisible: "Open my copy"
 - assertNotVisible: "Close"
-- pressKey: back
+# Android's back button; iOS has none, so Go to Missions.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Go to Missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

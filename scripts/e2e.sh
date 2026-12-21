@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Run the Maestro flows against the build already installed on a plugged-in Android device.
+# Run the Maestro flows against the build already installed on a plugged-in Android device, or on the booted iOS
+# Simulator with PLATFORM=ios.
 #   scripts/e2e.sh                 all flows
 #   scripts/e2e.sh .maestro/flows/01-welcome-and-sign-in.yaml
 #   OTA=1 scripts/e2e.sh …        on the channel's over-the-air update instead of the build's own code
+#   PLATFORM=ios scripts/e2e.sh …  on the booted iOS Simulator (the preview-simulator build); flows tagged
+#                                  android-only (airplane mode, Android's back button, pull to refresh) are skipped
 # APP_ID defaults to the preview build. Flows clear that app's data, so use test accounts only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 APP_ID="${APP_ID:-com.eratas.rtap.preview}"
+PLATFORM="${PLATFORM:-android}"
+case "$PLATFORM" in android | ios) ;; *) echo "PLATFORM is android or ios, not $PLATFORM." >&2; exit 1 ;; esac
 
 # Test accounts from .maestro/.env.local (git-ignored): TEST_ANDROID_<n>_EMAIL / _PASSWORD / _CALLSIGN reach the flows
 # as USER<n>_EMAIL / USER<n>_PASSWORD / USER<n>_CALLSIGN (user 1 is the main account, 2 the second person, and so on).
@@ -36,47 +41,70 @@ if [[ "$api_url" =~ ://api\.rtap\.app ]]; then
   exit 1
 fi
 
-if ! adb get-state >/dev/null 2>&1; then
-  echo "No Android device found. Plug it in, unlock it and allow USB debugging, then run this again." >&2
-  exit 1
-fi
-if ! adb shell pm path "$APP_ID" >/dev/null 2>&1; then
-  echo "$APP_ID isn't installed on the device. Install the preview build first." >&2
-  exit 1
-fi
-
-# Maestro's own install of its two helper apps hangs on the Pixel (it waits on the device forever), while a plain
-# `adb install` of the same files works. So install them here, from this Maestro version, whenever they're missing
-# or Maestro has changed, and tell Maestro not to reinstall them.
 # Run output (reports, screenshots of the real location) stays out of git through a .gitignore inside the folder:
 # a line in the root .gitignore would change the native fingerprint, so preview builds would stop taking updates.
 mkdir -p build/maestro && echo '*' > build/maestro/.gitignore
 
-version="$(maestro --version 2>/dev/null | tail -1)"
-stamp="build/maestro/driver-$(adb get-serialno)"
-if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ] || ! adb shell pm path dev.mobile.maestro >/dev/null 2>&1 \
-  || ! adb shell pm path dev.mobile.maestro.test >/dev/null 2>&1; then
-  echo "Installing Maestro $version's helper apps on the device..."
-  jar="$(dirname "$(readlink -f "$(command -v maestro)")")/../lib/maestro-client.jar"
-  apks="$(mktemp -d)"
-  unzip -q -o "$jar" maestro-app.apk maestro-server.apk -d "$apks"
-  adb install -r -t "$apks/maestro-app.apk" >/dev/null
-  adb install -r -t "$apks/maestro-server.apk" >/dev/null
-  rm -rf "$apks"
-  echo "$version" > "$stamp"
-fi
+target=()
+if [ "$PLATFORM" = ios ]; then
+  # The booted Simulator (one at a time: Maestro would pick one of several at random).
+  sims=$(xcrun simctl list devices booted -j | node -pe 'Object.values(JSON.parse(require("fs").readFileSync(0)).devices).flat().map(d => d.udid).join("\n")')
+  if [ -z "$sims" ]; then
+    echo "No iOS Simulator is booted. Open one (open -a Simulator), then run this again." >&2
+    exit 1
+  fi
+  if [ "$(printf '%s\n' "$sims" | wc -l | tr -d ' ')" -gt 1 ]; then
+    echo "More than one iOS Simulator is booted. Shut the others down (xcrun simctl shutdown <id>) and run this again." >&2
+    exit 1
+  fi
+  if ! xcrun simctl get_app_container "$sims" "$APP_ID" >/dev/null 2>&1; then
+    echo "$APP_ID isn't installed on the Simulator. Install the preview-simulator build first:" >&2
+    echo "  npx eas-cli@latest build:run -p ios --profile preview-simulator --latest" >&2
+    exit 1
+  fi
+  # A fixed position (Sydney): the Simulator has none of its own, and the flows share the device's location.
+  xcrun simctl location "$sims" set -33.8688,151.2093
+  target=(--device "$sims" --exclude-tags android-only)
+else
+  if ! adb get-state >/dev/null 2>&1; then
+    echo "No Android device found. Plug it in, unlock it and allow USB debugging, then run this again." >&2
+    exit 1
+  fi
+  if ! adb shell pm path "$APP_ID" >/dev/null 2>&1; then
+    echo "$APP_ID isn't installed on the device. Install the preview build first." >&2
+    exit 1
+  fi
 
-# Animations off for steadier runs; turned back on when the run ends.
-scales() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" "$1"; done; }
-# Offline tests turn airplane mode on; whatever happens, the run ends with it off and animations back on.
-online() { adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
-online
-scales 0
-trap 'scales 1; online' EXIT
+  # Maestro's own install of its two helper apps hangs on the Pixel (it waits on the device forever), while a plain
+  # `adb install` of the same files works. So install them here, from this Maestro version, whenever they're missing
+  # or Maestro has changed, and tell Maestro not to reinstall them.
+  version="$(maestro --version 2>/dev/null | tail -1)"
+  stamp="build/maestro/driver-$(adb get-serialno)"
+  if [ "$(cat "$stamp" 2>/dev/null)" != "$version" ] || ! adb shell pm path dev.mobile.maestro >/dev/null 2>&1 \
+    || ! adb shell pm path dev.mobile.maestro.test >/dev/null 2>&1; then
+    echo "Installing Maestro $version's helper apps on the device..."
+    jar="$(dirname "$(readlink -f "$(command -v maestro)")")/../lib/maestro-client.jar"
+    apks="$(mktemp -d)"
+    unzip -q -o "$jar" maestro-app.apk maestro-server.apk -d "$apks"
+    adb install -r -t "$apks/maestro-app.apk" >/dev/null
+    adb install -r -t "$apks/maestro-server.apk" >/dev/null
+    rm -rf "$apks"
+    echo "$version" > "$stamp"
+  fi
+
+  # Animations off for steadier runs; turned back on when the run ends.
+  scales() { for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$s" "$1"; done; }
+  # Offline tests turn airplane mode on; whatever happens, the run ends with it off and animations back on.
+  online() { adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
+  online
+  scales 0
+  trap 'scales 1; online' EXIT
+  target=(--no-reinstall-driver)
+fi
 
 out="build/maestro/$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$out"
 # OTA=1: each flow restarts the app onto the channel's over-the-air update (subflows/take-update.yaml).
 [ -n "${OTA:-}" ] && accounts+=(-e OTA=1)
-maestro test --no-reinstall-driver -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
+maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
 echo "Report and failure screenshots: $out"

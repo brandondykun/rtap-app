@@ -48,7 +48,7 @@ name: Plan chip and avatar badge
     id: "account-plan"
 - assertNotVisible:
     id: "account-passes"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -66,7 +66,7 @@ name: Plan chip and avatar badge
 - scrollUntilVisible:
     element: "Squad Op Pass"
     direction: DOWN
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "plan-chip"
@@ -87,7 +87,7 @@ name: Plan chip and avatar badge
 - extendedWaitUntil:
     visible: "Squad · 9 members.*"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "plan-chip"

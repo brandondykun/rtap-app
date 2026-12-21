@@ -7,6 +7,8 @@
 # map stays open on a copy holding the unit, the only mission on Missions.
 appId: ${APP_ID}
 name: Leaving offline and from the other device
+tags:
+  - android-only
 onFlowComplete:
   - setAirplaneMode: disabled
 ---

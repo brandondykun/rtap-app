@@ -70,16 +70,21 @@ name: Activity dots
 - tapOn: "Close"
 
 # Offline, user 1's own change waits: the amber dot ("changes waiting"). Back online it uploads and the dot goes.
-- setAirplaneMode: enabled
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
 - runFlow:
-    file: ../subflows/add-unit-at-crosshair.yaml
-    env:
-      NAME: "MAESTRO OFFLINE"
-- extendedWaitUntil:
-    visible: "Activity, changes waiting"
-    timeout: 15000
-- setAirplaneMode: disabled
-- extendedWaitUntil:
-    notVisible:
-      id: "activity-dot"
-    timeout: 90000
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "MAESTRO OFFLINE"
+      - extendedWaitUntil:
+          visible: "Activity, changes waiting"
+          timeout: 15000
+      - setAirplaneMode: disabled
+      - extendedWaitUntil:
+          notVisible:
+            id: "activity-dot"
+          timeout: 90000

@@ -71,7 +71,7 @@ name: Pass end and a full mission
 - extendedWaitUntil:
     visible: "Squad · 9 members.*"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"
@@ -151,7 +151,7 @@ name: Pass end and a full mission
 - extendedWaitUntil:
     visible: "Share your map with your team"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "9/9 members"
     timeout: 10000
@@ -175,7 +175,7 @@ name: Pass end and a full mission
 - scrollUntilVisible:
     element: "Not used yet.*"
     direction: DOWN
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "Maestro Bravo"
 - extendedWaitUntil:
     visible: "LAYERS"

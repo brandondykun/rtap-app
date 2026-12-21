@@ -29,7 +29,7 @@ name: Signed-in account
     visible:
       id: "my-code-qr"
     timeout: 10000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 
 # Name and rank: the three fields, then Cancel
 - tapOn: "Edit name and rank"

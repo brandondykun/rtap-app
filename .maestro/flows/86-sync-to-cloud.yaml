@@ -46,7 +46,7 @@ name: Sync to cloud on one device
 - extendedWaitUntil:
     visible: "Share your map with your team"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -64,7 +64,7 @@ name: Sync to cloud on one device
 - scrollUntilVisible:
     element: "Squad Op Pass"
     direction: DOWN
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Alpha"
 - tapOn: "Sync to cloud.*"
 - extendedWaitUntil:
@@ -73,7 +73,7 @@ name: Sync to cloud on one device
 - waitForAnimationToEnd
 - waitForAnimationToEnd
 - tapOn: "Not now"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -88,7 +88,7 @@ name: Sync to cloud on one device
 - extendedWaitUntil:
     visible: "Squad · 9 members.*"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Alpha"
 - tapOn: "Sync to cloud.*"
 - extendedWaitUntil:

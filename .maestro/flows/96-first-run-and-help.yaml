@@ -42,7 +42,7 @@ onFlowComplete:
           start: 50%, 75%
           end: 50%, 35%
 - assertVisible: "Personal missions"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 10000
@@ -60,7 +60,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Pick up where your team left off."
     timeout: 10000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 10000
@@ -72,7 +72,7 @@ onFlowComplete:
       visible:
         id: "join-sign-in"
     commands:
-      - pressKey: back
+      - runFlow: ../subflows/go-back.yaml
 - tapOn: "Menu"
 - extendedWaitUntil:
     visible:
@@ -85,7 +85,7 @@ onFlowComplete:
       id: "help"
     timeout: 10000
 - assertVisible: "Ways to use RTAP"
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 10000

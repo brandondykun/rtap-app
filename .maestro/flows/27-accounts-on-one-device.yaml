@@ -37,7 +37,17 @@ name: Accounts on one device
 - extendedWaitUntil:
     visible: "Add this device's missions to your account\\?"
     timeout: 15000
-- pressKey: back
+# iOS has no back button: Cancel there.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Cancel"
 - extendedWaitUntil:
     notVisible: "Add this device's missions to your account\\?"
     timeout: 10000

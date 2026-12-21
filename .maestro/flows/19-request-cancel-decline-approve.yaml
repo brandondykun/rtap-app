@@ -65,13 +65,18 @@ name: Request cancel, decline and approve
 - extendedWaitUntil:
     visible: "Cancel request?"
     timeout: 10000
-- setAirplaneMode: enabled
-- tapOn: "Cancel request"
-- extendedWaitUntil:
-    visible: "You're offline.*"
-    timeout: 20000
-- assertVisible: "Cancel request?"
-- setAirplaneMode: disabled
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - tapOn: "Cancel request"
+      - extendedWaitUntil:
+          visible: "You're offline.*"
+          timeout: 20000
+      - assertVisible: "Cancel request?"
+      - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: "Cancel request"
     timeout: 10000

@@ -20,7 +20,7 @@ appId: ${APP_ID}
     notVisible:
       id: "callsign-form"
     timeout: 15000
-- pressKey: back
+- runFlow: go-back.yaml
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

@@ -9,7 +9,11 @@ appId: ${APP_ID}
 name: Mission code on the ⋯ sheet
 onFlowComplete:
   - setOrientation: PORTRAIT
-  - setAirplaneMode: disabled
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml
@@ -94,17 +98,22 @@ onFlowComplete:
 - tapOn: "Cancel"
 
 # Offline, the code still shows.
-- setAirplaneMode: enabled
-- tapOn: "More for Maestro Host"
-- extendedWaitUntil:
-    visible:
-      id: "mission-code-card"
-    timeout: 10000
-- assertVisible:
-    id: "mission-code-card-code"
-    text: "${output.codeShown}"
-- tapOn: "Close"
-- setAirplaneMode: disabled
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - tapOn: "More for Maestro Host"
+      - extendedWaitUntil:
+          visible:
+            id: "mission-code-card"
+          timeout: 10000
+      - assertVisible:
+          id: "mission-code-card-code"
+          text: "${output.codeShown}"
+      - tapOn: "Close"
+      - setAirplaneMode: disabled
 
 # Landscape: the ⋯ sheet reaches Leave; the ☰ menu reaches About; the sheet and ✕ stay.
 - setOrientation: LANDSCAPE_LEFT

@@ -54,7 +54,7 @@ name: Lapse
 - extendedWaitUntil:
     visible: "Squad · 9 members.*"
     timeout: 15000
-- pressKey: back
+- runFlow: ../subflows/go-back.yaml
 - tapOn: "Maestro Alpha"
 - extendedWaitUntil:
     visible: "LAYERS"

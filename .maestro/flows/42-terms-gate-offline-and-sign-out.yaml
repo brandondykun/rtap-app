@@ -2,6 +2,8 @@
 # (Sign out). Test user 2 publishes new Privacy versions through the API; test user 1 is signed in on the device.
 appId: ${APP_ID}
 name: Terms gate offline and sign out
+tags:
+  - android-only
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/sign-in-user1.yaml
