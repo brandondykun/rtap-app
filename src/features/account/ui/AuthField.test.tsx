@@ -8,8 +8,16 @@ import { AuthField } from './AuthField';
 describe('AuthField', () => {
   it('labels the field in tracked capitals', async () => {
     await renderWithProviders(<AuthField label="Email" value="" onChangeText={() => {}} />);
-    expect(screen.getByText('EMAIL').props.className).toMatch(/\btracking-/);
+    expect(screen.getByText('EMAIL', { includeHiddenElements: true }).props.className).toMatch(/\btracking-/);
     expect(screen.getByLabelText('Email')).toBeTruthy();
+  });
+
+  it('keeps the capitals label out of screen readers and UI tests: the field itself carries the name', async () => {
+    // Read aloud, "EMAIL" then "Email, text field" said it twice; on iOS a tap on "Email" found the label, not the box.
+    await renderWithProviders(<AuthField label="Email" value="" onChangeText={() => {}} />);
+    const shown = screen.getByText('EMAIL', { includeHiddenElements: true });
+    expect(shown.props.accessibilityElementsHidden).toBe(true);
+    expect(shown.props.importantForAccessibility).toBe('no-hide-descendants');
   });
 
   it('hides a secure field until the eye shows it, and hides it again', async () => {

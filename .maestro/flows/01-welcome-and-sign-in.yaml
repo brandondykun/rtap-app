@@ -1,4 +1,4 @@
-# Release checks: "Sign in and the welcome screen" → First launch, Empty fields, Wrong details,
+# Release checks: "Sign in and the welcome screen" → First launch (after the Terms gate), Empty fields, Wrong details,
 # Continue without an account. Clears the app's data first (a fresh install).
 appId: ${APP_ID}
 name: Welcome and sign in
@@ -7,6 +7,13 @@ name: Welcome and sign in
     clearState: true
     permissions:
       all: allow
+# A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
+# GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 20000
+- assertVisible: ".*Before you start"
+- tapOn: "Agree"
 - extendedWaitUntil:
     visible: "GET STARTED"
     timeout: 20000

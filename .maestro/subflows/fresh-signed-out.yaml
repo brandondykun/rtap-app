@@ -1,5 +1,5 @@
-# A fresh install, signed out, on Missions: clear the app's data, GET STARTED, Continue without an account,
-# Not now on the callsign sheet (or, with DEVICE_CALLSIGN, that callsign saved).
+# A fresh install, signed out, on Missions: clear the app's data, Agree on the Terms gate, GET STARTED, Continue
+# without an account, Not now on the callsign sheet (or, with DEVICE_CALLSIGN, that callsign saved).
 appId: ${APP_ID}
 ---
 - launchApp:
@@ -7,6 +7,13 @@ appId: ${APP_ID}
     permissions:
       all: allow
 - runFlow: dismiss-save-password.yaml
+# A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
+# GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 20000
+- assertVisible: ".*Before you start"
+- tapOn: "Agree"
 - extendedWaitUntil:
     visible: "GET STARTED"
     timeout: 20000

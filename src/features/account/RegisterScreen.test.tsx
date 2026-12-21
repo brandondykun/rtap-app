@@ -102,8 +102,8 @@ describe('RegisterScreen', () => {
     expect(screen.getByText('◆ JOIN THE TEAM')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Create account' })).toBeTruthy();
     expect(screen.getByText('Set up your account and get on the map.')).toBeTruthy();
-    expect(screen.getByText('EMAIL')).toBeTruthy();
-    expect(screen.getByText('PASSWORD')).toBeTruthy();
+    expect(screen.getByText('EMAIL', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('PASSWORD', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.queryByText('CONFIRM PASSWORD')).toBeNull();
     expect(screen.getByRole('link', { name: 'Terms' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Privacy Policy' })).toBeTruthy();
@@ -230,7 +230,7 @@ describe('RegisterScreen', () => {
       let answer!: (r: Response) => void;
       serve(() => new Promise<Response>((resolve) => (answer = resolve)));
       await renderWithProviders(<RegisterScreen from="welcome" />);
-      const labels = () => screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/).map((n) => n.props.children);
+      const labels = () => screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/, { includeHiddenElements: true }).map((n) => n.props.children);
       expect(labels()).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
       await fillIn();
       await fireEvent.press(create());
@@ -243,10 +243,10 @@ describe('RegisterScreen', () => {
       serve(() => json(201, AUTH));
       onPhone();
       await renderWithProviders(<RegisterScreen from="menu" />);
-      expect(screen.getByText('CALLSIGN')).toBeTruthy();
+      expect(screen.getByText('CALLSIGN', { includeHiddenElements: true })).toBeTruthy();
       expect(screen.getByText('What your team sees on this account.')).toBeTruthy();
       expect(field().props.value).toBe('GHOST');
-      const labels = screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/).map((n) => n.props.children);
+      const labels = screen.getAllByText(/^(EMAIL|CALLSIGN|PASSWORD)$/, { includeHiddenElements: true }).map((n) => n.props.children);
       expect(labels).toEqual(['EMAIL', 'CALLSIGN', 'PASSWORD']);
       await fireEvent.changeText(field(), 'white  rabbit');
       await fillIn();

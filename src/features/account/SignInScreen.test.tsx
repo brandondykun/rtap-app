@@ -83,8 +83,8 @@ describe('SignInScreen', () => {
     expect(screen.getByText('◆ WELCOME BACK')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Sign in' })).toBeTruthy();
     expect(screen.getByText('Pick up where your team left off.')).toBeTruthy();
-    expect(screen.getByText('EMAIL')).toBeTruthy();
-    expect(screen.getByText('PASSWORD')).toBeTruthy();
+    expect(screen.getByText('EMAIL', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('PASSWORD', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Forgot?' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Show password' })).toBeTruthy();
     expect(screen.getByText('OR')).toBeTruthy();

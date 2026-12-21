@@ -52,7 +52,10 @@ export function AuthField({ label, value, onChangeText, error, hint, secure = fa
   return (
     <View className="gap-2">
       <View className="flex-row items-end justify-between gap-3">
-        <Text className="shrink font-mono-bold text-xs tracking-[2px] text-text-muted">{label.toUpperCase()}</Text>
+        {/* Shown only: the field below carries the name for screen readers (and UI tests), so it isn't said twice. */}
+        <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="shrink font-mono-bold text-xs tracking-[2px] text-text-muted">
+          {label.toUpperCase()}
+        </Text>
         {labelAction ? (
           <Pressable accessibilityRole="button" accessibilityLabel={labelAction.title} onPress={labelAction.onPress} hitSlop={8} className="active:opacity-60">
             <Text className="font-mono text-sm text-accent">{labelAction.title}</Text>
