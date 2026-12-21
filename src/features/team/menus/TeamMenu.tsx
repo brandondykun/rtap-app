@@ -223,10 +223,10 @@ function TeamRow({
 }) {
   const disabled = !onPress;
   return (
+    // Named "callsign, status": read as one, and the name iOS shows UI tests (which see a value apart from the name).
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityValue={{ text: status }}
+      accessibilityLabel={`${label}, ${status}`}
       accessibilityState={disabled ? { disabled: true } : undefined}
       disabled={disabled}
       onPress={onPress}

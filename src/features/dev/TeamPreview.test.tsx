@@ -18,31 +18,31 @@ jest.mock('expo-router', () => ({
 describe('Team preview', () => {
   it('shows every marker state on sample members', async () => {
     await renderWithProviders(<DevTeamRoute />);
-    expect(await screen.findByLabelText('USER 9 (you)')).toBeTruthy();
-    expect(screen.getByLabelText('VIPER 1')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
-    expect(screen.getByLabelText('GHOST 2')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
-    expect(screen.getByLabelText('HAWK 3')).toHaveAccessibilityValue({ text: 'Last seen 4 min ago · was in the background' });
-    expect(within(screen.getByLabelText('HAWK 3')).getByTestId('team-marker-stale-background')).toBeTruthy();
-    expect(screen.getByLabelText('USER 10')).toHaveAccessibilityValue({ text: 'Last seen 2 hr 6 min ago · had the map open' });
-    expect(screen.getByLabelText('RAVEN')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
+    expect(await screen.findByLabelText(/^USER 9 \(you\), /)).toBeTruthy();
+    expect(screen.getByLabelText(`VIPER 1, ${TEAM_MENU.mapOpen}`)).toBeTruthy();
+    expect(screen.getByLabelText(`GHOST 2, ${TEAM_MENU.background}`)).toBeTruthy();
+    expect(screen.getByLabelText('HAWK 3, Last seen 4 min ago · was in the background')).toBeTruthy();
+    expect(within(screen.getByLabelText(/^HAWK 3, /)).getByTestId('team-marker-stale-background')).toBeTruthy();
+    expect(screen.getByLabelText('USER 10, Last seen 2 hr 6 min ago · had the map open')).toBeTruthy();
+    expect(screen.getByLabelText(`RAVEN, ${TEAM_MENU.notSharing}`)).toBeTruthy();
     expect(screen.getByRole('header')).toHaveTextContent(/^Team$/);
   });
 
   it('switches to You not sharing and Not running', async () => {
     await renderWithProviders(<DevTeamRoute />);
     await fireEvent.press(await screen.findByRole('button', { name: 'You not sharing' }));
-    expect(screen.getByLabelText('USER 9 (you)')).toHaveAccessibilityValue({ text: TEAM_MENU.youNotSharing });
+    expect(screen.getByLabelText(`USER 9 (you), ${TEAM_MENU.youNotSharing}`)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Not running' }));
     expect(screen.getByText(TEAM_MENU.notRunning)).toBeTruthy();
-    expect(screen.getByLabelText('VIPER 1')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
+    expect(screen.getByLabelText(`VIPER 1, ${TEAM_MENU.notSharing}`)).toBeTruthy();
   });
 
   it('searches the sample members and Close goes back', async () => {
     await renderWithProviders(<DevTeamRoute />);
     await fireEvent.press(await screen.findByLabelText('Open search'));
     await fireEvent.changeText(screen.getByLabelText('Search'), 'ghost');
-    expect(screen.getByLabelText('GHOST 2')).toBeTruthy();
-    expect(screen.queryByLabelText('VIPER 1')).toBeNull();
+    expect(screen.getByLabelText(/^GHOST 2, /)).toBeTruthy();
+    expect(screen.queryByLabelText(/^VIPER 1, /)).toBeNull();
     await fireEvent.press(screen.getByLabelText('Close'));
     expect(mockBack).toHaveBeenCalled();
   });

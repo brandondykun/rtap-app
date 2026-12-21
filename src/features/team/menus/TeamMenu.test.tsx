@@ -69,7 +69,8 @@ async function openTeam() {
   await screen.findByText('ALPHA');
 }
 
-const row = (name: string) => screen.getByLabelText(name);
+// A row is named "<callsign>, <status>".
+const row = (name: string) => screen.getByLabelText(new RegExp(`^${name.replace(/[()]/g, '\\$&')}, `));
 
 describe('TeamMenu', () => {
   it("says each teammate's role after their callsign, and the screen reader hears it too", async () => {
@@ -82,12 +83,12 @@ describe('TeamMenu', () => {
     await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, makeTestContext({ synced: true }));
     await act(async () => useMenu.getState().openMenu('team', {}));
     await screen.findByText('ALPHA · Medic, leader');
-    expect(screen.getByLabelText('ALPHA, Medic, leader')).toBeTruthy();
-    await waitFor(() => expect(within(screen.getByLabelText('ALPHA, Medic, leader')).getByTestId('symbol-10032700711101020000')).toBeTruthy());
+    expect(screen.getByLabelText(/^ALPHA, Medic, leader, /)).toBeTruthy();
+    await waitFor(() => expect(within(screen.getByLabelText(/^ALPHA, Medic, leader, /)).getByTestId('symbol-10032700711101020000')).toBeTruthy());
     jest.mocked(getSymbolImage).mockImplementation(async () => null);
     // No role: the callsign alone.
-    expect(screen.getByLabelText('BRAVO')).toBeTruthy();
-    expect(within(screen.getByLabelText('BRAVO')).getByText('BRAVO')).toBeTruthy();
+    expect(screen.getByLabelText(/^BRAVO, /)).toBeTruthy();
+    expect(within(screen.getByLabelText(/^BRAVO, /)).getByText('BRAVO')).toBeTruthy();
   });
 
   it('the header says Team, with no member count, and Search and Manage team beside it', async () => {
@@ -106,9 +107,18 @@ describe('TeamMenu', () => {
     expect(screen.getByLabelText(`${TEAM_MENU.manage}, 2 requests waiting`)).toBeTruthy();
   });
 
+  it('names each row by its callsign and status, as a screen reader reads it (iOS shows UI tests only the name)', async () => {
+    await openTeam();
+    expect(screen.getByLabelText('ALPHA, Active · map open')).toBeTruthy();
+    expect(screen.getByLabelText('DELTA, Not sharing their location')).toBeTruthy();
+    expect(screen.getByLabelText('ME-SIX (you), Active · sharing your location')).toBeTruthy();
+    expect(screen.getByLabelText('BRAVO, Active · in the background')).toBeTruthy();
+    expect(screen.getByLabelText('CHARLIE, Last seen 3 min ago · had the map open')).toBeTruthy();
+  });
+
   it("lists every other member with the map's marker and words, You first", async () => {
     await openTeam();
-    const titles = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel);
+    const titles = screen.getAllByRole('button').map((b) => String(b.props.accessibilityLabel).split(', ')[0]);
     // You first, marked as you.
     expect(titles.filter((t: string) => ['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA'].includes(t))).toEqual(['ME-SIX (you)', 'ALPHA', 'BRAVO', 'CHARLIE', 'DELTA']);
     expect(within(row('ME-SIX (you)')).getByText('Active · sharing your location')).toBeTruthy();
@@ -131,15 +141,6 @@ describe('TeamMenu', () => {
     expect(within(row('DELTA')).getByText('Not sharing their location')).toBeTruthy();
     expect(within(row('DELTA')).getByTestId('team-marker-none')).toBeTruthy();
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
-  });
-
-  it("gives screen readers each row's status as its value", async () => {
-    await openTeam();
-    expect(row('ME-SIX (you)')).toHaveAccessibilityValue({ text: TEAM_MENU.sharing });
-    expect(row('ALPHA')).toHaveAccessibilityValue({ text: TEAM_MENU.mapOpen });
-    expect(row('BRAVO')).toHaveAccessibilityValue({ text: TEAM_MENU.background });
-    expect(row('CHARLIE')).toHaveAccessibilityValue({ text: 'Last seen 3 min ago · had the map open' });
-    expect(row('DELTA')).toHaveAccessibilityValue({ text: TEAM_MENU.notSharing });
   });
 
   it('shows You as not sharing when your switch is off, and the You row is not pressable', async () => {
@@ -174,20 +175,20 @@ describe('TeamMenu', () => {
     expect(screen.getByText('ALPHA')).toBeTruthy();
     expect(screen.queryByText('BRAVO')).toBeNull();
     // Search narrows you too: CPT ME-SIX doesn't match "sgt".
-    expect(screen.queryByLabelText('ME-SIX (you)')).toBeNull();
+    expect(screen.queryByLabelText(/^ME-SIX \(you\), /)).toBeNull();
     // You stay while you match, and then the list isn't empty: no no-match line.
     await fireEvent.changeText(field, 'six');
-    expect(screen.getByLabelText('ME-SIX (you)')).toBeTruthy();
+    expect(screen.getByLabelText(/^ME-SIX \(you\), /)).toBeTruthy();
     expect(screen.queryByText('ALPHA')).toBeNull();
     expect(screen.queryByText(TEAM_MENU.noMatch('six'))).toBeNull();
     await fireEvent.changeText(field, ' zulu ');
-    expect(screen.queryByLabelText('ME-SIX (you)')).toBeNull();
+    expect(screen.queryByLabelText(/^ME-SIX \(you\), /)).toBeNull();
     expect(screen.getByText(TEAM_MENU.noMatch('zulu'))).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Close search'));
     expect(screen.queryByLabelText('Search')).toBeNull();
     expect(screen.queryByText(TEAM_MENU.noMatch('zulu'))).toBeNull();
     expect(screen.getByText('DELTA')).toBeTruthy();
-    expect(screen.getByLabelText('ME-SIX (you)')).toBeTruthy();
+    expect(screen.getByLabelText(/^ME-SIX \(you\), /)).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Open search'));
     expect(screen.getByLabelText('Search').props.value).toBe('');
   });
@@ -216,7 +217,7 @@ describe('TeamMenu', () => {
     await screen.findByRole('header');
     expect(screen.queryByText('ALPHA')).toBeNull();
     expect(screen.queryByText(TEAM_MENU.notRunning)).toBeNull();
-    expect(screen.queryByLabelText('ME-SIX (you)')).toBeNull();
+    expect(screen.queryByLabelText(/^ME-SIX \(you\), /)).toBeNull();
   });
 
   it('opens the Team screen from Manage team', async () => {
