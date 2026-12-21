@@ -175,6 +175,14 @@ describe('Toast', () => {
     expect(style.width).toBeUndefined();
   });
 
+  it('names the card with its message and second line, as a screen reader reads it (and iOS shows UI tests only that name)', async () => {
+    await renderWithProviders(<Toast top={100} landscape={false} />);
+    await act(async () => useToast.getState().show('Name taken.', 'error', { detail: 'Choose a different name.' }));
+    expect(card().props.accessibilityLabel).toBe('Name taken. Choose a different name.');
+    await act(async () => useToast.getState().show('Callsign set to VIPER 1 from your account', 'info', { emphasis: 'VIPER 1' }));
+    expect(card().props.accessibilityLabel).toBe('Callsign set to VIPER 1 from your account');
+  });
+
   it('shows a quieter second line under the message when there is one', async () => {
     await renderWithProviders(<Toast top={100} landscape={false} />);
     await act(async () => useToast.getState().show('Name taken.', 'error', { detail: 'Choose a different name.' }));

@@ -177,9 +177,11 @@ function ToastCard({ toast, top, landscape, settleMs, onGone }: { toast: ToastVa
     <View testID="toast" pointerEvents="box-none" className="absolute left-0 right-0 items-center px-3" style={{ top }}>
       <GestureDetector gesture={swipe}>
         <Animated.View
-          // Read as one alert; Dismiss is an action on it (✕ on a sticky one too).
+          // Read as one alert, named by its message and second line (iOS shows UI tests only this name, not the text
+          // inside); Dismiss is an action on it (✕ on a sticky one too).
           accessible
           accessibilityRole="alert"
+          accessibilityLabel={toast.detail ? `${toast.message} ${toast.detail}` : toast.message}
           accessibilityActions={[{ name: 'escape' }, { name: 'activate', label: 'Dismiss' }]}
           onAccessibilityAction={life.leave}
           onLayout={(e) => life.measured(e.nativeEvent.layout.height)}
