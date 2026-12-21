@@ -112,7 +112,12 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: false
-- assertVisible: "Radius must be more than 0 and at most 500 km"
+- swipe:
+    start: 50%, 85%
+    end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Radius must be more than 0 and at most 500 km"
+    timeout: 5000
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "600"
@@ -120,7 +125,12 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: false
-- assertVisible: "Radius must be more than 0 and at most 500 km"
+- swipe:
+    start: 50%, 85%
+    end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Radius must be more than 0 and at most 500 km"
+    timeout: 5000
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "2"
