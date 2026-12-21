@@ -2,10 +2,11 @@ import * as Sentry from '@sentry/react-native';
 
 import type { TransactionEvent } from '@sentry/react-native';
 
-import { redactBreadcrumb, redactTransaction, reportSuspect } from './sentry';
+import { onSimulator, redactBreadcrumb, redactTransaction, reportSuspect } from './sentry';
 
 jest.mock('@sentry/react-native', () => ({ captureMessage: jest.fn(), wrap: (c: unknown) => c }));
 jest.mock('expo-updates', () => ({}));
+jest.mock('expo-file-system', () => ({ Paths: { document: { uri: 'file:///var/mobile/Containers/Data/Application/X/Documents/' } } }));
 
 describe('reportSuspect', () => {
   it('warns in the Metro log while developing, where Sentry is off', () => {
@@ -87,5 +88,18 @@ describe('redactBreadcrumb', () => {
 
   it('still redacts grids in breadcrumb messages', () => {
     expect(redactBreadcrumb({ category: 'ui', message: 'at 18SUJ2348306479' })!.message).toBe('at [grid]');
+  });
+});
+
+describe('onSimulator', () => {
+  // The iOS Simulator keeps an app's files in the Mac's CoreSimulator folder; Sentry stays off there, so test runs
+  // (Maestro holds the main thread while it reads the screen) don't report app hangs.
+  it('is true for an app whose documents are in the Mac\'s CoreSimulator folder', () => {
+    expect(onSimulator('ios', 'file:///Users/someone/Library/Developer/CoreSimulator/Devices/ABC/data/Containers/Data/Application/X/Documents/')).toBe(true);
+  });
+
+  it('is false on an iPhone and on Android', () => {
+    expect(onSimulator('ios', 'file:///var/mobile/Containers/Data/Application/X/Documents/')).toBe(false);
+    expect(onSimulator('android', 'file:///data/user/0/com.eratas.rtap.preview/files/')).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import * as Sentry from '@sentry/react-native';
 import type { Breadcrumb, ErrorEvent, TransactionEvent } from '@sentry/react-native';
+import { Paths } from 'expo-file-system';
 import * as Updates from 'expo-updates';
+import { Platform } from 'react-native';
 
 import { redactLocation, redactUrlIds } from './redact';
 
@@ -9,12 +11,14 @@ import { redactLocation, redactUrlIds } from './redact';
  * the environment. Nothing that identifies the user or says where they are leaves the device: no PII, no replay, no console
  * breadcrumbs, grids or coordinates in messages are redacted, and ids and query strings are stripped from the addresses in
  * performance data and request breadcrumbs. Performance data is sampled (10% of sessions; its quota is separate from errors').
+ * Off on the iOS Simulator too: only test runs use it, and Maestro holds the main thread while it reads the screen, which
+ * Sentry's native side reports as app hangs (native events never reach `beforeSend`, so it's off rather than filtered).
  */
 export function initMonitoring() {
   const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
   Sentry.init({
     dsn,
-    enabled: !__DEV__ && !!dsn,
+    enabled: !__DEV__ && !!dsn && !onSimulator(Platform.OS, Paths.document.uri),
     environment: Updates.channel || 'development',
     sendDefaultPii: false,
     tracesSampleRate: 0.1,
@@ -26,6 +30,11 @@ export function initMonitoring() {
   Sentry.setTag('expo-channel', Updates.channel || 'none');
   Sentry.setTag('expo-update-id', Updates.updateId ?? 'none');
   Sentry.setTag('expo-is-embedded-update', Updates.isEmbeddedLaunch);
+}
+
+/** Whether this is the iOS Simulator: it keeps an app's files in the Mac's CoreSimulator folder. */
+export function onSimulator(os: string, documentUri: string): boolean {
+  return os === 'ios' && documentUri.includes('/CoreSimulator/Devices/');
 }
 
 /** Console breadcrumbs are dropped; request breadcrumbs lose ids and query strings from their address. */
