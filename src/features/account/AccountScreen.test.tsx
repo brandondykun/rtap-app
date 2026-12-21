@@ -265,10 +265,11 @@ describe('AccountScreen', () => {
       fetchMock.mockImplementation(async (r: Request) => (r.url.endsWith('/me/') ? json(200, unconfirmed) : new Response(null, { status: 204 })));
     });
 
-    it('offers Confirm on the email row instead of Confirmed', async () => {
+    it('offers Confirm on its own line under the address instead of Confirmed', async () => {
       await renderWithProviders(<AccountScreen />);
       expect(screen.queryByTestId('account-email-confirmed')).toBeNull();
-      expect(within(screen.getByTestId('account-details')).getByRole('button', { name: 'Confirm email' })).toBeTruthy();
+      // Under the address, not beside it, so a long unconfirmed address keeps the row's width.
+      expect(within(screen.getByTestId('account-email-confirm')).getByRole('button', { name: 'Confirm email' })).toBeTruthy();
     });
 
     it('the prompt sends a code first, then opens Confirm email over Account', async () => {
