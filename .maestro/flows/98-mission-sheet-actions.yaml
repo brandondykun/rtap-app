@@ -42,7 +42,7 @@ name: Mission sheet actions
 - tapOn: "Mission name"
 - eraseText: 30
 - inputText: "Maestro Renamed"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     notVisible:

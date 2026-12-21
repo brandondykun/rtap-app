@@ -11,12 +11,12 @@ appId: ${APP_ID}
 - inputText: ${USER2_EMAIL}
 - tapOn: "Password"
 - inputText: ${USER2_PASSWORD}
-- hideKeyboard
+- runFlow: hide-keyboard.yaml
 - tapOn:
     text: "Sign in"
     below: "Password"
 - extendedWaitUntil:
-    visible: "Save password to Google Password Manager"
+    visible: "Save password to Google Password Manager|Save Password\\?"
     timeout: 3000
     optional: true
 - runFlow: dismiss-save-password.yaml

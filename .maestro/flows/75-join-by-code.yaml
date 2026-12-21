@@ -62,7 +62,7 @@ onFlowComplete:
 - assertVisible: "K7MQ4XRT"
 
 # Landscape: all eight boxes on screen.
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd:
     timeout: 5000

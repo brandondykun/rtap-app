@@ -41,7 +41,7 @@ appId: ${APP_ID}
     commands:
       - tapOn: "Callsign"
       - inputText: ${DEVICE_CALLSIGN}
-      - hideKeyboard
+      - runFlow: hide-keyboard.yaml
       - tapOn: "Save"
 - runFlow:
     when:

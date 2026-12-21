@@ -53,7 +53,7 @@ name: Lapse freeze and warning
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "Lapsed Unit"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "Activity, needs fixing"

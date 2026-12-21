@@ -69,7 +69,7 @@ name: Accounts behind the Terms
     timeout: 10000
 - tapOn: "Enter password to confirm"
 - inputText: ${USER4_PASSWORD}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Delete account"
     below: "Enter password to confirm"

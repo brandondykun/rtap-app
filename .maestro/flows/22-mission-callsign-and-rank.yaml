@@ -48,7 +48,7 @@ name: Mission callsign and rank
     timeout: 10000
 - tapOn: "Callsign"
 - inputText: ${USER2_CALLSIGN}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "The callsign .* is already taken in this mission. Callsigns within a mission must be unique. Choose another."
@@ -61,7 +61,7 @@ name: Mission callsign and rank
 - inputText: "MAESTRO 7"
 - tapOn: "Rank"
 - inputText: "CPL"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible:
@@ -82,7 +82,7 @@ name: Mission callsign and rank
 - eraseText: 30
 - tapOn: "Rank"
 - eraseText: 10
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible:

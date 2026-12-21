@@ -9,7 +9,7 @@ appId: ${APP_ID}
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: ${NAME}
-- hideKeyboard
+- runFlow: hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: ${NAME}

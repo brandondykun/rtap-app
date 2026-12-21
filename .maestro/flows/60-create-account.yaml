@@ -30,7 +30,7 @@ name: Create account
 - inputText: ${USER4_EMAIL}
 - tapOn: "Password"
 - inputText: ${USER4_PASSWORD}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     id: "strength-meter"
 - assertVisible: ".*\\(Updated .*\\).*\\(Updated .*\\).*"

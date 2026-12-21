@@ -86,7 +86,7 @@ onFlowComplete:
 - assertVisible:
     id: "menu-panel-header"
 - assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Close search"
 
 # User 2 in Sydney: a tap centers the map there beside the drawer, which stays open.

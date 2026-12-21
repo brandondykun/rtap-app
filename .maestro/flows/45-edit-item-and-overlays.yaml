@@ -19,7 +19,7 @@ name: Edit an item and its overlays
 - extendedWaitUntil:
     visible: "Phase 1"
     timeout: 5000
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Back"
 - extendedWaitUntil:
     notVisible: "Items not in any other overlay"
@@ -35,7 +35,7 @@ name: Edit an item and its overlays
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO U1"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:
       notVisible: "Add to Phase 1"
@@ -103,7 +103,7 @@ name: Edit an item and its overlays
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO U2"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "MAESTRO U2"

@@ -33,7 +33,7 @@ name: Confirm email later
     visible: "Enter the 6-digit code we sent to"
     timeout: 15000
 - assertVisible: "Resend in [0-9]+ s"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 
 # After the wait, Change to user 5's address sends a code there.
 - extendedWaitUntil:
@@ -42,7 +42,7 @@ name: Confirm email later
 - tapOn: "Change"
 - tapOn: "New email"
 - inputText: ${USER5_EMAIL}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Send code"
 - extendedWaitUntil:
     visible: "${output.email5}"

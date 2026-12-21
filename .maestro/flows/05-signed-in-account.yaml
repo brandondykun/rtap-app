@@ -6,11 +6,12 @@ name: Signed-in account
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/sign-in-user1.yaml
 
-# Back on Missions, signed in: the header shows the account's callsign.
+# Back on Missions, signed in: the header shows the account's callsign (its button, "Account, <callsign>": iOS
+# exposes the button's name only, not the text inside it).
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
-- assertVisible: ${USER1_CALLSIGN}
+- assertVisible: "Account, ${USER1_CALLSIGN}"
 - assertNotVisible: "Sign in to join your team"
 
 # Menu → Account. Wait for the "Callsign set to … from your account" message to go: it covers the menu button.

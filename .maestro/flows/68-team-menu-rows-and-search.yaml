@@ -102,7 +102,7 @@ name: Team menu rows and search
 - eraseText: 20
 - inputText: "zzz"
 - assertVisible: "No members match \"zzz\"."
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Close search"
 - assertVisible:
     id: "team-you-card"

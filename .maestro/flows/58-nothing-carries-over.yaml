@@ -47,7 +47,7 @@ name: Nothing carries over
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO DRAFT"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
@@ -68,7 +68,7 @@ name: Nothing carries over
 - runFlow: ../subflows/open-quick-plot.yaml
 - tapOn: "Easting"
 - inputText: "12345"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Menu"
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml

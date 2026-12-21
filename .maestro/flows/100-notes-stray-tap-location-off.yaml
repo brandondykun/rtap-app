@@ -23,7 +23,7 @@ name: Notes, stray tap and location off
     timeout: 10000
 - tapOn: "Add notes"
 - inputText: "Bring water"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Notes: Bring water"
@@ -41,7 +41,7 @@ name: Notes, stray tap and location off
 - tapOn: "Easting"
 - eraseText: 6
 - inputText: "123"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     point: 50%, 30%
 - copyTextFrom: "Easting"

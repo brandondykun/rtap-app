@@ -46,7 +46,7 @@ name: Callsign numbered
     timeout: 10000
 - tapOn: "Rank"
 - inputText: "PFC"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "PFC.*"

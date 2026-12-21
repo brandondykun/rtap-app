@@ -63,7 +63,7 @@ name: Quick plot, more
 # (The toolbar is scrolled to PLOT, so LAYERS is out of view; MEASURE sits next to PLOT.) The keyboard goes first:
 # with it up, the toolbar's first tap only closes it (its scroller doesn't set keyboardShouldPersistTaps; noted
 # 2026-12-17, to fix in the app).
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "MEASURE"
 - assertNotVisible:
     id: "quick-plot-entry"

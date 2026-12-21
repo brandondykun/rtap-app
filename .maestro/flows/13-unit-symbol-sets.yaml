@@ -13,7 +13,7 @@ name: Unit symbol sets
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO AIR"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 
 # Down to the symbol set.
 - swipe:

@@ -36,7 +36,7 @@ onFlowComplete:
 - inputText: ${USER1_EMAIL}
 - tapOn: "Password"
 - inputText: ${USER1_PASSWORD}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Sign in"
     below: "Password"

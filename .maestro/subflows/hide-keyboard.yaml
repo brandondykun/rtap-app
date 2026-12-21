@@ -1,0 +1,16 @@
+# Closes the keyboard. On the iOS Simulator the Mac's keyboard is the hardware keyboard, so iOS shows only its thin
+# bar (Passwords, for a password field), which covers nothing and which Maestro can't close: there it's tried, and
+# passing over it is fine. Android closes it as before (and fails if it can't).
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - hideKeyboard:
+          optional: true

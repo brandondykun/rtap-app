@@ -21,7 +21,7 @@ name: Email already used and the deleted row
 - inputText: "MAESTRO NINE"
 - tapOn: "Password"
 - inputText: "Copper-Kettle-Ridge-47"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "I agree to the Terms and Privacy Policy"
 - tapOn:
     text: "Create account"

@@ -47,7 +47,7 @@ name: Account callsign kept
     timeout: 10000
 - tapOn: "Callsign"
 - inputText: "MAESTRO 7"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible:

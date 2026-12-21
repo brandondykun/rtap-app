@@ -23,7 +23,7 @@ name: Add a unit and a point fully
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO ARTY"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Hostile"
 
 # Location: Map, then a tap, moves it there; after panning the map, Center (CTR) moves it to the crosshair.
@@ -66,14 +66,14 @@ name: Add a unit and a point fully
     duration: 600
 - tapOn: "Threat range"
 - inputText: "3000"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - swipe:
     start: 50%, 92%
     end: 50%, 70%
     duration: 600
 - tapOn: "Notes"
 - inputText: "Maestro notes"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # The view shows every part.
@@ -113,7 +113,7 @@ name: Add a unit and a point fully
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO CDR"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 # A new unit starts with the last one's affiliation.
 - tapOn: "Friendly"
 - swipe:
@@ -174,7 +174,7 @@ name: Add a unit and a point fully
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO CCP"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Point type: .*"
 - tapOn: "Casualty collection point"
 - extendedWaitUntil:
@@ -186,7 +186,7 @@ name: Add a unit and a point fully
     duration: 600
 - tapOn: "Notes"
 - inputText: "Point notes"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "MAESTRO CCP"

@@ -19,7 +19,7 @@ name: Add a unit and a point
     enabled: false
 - tapOn: "Name"
 - inputText: "MAESTRO U1"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # The new unit opens read-only, with its actions (Ring only shows once it has a ring).
@@ -48,7 +48,7 @@ name: Add a unit and a point
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO P1"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "MAESTRO P1"

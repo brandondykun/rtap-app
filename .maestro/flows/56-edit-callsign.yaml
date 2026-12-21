@@ -28,7 +28,7 @@ name: Edit callsign
 - assertVisible: "Your default. You can set a different callsign and rank in each mission on its Team screen."
 - tapOn: "Clear Callsign"
 - inputText: "EDIT 7"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Cancel"
 - extendedWaitUntil:
     notVisible:
@@ -45,7 +45,7 @@ name: Edit callsign
     timeout: 10000
 - tapOn: "Clear Callsign"
 - inputText: "EDIT 7"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Close"
 - extendedWaitUntil:
     notVisible:
@@ -61,14 +61,14 @@ name: Edit callsign
     timeout: 10000
 - tapOn: "Clear Callsign"
 - inputText: "ABCDEFGHIJKLMNOPQ"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
 - assertVisible:
     id: "callsign-form"
 - tapOn: "Clear Callsign"
 - inputText: "AB!"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
 - tapOn: "Clear Callsign"
@@ -80,7 +80,7 @@ name: Edit callsign
 # Save: the new callsign on Account and on the server.
 - tapOn: "Callsign"
 - inputText: "EDIT 7"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     notVisible:

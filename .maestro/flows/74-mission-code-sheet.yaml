@@ -94,7 +94,7 @@ onFlowComplete:
 - tapOn: "Paste"
 - assertVisible: "${output.codeShown}"
 - eraseText: 20
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Cancel"
 
 # Offline, the code still shows.

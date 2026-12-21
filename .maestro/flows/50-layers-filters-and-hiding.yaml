@@ -16,7 +16,7 @@ name: Layers filters and hiding
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO ARTY"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Friendly"
 - swipe:
     start: 50%, 92%
@@ -33,7 +33,7 @@ name: Layers filters and hiding
     duration: 600
 - tapOn: "Threat range"
 - inputText: "2000"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "MAESTRO ARTY"
@@ -53,7 +53,7 @@ name: Layers filters and hiding
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO HOSTILE"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Hostile"
 - tapOn: "Add"
 - extendedWaitUntil:

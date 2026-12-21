@@ -41,7 +41,7 @@ name: Welcome and sign in
 - inputText: "maestro-nobody@example.com"
 - tapOn: "Password"
 - inputText: "not-the-password-1"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Sign in"
     below: "Password"

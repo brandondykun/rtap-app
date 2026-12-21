@@ -14,7 +14,7 @@ appId: ${APP_ID}
 - tapOn: "Callsign"
 - eraseText: 30
 - inputText: ${CALLSIGN}
-- hideKeyboard
+- runFlow: hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     notVisible:

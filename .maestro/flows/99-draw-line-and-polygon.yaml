@@ -108,7 +108,7 @@ name: Draw a line and a polygon
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "0"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: false
@@ -121,7 +121,7 @@ name: Draw a line and a polygon
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "600"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: false
@@ -134,7 +134,7 @@ name: Draw a line and a polygon
 - tapOn: "Radius"
 - eraseText: 10
 - inputText: "2"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: true

@@ -18,7 +18,7 @@ name: Too many tries
 - inputText: ${USER4_EMAIL}
 - tapOn: "Password"
 - inputText: "Wrong-Password-1!"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:
       notVisible: "Too many tries\\. Wait [0-9]+ s\\."
@@ -35,7 +35,7 @@ name: Too many tries
 - tapOn: "Password"
 - eraseText: 40
 - inputText: ${USER4_PASSWORD}
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:
       notVisible:

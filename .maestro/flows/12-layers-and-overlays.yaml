@@ -46,7 +46,7 @@ name: Layers and overlays
 - tapOn: "Add overlay"
 - assertVisible: "There is already an overlay named Phase 1.*"
 - tapOn: "Clear New overlay name"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 
 # Rename (tap the row), hide and show, then delete through the sheet.
 - tapOn: "Phase 1"

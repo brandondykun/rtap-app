@@ -32,7 +32,7 @@ name: Units in forms and views
 - tapOn: "Clear Name"
 - tapOn: "Name"
 - inputText: "MAESTRO U1"
-- hideKeyboard
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # Its view: LAT/LON, mils, feet.
