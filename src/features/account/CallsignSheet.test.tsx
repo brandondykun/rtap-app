@@ -63,7 +63,7 @@ describe('CallsignSheet', () => {
   it('is titled Callsign, with the field labelled and prefilled, and the default line', async () => {
     await renderWithProviders(<CallsignSheet />);
     expect(screen.getByRole('header', { name: 'Callsign' })).toBeTruthy();
-    expect(screen.getByText('CALLSIGN')).toBeTruthy();
+    expect(screen.getByText('CALLSIGN', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByLabelText('Callsign').props.value).toBe('VIPER 1');
     expect(screen.getByText(CALLSIGN_DEFAULT_LINE)).toBeTruthy();
     // The app's regular field: an × empties it.

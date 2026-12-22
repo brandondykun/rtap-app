@@ -6,7 +6,10 @@ export function MenuToggle({ label, value, onValueChange, disabled = false }: { 
   const { colors } = useTheme();
   return (
     <View className="flex-row items-center justify-between gap-3">
-      <Text className="flex-1 text-base text-text">{label}</Text>
+      {/* Shown only: the switch carries the name for screen readers (and UI tests), so it isn't said twice. */}
+      <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants" className="flex-1 text-base text-text">
+        {label}
+      </Text>
       <Switch
         accessibilityLabel={label}
         accessibilityState={{ disabled }}

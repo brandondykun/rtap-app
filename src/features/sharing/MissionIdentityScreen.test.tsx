@@ -67,8 +67,8 @@ describe('MissionIdentityScreen', () => {
     expect(screen.getByTestId('mission-identity-for')).toHaveTextContent('For Op Northfield');
     for (const title of ['Callsign & rank', 'Role']) expect(screen.getByRole('header', { name: title })).toBeTruthy();
     const names = within(screen.getByTestId('mission-identity-names'));
-    expect(names.getByText('CALLSIGN')).toBeTruthy();
-    expect(names.getByText('RANK')).toBeTruthy();
+    expect(names.getByText('CALLSIGN', { includeHiddenElements: true })).toBeTruthy();
+    expect(names.getByText('RANK', { includeHiddenElements: true })).toBeTruthy();
     expect(names.getByLabelText('Callsign')).toBeTruthy();
     expect(names.getByText('Only changes how you appear in Op Northfield. Your account callsign and rank stay the same.')).toBeTruthy();
     const role = within(screen.getByTestId('mission-identity-role'));

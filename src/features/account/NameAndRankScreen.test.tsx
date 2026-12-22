@@ -54,9 +54,9 @@ describe('NameAndRankScreen', () => {
     for (const dims of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
       Object.assign(mockDims, dims);
       await renderWithProviders(<NameAndRankScreen />);
-      expect(screen.getByText('RANK')).toBeTruthy();
-      expect(screen.getByText('FIRST NAME')).toBeTruthy();
-      expect(screen.getByText('LAST NAME')).toBeTruthy();
+      expect(screen.getByText('RANK', { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.getByText('FIRST NAME', { includeHiddenElements: true })).toBeTruthy();
+      expect(screen.getByText('LAST NAME', { includeHiddenElements: true })).toBeTruthy();
       await screen.unmount();
     }
   });

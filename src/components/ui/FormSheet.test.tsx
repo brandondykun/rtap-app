@@ -111,4 +111,9 @@ describe('FormSheet keyboard', () => {
     expect(dismiss).toHaveBeenCalledTimes(1);
     dismiss.mockRestore();
   });
+
+  it('marks its title, so a UI test can tap it to close the keyboard (a known spot on any sheet)', async () => {
+    await sheet();
+    expect(screen.getByTestId('form-sheet-title').props.children).toBe('Name and rank');
+  });
 });

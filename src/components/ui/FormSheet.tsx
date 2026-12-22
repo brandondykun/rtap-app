@@ -92,7 +92,7 @@ export function FormSheet({
         {header ? (
           <View className="flex-1">{header}</View>
         ) : (
-          <Text accessibilityRole="header" className="flex-1 text-xl font-bold text-text">
+          <Text testID="form-sheet-title" accessibilityRole="header" className="flex-1 text-xl font-bold text-text">
             {title}
           </Text>
         )}
