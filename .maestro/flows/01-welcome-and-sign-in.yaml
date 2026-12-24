@@ -73,7 +73,10 @@ name: Welcome and sign in
 - extendedWaitUntil:
     visible: "Choose your callsign"
     timeout: 15000
-- tapOn: "Not now"
+# Leaving the sign-in screen brings the system's offer to save the password typed above (iOS: over the sheet, and its
+# "Not Now" would match the sheet's "Not now"): close it first.
+- runFlow: ../subflows/after-sign-in.yaml
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Not now", GONE: "Choose your callsign"}}
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
