@@ -2,8 +2,10 @@ import { router, useNavigationContainerRef, usePathname } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { BackHandler, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { SlideInRight, SlideOutRight } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/ui/Icon';
+import { Toast } from '@/components/ui/Toast';
 import { AuthButton } from '@/features/account/ui/AuthButton';
 import { AuthScreen, useAuthLandscape } from '@/features/account/ui/AuthScreen';
 import { FormError } from '@/features/account/ui/FormError';
@@ -47,7 +49,8 @@ function useShownGate(): { gate: Exclude<Gate, 'none'>; docs: LegalPair } | null
 
 /**
  * Over the whole app until the device (and, signed in, the account) has agreed to the current Terms and Privacy.
- * Modal to VoiceOver (iOS); `BehindTermsGate` hides the app under it from TalkBack (Android).
+ * Modal to VoiceOver (iOS); `BehindTermsGate` hides the app under it from TalkBack (Android). A toast shows on it, since
+ * it covers the screen that raised it (Account deleted, with the signed-out gate still up).
  */
 export function TermsGate() {
   useRefreshWhenAccountBehind();
@@ -56,8 +59,16 @@ export function TermsGate() {
   return (
     <View testID="terms-gate" style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <GateScreen gate={shown.gate} docs={shown.docs} />
+      <GateToast />
     </View>
   );
+}
+
+/** The toast, at the top of the gate as on a full screen. */
+function GateToast() {
+  const insets = useSafeAreaInsets();
+  const landscape = useAuthLandscape();
+  return <Toast top={insets.top + 8} landscape={landscape} />;
 }
 
 /** Wraps the app under the gate: while the gate shows, screen readers can't reach anything in it. */

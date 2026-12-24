@@ -47,7 +47,7 @@ type ToastValue = NonNullable<ReturnType<typeof useToast.getState>['toast']>;
  * error. It slides down from the top, counts down along its bottom edge, and slides back up when the time is up or it
  * is swiped up; a finger on it holds the countdown. A sticky one has ✕ and no countdown. Average mode's notice has its
  * own look (AverageNotice). Mounted by the map and the missions list, each only while it is the screen on top, so one
- * shows at a time; unmounting drops the toast it was showing.
+ * shows at a time, and by the Terms gate over them; unmounting drops the toast it was showing.
  */
 export function Toast({ top, landscape }: { top: number; landscape: boolean }) {
   const toast = useToast((s) => s.toast);

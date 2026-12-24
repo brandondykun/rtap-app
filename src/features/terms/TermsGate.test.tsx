@@ -6,7 +6,10 @@ import { saveTokens } from '@/lib/api/tokens';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { useProfile } from '@/stores/profile';
 import { useTerms } from '@/stores/terms';
+import { useToast } from '@/stores/toast';
 import { renderWithProviders } from '@/test-utils/render';
+
+import { ACCOUNT_DELETED } from '@/features/account/DeleteAccountScreen';
 
 import { CHANGED, EYEBROW, SUBTITLE } from './messages';
 import { sendPendingAgreement } from './pending-agreement';
@@ -250,6 +253,12 @@ describe('TermsGate', () => {
     await renderWithProviders(<TermsGate />);
     expect(screen.queryByTestId('terms-gate')).toBeNull();
     expect(mockRouter.dismiss).not.toHaveBeenCalled();
+  });
+
+  it("a toast shows on the gate, over the app under it (Account deleted, the signed-out gate still up)", async () => {
+    await renderWithProviders(<TermsGate />);
+    await act(() => useToast.getState().show(ACCOUNT_DELETED, 'info'));
+    expect(within(screen.getByTestId('terms-gate')).getByRole('alert', { name: ACCOUNT_DELETED })).toBeTruthy();
   });
 
   it('hidden on /account/delete', async () => {
