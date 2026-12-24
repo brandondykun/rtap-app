@@ -45,3 +45,7 @@ example
 # subagent-driven-development workspace
 .superpowers/
 .env
+
+# Maestro scratch: rerun lists and run output (logs, screenshots, timings)
+/.maestro/rerun/
+/build/
