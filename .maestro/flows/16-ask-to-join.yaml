@@ -20,7 +20,7 @@ name: Ask to join
 - runFlow: ../subflows/open-new-mission.yaml
 
 # Map menu → Manage team → Start sharing.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
@@ -32,7 +32,7 @@ name: Ask to join
 - assertVisible: "1/300 members"
 
 # The mission code draws, with the code to type under it: 8 letters and numbers in fours, never 0, O, 1, I, L or U.
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"
@@ -57,10 +57,7 @@ name: Ask to join
 - extendedWaitUntil:
     visible: "Approve ${USER2_CALLSIGN}"
     timeout: 30000
-- tapOn: "Approve ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "2/300 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
 - assertVisible: "Teammates · 1"
 - assertVisible: "${USER2_CALLSIGN}"
 - assertNotVisible: "Approve ${USER2_CALLSIGN}"

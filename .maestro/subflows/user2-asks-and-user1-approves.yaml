@@ -8,7 +8,4 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Approve ${USER2_CALLSIGN}"
     timeout: 30000
-- tapOn: "Approve ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "2/300 members"
-    timeout: 20000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}

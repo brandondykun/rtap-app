@@ -22,10 +22,10 @@ name: Removed and deleted
 - runFlow: ../subflows/join-host-mission.yaml
 
 # Removed while on the map: the map explains it and offers the copy or Missions.
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }

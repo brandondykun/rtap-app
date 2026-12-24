@@ -3,7 +3,7 @@
 appId: ${APP_ID}
 ---
 - runFlow: open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"

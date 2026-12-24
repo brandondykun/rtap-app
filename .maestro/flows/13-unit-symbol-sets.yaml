@@ -6,13 +6,16 @@ name: Unit symbol sets
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/open-new-mission.yaml
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO AIR"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO AIR"
 - runFlow: ../subflows/hide-keyboard.yaml
 
 # Down to the symbol set.
@@ -28,6 +31,14 @@ name: Unit symbol sets
 - tapOn: "Dismounted"
 - assertNotVisible: "Echelon: .*"
 - tapOn: "Air"
+# (Tapped again if the Simulator ignored it.)
+- runFlow:
+    when:
+      notVisible:
+        text: "Air"
+        selected: true
+    commands:
+      - tapOn: "Air"
 - assertNotVisible: "Echelon: .*"
 - tapOn: "Unit type: .*"
 - tapOn: "Fixed wing"
@@ -38,7 +49,7 @@ name: Unit symbol sets
 
 # Saved: Edit shows Air and Fixed wing again.
 - extendedWaitUntil:
-    visible: "MAESTRO AIR"
+    visible: "MAESTRO AIR(, .*)?"
     timeout: 10000
 - tapOn: "Edit"
 - swipe:

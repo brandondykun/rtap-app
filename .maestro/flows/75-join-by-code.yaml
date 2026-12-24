@@ -44,6 +44,7 @@ onFlowComplete:
 # Typing: capitals, left to right; backspace from the end. (The boxes are hidden from screen readers by design: the
 # field over them holds what they draw.)
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: "k7m"
 - assertVisible: "K7M"
 - pressKey: Backspace
@@ -66,13 +67,18 @@ onFlowComplete:
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd:
     timeout: 5000
-- assertVisible:
-    id: "code-box-0"
-- assertVisible:
-    id: "code-box-7"
+# The boxes are hidden from screen readers (the field reads the code): Android still shows them to Maestro, iOS doesn't.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: "code-box-0"
+      - assertVisible:
+          id: "code-box-7"
+      - assertVisible:
+          id: "code-dash"
 - assertVisible: "K7MQ4XRT"
-- assertVisible:
-    id: "code-dash"
 - setOrientation: PORTRAIT
 - waitForAnimationToEnd:
     timeout: 5000
@@ -88,6 +94,7 @@ onFlowComplete:
 
 # A short code and the code from before a reset are refused.
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 12
 - inputText: "K7MQ4XR"
 - tapOn: "Request to join"
@@ -95,6 +102,7 @@ onFlowComplete:
     visible: "Invalid code. Double check the code and try again."
     timeout: 15000
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 12
 - inputText: ${output.oldCode}
 - tapOn: "Request to join"
@@ -105,6 +113,7 @@ onFlowComplete:
 # The new code in lower case with the dash.
 - evalScript: ${output.codeTyped = (output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)).toLowerCase()}
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 12
 - inputText: ${output.codeTyped}
 - assertVisible: "${output.joinCode}"

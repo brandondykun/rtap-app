@@ -24,7 +24,7 @@ name: Team menu rows and search
 # A personal mission: no TEAM.
 - runFlow: ../subflows/open-new-mission.yaml
 - assertNotVisible: "TEAM"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -39,10 +39,10 @@ name: Team menu rows and search
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - tapOn: "TEAM"
 - extendedWaitUntil:
     visible: "Not sharing their location"
@@ -85,6 +85,7 @@ name: Team menu rows and search
 
 # Search: callsign, rank, name; your row only while it matches; no match.
 - tapOn: "Open search"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Open search"}}
 - inputText: "${USER2_CALLSIGN}"
 - assertVisible: "${USER2_CALLSIGN}, Active · map open"
 - eraseText: 20

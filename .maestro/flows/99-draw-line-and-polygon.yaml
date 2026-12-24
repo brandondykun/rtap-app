@@ -19,20 +19,14 @@ name: Draw a line and a polygon
 - assertVisible:
     text: "Save"
     enabled: false
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "POINTS · 1"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 1"}}
 - assertVisible:
     text: "Save"
     enabled: false
 - swipe:
     start: 50%, 30%
     end: 30%, 20%
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "POINTS · 2"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
 # At the minimum, why its points can't be taken away.
 - assertVisible: "A line needs at least 2 points"
 - tapOn: "Undo"
@@ -45,17 +39,11 @@ name: Draw a line and a polygon
 - swipe:
     start: 50%, 30%
     end: 70%, 20%
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "POINTS · 2"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
 - assertVisible:
     text: "Save"
     enabled: true
-- tapOn: "Save"
-- extendedWaitUntil:
-    notVisible: "Add line"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Add line"}}
 - tapOn: "Close"
 - tapOn: "LAYERS"
 - tapOn: "Lines.*"
@@ -67,18 +55,28 @@ name: Draw a line and a polygon
 - extendedWaitUntil:
     visible: "Add polygon"
     timeout: 10000
-- tapOn: "Add at center"
+# (The form scrolled to its points, so their count shows. Swipes stay inside the panel.)
+- repeat:
+    while:
+      notVisible: "POINTS · 0"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 1"}}
 - assertVisible:
     text: "Save"
     enabled: false
 - swipe:
     start: 50%, 30%
     end: 30%, 20%
-- tapOn: "Add at center"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
 - swipe:
     start: 50%, 30%
     end: 50%, 15%
-- tapOn: "Add at center"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 3"}}
 # Three points make one: Save on.
 - assertVisible:
     text: "Save"
@@ -105,45 +103,78 @@ name: Draw a line and a polygon
           end: 50%, 65%
 - assertVisible: "Radius"
 - tapOn: "km"
-- tapOn: "Radius"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
 - eraseText: 10
-- inputText: "0"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "0"
+      BELOW: "Radius"
 - runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: false
-- swipe:
-    start: 50%, 85%
-    end: 50%, 70%
+# (Swiped until the message shows: on iOS the panel scrolls back up as the keyboard closes.)
+- repeat:
+    while:
+      notVisible: "Radius must be more than 0 and at most 500 km"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 70%
 - extendedWaitUntil:
     visible: "Radius must be more than 0 and at most 500 km"
     timeout: 5000
-- tapOn: "Radius"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
 - eraseText: 10
-- inputText: "600"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "600"
+      BELOW: "Radius"
 - runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: false
-- swipe:
-    start: 50%, 85%
-    end: 50%, 70%
+# (Swiped until the message shows: on iOS the panel scrolls back up as the keyboard closes.)
+- repeat:
+    while:
+      notVisible: "Radius must be more than 0 and at most 500 km"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 70%
 - extendedWaitUntil:
     visible: "Radius must be more than 0 and at most 500 km"
     timeout: 5000
-- tapOn: "Radius"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
 - eraseText: 10
-- inputText: "2"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "2"
+      BELOW: "Radius"
 - runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     text: "Save"
     enabled: true
 - assertNotVisible: "Radius must be more than 0 and at most 500 km"
-- tapOn: "Save"
-- extendedWaitUntil:
-    notVisible: "Add polygon"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Add polygon"}}
 - tapOn: "Close"
 - tapOn: "LAYERS"
-- tapOn: "Polys.*"
+- tapOn: "Polys.*|Polygons.*"
 - assertNotVisible: "No polygons yet.*"

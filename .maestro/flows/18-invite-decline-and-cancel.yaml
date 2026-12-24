@@ -27,7 +27,7 @@ name: Invite decline and cancel
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: invite, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}" }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - extendedWaitUntil:
     visible:
       id: "invites-badge"

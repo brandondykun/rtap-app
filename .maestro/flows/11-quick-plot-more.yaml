@@ -13,9 +13,18 @@ name: Quick plot, more
     below:
       id: "mgrs-northing"
     enabled: false
-- inputText: "12345"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "12345"
+      EACH: "1"
 - tapOn: "Northing"
-- inputText: "6789"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Northing"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "6789"
+      EACH: "1"
 - assertVisible:
     text: "Plot"
     below:

@@ -1,7 +1,7 @@
 # From Missions, signed in: Menu → Account → Sign out, back on Missions signed out.
 appId: ${APP_ID}
 ---
-- tapOn: "Menu"
+- runFlow: open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"

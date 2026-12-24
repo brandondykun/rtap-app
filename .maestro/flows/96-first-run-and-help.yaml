@@ -73,13 +73,26 @@ onFlowComplete:
         id: "join-sign-in"
     commands:
       - runFlow: ../subflows/go-back.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - extendedWaitUntil:
     visible:
       id: "app-menu"
     timeout: 10000
 # The menu's row, not the empty screen's own How RTAP works link behind the sheet.
-- tapOn: "Host a mission, or join one"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Host a mission, or join one"
+# iOS gives Maestro the row's title alone (the subtitle is its hint): the title inside the menu sheet.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "How RTAP works"
+          childOf:
+            id: "app-menu"
 - extendedWaitUntil:
     visible:
       id: "help"
@@ -114,8 +127,12 @@ onFlowComplete:
 # Create mission stays on Missions: the new card is there.
 - tapOn: "Create mission"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Alpha"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"

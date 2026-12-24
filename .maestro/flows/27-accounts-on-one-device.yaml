@@ -11,7 +11,7 @@ name: Accounts on one device
 
 # Signed out, a mission on the device.
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
@@ -61,12 +61,22 @@ name: Accounts on one device
     visible: "Add and sign in"
     timeout: 15000
 - tapOn: "Add and sign in"
-- extendedWaitUntil:
-    visible: "Callsign set to ${USER1_CALLSIGN} from your account"
-    timeout: 20000
+- runFlow: ../subflows/after-sign-in.yaml
+# (On iOS the toast comes and goes behind the system's "Save Password?" sheet: there, the account's callsign.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Callsign set to ${USER1_CALLSIGN} from your account.*"
+          timeout: 20000
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
+# (iOS names the account's callsign "Account, <callsign>".)
+- extendedWaitUntil:
+    visible: "(Account, )?${USER1_CALLSIGN}"
+    timeout: 10000
 - assertVisible: "(Open )?Maestro Alpha"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -76,7 +86,7 @@ name: Accounts on one device
     visible: "No missions yet"
     timeout: 20000
 - assertNotVisible: "(Open )?Maestro Alpha"
-- assertVisible: "${USER2_CALLSIGN}"
+- assertVisible: "(Account, )?${USER2_CALLSIGN}"
 - runFlow: ../subflows/sign-out.yaml
 
 # Signed out with two accounts used here: the picker shows whose missions these are, and switches.
@@ -97,4 +107,4 @@ name: Accounts on one device
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 20000
-- assertVisible: "${USER1_CALLSIGN}"
+- assertVisible: "(Account, )?${USER1_CALLSIGN}"

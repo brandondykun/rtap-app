@@ -1,0 +1,34 @@
+# After a tap on the text field FIELD, before typing: field-ready, and on iOS, if no keyboard came up, tap FIELD again.
+# The Simulator can ignore a tap just after a page or sheet opens, and the typing then goes nowhere. (The keyboard is
+# seen by its layout's id, or on the map by the app's keyboard bar.) With BELOW, the field is the FIELD below BELOW: where
+# a shown label above it has the field's own name.
+appId: ${APP_ID}
+---
+- runFlow: field-ready.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - runFlow:
+          when:
+            notVisible:
+              id: "UIKeyboardLayout.*"
+          commands:
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "keyboard-bar"
+                commands:
+                  - runFlow:
+                      when:
+                        true: ${typeof BELOW === 'undefined'}
+                      commands:
+                        - tapOn: "${FIELD}"
+                  - runFlow:
+                      when:
+                        true: ${typeof BELOW !== 'undefined'}
+                      commands:
+                        - tapOn:
+                            text: "${FIELD}"
+                            below: "${BELOW}"
+                  - runFlow: field-ready.yaml

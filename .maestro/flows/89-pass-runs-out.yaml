@@ -26,11 +26,11 @@ name: A pass runs out
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -66,21 +66,35 @@ name: A pass runs out
 
 # The card: STOPPED, Op Pass ran out.
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- extendedWaitUntil:
-    visible: "Op Pass ran out · .*"
-    timeout: 15000
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Op Pass ran out · .*"
+          timeout: 15000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "mission-card-run"
+            text: "Stopped"
+          timeout: 15000
 - assertVisible:
     id: "mission-card-run"
     text: "Stopped"
 
 # Account: the used-up pass is gone from the Op Passes row (none left, so no row).
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible:
@@ -110,10 +124,10 @@ name: A pass runs out
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "1" }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Free.*"
+    visible: "(Plan: )?Free.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:

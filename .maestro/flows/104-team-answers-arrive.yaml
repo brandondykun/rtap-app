@@ -41,7 +41,7 @@ name: Team answers arrive
     timeout: 15000
 
 # A request shows; taken back, it goes.
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"

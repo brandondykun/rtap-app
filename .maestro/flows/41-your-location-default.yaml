@@ -23,11 +23,11 @@ name: Your location on by default
     file: ../scripts/api.js
     env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
@@ -36,7 +36,7 @@ name: Your location on by default
     text: "Your location"
     checked: true
 - assertVisible: "Shared.*"
-- assertNotVisible: "The mission owner stopped location sharing for everyone."
+- assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
 - tapOn: "Close"
 - extendedWaitUntil:
     visible: "LAYERS"
@@ -47,10 +47,10 @@ name: Your location on by default
     file: ../scripts/api.js
     env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
 - extendedWaitUntil:
-    visible: "The mission owner stopped location sharing for everyone."
+    visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
     timeout: 30000
-- assertVisible: "To share yours again, turn on Your location on this mission's Team screen."
-- tapOn: "Menu"
+- assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"

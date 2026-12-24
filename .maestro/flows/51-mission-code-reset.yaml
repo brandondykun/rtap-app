@@ -19,7 +19,7 @@ name: Mission code reset
 - runFlow: ../subflows/host-maestro-alpha.yaml
 
 # The code as it is.
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"

@@ -15,32 +15,47 @@ name: Notes, stray tap and location off
     env:
       NAME: "Noted"
 
-# Notes edit in place.
+# Notes edit in place. (iOS names the empty box "Add notes", its screen-reader name.)
 - tapOn: "LAYERS"
 - tapOn: "Noted"
 - extendedWaitUntil:
-    visible: "No notes — tap to add"
+    visible: "No notes — tap to add|Add notes"
     timeout: 10000
 - tapOn: "Add notes"
-- inputText: "Bring water"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Add notes"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Bring water"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible: "Notes: Bring water"
     timeout: 10000
-- assertNotVisible: "No notes — tap to add"
+- assertNotVisible: "No notes — tap to add|Add notes"
 # Opened from Layers: Back to Layers, then close it.
-- tapOn: "Back"
-- extendedWaitUntil:
-    visible: "Close"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Back", EXPECT: "Close"}}
 - tapOn: "Close"
 
 # A stray tap on the map keeps what was typed in Quick plot.
 - runFlow: ../subflows/open-quick-plot.yaml
+# (Quick plot opens with MGRS zone focused: the keyboard is closed first, so a missed tap on Easting shows as no keyboard
+# and is tapped again, rather than the digits going into the zone.)
+- runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Easting"
-- eraseText: 6
-- inputText: "123"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
+# (Android only: the field is empty, and on iOS each erase is a Backspace, which in an empty MGRS field moves back to the
+# field before it.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - eraseText: 6
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "123"
+      EACH: "1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     point: 50%, 30%
@@ -48,10 +63,23 @@ name: Notes, stray tap and location off
 - assertTrue: ${maestro.copiedText === '123'}
 
 # Location denied: the banner, and Dismiss keeps it gone.
-- launchApp:
-    stopApp: true
-    permissions:
-      location: deny
+# (iOS takes "never" for a denied location; Android "deny".)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: deny
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: never
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -75,7 +103,7 @@ name: Notes, stray tap and location off
 - extendedWaitUntil:
     notVisible: "Location is off, so your position and range are hidden.*"
     timeout: 5000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
@@ -91,3 +119,13 @@ name: Notes, stray tap and location off
     visible: "LAYERS"
     timeout: 20000
 - assertNotVisible: "Location is off, so your position and range are hidden.*"
+
+# Location allowed again for the flows after this one (on iOS, a later "all: allow" leaves it denied).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: always

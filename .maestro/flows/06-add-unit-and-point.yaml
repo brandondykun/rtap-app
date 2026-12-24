@@ -7,9 +7,8 @@ name: Add a unit and a point
 - runFlow: ../subflows/open-new-mission.yaml
 
 # UNIT → CTR → Add unit. With no name, Add stays disabled.
-- tapOn: "UNIT"
-- assertVisible: "Tap map"
-- tapOn: "CTR"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Tap map"}}
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
@@ -17,14 +16,17 @@ name: Add a unit and a point
 - assertVisible:
     text: "Add"
     enabled: false
-- tapOn: "Name"
-- inputText: "MAESTRO U1"
+- runFlow: ../subflows/field-ready.yaml
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO U1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # The new unit opens read-only, with its actions (Ring only shows once it has a ring).
 - extendedWaitUntil:
-    visible: "MAESTRO U1"
+    visible: "MAESTRO U1(, .*)?"
     timeout: 10000
 - assertVisible: "Center"
 - assertVisible: "Delete"
@@ -41,17 +43,20 @@ name: Add a unit and a point
 
 # POINT, the same way, then Delete (tap twice).
 - tapOn: "POINT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD POINT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO P1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO P1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO P1"
+    visible: "MAESTRO P1(, .*)?"
     timeout: 10000
 # Delete arms for 4 s ("Tap again"), and finding a button over the live map takes Maestro longer than that, so
 # find it once and tap twice.
@@ -60,11 +65,11 @@ name: Add a unit and a point
     repeat: 2
     delay: 700
 - extendedWaitUntil:
-    notVisible: "MAESTRO P1"
+    notVisible: "MAESTRO P1(, .*)?"
     timeout: 10000
 
 # Layers lists the unit.
 - tapOn: "LAYERS"
 - extendedWaitUntil:
-    visible: "MAESTRO U1"
+    visible: "MAESTRO U1(, .*)?"
     timeout: 10000

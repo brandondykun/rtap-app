@@ -58,11 +58,11 @@ name: Invite
 - extendedWaitUntil:
     notVisible: "You joined Maestro Host.*"
     timeout: 15000
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Hosted by ${USER2_CALLSIGN}"
@@ -76,7 +76,7 @@ name: Invite
 - assertNotVisible: "Mission settings"
 - assertNotVisible: "Invite someone"
 - assertNotVisible: "More for .*"
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible: "Anyone who scans or types this code asks to join. ${USER2_CALLSIGN} approves requests."
     timeout: 15000

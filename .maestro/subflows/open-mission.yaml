@@ -1,0 +1,29 @@
+# Opens a mission from Missions by its card (env MISSION) and waits for its map. On the iOS Simulator a tap on a card
+# just after the list changes (a sheet closing, coming back from a map) is sometimes ignored: the list stays, so the
+# card is tapped once more.
+appId: ${APP_ID}
+---
+- tapOn: "(Open )?${MISSION}"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "LAYERS"
+    commands:
+      - runFlow:
+          when:
+            visible: "(Open )?${MISSION}"
+          commands:
+            - tapOn: "(Open )?${MISSION}"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+# A tap just after the map shows can be ignored there too (UNIT didn't open its bar): let it settle.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 3000

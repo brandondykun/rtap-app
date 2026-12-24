@@ -1,0 +1,20 @@
+# Opens the app menu (Menu on the map or Missions). On iOS the tap on an item can land while the menu is still
+# sliding in, on the item that was there (Back to missions opened Settings): wait for it to settle first. The Simulator
+# can also ignore the Menu tap itself (just after the screen turns, or a page closes): tap again if the menu
+# (its Settings row) hasn't come.
+appId: ${APP_ID}
+---
+- tapOn: "Menu"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 2000
+      - runFlow:
+          when:
+            notVisible: "Settings"
+          commands:
+            - tapOn: "Menu"
+            - waitForAnimationToEnd:
+                timeout: 2000

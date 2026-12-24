@@ -19,11 +19,30 @@ name: Quick plot typing
 # Easting has the cursor: Backspace in it (empty) goes back to the square, and on through the zone, erasing it all.
 # Tapped on the on-screen keyboard (Gboard's ⌫, bottom right): Maestro's Backspace is a hardware key, which React
 # Native doesn't report in an empty field, unlike a real tap on the keyboard.
-- repeat:
-    times: 7
+# On the iPhone number pad Maestro sees no keys: its eraseText presses delete instead.
+- runFlow:
+    when:
+      platform: Android
     commands:
-      - tapOn:
-          point: 87%, 85%
+      - repeat:
+          times: 7
+          commands:
+            - tapOn:
+                point: 87%, 85%
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - eraseText: 7
+      # The Simulator can drop keystrokes, backspaces too: erased again while the zone still has some.
+      - copyTextFrom: "MGRS zone"
+      - repeat:
+          while:
+            true: ${maestro.copiedText !== '' && maestro.copiedText !== '18S'}
+          times: 3
+          commands:
+            - eraseText: 7
+            - copyTextFrom: "MGRS zone"
 # (An empty field reads as its placeholder, 18S and UJ, on Android.)
 - copyTextFrom: "MGRS zone"
 - assertTrue: ${maestro.copiedText === '' || maestro.copiedText === '18S'}
@@ -33,6 +52,7 @@ name: Quick plot typing
 
 # Typed from the zone, each part moves on to the next field by itself.
 - tapOn: "MGRS zone"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "MGRS zone"}}
 - eraseText: 5
 - inputText: "18S"
 - inputText: "UJ"
@@ -63,9 +83,6 @@ name: Quick plot typing
 - extendedWaitUntil:
     visible: "SAVE TEMP POINT AS"
     timeout: 5000
-- tapOn: "Point"
-- extendedWaitUntil:
-    visible: "ADD POINT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Point", EXPECT: "ADD POINT"}}
 - assertVisible: "23483"
 - assertVisible: "06479"

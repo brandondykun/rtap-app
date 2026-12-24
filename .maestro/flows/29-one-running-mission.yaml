@@ -17,20 +17,24 @@ name: One running mission
     timeout: 15000
 - runFlow: ../subflows/host-maestro-alpha.yaml
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 
 # A second mission can't start sharing while the first one is.
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 # New opens the new mission's map straight away.
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"

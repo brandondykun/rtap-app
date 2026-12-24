@@ -14,6 +14,7 @@ name: Mission and quick plot
 - inputText: "1234"
 - tapOn: "Northing"
 # Shorter northing is still being typed (no message); longer is refused.
+- runFlow: ../subflows/field-ready.yaml
 - inputText: "56789"
 - assertVisible: "Easting and northing need the same number of digits"
 - eraseText: 1

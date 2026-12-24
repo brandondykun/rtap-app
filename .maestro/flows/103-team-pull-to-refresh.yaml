@@ -46,7 +46,7 @@ tags:
 
 # A member who can add people: the same.
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runScript:
     file: ../scripts/api.js

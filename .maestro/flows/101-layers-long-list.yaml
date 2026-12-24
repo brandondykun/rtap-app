@@ -25,13 +25,21 @@ name: Layers long list
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
 - tapOn: "LAYERS"
+# Android only for the count: iOS gives Maestro the tab's name alone.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "99\\+"
+          timeout: 30000
 - extendedWaitUntil:
-    visible: "99\\+"
+    visible: "105 points"
     timeout: 30000
 - assertVisible: "105 points"
 - tapOn: "Points.*"

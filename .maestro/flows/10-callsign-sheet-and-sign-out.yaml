@@ -27,12 +27,12 @@ name: Callsign sheet and sign out
 - runFlow: ../subflows/open-new-mission.yaml
 
 # Account is on the Missions menu: back to missions, then Menu → Account → Sign out.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"

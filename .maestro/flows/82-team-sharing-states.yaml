@@ -24,11 +24,11 @@ name: Team sharing states
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 
 # Host: not started.
@@ -49,10 +49,7 @@ name: Team sharing states
     text: "Live · 1/9 members"
 
 # Host: ended, by you.
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -90,7 +87,7 @@ name: Team sharing states
     text: "Stopped · .*"
 - assertVisible: "Start sharing"
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:

@@ -22,7 +22,7 @@ name: Reset code, the rest
 - runFlow: ../subflows/host-maestro-alpha.yaml
 
 # User 2 asks with the code as it is.
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"
@@ -52,7 +52,7 @@ name: Reset code, the rest
 - extendedWaitUntil:
     notVisible: "Code reset. The old code no longer works."
     timeout: 10000
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"
@@ -64,14 +64,11 @@ name: Reset code, the rest
 - extendedWaitUntil:
     visible: "Approve ${USER2_CALLSIGN}"
     timeout: 30000
-- tapOn: "Approve ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "2/.* members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/.* members"}}
 
 # The member's side: an open code switches by itself when the host resets it.
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -86,6 +83,18 @@ name: Reset code, the rest
 - runFlow: ../subflows/join-host-mission.yaml
 - evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
 - tapOn: "More for Maestro Host"
+# (Again if the sheet didn't open: the Simulator can ignore a tap just after the list changes.)
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "mission-code-card-code"
+    commands:
+      - tapOn: "More for Maestro Host"
 - extendedWaitUntil:
     visible:
       id: "mission-code-card-code"

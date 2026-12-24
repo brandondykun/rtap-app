@@ -18,15 +18,15 @@ onFlowComplete:
 - setOrientation: LANDSCAPE_LEFT
 
 # Settings: Units alone on the left, Location to its right.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- assertVisible: "Units"
+- assertVisible: "(\\S+, )?Units"
 - assertVisible:
-    text: "Location"
-    rightOf: "Units"
+    text: "(\\S+, )?Location"
+    rightOf: "(\\S+, )?Units"
 - assertNotVisible: "Callsign"
 - tapOn: "Close"
 - extendedWaitUntil:
@@ -35,13 +35,13 @@ onFlowComplete:
 
 # Name and rank, opened in portrait and turned to landscape: Rank, First name and Last name side by side; ✕ closes it.
 - setOrientation: PORTRAIT
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"

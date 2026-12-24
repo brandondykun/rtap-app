@@ -6,7 +6,7 @@ name: Units in forms and views
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
@@ -19,25 +19,37 @@ name: Units in forms and views
     visible: "LAYERS"
     timeout: 10000
 
+# Move the map a little first, so the unit isn't exactly where you are (there it has no direction to show in mils; the
+# Simulator's location is the new mission's centre exactly).
+- swipe:
+    start: 50%, 55%
+    end: 40%, 45%
+    duration: 800
+- waitForAnimationToEnd:
+    timeout: 2000
+
 # Add unit: ALT in feet.
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - extendedWaitUntil:
-    visible: "ALT [0-9,]+ ft"
+    visible: "(ALT|Altitude) [0-9,]+ ft"
     timeout: 10000
 - assertVisible: "MGRS · Zone / 100K / Easting / Northing"
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO U1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO U1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # Its view: LAT/LON, mils, feet.
 - extendedWaitUntil:
-    visible: "MAESTRO U1"
+    visible: "MAESTRO U1(, .*)?"
     timeout: 10000
 - assertVisible: "LAT/LON"
 - assertVisible: "[0-9.]+° [NS] [0-9.]+° [EW]"
@@ -45,11 +57,11 @@ name: Units in forms and views
     text: "[0-9]+ mils"
     below: "DIR \\(GRID\\)"
 - assertVisible:
-    text: "[0-9,]+ ft"
+    text: "(Altitude )?[0-9,]+ ft"
     below: "DIR \\(GRID\\)"
 
 # Back to MGRS, Degrees, Meters (opening the menu closes the view), then open the unit again from Layers.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
@@ -62,7 +74,7 @@ name: Units in forms and views
     visible: "LAYERS"
     timeout: 10000
 - tapOn: "LAYERS"
-- tapOn: "MAESTRO U1"
+- tapOn: "MAESTRO U1(, .*)?"
 - extendedWaitUntil:
     visible: "DIR \\(GRID\\)"
     timeout: 10000

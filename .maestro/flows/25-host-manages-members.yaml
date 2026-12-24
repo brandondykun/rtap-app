@@ -21,7 +21,7 @@ name: Host manages members
     notVisible: ".*from your account"
     timeout: 15000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -30,7 +30,7 @@ name: Host manages members
 - extendedWaitUntil:
     visible: "End sharing"
     timeout: 20000
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"
@@ -47,10 +47,7 @@ name: Host manages members
     visible: "Approve ${USER2_CALLSIGN}"
     timeout: 30000
 - assertVisible: "SGT Avery Maestro"
-- tapOn: "Approve ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "2/300 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
 - assertVisible: "SGT Avery Maestro"
 
 # User 2 leaves (keeping a copy).

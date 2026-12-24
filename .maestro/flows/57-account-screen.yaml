@@ -19,7 +19,7 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: myPublicId, AS: "1" }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -59,13 +59,13 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: battalion }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - scrollUntilVisible:
     element: "Plan: Battalion · 300 members.*"
     direction: DOWN
     timeout: 20000
-- assertVisible: "Test subscription.*"
+- assertVisible: ".*Test subscription.*"
 
 # Landscape: Profile on the left, Sign-in & plan and leaving on the right.
 - setOrientation: LANDSCAPE_LEFT
@@ -92,7 +92,7 @@ onFlowComplete:
       platform: Android
     commands:
       - setAirplaneMode: enabled
-      - tapOn: "Menu"
+      - runFlow: ../subflows/open-menu.yaml
       - tapOn: "Account"
       - extendedWaitUntil:
           visible: "Profile"

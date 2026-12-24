@@ -43,7 +43,7 @@ tags:
 - assertNotVisible:
     id: "terms-gate"
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:

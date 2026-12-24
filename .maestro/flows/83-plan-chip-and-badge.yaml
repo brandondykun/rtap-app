@@ -27,7 +27,7 @@ name: Plan chip and avatar badge
     id: "account-badge-op_pass"
 - assertNotVisible:
     id: "account-badge-subscription"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -58,13 +58,13 @@ name: Plan chip and avatar badge
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPass, AS: "1", PLAN: squad }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Squad Op Pass"
+    element: "Squad Op Pass.*"
     direction: DOWN
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
@@ -82,10 +82,10 @@ name: Plan chip and avatar badge
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Squad · 9 members.*"
+    visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:

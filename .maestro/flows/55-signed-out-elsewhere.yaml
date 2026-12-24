@@ -14,7 +14,7 @@ name: Signed out elsewhere
     notVisible: ".*from your account"
     timeout: 15000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 
 - runScript:
@@ -22,7 +22,7 @@ name: Signed out elsewhere
     env: { ACTION: signOutElsewhere, AS: "1" }
 
 # Account finds the sign-in gone.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "You're signed out."

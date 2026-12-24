@@ -46,16 +46,20 @@ name: Account callsign kept
     visible: "Callsign, rank and role"
     timeout: 10000
 - tapOn: "Callsign"
-- inputText: "MAESTRO 7"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO 7"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"
-      text: "MAESTRO 7"
+      text: "MAESTRO 7(, .*)?"
     timeout: 15000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -72,11 +76,11 @@ name: Account callsign kept
 - tapOn: "Dismiss: .*already taken in Maestro Third.*"
 
 # Maestro Third's You card: still the old callsign, with the note.
-- tapOn: "(Open )?Maestro Third"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Third"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Hosted by ${USER3_CALLSIGN}"
@@ -86,7 +90,7 @@ name: Account callsign kept
     text: "${USER1_CALLSIGN}"
 - assertVisible: "${USER3_CALLSIGN} is already taken in this mission, so you're still ${USER1_CALLSIGN} here. Tap Edit to change it."
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -97,4 +101,4 @@ name: Account callsign kept
 - runFlow: ../subflows/open-host-team.yaml
 - assertVisible:
     id: "team-you-callsign"
-    text: "MAESTRO 7"
+    text: "MAESTRO 7(, .*)?"

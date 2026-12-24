@@ -21,17 +21,17 @@ name: Location switch signed out
 - runFlow: ../subflows/join-host-mission.yaml
 
 # Signed in: Team has Your location.
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -39,11 +39,11 @@ name: Location switch signed out
 - extendedWaitUntil:
     visible: "(Open )?Maestro Host"
     timeout: 10000
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Host"

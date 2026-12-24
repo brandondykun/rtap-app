@@ -28,11 +28,11 @@ name: Pass end and a full mission
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 45000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -60,23 +60,23 @@ name: Pass end and a full mission
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Squad · 9 members.*"
+    visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible:
@@ -96,10 +96,7 @@ name: Pass end and a full mission
       id: "team-sharing-pass"
       text: "Sharing stops .*, when your Platoon Op Pass ends\\."
     timeout: 30000
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -107,7 +104,7 @@ name: Pass end and a full mission
     notVisible: "End sharing"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -121,11 +118,11 @@ name: Pass end and a full mission
 - extendedWaitUntil:
     visible: "(Open )?Maestro Bravo"
     timeout: 45000
-- tapOn: "(Open )?Maestro Bravo"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Bravo"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -147,10 +144,7 @@ name: Pass end and a full mission
     id: "team-sharing-full"
 - assertVisible: "No seats left. To add more members, upgrade your subscription or get a larger Op Pass in Plans."
 - assertNotVisible: "Use an Op Pass"
-- tapOn: "See plans"
-- extendedWaitUntil:
-    visible: "Share your map with your team"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "See plans", EXPECT: "Share your map with your team"}}
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "9/9 members"
@@ -161,13 +155,13 @@ name: Pass end and a full mission
     file: ../scripts/api.js
     env: { ACTION: testPass, AS: "1", PLAN: platoon }
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -176,11 +170,11 @@ name: Pass end and a full mission
     element: "Not used yet.*"
     direction: DOWN
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "(Open )?Maestro Bravo"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Bravo"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "No seats left. Use one of your Op Passes for more members, or upgrade your subscription or get a larger Op Pass in Plans."
@@ -191,9 +185,15 @@ name: Pass end and a full mission
       id: "cover-sheet"
     timeout: 10000
 - assertVisible: "Room for more members on this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission."
-- assertVisible:
-    text: "Platoon Op Pass, Up to 30 members · 72 hours"
-    checked: true
+# Android only for the checked state: iOS gives Maestro a radio's state only as its value ("radio button, checked").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "Platoon Op Pass, Up to 30 members · 72 hours"
+          checked: true
+- assertVisible: "Platoon Op Pass, Up to 30 members · 72 hours"
 - tapOn: "Use pass"
 - extendedWaitUntil:
     visible: "Platoon Op Pass in use: room for 30 members for the next 72 hours."

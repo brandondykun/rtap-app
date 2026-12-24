@@ -24,11 +24,11 @@ name: Idle end
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 30000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "End sharing"
@@ -43,7 +43,7 @@ name: Idle end
 - assertVisible: "Start sharing"
 - assertNotVisible: "End sharing"
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "STOPPED"
@@ -64,7 +64,10 @@ name: Idle end
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - extendedWaitUntil:
     visible:
       text: "UNIT"

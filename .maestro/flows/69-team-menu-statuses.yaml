@@ -22,10 +22,10 @@ name: Team menu statuses
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - tapOn: "TEAM"
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN}, Not sharing their location"

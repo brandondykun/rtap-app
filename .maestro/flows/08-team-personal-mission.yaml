@@ -15,7 +15,7 @@ name: Team on a personal mission
 - runFlow: ../subflows/open-new-mission.yaml
 
 # Map menu → Manage team: full screen, the mission never shared.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."

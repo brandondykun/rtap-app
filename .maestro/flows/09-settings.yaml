@@ -4,17 +4,25 @@ name: Settings
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/open-new-mission.yaml
+# Move the map a little, so the centre isn't exactly where you are (there the readout has no direction to show in mils;
+# the Simulator's location is the new mission's centre exactly).
+- swipe:
+    start: 50%, 55%
+    end: 40%, 45%
+    duration: 800
+- waitForAnimationToEnd:
+    timeout: 2000
 
 # Map menu → Settings: Units first, then Location; no callsign field.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- assertVisible: "Units"
+- assertVisible: "(\\S+, )?Units"
 - assertVisible:
-    text: "Location"
-    below: "Units"
+    text: "(\\S+, )?Location"
+    below: "(\\S+, )?Units"
 - assertNotVisible: "Callsign"
 
 # Units: Lat/Lon, Mils, Feet

@@ -16,14 +16,14 @@ name: Delete and restore
     visible: "No missions yet"
     timeout: 20000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # Delete account: the timeline, Keep my account backs out.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - scrollUntilVisible:
     element: "Delete account"
@@ -49,7 +49,11 @@ name: Delete and restore
     visible: "Enter password to confirm"
     timeout: 10000
 - tapOn: "Enter password to confirm"
-- inputText: ${USER4_PASSWORD}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Enter password to confirm"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Delete account"
@@ -73,13 +77,17 @@ name: Delete and restore
     commands:
       - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-in-user4.yaml
 - extendedWaitUntil:

@@ -15,19 +15,23 @@ name: Start sharing
 
 # Two missions on the device: Maestro Alpha, then Maestro Bravo (New opens its map).
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
 
 # No plan: Start sharing says a plan or pass is needed, and the mission stays on the device.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
@@ -52,7 +56,7 @@ name: Start sharing
       AS: "1"
       NAMES: ""
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -71,11 +75,11 @@ name: Start sharing
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."

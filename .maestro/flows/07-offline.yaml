@@ -33,9 +33,17 @@ onFlowComplete:
       - waitForAnimationToEnd:
           timeout: 2000
 - tapOn: "Email"
-- inputText: ${USER1_EMAIL}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER1_EMAIL}"
 - tapOn: "Password"
-- inputText: ${USER1_PASSWORD}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER1_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Sign in"

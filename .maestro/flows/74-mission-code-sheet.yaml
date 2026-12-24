@@ -27,7 +27,7 @@ onFlowComplete:
 
 # A mission only on this device: no code, no Manage team.
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -139,7 +139,7 @@ onFlowComplete:
 - assertVisible:
     id: "mission-actions"
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - extendedWaitUntil:
     visible:
       id: "app-menu"

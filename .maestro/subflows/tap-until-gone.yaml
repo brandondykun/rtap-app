@@ -1,0 +1,17 @@
+# Taps TAP and waits for GONE to go. The Simulator can ignore a tap just after the screen changed, so if GONE is still
+# there after a few seconds, TAP once more.
+appId: ${APP_ID}
+---
+- tapOn: "${TAP}"
+- extendedWaitUntil:
+    notVisible: "${GONE}"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: "${GONE}"
+    commands:
+      - tapOn: "${TAP}"
+- extendedWaitUntil:
+    notVisible: "${GONE}"
+    timeout: 10000

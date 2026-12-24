@@ -9,12 +9,13 @@ name: Edit an item and its overlays
 # An overlay, made in Layers.
 - tapOn: "LAYERS"
 - tapOn: "Overlays, .* on"
-- tapOn: "Manage overlays"
-- extendedWaitUntil:
-    visible: "Items not in any other overlay"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Manage overlays", EXPECT: "New overlay name"}}
 - tapOn: "New overlay name"
-- inputText: "Phase 1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "New overlay name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Phase 1"
 - tapOn: "Add overlay"
 - extendedWaitUntil:
     visible: "Phase 1"
@@ -22,19 +23,22 @@ name: Edit an item and its overlays
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Back"
 - extendedWaitUntil:
-    notVisible: "Items not in any other overlay"
+    notVisible: "New overlay name"
     timeout: 10000
 
 # A unit: while adding, it will be in Base, with Phase 1 offered. (Swipes stay inside the panel: one higher up would pan
 # the map.)
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO U1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO U1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:
@@ -49,7 +53,7 @@ name: Edit an item and its overlays
 - assertVisible: "This item will be in Base.*"
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO U1"
+    visible: "MAESTRO U1(, .*)?"
     timeout: 10000
 
 # On its view, the Overlays chips act at once: Add to Phase 1, then Take out of it; Add again, then Move to Base.
@@ -86,14 +90,17 @@ name: Edit an item and its overlays
     timeout: 5000
 - assertVisible: "Add to Phase 1"
 
-# Edit: a new name; Save keeps it. (Back up to the Name field, inside the panel.)
+# Edit: a new name; Save keeps it. (Back up to the Name field, inside the panel, until it is below the panel's header:
+# iOS still lists a field scrolled up under the header.)
 - tapOn: "Edit"
 - extendedWaitUntil:
     visible: "EDIT UNIT"
     timeout: 10000
 - repeat:
     while:
-      notVisible: "Clear Name"
+      notVisible:
+        id: "menu-section-Name"
+        below: "EDIT UNIT"
     times: 6
     commands:
       - swipe:
@@ -101,12 +108,15 @@ name: Edit an item and its overlays
           end: 50%, 92%
           duration: 600
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO U2"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO U2"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "MAESTRO U2"
+    visible: "MAESTRO U2(, .*)?"
     timeout: 10000
-- assertNotVisible: "MAESTRO U1"
+- assertNotVisible: "MAESTRO U1(, .*)?"
 - assertVisible: "Edit"

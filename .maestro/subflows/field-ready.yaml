@@ -1,0 +1,21 @@
+# After a tap on a text field, before typing. iOS needs a moment to give the field focus (and bring up the keyboard):
+# text typed straight after the tap loses its first characters, or all of them. For a new-password field iOS may
+# offer "Use Strong Password?", which takes the keystrokes: closed (✕) so the flow types its own. Android types at once.
+# After a field's Clear (✕) no tap on the field: Clear already focuses it, and a second tap while the iOS keyboard is
+# coming up can close it again, so the text goes nowhere.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - runFlow:
+          when:
+            visible: "Use Strong Password\\?"
+          commands:
+            - tapOn:
+                id: "xmark"
+            - waitForAnimationToEnd:
+                timeout: 2000

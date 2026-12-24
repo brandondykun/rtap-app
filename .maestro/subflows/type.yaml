@@ -1,0 +1,57 @@
+# Types TEXT into the focused field. On iOS, Maestro types at a fixed 30 characters a second, and a busy Simulator drops
+# some (often all but the first): if the field doesn't then show TEXT (a password field: as many dots), it's erased and
+# typed again, up to twice. Only for a field that held nothing else (the whole value must be TEXT). For a short TEXT
+# that something else on screen may already show (a "0"), BELOW names the label over the field, so only the field counts.
+# EACH (any value) types one character at a time on iOS instead, with no erasing: for MGRS fields, where a Backspace in
+# an empty field moves back to the field before it.
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${typeof EACH === 'undefined' || maestro.platform !== 'ios'}
+    commands:
+      - inputText: ${TEXT}
+- runFlow:
+    when:
+      true: ${typeof EACH !== 'undefined' && maestro.platform === 'ios'}
+    commands:
+      - evalScript: ${output.typeI = 0}
+      - repeat:
+          while:
+            true: ${output.typeI < String(TEXT).length}
+          commands:
+            - inputText: ${String(TEXT).charAt(output.typeI)}
+            - evalScript: ${output.typeI = output.typeI + 1}
+- runFlow:
+    when:
+      platform: iOS
+      true: ${typeof EACH === 'undefined'}
+    commands:
+      - runScript:
+          file: ../scripts/type-re.js
+          env:
+            TEXT: ${TEXT}
+      - runFlow:
+          when:
+            true: ${typeof BELOW === 'undefined'}
+          commands:
+            - repeat:
+                while:
+                  notVisible: ${output.typeRe}
+                times: 2
+                commands:
+                  - eraseText: 60
+                  - inputText: ${TEXT}
+      - runFlow:
+          when:
+            true: ${typeof BELOW !== 'undefined'}
+          commands:
+            - repeat:
+                while:
+                  notVisible:
+                    text: ${output.typeRe}
+                    below: ${BELOW}
+                times: 2
+                commands:
+                  - eraseText: 60
+                  - inputText: ${TEXT}

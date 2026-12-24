@@ -64,6 +64,8 @@ if [ "$PLATFORM" = ios ]; then
   fi
   # A fixed position (Sydney): the Simulator has none of its own, and the flows share the device's location.
   xcrun simctl location "$sims" set -33.8688,151.2093
+  # Location allowed: Maestro's "all: allow" doesn't turn it back on after a flow denied it (flow 100 does).
+  xcrun simctl privacy "$sims" grant location-always "$APP_ID"
   target=(--device "$sims" --exclude-tags android-only)
 else
   if ! adb get-state >/dev/null 2>&1; then

@@ -22,7 +22,7 @@ name: Teammate locations on Team
     file: ../scripts/api.js
     env: { ACTION: myPublicId, AS: "2" }
 - runFlow: ../subflows/host-maestro-alpha.yaml
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"
@@ -43,7 +43,8 @@ name: Teammate locations on Team
 - extendedWaitUntil:
     visible: "Not sharing their location"
     timeout: 20000
-- assertVisible: "${USER2_CALLSIGN}"
+# (iOS names the row "<callsign>, <status>".)
+- assertVisible: "${USER2_CALLSIGN}(, .*)?"
 
 # User 2 sends a position: Active with the map open. Turns Your location off: Not sharing, at once.
 - runScript:
@@ -71,7 +72,7 @@ name: Teammate locations on Team
     file: ../scripts/api.js
     env: { ACTION: leave, AS: "2", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
 - extendedWaitUntil:
-    notVisible: "${USER2_CALLSIGN}"
+    notVisible: "${USER2_CALLSIGN}(, .*)?"
     timeout: 30000
 - assertNotVisible: "Active · map open"
 
@@ -83,7 +84,7 @@ name: Teammate locations on Team
     file: ../scripts/api.js
     env: { ACTION: approve, AS: "1", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
 - extendedWaitUntil:
-    visible: "${USER2_CALLSIGN}"
+    visible: "${USER2_CALLSIGN}(, .*)?"
     timeout: 30000
 - runScript:
     file: ../scripts/api.js
@@ -95,7 +96,7 @@ name: Teammate locations on Team
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}", FORCE: "false" }
 - extendedWaitUntil:
-    notVisible: "${USER2_CALLSIGN}"
+    notVisible: "${USER2_CALLSIGN}(, .*)?"
     timeout: 30000
 
 # Once more, then the mission ends: no locations at all.

@@ -30,10 +30,10 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: fillSeats, AS: "2", MISSION_ID: "${output.missionId}", PLAYERS: "20" }
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 
 # Portrait: a sheet under the toolbar; the long list scrolls to its end.
 - tapOn: "TEAM"
@@ -82,6 +82,7 @@ onFlowComplete:
           duration: 600
 - assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
 - tapOn: "Open search"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Open search"}}
 - inputText: "${USER2_CALLSIGN}"
 - assertVisible:
     id: "menu-panel-header"

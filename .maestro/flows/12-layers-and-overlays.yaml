@@ -13,14 +13,14 @@ name: Layers and overlays
 # Layers: tabs, an empty tab, a row that opens and comes back.
 - tapOn: "LAYERS"
 - extendedWaitUntil:
-    visible: "MAESTRO U1"
+    visible: "MAESTRO U1(, .*)?"
     timeout: 10000
 - assertVisible: "Units"
-- assertVisible: "Polys"
+- assertVisible: "Polys|Polygons"  # iOS reads the tab by its full name
 - tapOn: "Points"
 - assertVisible: "No points yet"
 - tapOn: "Units"
-- tapOn: "MAESTRO U1"
+- tapOn: "MAESTRO U1(, .*)?"
 - extendedWaitUntil:
     visible: "Edit"
     timeout: 10000
@@ -31,18 +31,23 @@ name: Layers and overlays
 
 # Overlays (open the collapsed Overlays bar, then Manage overlays): add one; the same name again is refused.
 - tapOn: "Overlays, .* on"
-- tapOn: "Manage overlays"
-- extendedWaitUntil:
-    visible: "Items not in any other overlay"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Manage overlays", EXPECT: "New overlay name"}}
 - tapOn: "New overlay name"
-- inputText: "Phase 1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "New overlay name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Phase 1"
 - tapOn: "Add overlay"
 - extendedWaitUntil:
     visible: "Phase 1"
     timeout: 5000
 - tapOn: "New overlay name"
-- inputText: "Phase 1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "New overlay name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Phase 1"
 - tapOn: "Add overlay"
 - assertVisible: "There is already an overlay named Phase 1.*"
 - tapOn: "Clear New overlay name"
@@ -51,7 +56,11 @@ name: Layers and overlays
 # Rename (tap the row), hide and show, then delete through the sheet.
 - tapOn: "Phase 1"
 - tapOn: "Clear Rename Phase 1"
-- inputText: "Phase 2"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rename Phase 1"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Phase 2"
 - tapOn: "Save name"
 - extendedWaitUntil:
     visible: "Phase 2"

@@ -51,7 +51,11 @@ appId: ${APP_ID}
       true: ${typeof DEVICE_CALLSIGN !== 'undefined' && DEVICE_CALLSIGN !== ''}
     commands:
       - tapOn: "Callsign"
-      - inputText: ${DEVICE_CALLSIGN}
+      - runFlow: {file: field-focus.yaml, env: {FIELD: "Callsign"}}
+      - runFlow:
+          file: type.yaml
+          env:
+            TEXT: "${DEVICE_CALLSIGN}"
       - runFlow: hide-keyboard.yaml
       - tapOn: "Save"
 - runFlow:

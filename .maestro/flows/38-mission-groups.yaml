@@ -16,7 +16,7 @@ name: Mission groups
     notVisible: ".*from your account"
     timeout: 15000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -46,18 +46,28 @@ name: Mission groups
 - runFlow: ../subflows/join-host-mission.yaml
 
 # Each card says who hosts it and its members; the mission only on this device says neither.
-- extendedWaitUntil:
-    visible: "You host · 2/\\d+ members"
-    timeout: 30000
+# (Android only: iOS shows Maestro the card's name alone; its details are the hint VoiceOver reads after it.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "You host · 2/\\d+ members"
+          timeout: 30000
 # Android only: iOS shows Maestro the card's name alone (its details are the hint VoiceOver reads after it).
 - runFlow:
     when:
       platform: Android
     commands:
       - assertVisible: "Host ${USER2_CALLSIGN} · 2/\\d+ members"
-- assertVisible:
-    text: "ON DEVICE"
-    below: "Maestro Alpha"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "ON DEVICE"
+          below: "(Open )?Maestro Alpha"
 - assertNotVisible:
     text: "(You host|Host ).*"
     below: "Just for you, not shared yet.*"
@@ -67,13 +77,14 @@ name: Mission groups
 - assertVisible: "Hosting, 1 mission"
 - assertVisible: "Joined, 1 mission"
 - assertVisible: "Personal, 1 mission"
-- assertVisible: "HOSTING  ·  1"
+# (iOS reads a group's heading as "Hosting: 1 mission".)
+- assertVisible: "HOSTING  ·  1|Hosting: 1 mission"
 - assertVisible:
-    text: "JOINED  ·  1"
-    below: "Maestro Hosted"
+    text: "JOINED  ·  1|Joined: 1 mission"
+    below: "(Open )?Maestro Hosted"
 - assertVisible:
-    text: "PERSONAL  ·  1"
-    below: "Maestro Host"
+    text: "PERSONAL  ·  1|Personal: 1 mission"
+    below: "(Open )?Maestro Host"
 
 # A filter lists only its group, and stays picked after the app restarts.
 - tapOn: "Joined, 1 mission"

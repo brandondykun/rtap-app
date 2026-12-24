@@ -12,7 +12,7 @@ name: Empty Hosting and Joined
 
 # Signed out: Sign in, and joining needs an account.
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -104,10 +104,10 @@ name: Empty Hosting and Joined
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Squad · 9 members.*"
+    visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
@@ -124,7 +124,12 @@ name: Empty Hosting and Joined
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
     timeout: 20000
-- assertVisible: "You host · 1/9 members"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "You host · 1/9 members"
 
 # Only a joined mission, none of its own: Create.
 - runScript:

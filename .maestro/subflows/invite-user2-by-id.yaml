@@ -1,13 +1,14 @@
 # On user 1's Team: + Invite → Enter ID → output.typedId2 → Send invite; the pending invite shows on Team.
 appId: ${APP_ID}
 ---
-- tapOn: "Invite someone"
+- runFlow: {file: tap-until.yaml, env: {TAP: "Invite someone", EXPECT: "Enter ID"}}
 - tapOn: "Enter ID"
 - extendedWaitUntil:
     visible:
       id: "invite-id-form"
     timeout: 10000
 - tapOn: "Public ID"
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Public ID"}}
 - inputText: ${output.typedId2}
 - tapOn: "Send invite"
 - extendedWaitUntil:

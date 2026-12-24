@@ -37,10 +37,10 @@ name: Activity callsign at the time
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 30000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
 - tapOn: "Activity.*"
 # Newest first: left (as MAESTRO NEW), the change, then joined (as the account callsign it had then).
 - extendedWaitUntil:

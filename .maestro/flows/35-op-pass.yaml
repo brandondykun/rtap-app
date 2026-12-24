@@ -17,15 +17,15 @@ name: Op Pass
     timeout: 15000
 
 # Before: Account lists it, not used yet.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Squad Op Pass"
+    element: "Squad Op Pass.*"
     direction: DOWN
-- assertVisible: "Not used yet. Bought .*"
+- assertVisible: ".*Not used yet\\. Bought .*"
 - runFlow: ../subflows/go-back.yaml
 
 # Sharing Maestro Alpha uses the pass (Squad: 9 seats).
@@ -34,7 +34,7 @@ name: Op Pass
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -53,10 +53,7 @@ name: Op Pass
     visible: "End sharing"
     timeout: 20000
 - assertVisible: "1/9 members"
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -64,7 +61,7 @@ name: Op Pass
     visible: "Start sharing"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -72,15 +69,15 @@ name: Op Pass
     timeout: 10000
 
 # After: in use on Maestro Alpha, with when it expires.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Squad Op Pass"
+    element: "Squad Op Pass.*"
     direction: DOWN
-- assertVisible: "In use on Maestro Alpha. Expires .*"
+- assertVisible: "(.*\\. )?In use on Maestro Alpha\\. Expires .*"  # iOS: with the pass's name first
 - runFlow: ../subflows/go-back.yaml
 
 # Another mission can't share with it.
@@ -90,13 +87,17 @@ name: Op Pass
     timeout: 10000
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"

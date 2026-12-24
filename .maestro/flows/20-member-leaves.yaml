@@ -49,7 +49,7 @@ name: Member leaves
     visible: "LAYERS"
     timeout: 20000
 # The copy stays open on the map; on Missions it's a personal mission, only on this device.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -58,7 +58,12 @@ name: Member leaves
 - assertVisible: "(Open )?Maestro Host"
 - assertVisible: "Personal, 1 mission"
 - assertVisible: "Joined, 0 missions"
-- assertVisible: "ON DEVICE"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "ON DEVICE"
 - assertNotVisible: "Host ${USER2_CALLSIGN}.*"
 - runScript:
     file: ../scripts/api.js

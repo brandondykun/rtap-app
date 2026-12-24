@@ -49,9 +49,17 @@ name: Welcome and sign in
 
 # Wrong details (one try against the API; no account has this address)
 - tapOn: "Email"
-- inputText: "maestro-nobody@example.com"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "maestro-nobody@example.com"
 - tapOn: "Password"
-- inputText: "not-the-password-1"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "not-the-password-1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Sign in"

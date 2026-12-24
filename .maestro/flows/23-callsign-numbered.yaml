@@ -45,7 +45,11 @@ name: Callsign numbered
     visible: "Callsign, rank and role"
     timeout: 10000
 - tapOn: "Rank"
-- inputText: "PFC"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rank"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "PFC"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
@@ -58,7 +62,7 @@ name: Callsign numbered
 
 # A new account callsign: the mission, where none was set, follows it, and the note goes.
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -71,7 +75,7 @@ name: Callsign numbered
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"
-      text: "MAESTRO 9"
+      text: "MAESTRO 9(, .*)?"
     timeout: 20000
 - assertNotVisible: ".* is already taken in this mission.*"
 - runScript:

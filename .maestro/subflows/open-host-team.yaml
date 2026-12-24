@@ -1,11 +1,11 @@
 # From Missions: open user 2's "Maestro Host" and its Team screen (Menu → Manage team).
 appId: ${APP_ID}
 ---
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Hosted by ${USER2_CALLSIGN}"

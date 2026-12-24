@@ -1,6 +1,8 @@
-# Closes the keyboard. On the iOS Simulator the Mac's keyboard is the hardware keyboard, so iOS shows only its thin
-# bar (Passwords, for a password field), which covers nothing and which Maestro can't close: there it's tried, and
-# passing over it is fine. Android closes it as before (and fails if it can't).
+# Closes the keyboard. On iOS Maestro's hideKeyboard can't (a swipe in the middle of the screen: on the map a tap that
+# closes the open form, on the account screens "Couldn't hide the keyboard"), so a tap the app takes as "put the
+# keyboard away" does it: a sheet's title, the map's keyboard bar (Done), or elsewhere the blank space just under the
+# page's header. (While the keyboard is up, a button under it can't be tapped: that tap only closes the keyboard.)
+# The bar is found by its own id: iOS's keyboard also reports a "toolbar", and lists the bar's Done outside the bar.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -12,5 +14,65 @@ appId: ${APP_ID}
     when:
       platform: iOS
     commands:
-      - hideKeyboard:
-          optional: true
+      - waitForAnimationToEnd:
+          timeout: 1000
+      - runFlow:
+          when:
+            visible:
+              id: "form-sheet-title"
+          commands:
+            - tapOn:
+                id: "form-sheet-title"
+      - runFlow:
+          when:
+            notVisible:
+              id: "form-sheet-title"
+          commands:
+            - runFlow:
+                when:
+                  visible:
+                    id: "keyboard-bar"
+                commands:
+                  - tapOn: "Done"
+            # On the map with no bar yet: wait for it (a tap on the map would close the open form).
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "keyboard-bar"
+                  visible: "LAYERS"
+                commands:
+                  - extendedWaitUntil:
+                      visible:
+                        id: "keyboard-bar"
+                      timeout: 3000
+                      optional: true
+                  - runFlow:
+                      when:
+                        visible:
+                          id: "keyboard-bar"
+                      commands:
+                        - tapOn: "Done"
+            # Elsewhere: just under the header; if that was still the header (a taller one, as on Team's pages) and
+            # the keyboard stayed, a little lower, on the page's own scroll.
+            - runFlow:
+                when:
+                  notVisible: "LAYERS"
+                commands:
+                  - runFlow:
+                      when:
+                        notVisible:
+                          id: "keyboard-bar"
+                      commands:
+                        - tapOn:
+                            point: 50%, 14%
+                        - waitForAnimationToEnd:
+                            timeout: 1000
+                        - runFlow:
+                            when:
+                              visible:
+                                id: "UIKeyboardLayout.*"
+                            commands:
+                              - tapOn:
+                                  point: 50%, 18%
+      - waitForAnimationToEnd:
+          timeout: 1000

@@ -21,8 +21,11 @@ name: Add a unit and a point fully
 
 # Name and affiliation.
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO ARTY"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO ARTY"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Hostile"
 
@@ -51,10 +54,7 @@ name: Add a unit and a point fully
     end: 50%, 70%
     duration: 600
 - tapOn: "Unit type: .*"
-- tapOn: "Artillery"
-- extendedWaitUntil:
-    visible: "Unit type: Artillery"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Artillery", EXPECT: "Unit type: Artillery"}}
 - tapOn: "Echelon: .*"
 - tapOn: "Platoon"
 - extendedWaitUntil:
@@ -64,21 +64,43 @@ name: Add a unit and a point fully
     start: 50%, 92%
     end: 50%, 70%
     duration: 600
-- tapOn: "Threat range"
-- inputText: "3000"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Threat range"
+    below: "Threat range"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Threat range", BELOW: "Threat range"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "3000"
 - runFlow: ../subflows/hide-keyboard.yaml
-- swipe:
-    start: 50%, 92%
-    end: 50%, 70%
-    duration: 600
-- tapOn: "Notes"
-- inputText: "Maestro notes"
+# (Swiped until the field shows: the Simulator can drop a swipe. The field, not the label above it with the same name;
+# iOS names the empty field "Notes Add notes".)
+- repeat:
+    while:
+      notVisible:
+        text: "Notes( Add notes)?"
+        below: "Notes"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 70%
+          duration: 600
+- tapOn:
+    text: "Notes( Add notes)?"
+    below: "Notes"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Notes( Add notes)?", BELOW: "Notes"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro notes"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 
 # The view shows every part.
 - extendedWaitUntil:
-    visible: "MAESTRO ARTY"
+    visible: "MAESTRO ARTY(, .*)?"
     timeout: 10000
 - assertVisible: "Hostile · Land.*"
 - assertVisible: ".*Artillery · Platoon.*"
@@ -89,14 +111,14 @@ name: Add a unit and a point fully
     enabled: true
 - tapOn: "Close"
 - extendedWaitUntil:
-    notVisible: "MAESTRO ARTY"
+    notVisible: "MAESTRO ARTY(, .*)?"
     timeout: 5000
 
 # It is on the map: tapping the crosshair, where it was put, opens it (only a drawn symbol takes the tap).
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    visible: "MAESTRO ARTY"
+    visible: "MAESTRO ARTY(, .*)?"
     timeout: 10000
 - tapOn: "Close"
 
@@ -106,13 +128,16 @@ name: Add a unit and a point fully
     end: 80%, 60%
     duration: 800
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO CDR"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO CDR"
 - runFlow: ../subflows/hide-keyboard.yaml
 # A new unit starts with the last one's affiliation.
 - tapOn: "Friendly"
@@ -136,17 +161,17 @@ name: Add a unit and a point fully
     timeout: 5000
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO CDR"
+    visible: "MAESTRO CDR(, .*)?"
     timeout: 10000
 - assertVisible: "Friendly · Dismounted.*"
 - tapOn: "Close"
 - extendedWaitUntil:
-    notVisible: "MAESTRO CDR"
+    notVisible: "MAESTRO CDR(, .*)?"
     timeout: 5000
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    visible: "MAESTRO CDR"
+    visible: "MAESTRO CDR(, .*)?"
     timeout: 10000
 - tapOn: "Edit"
 - swipe:
@@ -167,38 +192,53 @@ name: Add a unit and a point fully
     duration: 800
 - tapOn: "POINT"
 - assertVisible: "Tap map"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD POINT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO CCP"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO CCP"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Point type: .*"
-- tapOn: "Casualty collection point"
-- extendedWaitUntil:
-    visible: "Point type: Casualty collection point"
-    timeout: 5000
-- swipe:
-    start: 50%, 92%
-    end: 50%, 70%
-    duration: 600
-- tapOn: "Notes"
-- inputText: "Point notes"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Casualty collection point", EXPECT: "Point type: Casualty collection point"}}
+# (Swiped until the field shows: the Simulator can drop a swipe. The field, not the label above it with the same name;
+# iOS names the empty field "Notes Add notes".)
+- repeat:
+    while:
+      notVisible:
+        text: "Notes( Add notes)?"
+        below: "Notes"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 70%
+          duration: 600
+- tapOn:
+    text: "Notes( Add notes)?"
+    below: "Notes"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Notes( Add notes)?", BELOW: "Notes"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Point notes"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO CCP"
+    visible: "MAESTRO CCP(, .*)?"
     timeout: 10000
 - assertVisible: ".*Casualty collection point.*"
 - assertVisible: ".*Point notes.*"
 - tapOn: "Close"
 - extendedWaitUntil:
-    notVisible: "MAESTRO CCP"
+    notVisible: "MAESTRO CCP(, .*)?"
     timeout: 5000
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    visible: "MAESTRO CCP"
+    visible: "MAESTRO CCP(, .*)?"
     timeout: 10000

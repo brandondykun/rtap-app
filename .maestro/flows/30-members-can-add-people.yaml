@@ -37,7 +37,7 @@ name: Members can add people
 - extendedWaitUntil:
     visible: "Invite someone"
     timeout: 30000
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible: "Anyone who scans or types this code asks to join. Requests show on Team, where you can approve them."
     timeout: 15000
@@ -50,10 +50,7 @@ name: Members can add people
 - extendedWaitUntil:
     visible: "Approve ${USER3_CALLSIGN}"
     timeout: 30000
-- tapOn: "Approve ${USER3_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "3 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER3_CALLSIGN}", EXPECT: "3 members"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}", IS: "true" }
@@ -72,6 +69,7 @@ name: Members can add people
       id: "invite-id-form"
     timeout: 10000
 - tapOn: "Public ID"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Public ID"}}
 - inputText: ${output.typedId3}
 - tapOn: "Send invite"
 - extendedWaitUntil:

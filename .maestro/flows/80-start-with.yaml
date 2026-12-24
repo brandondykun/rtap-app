@@ -24,7 +24,7 @@ onFlowComplete:
 
 # A plan and a bigger pass: Start with, the plan picked.
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -36,12 +36,24 @@ onFlowComplete:
     timeout: 10000
 - assertVisible: "Start with"
 - assertVisible: "Pick what covers this mission. An Op Pass starts its 72 hours when you tap Start sharing, and stays with this mission."
-- assertVisible:
-    text: "Squad, Up to 9 members · your subscription"
-    checked: true
-- assertVisible:
-    text: "Platoon Op Pass, Up to 30 members · 72 hours"
-    checked: false
+# Android only for the checked state: iOS gives Maestro a radio's state only as its value ("radio button, checked").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "Squad, Up to 9 members · your subscription"
+          checked: true
+- assertVisible: "Squad, Up to 9 members · your subscription"
+# Android only for the checked state: iOS gives Maestro a radio's state only as its value ("radio button, checked").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "Platoon Op Pass, Up to 30 members · 72 hours"
+          checked: false
+- assertVisible: "Platoon Op Pass, Up to 30 members · 72 hours"
 
 # Landscape: the sheet's Start sharing can be reached.
 - setOrientation: LANDSCAPE_LEFT
@@ -73,9 +85,15 @@ onFlowComplete:
 
 # Start with the pass: 30 seats; Account shows it in use.
 - tapOn: "Platoon Op Pass.*"
-- assertVisible:
-    text: "Platoon Op Pass, Up to 30 members · 72 hours"
-    checked: true
+# Android only for the checked state: iOS gives Maestro a radio's state only as its value ("radio button, checked").
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "Platoon Op Pass, Up to 30 members · 72 hours"
+          checked: true
+- assertVisible: "Platoon Op Pass, Up to 30 members · 72 hours"
 - tapOn:
     text: "Start sharing"
     below: "Platoon Op Pass.*"
@@ -85,10 +103,7 @@ onFlowComplete:
     visible: "End sharing"
     timeout: 20000
 - assertVisible: "1/30 members"
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -96,13 +111,13 @@ onFlowComplete:
     visible: "Start sharing"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -110,7 +125,7 @@ onFlowComplete:
 - scrollUntilVisible:
     element: "Platoon Op Pass"
     direction: DOWN
-- assertVisible: "In use on Maestro Alpha.*"
+- assertVisible: "(.*\\. )?In use on Maestro Alpha.*"  # iOS: with the pass's name first
 - runFlow: ../subflows/go-back.yaml
 
 # The pass used, only the plan covers a second mission: Start sharing starts at once.
@@ -120,14 +135,18 @@ onFlowComplete:
     timeout: 10000
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 # New opens the new mission's map straight away.
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -139,10 +158,7 @@ onFlowComplete:
 - assertNotVisible:
     id: "cover-sheet"
 - assertVisible: "1/9 members"
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -150,7 +166,7 @@ onFlowComplete:
     visible: "Start sharing"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -173,7 +189,7 @@ onFlowComplete:
     notVisible: ".*from your account"
     timeout: 15000
 # Account asks /me again, so the app knows of the second pass.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -184,7 +200,7 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"

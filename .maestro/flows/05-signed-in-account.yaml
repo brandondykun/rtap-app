@@ -18,7 +18,7 @@ name: Signed-in account
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"

@@ -43,7 +43,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Hosting, 2 missions"
     timeout: 45000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -53,13 +53,17 @@ onFlowComplete:
 # A third: refused, and nothing new on the server.
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Charlie"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Charlie"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -79,19 +83,29 @@ onFlowComplete:
     env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
 # Back (the message has a close of its own).
 - runFlow: ../subflows/go-back.yaml
+# (Again if Team is still up: the Simulator can ignore the tap.)
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "LAYERS"
+    commands:
+      - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
     timeout: 45000
-- tapOn: "(Open )?Maestro Charlie"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Charlie"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"

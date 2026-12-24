@@ -39,37 +39,56 @@ name: Lapse freeze and warning
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "1" }
-- tapOn: "(Open )?Maestro Synced"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Synced"
 # Added here; the server sets it aside at once, and the map goes back to the mission as the cloud has it (so the
 # unit's view closes by itself).
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "Lapsed Unit"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Lapsed Unit"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
     visible: "Activity, needs fixing"
     timeout: 60000
-- tapOn: "Activity.*"
+# (Once the map has gone back to the cloud copy and closed the unit's view: that also closes a panel opened before it.)
 - extendedWaitUntil:
-    visible: "Maestro Synced wasn't saved to the cloud: you're not subscribed\\."
-    timeout: 15000
-- assertVisible: "Your changes are in Maestro Synced \\(copy\\), on this device only\\. See plans to sync again\\."
+    notVisible: "Lapsed Unit(, .*)?"
+    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "Dismiss Unit|Maestro Synced wasn't saved to the cloud.*"}}
+# (iOS gives the card's message to screen readers as a hint, which Maestro doesn't see: there, the card and its Dismiss.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Maestro Synced wasn't saved to the cloud: you're not subscribed\\."
+          timeout: 15000
+      - assertVisible: "Your changes are in Maestro Synced \\(copy\\), on this device only\\. See plans to sync again\\."
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Dismiss Unit"
+          timeout: 15000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
-    visible: "Maestro Synced \\(copy\\)"
+    visible: "(Open )?Maestro Synced \\(copy\\)"
     timeout: 30000
-- tapOn: "Maestro Synced \\(copy\\)"
+- tapOn: "(Open )?Maestro Synced \\(copy\\)"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -78,7 +97,7 @@ name: Lapse freeze and warning
     visible: "Lapsed Unit"
     timeout: 10000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:

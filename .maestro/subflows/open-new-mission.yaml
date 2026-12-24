@@ -3,13 +3,17 @@ appId: ${APP_ID}
 ---
 - tapOn: "Create mission"
 - tapOn: "Mission name"
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Alpha"
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"

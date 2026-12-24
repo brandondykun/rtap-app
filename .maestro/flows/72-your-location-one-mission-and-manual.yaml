@@ -37,10 +37,10 @@ name: Your location in one mission, and manual
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - evalScript: ${output.hostId = output.missionId}
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - retry:
     maxRetries: 3
     commands:
@@ -49,12 +49,15 @@ name: Your location in one mission, and manual
           env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "${output.publicId1}" }
 
 # Your location off in Maestro Host only.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
-- tapOn: "Your location"
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: true
 - extendedWaitUntil:
     visible:
       text: "Your location"
@@ -67,7 +70,7 @@ name: Your location in one mission, and manual
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -75,10 +78,10 @@ name: Your location in one mission, and manual
     timeout: 10000
 
 # Maestro Two's map: user 1 shows there, and still not in Maestro Host.
-- tapOn: "(Open )?Maestro Two"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Two"
 - retry:
     maxRetries: 3
     commands:
@@ -90,7 +93,7 @@ name: Your location in one mission, and manual
     env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "" }
 
 # Manual: hidden; GPS again: back.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
@@ -107,6 +110,7 @@ name: Your location in one mission, and manual
       id: "manual-location-entry"
     timeout: 10000
 - tapOn: "Easting"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
 - inputText: "12345"
 - inputText: "67890"
 - tapOn:
@@ -120,7 +124,7 @@ name: Your location in one mission, and manual
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectPositions, AS: "1", MISSION_ID: "${output.twoId}", PUBLIC_IDS: "" }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"

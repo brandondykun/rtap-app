@@ -27,7 +27,7 @@ appId: ${APP_ID}
           visible:
             id: "missions-screen"
           timeout: 40000
-      - tapOn: "Menu"
+      - runFlow: open-menu.yaml
       - tapOn: "About"
       - extendedWaitUntil:
           visible:

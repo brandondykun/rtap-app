@@ -37,14 +37,19 @@ name: Mission not live
 - assertVisible:
     text: "UNIT"
     enabled: false
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 
 # On Missions: the card carries the ENDED tag, by its host; a tap asks in a sheet. ✕ closes it.
 - extendedWaitUntil:
     visible: "ENDED"
     timeout: 15000
-- assertVisible: "By its host.*"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "By its host.*"
 - tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
     visible: "Maestro Host isn't live"
@@ -64,7 +69,7 @@ name: Mission not live
 - assertVisible:
     text: "UNIT"
     enabled: false
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 
 # Make a copy: the copy opens, editable, and stays as a personal mission.
@@ -78,7 +83,7 @@ name: Mission not live
       text: "UNIT"
       enabled: true
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "Personal, 1 mission"

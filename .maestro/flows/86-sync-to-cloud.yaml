@@ -17,7 +17,7 @@ name: Sync to cloud on one device
     notVisible: ".*from your account"
     timeout: 15000
 - runFlow: ../subflows/open-new-mission.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "On device"
@@ -56,13 +56,13 @@ name: Sync to cloud on one device
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPass, AS: "1", PLAN: squad }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
 - scrollUntilVisible:
-    element: "Squad Op Pass"
+    element: "Squad Op Pass.*"
     direction: DOWN
 - runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Alpha"
@@ -83,10 +83,10 @@ name: Sync to cloud on one device
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Squad · 9 members.*"
+    visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
 - tapOn: "More for Maestro Alpha"
@@ -103,11 +103,11 @@ name: Sync to cloud on one device
     env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha" }
 
 # Started, it moves to Hosting, and stays there after End sharing.
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Start sharing"
@@ -125,10 +125,7 @@ name: Sync to cloud on one device
 - extendedWaitUntil:
     visible: "End sharing"
     timeout: 20000
-- tapOn: "End sharing"
-- extendedWaitUntil:
-    visible: "End sharing\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
 - tapOn:
     text: "End sharing"
     below: "End sharing\\?"
@@ -136,7 +133,7 @@ name: Sync to cloud on one device
     visible: "Sharing ended.*"
     timeout: 20000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
@@ -146,13 +143,17 @@ name: Sync to cloud on one device
 # A second synced mission, deleted here: off the server.
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:

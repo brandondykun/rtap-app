@@ -16,7 +16,7 @@ name: Long press
 - assertNotVisible: "ADD UNIT"
 
 # On: an enemy unit where pressed.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
@@ -28,7 +28,17 @@ name: Long press
 - assertVisible:
     text: "Long press to add unit"
     checked: true
+# (The Simulator can ignore a tap just after the switch moves: Close again if the map hasn't come back.)
 - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "LAYERS"
+    commands:
+      - tapOn: "Close"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
@@ -38,10 +48,7 @@ name: Long press
     visible: "ADD UNIT"
     timeout: 10000
 - assertVisible: "HOS-1"
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    notVisible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "ADD UNIT"}}
 
 # While drawing, a point.
 - tapOn: "LINE"

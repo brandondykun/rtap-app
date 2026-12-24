@@ -15,9 +15,17 @@ name: Too many tries
     visible: "Pick up where your team left off."
     timeout: 10000
 - tapOn: "Email"
-- inputText: ${USER4_EMAIL}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_EMAIL}"
 - tapOn: "Password"
-- inputText: "Wrong-Password-1!"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Wrong-Password-1!"
 - runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:
@@ -33,8 +41,12 @@ name: Too many tries
 
 # After the wait, the right password.
 - tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
 - eraseText: 40
-- inputText: ${USER4_PASSWORD}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - repeat:
     while:

@@ -45,11 +45,11 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
-- tapOn: "(Open )?Maestro Synced"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Synced"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -72,18 +72,27 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "(Open )?Maestro Later"
     timeout: 45000
-- setAirplaneMode: enabled
+# Offline (Android only: no airplane mode on the iOS Simulator), the sweep shows nothing until the device is back.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "1" }
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sweep, AS: "1" }
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Later"
-    timeout: 5000
-- assertNotVisible: "Maestro Later is no longer in the cloud.*"
-- setAirplaneMode: disabled
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open )?Maestro Later"
+          timeout: 5000
+      - assertNotVisible: "Maestro Later is no longer in the cloud.*"
+      - setAirplaneMode: disabled
 - extendedWaitUntil:
     visible: "Maestro Later is no longer in the cloud because you're not subscribed\\. This device kept its own copy, as does any other device you're signed in on\\. See plans to sync again\\."
     timeout: 120000

@@ -1,7 +1,7 @@
 # From Missions, signed in: Menu → Account → Edit callsign, set it to CALLSIGN, and come back to Missions.
 appId: ${APP_ID}
 ---
-- tapOn: "Menu"
+- runFlow: open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -11,9 +11,17 @@ appId: ${APP_ID}
     visible:
       id: "callsign-form"
     timeout: 10000
-- tapOn: "Callsign"
+- tapOn:
+    # The box, not the sheet's title (also "Callsign").
+    text: "Callsign"
+    childOf:
+      id: "callsign-form-scroll"
+- runFlow: field-ready.yaml
 - eraseText: 30
-- inputText: ${CALLSIGN}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${CALLSIGN}"
 - runFlow: hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:

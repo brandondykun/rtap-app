@@ -12,7 +12,7 @@ name: Edit callsign
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
     visible: "Profile"
@@ -27,7 +27,11 @@ name: Edit callsign
     timeout: 10000
 - assertVisible: "Your default. You can set a different callsign and rank in each mission on its Team screen."
 - tapOn: "Clear Callsign"
-- inputText: "EDIT 7"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Cancel"
 - extendedWaitUntil:
@@ -44,7 +48,11 @@ name: Edit callsign
       id: "callsign-form"
     timeout: 10000
 - tapOn: "Clear Callsign"
-- inputText: "EDIT 7"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Close"
 - extendedWaitUntil:
@@ -60,6 +68,7 @@ name: Edit callsign
       id: "callsign-form"
     timeout: 10000
 - tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - inputText: "ABCDEFGHIJKLMNOPQ"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
@@ -67,6 +76,7 @@ name: Edit callsign
 - assertVisible:
     id: "callsign-form"
 - tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - inputText: "AB!"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
@@ -78,8 +88,16 @@ name: Edit callsign
     id: "callsign-form"
 
 # Save: the new callsign on Account and on the server.
-- tapOn: "Callsign"
-- inputText: "EDIT 7"
+- tapOn:
+    # The box, not the sheet's title (also "Callsign").
+    text: "Callsign"
+    childOf:
+      id: "callsign-form-scroll"
+- runFlow: ../subflows/field-ready.yaml
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:

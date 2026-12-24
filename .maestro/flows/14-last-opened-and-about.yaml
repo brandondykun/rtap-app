@@ -7,56 +7,60 @@ name: Last opened and About
 - runFlow: ../subflows/open-new-mission.yaml
 
 # A second mission, made from the list's New (it opens straight away), then back to Missions.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
 # (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
 - assertVisible:
-    text: "Maestro Bravo"
-    above: "Maestro Alpha"
+    text: "(Open )?Maestro Bravo"
+    above: "(Open )?Maestro Alpha"
 - assertVisible:
     id: "mission-card-last-opened"
-    above: "Maestro Alpha"
+    above: "(Open )?Maestro Alpha"
 
 # Open Alpha and come back: the tag moves.
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Bravo"
     timeout: 10000
 # (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
 - assertVisible:
-    text: "Maestro Alpha"
-    above: "Maestro Bravo"
+    text: "(Open )?Maestro Alpha"
+    above: "(Open )?Maestro Bravo"
 - assertVisible:
     id: "mission-card-last-opened"
-    above: "Maestro Bravo"
+    above: "(Open )?Maestro Bravo"
 
 # About explains callsign and rank.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "About"
 # About is long: scroll faster and for longer than the default.
 - scrollUntilVisible:
-    element: "Your account callsign and rank are used in every mission.*"
+    element: ".*Your account callsign and rank are used in every mission.*"
     direction: DOWN
     speed: 80
     timeout: 90000
 - scrollUntilVisible:
-    element: "A mission can have its own.*"
+    element: ".*A mission can have its own.*"
     direction: DOWN

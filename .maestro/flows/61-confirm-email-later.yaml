@@ -20,7 +20,7 @@ name: Confirm email later
     visible:
       id: "missions-screen"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - scrollUntilVisible:
     element: "Not confirmed yet."
@@ -41,7 +41,11 @@ name: Confirm email later
     timeout: 70000
 - tapOn: "Change"
 - tapOn: "New email"
-- inputText: ${USER5_EMAIL}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "New email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER5_EMAIL}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Send code"
 - extendedWaitUntil:

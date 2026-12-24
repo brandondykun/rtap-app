@@ -2,16 +2,16 @@
 appId: ${APP_ID}
 ---
 - tapOn: "UNIT"
-- tapOn: "CTR"
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: ${NAME}
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${NAME}"
 - runFlow: hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: ${NAME}
+    visible: "${NAME}(, .*)?"
     timeout: 10000
 - tapOn: "Close"

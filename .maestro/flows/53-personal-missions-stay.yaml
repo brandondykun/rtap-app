@@ -24,14 +24,18 @@ name: Personal missions stay
     visible: "This mission stays on this device. Start sharing to bring your team in."
     timeout: 10000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 
 # Maestro Bravo too.
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 # Made from the list's New, it opens straight away.
 - extendedWaitUntil:

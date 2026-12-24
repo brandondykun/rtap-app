@@ -13,15 +13,31 @@ name: Mission sheet actions
     timeout: 20000
 - tapOn: "Create mission"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Alpha"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
 
 # A long press opens the sheet.
-- longPressOn: "Maestro Alpha"
+- longPressOn: "(Open )?Maestro Alpha"
+# (Again if the sheet didn't open: the Simulator can ignore a press just after the list changes.)
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "mission-actions"
+    commands:
+      - longPressOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible:
       id: "mission-actions"
@@ -40,8 +56,12 @@ name: Mission sheet actions
 - assertVisible: "(Open )?Maestro Alpha"
 - tapOn: "Rename.*"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Renamed"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Renamed"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
@@ -86,7 +106,7 @@ name: Mission sheet actions
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "More for Maestro Host"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT: "Leave.*"}}
 - tapOn: "Leave.*"
 - extendedWaitUntil:
     visible: "Leave Maestro Host\\?"

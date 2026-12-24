@@ -8,9 +8,17 @@ appId: ${APP_ID}
     visible: "Pick up where your team left off."
     timeout: 10000
 - tapOn: "Email"
-- inputText: ${USER2_EMAIL}
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${USER2_EMAIL}"
 - tapOn: "Password"
-- inputText: ${USER2_PASSWORD}
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${USER2_PASSWORD}"
 - runFlow: hide-keyboard.yaml
 - tapOn:
     text: "Sign in"

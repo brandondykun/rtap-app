@@ -47,7 +47,11 @@ name: Mission callsign and rank
     visible: "Callsign, rank and role"
     timeout: 10000
 - tapOn: "Callsign"
-- inputText: ${USER2_CALLSIGN}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER2_CALLSIGN}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
@@ -57,16 +61,24 @@ name: Mission callsign and rank
 
 # A callsign and rank for this mission: the You card shows them, and the host's Activity has the change.
 - tapOn: "Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - eraseText: 30
-- inputText: "MAESTRO 7"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO 7"
 - tapOn: "Rank"
-- inputText: "CPL"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rank"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "CPL"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Save"
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"
-      text: "MAESTRO 7"
+      text: "MAESTRO 7(, .*)?"
     timeout: 15000
 - assertVisible: "CPL.*"
 - runScript:

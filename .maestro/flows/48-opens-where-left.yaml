@@ -8,7 +8,7 @@ name: Opens where you left it
 - extendedWaitUntil:
     visible:
       id: "readout-range"
-      text: "[0-9]+ m"
+      text: "(Distance from you )?[0-9]+ m"
     timeout: 15000
 
 # Pan away, note the crosshair's grid, leave and come back: the same grid.
@@ -22,16 +22,16 @@ name: Opens where you left it
     id: "readout-coordinate"
     index: 0
 - evalScript: ${output.ctrBefore = maestro.copiedText}
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
 - waitForAnimationToEnd:
     timeout: 3000
 - copyTextFrom:

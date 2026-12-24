@@ -10,18 +10,22 @@ name: Sort and filters kept
     timeout: 20000
 - tapOn: "Create mission"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Alpha"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Alpha"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
 # Opened, so both have a time to sort by (a mission never opened sorts last either way).
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -29,13 +33,17 @@ name: Sort and filters kept
     timeout: 10000
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
 - eraseText: 30
-- inputText: "Maestro Bravo"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -47,8 +55,8 @@ name: Sort and filters kept
     id: "missions-sort"
     text: "Sort: Recent\\. Tap for Oldest"
 - assertVisible:
-    text: "Maestro Alpha"
-    below: "Maestro Bravo"
+    text: "(Open )?Maestro Alpha"
+    below: "(Open )?Maestro Bravo"
 - tapOn:
     id: "missions-sort"
 - extendedWaitUntil:
@@ -57,8 +65,8 @@ name: Sort and filters kept
       text: "Sort: Oldest\\. Tap for Recent"
     timeout: 5000
 - assertVisible:
-    text: "Maestro Bravo"
-    below: "Maestro Alpha"
+    text: "(Open )?Maestro Bravo"
+    below: "(Open )?Maestro Alpha"
 
 # The Personal filter; both kept after the app is closed and opened again.
 - tapOn:
@@ -85,5 +93,5 @@ name: Sort and filters kept
     id: "missions-sort"
     text: "Sort: Oldest\\. Tap for Recent"
 - assertVisible:
-    text: "Maestro Bravo"
-    below: "Maestro Alpha"
+    text: "(Open )?Maestro Bravo"
+    below: "(Open )?Maestro Alpha"

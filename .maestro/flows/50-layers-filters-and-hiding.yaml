@@ -9,13 +9,16 @@ name: Layers filters and hiding
 
 # A friendly artillery unit with a ring.
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO ARTY"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO ARTY"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Friendly"
 - swipe:
@@ -23,20 +26,24 @@ name: Layers filters and hiding
     end: 50%, 70%
     duration: 600
 - tapOn: "Unit type: .*"
-- tapOn: "Artillery"
-- extendedWaitUntil:
-    visible: "Unit type: Artillery"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Artillery", EXPECT: "Unit type: Artillery"}}
 - swipe:
     start: 50%, 92%
     end: 50%, 70%
     duration: 600
-- tapOn: "Threat range"
-- inputText: "2000"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Threat range"
+    below: "Threat range"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Threat range", BELOW: "Threat range"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "2000"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO ARTY"
+    visible: "MAESTRO ARTY(, .*)?"
     timeout: 10000
 - tapOn: "Close"
 
@@ -46,25 +53,28 @@ name: Layers filters and hiding
     end: 80%, 60%
     duration: 800
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO HOSTILE"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO HOSTILE"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "Hostile"
 - tapOn: "Add"
 - extendedWaitUntil:
-    visible: "MAESTRO HOSTILE"
+    visible: "MAESTRO HOSTILE(, .*)?"
     timeout: 10000
 - tapOn: "Close"
 
 # Counts and chips: All picked, Friendly and Hostile with one each, the empty ones dimmed.
 - tapOn: "LAYERS"
 - extendedWaitUntil:
-    visible: "MAESTRO HOSTILE"
+    visible: "MAESTRO HOSTILE(, .*)?"
     timeout: 10000
 - assertVisible: "2 units"
 - assertVisible:
@@ -84,29 +94,30 @@ name: Layers filters and hiding
     enabled: false
 
 # A chip lists only its affiliation.
-- tapOn: "Hostile, 1 unit"
-- extendedWaitUntil:
-    notVisible: "MAESTRO ARTY"
-    timeout: 5000
-- assertVisible: "MAESTRO HOSTILE"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Hostile, 1 unit", GONE: "MAESTRO ARTY(, .*)?"}}
+- assertVisible: "MAESTRO HOSTILE(, .*)?"
 - assertVisible: "1 hostile.*"
 - tapOn: "All, 2 units"
 - extendedWaitUntil:
-    visible: "MAESTRO ARTY"
+    visible: "MAESTRO ARTY(, .*)?"
     timeout: 5000
 
 # Search narrows the list and counts the matches.
 - tapOn: "Open search"
 - tapOn: "Search"
-- inputText: "arty"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Search"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "arty"
 - extendedWaitUntil:
-    notVisible: "MAESTRO HOSTILE"
+    notVisible: "MAESTRO HOSTILE(, .*)?"
     timeout: 5000
-- assertVisible: "MAESTRO ARTY"
+- assertVisible: "MAESTRO ARTY(, .*)?"
 - assertVisible: "1 of 2 units"
 - tapOn: "Close search"
 - extendedWaitUntil:
-    visible: "MAESTRO HOSTILE"
+    visible: "MAESTRO HOSTILE(, .*)?"
     timeout: 5000
 
 # Rings: a new unit's ring starts off. Its row turns it on (the header then offers Hide all rings); the header turns
@@ -149,13 +160,13 @@ name: Layers filters and hiding
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    notVisible: "MAESTRO HOSTILE"
+    notVisible: "MAESTRO HOSTILE(, .*)?"
     timeout: 3000
 - extendedWaitUntil:
-    visible: "MAESTRO HOSTILE"
+    visible: "MAESTRO HOSTILE(, .*)?"
     timeout: 3000
     optional: true
-- assertNotVisible: "MAESTRO HOSTILE"
+- assertNotVisible: "MAESTRO HOSTILE(, .*)?"
 - tapOn: "LAYERS"
 - extendedWaitUntil:
     visible: "Show all"
@@ -168,8 +179,19 @@ name: Layers filters and hiding
 - extendedWaitUntil:
     notVisible: "Hide MAESTRO HOSTILE"
     timeout: 5000
+# (Tapped again if nothing opened: the Simulator can ignore a tap just after Layers closes.)
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    visible: "MAESTRO HOSTILE"
+    visible: "MAESTRO HOSTILE(, .*)?"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "MAESTRO HOSTILE(, .*)?"
+    commands:
+      - tapOn:
+          id: "crosshair-dot"
+- extendedWaitUntil:
+    visible: "MAESTRO HOSTILE(, .*)?"
     timeout: 10000

@@ -24,10 +24,10 @@ name: Labels hide zoomed out
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 
 # A known zoom: all the way out (1.5), then in 13 steps of 1 to 14.5.
 # The taps don't wait for the map to settle (it never quite does), or this takes minutes.

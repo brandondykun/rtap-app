@@ -15,12 +15,30 @@ name: Email already used and the deleted row
     visible: "Set up your account and get on the map."
     timeout: 10000
 - tapOn: "Email"
-- inputText: ${USER1_EMAIL}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER1_EMAIL}"
 - tapOn: "Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - eraseText: 20
-- inputText: "MAESTRO NINE"
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO NINE"
+# iOS: the new password shown, as plain text (a hidden new-password field didn't take the typing on the Simulator).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Show password"
 - tapOn: "Password"
-- inputText: "Copper-Kettle-Ridge-47"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Copper-Kettle-Ridge-47"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "I agree to the Terms and Privacy Policy"
 - tapOn:
@@ -56,7 +74,7 @@ name: Email already used and the deleted row
     notVisible: ".*from your account"
     timeout: 15000
 - runFlow: ../subflows/host-maestro-alpha.yaml
-- tapOn: "Show mission code"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
       id: "mission-code-code"

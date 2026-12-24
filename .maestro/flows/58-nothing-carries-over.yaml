@@ -23,9 +23,9 @@ name: Nothing carries over
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
-    visible: "MAESTRO ONE"
+    visible: "MAESTRO ONE(, .*)?"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -35,20 +35,23 @@ name: Nothing carries over
     visible: "No missions yet"
     timeout: 20000
 - runFlow: ../subflows/open-new-mission.yaml
-- assertNotVisible: "MAESTRO ONE"
+- assertNotVisible: "MAESTRO ONE(, .*)?"
 - assertNotVisible: "Edit"
 
 # User 2 leaves an unsaved Add unit open, and goes.
 - tapOn: "UNIT"
-- tapOn: "CTR"
+- tapOn: "Add at center"
 - extendedWaitUntil:
     visible: "ADD UNIT"
     timeout: 10000
 - tapOn: "Clear Name"
-- tapOn: "Name"
-- inputText: "MAESTRO DRAFT"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO DRAFT"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -57,19 +60,24 @@ name: Nothing carries over
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 20000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
 - assertNotVisible: "ADD UNIT"
-- assertNotVisible: "MAESTRO DRAFT"
+- assertNotVisible: "MAESTRO DRAFT(, .*)?"
 
 # User 1 leaves Quick plot open with an Easting typed, and goes.
 - runFlow: ../subflows/open-quick-plot.yaml
 - tapOn: "Easting"
-- inputText: "12345"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "12345"
+      EACH: "1"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
@@ -78,12 +86,12 @@ name: Nothing carries over
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 20000
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
 - assertNotVisible: "Easting"
 - assertNotVisible: "12345"
 - assertNotVisible: "ADD UNIT"
-- assertNotVisible: "MAESTRO DRAFT"
-- assertNotVisible: "MAESTRO ONE"
+- assertNotVisible: "MAESTRO DRAFT(, .*)?"
+- assertNotVisible: "MAESTRO ONE(, .*)?"

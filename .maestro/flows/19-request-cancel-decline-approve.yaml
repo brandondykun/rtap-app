@@ -26,6 +26,7 @@ name: Request cancel, decline and approve
       id: "join-code-form"
     timeout: 10000
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: "22222222"
 - tapOn: "Request to join"
 - extendedWaitUntil:
@@ -34,6 +35,7 @@ name: Request cancel, decline and approve
 
 # The real code, typed in lower case without the dash: the sheet closes and the request waits under JOINED.
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 10
 - inputText: ${output.codeLower}
 - tapOn: "Request to join"
@@ -99,6 +101,7 @@ name: Request cancel, decline and approve
 - tapOn: "Join a mission"
 - tapOn: "Enter code"
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: ${output.joinCode}
 - tapOn: "Request to join"
 - extendedWaitUntil:
@@ -123,6 +126,7 @@ name: Request cancel, decline and approve
 - tapOn: "Join a mission"
 - tapOn: "Enter code"
 - tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: ${output.joinCode}
 - tapOn: "Request to join"
 - extendedWaitUntil:

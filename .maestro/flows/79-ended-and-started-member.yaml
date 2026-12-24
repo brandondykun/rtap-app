@@ -104,7 +104,7 @@ onFlowComplete:
     visible: "Changed while the mission wasn't running."
     timeout: 15000
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:

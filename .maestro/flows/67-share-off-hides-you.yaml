@@ -20,10 +20,10 @@ name: Share off hides you
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 
 # Map open: user 1's position reaches the server.
 - retry:
@@ -34,12 +34,15 @@ name: Share off hides you
           env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
 
 # Your location off: gone from the server at once.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
-- tapOn: "Your location"
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: true
 - extendedWaitUntil:
     visible:
       text: "Your location"

@@ -43,23 +43,23 @@ name: Lapse
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
-    visible: "Squad · 9 members.*"
+    visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "(Open )?Maestro Alpha"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- tapOn: "Menu"
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 # Renewed while stopped by the lapse, the mission picks up by itself (the server carries a run its cover stopped on
 # once cover is back): Live again, with End sharing.
@@ -71,7 +71,7 @@ name: Lapse
     text: "Live · 1/9 members"
 - assertNotVisible: "See plans"
 - tapOn: "Close"
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -106,7 +106,7 @@ name: Lapse
       text: "UNIT"
       enabled: false
     timeout: 30000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible:

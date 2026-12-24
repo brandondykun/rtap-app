@@ -1,6 +1,18 @@
-# On a mission's map: open PLOT (past the end of the toolbar on a portrait device, so swipe the toolbar left).
+# On a mission's map: open PLOT (past the end of the toolbar on a portrait device, so swipe the toolbar left). iOS lists
+# PLOT to Maestro while it is still half off the screen, so there the toolbar is always swiped to its end first.
 appId: ${APP_ID}
 ---
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - repeat:
+          times: 2
+          commands:
+            - swipe:
+                start: 85%, 10%
+                end: 15%, 10%
+                duration: 400
 - repeat:
     while:
       notVisible: "PLOT"

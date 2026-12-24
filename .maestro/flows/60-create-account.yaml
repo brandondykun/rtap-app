@@ -27,9 +27,23 @@ name: Create account
     timeout: 10000
 - assertVisible: "${USER4_CALLSIGN}"
 - tapOn: "Email"
-- inputText: ${USER4_EMAIL}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_EMAIL}"
+# iOS: the new password shown, as plain text (a hidden new-password field didn't take the typing on the Simulator).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Show password"
 - tapOn: "Password"
-- inputText: ${USER4_PASSWORD}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - assertVisible:
     id: "strength-meter"
@@ -58,6 +72,7 @@ name: Create account
     env: { ACTION: emailCode, AS: "1", TARGET: "4", PURPOSE: confirm_email }
 - tapOn:
     id: "code-row"
+- runFlow: ../subflows/field-ready.yaml
 - inputText: ${output.wrongCode}
 - tapOn: "Verify"
 - extendedWaitUntil:
@@ -65,6 +80,7 @@ name: Create account
     timeout: 15000
 - tapOn:
     id: "code-row"
+- runFlow: ../subflows/field-ready.yaml
 - inputText: ${output.code}
 - tapOn: "Verify"
 - extendedWaitUntil:

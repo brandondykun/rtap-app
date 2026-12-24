@@ -28,10 +28,10 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 - retry:
     maxRetries: 3
     commands:
@@ -40,13 +40,16 @@ onFlowComplete:
           env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
 
 # Your location off while offline: gone once back online.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
 - setAirplaneMode: enabled
-- tapOn: "Your location"
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: true
 - extendedWaitUntil:
     visible:
       text: "Your location"
@@ -64,7 +67,10 @@ onFlowComplete:
       text: "Your location"
       enabled: true
     timeout: 30000
-- tapOn: "Your location"
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: false
 - extendedWaitUntil:
     visible:
       text: "Your location"
@@ -82,7 +88,7 @@ onFlowComplete:
           env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
 
 # Offline on Missions while the owner stops everyone; back online.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -100,10 +106,10 @@ onFlowComplete:
     timeout: 30000
 - tapOn: "(Open )?Maestro Host"
 - extendedWaitUntil:
-    visible: "The mission owner stopped location sharing for everyone."
+    visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
     timeout: 45000
-- assertVisible: "To share yours again, turn on Your location on this mission's Team screen."
-- tapOn: "Menu"
+- assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible:
@@ -114,7 +120,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -122,22 +128,25 @@ onFlowComplete:
     timeout: 10000
 
 # Not again on the open after; turned on, it stays on and the position returns.
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
 # Long enough for a toast fired once the mission's data loads; shown, it would still be up for the assert.
 - extendedWaitUntil:
-    visible: "The mission owner stopped location sharing for everyone."
+    visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
     timeout: 10000
     optional: true
-- assertNotVisible: "The mission owner stopped location sharing for everyone."
-- tapOn: "Menu"
+- assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Manage team"
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
-- tapOn: "Your location"
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: false
 - extendedWaitUntil:
     visible:
       text: "Your location"
@@ -151,13 +160,13 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
-- assertNotVisible: "The mission owner stopped location sharing for everyone."
+- assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
 
 # Joined after an owner stop: the position is accepted.
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
     visible:
@@ -173,10 +182,10 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "(Open )?Maestro Two"
     timeout: 45000
-- tapOn: "(Open )?Maestro Two"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Two"
 - retry:
     maxRetries: 3
     commands:

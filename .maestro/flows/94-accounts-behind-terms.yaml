@@ -63,12 +63,13 @@ name: Accounts behind the Terms
     visible:
       id: "terms-gate"
     timeout: 20000
-- tapOn: "Delete account"
-- extendedWaitUntil:
-    visible: "Enter password to confirm"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", EXPECT: "Enter password to confirm"}}
 - tapOn: "Enter password to confirm"
-- inputText: ${USER4_PASSWORD}
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Enter password to confirm"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn:
     text: "Delete account"

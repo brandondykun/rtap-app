@@ -10,11 +10,11 @@ name: New mission centres and manual position
 - extendedWaitUntil:
     visible:
       id: "readout-range"
-      text: "[0-9]+ m"
+      text: "(Distance from you )?[0-9]+ m"
     timeout: 15000
 
 # Manual position: Settings → Manual → Set, type the easting and northing (zone and square come filled in), Set.
-- tapOn: "Menu"
+- runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
@@ -31,6 +31,7 @@ name: New mission centres and manual position
       id: "manual-location-entry"
     timeout: 10000
 - tapOn: "Easting"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
 - inputText: "12345"
 - inputText: "67890"
 - tapOn:
