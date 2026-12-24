@@ -3,7 +3,8 @@
 //       file: ../scripts/api.js
 //       env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 // AS picks USER<n>_* (from .maestro/.env.local, passed in by scripts/e2e.sh). Each user signs in once
-// per flow; the token is kept in output.token1 / output.token2. Any answer other than 2xx fails the step.
+// per flow; the token is kept in output.token1 / output.token2, and renewed when the server says it has expired
+// (access tokens last 15 minutes; a merged flow runs longer). Any answer other than 2xx fails the step.
 // Results land on `output` (see each action). test-setup/ endpoints exist on staging only.
 
 var base = API_URL.replace(/\/+$/, '') + '/api/v1/';
@@ -41,12 +42,16 @@ function send(method, path, body, token) {
   return http.request(base + path, options);
 }
 
-function call(method, path, body, token) {
-  var res = send(method, path, body, token);
+// A 2xx answer's body; any other answer fails the step.
+function ok(res, method, path) {
   if (res.status < 200 || res.status >= 300) {
     throw new Error(method + ' ' + path + ' as user ' + who + ' answered ' + res.status + ': ' + res.body);
   }
   return res.body ? json(res.body) : {};
+}
+
+function call(method, path, body, token) {
+  return ok(send(method, path, body, token), method, path);
 }
 
 function token() {
@@ -59,8 +64,18 @@ function token() {
   return output[key];
 }
 
+// A request as this user. A 401 means the kept token expired: sign in again and send it once more.
+function authed(method, path, body) {
+  var res = send(method, path, body, token());
+  if (res.status === 401) {
+    output['token' + who] = null;
+    res = send(method, path, body, token());
+  }
+  return res;
+}
+
 function as(method, path, body) {
-  return call(method, path, body, token());
+  return ok(authed(method, path, body), method, path);
 }
 
 switch (ACTION) {
@@ -182,7 +197,7 @@ switch (ACTION) {
     as('DELETE', 'join-requests/' + REQUEST_ID + '/');
     break;
   case 'expectCodeRefused': // CODE: asking to join with it is refused as not valid (a code that was reset)
-    var tried = send('POST', 'join-requests/', { code: CODE }, token());
+    var tried = authed('POST', 'join-requests/', { code: CODE });
     if (tried.status !== 404 || json(tried.body).code !== 'join_code_invalid') {
       throw new Error('Expected 404 join_code_invalid for code ' + CODE + ', got ' + tried.status + ': ' + tried.body);
     }
@@ -216,13 +231,13 @@ switch (ACTION) {
     output.agreements = as('GET', 'test-setup/agreements/' + whose).count;
     break;
   case 'expectTermsNeeded': // The server refuses this user's new requests (a sync pass) until they agree.
-    var refused = send('POST', 'sync/token/', {}, token());
+    var refused = authed('POST', 'sync/token/', {});
     if (refused.status !== 403 || json(refused.body).code !== 'terms_needed') {
       throw new Error('Expected 403 terms_needed for user ' + who + ', got ' + refused.status + ': ' + refused.body);
     }
     break;
   case 'checkAgreed': // → output.agreed: whether the server takes this user's requests (agreed to the current Terms)
-    output.agreed = send('POST', 'sync/token/', {}, token()).status === 200;
+    output.agreed = authed('POST', 'sync/token/', {}).status === 200;
     break;
   case 'syncPass': // A new sync pass for this user (fails while the account is behind on the Terms).
     as('POST', 'sync/token/', {});
