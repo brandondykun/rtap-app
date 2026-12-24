@@ -1,16 +1,16 @@
 diff --git a/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/NativeMapViewModule.kt b/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/NativeMapViewModule.kt
-index 38de6c8..e342ef7 100644
+index f9d6940..859b66b 100644
 --- a/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/NativeMapViewModule.kt
 +++ b/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/NativeMapViewModule.kt
-@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReadableArray
- import com.facebook.react.bridge.ReadableMap
+@@ -7,6 +7,7 @@ import com.facebook.react.bridge.ReadableMap
  import com.facebook.react.bridge.WritableMap
  import com.facebook.react.bridge.WritableNativeMap
+ import com.mapbox.bindgen.Value
 +import com.mapbox.geojson.Point
  import com.rnmapbox.rnmbx.NativeMapViewModuleSpec
  import com.rnmapbox.rnmbx.utils.ConvertUtils
  import com.rnmapbox.rnmbx.utils.ExpressionParser
-@@ -58,6 +59,22 @@ class NativeMapViewModule(context: ReactApplicationContext, val viewTagResolver:
+@@ -65,6 +66,22 @@ class NativeMapViewModule(context: ReactApplicationContext, val viewTagResolver:
          }
      }
  
@@ -34,23 +34,23 @@ index 38de6c8..e342ef7 100644
          viewRef: ViewRefTag?,
          visible: Boolean,
 diff --git a/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/RNMBXMapView.kt b/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/RNMBXMapView.kt
-index 91243df..baf6970 100644
+index 07bbfd5..0896b9a 100644
 --- a/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/RNMBXMapView.kt
 +++ b/node_modules/@rnmapbox/maps/android/src/main/java/com/rnmapbox/rnmbx/components/mapview/RNMBXMapView.kt
-@@ -1541,6 +1541,8 @@ open class RNMBXMapView(private val mContext: Context, var mManager: RNMBXMapVie
+@@ -1857,6 +1857,8 @@ open class RNMBXMapView(private val mContext: Context, var mManager: RNMBXMapVie
  
      private fun applyAttribution() {
-         mapView.attribution.updateSettings {
+         mapView?.attribution?.updateSettings {
 +            // White (i) so it reads on the dark chrome and satellite imagery, as on iOS.
 +            setIconColor(android.graphics.Color.WHITE)
              updateOrnament("attribution", mAttributionSettings, this.toGenericOrnamentSettings())
          }
          workaroundToRelayoutChildOfMapView()
 diff --git a/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapView.swift b/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapView.swift
-index 3b25490..7d0f53c 100644
+index aaa0a98..43cbb92 100644
 --- a/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapView.swift
 +++ b/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapView.swift
-@@ -733,6 +733,8 @@ open class RNMBXMapView: UIView, RCTInvalidating {
+@@ -948,6 +948,8 @@ open class RNMBXMapView: UIView, RCTInvalidating {
    }
  
    func applyAttribution() {
@@ -59,7 +59,7 @@ index 3b25490..7d0f53c 100644
      if let visibility = attributionEnabled {
        mapView.ornaments.options.attributionButton.visibility = visibility
      }
-@@ -1722,6 +1724,24 @@ extension RNMBXMapView {
+@@ -1948,6 +1950,24 @@ extension RNMBXMapView {
      }
    }
  
@@ -85,10 +85,10 @@ index 3b25490..7d0f53c 100644
      _ visible: Bool,
      sourceId: String,
 diff --git a/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapViewModule.mm b/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapViewModule.mm
-index 8aaf1a0..2e622ab 100644
+index 5c5af08..aab492f 100644
 --- a/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapViewModule.mm
 +++ b/node_modules/@rnmapbox/maps/ios/RNMBX/RNMBXMapViewModule.mm
-@@ -107,6 +107,12 @@ - (void)withMapView:(nonnull NSNumber*)viewRef block:(void (^)(RNMBXMapView *))b
+@@ -112,6 +112,12 @@ - (void)withMapView:(nonnull NSNumber*)viewRef block:(void (^)(RNMBXMapView *))b
  }
  
  
@@ -102,7 +102,7 @@ index 8aaf1a0..2e622ab 100644
      [self withMapView:viewRef block:^(RNMBXMapView *view) {
          [view setHandledMapChangedEventsWithEvents:events resolver:resolve rejecter:reject];
 diff --git a/node_modules/@rnmapbox/maps/src/specs/NativeMapViewModule.ts b/node_modules/@rnmapbox/maps/src/specs/NativeMapViewModule.ts
-index c008876..59b8be1 100644
+index 7a9bd12..6bf1fc1 100644
 --- a/node_modules/@rnmapbox/maps/src/specs/NativeMapViewModule.ts
 +++ b/node_modules/@rnmapbox/maps/src/specs/NativeMapViewModule.ts
 @@ -9,6 +9,11 @@ export interface Spec extends TurboModule {
