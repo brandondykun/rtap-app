@@ -275,6 +275,18 @@ onFlowComplete:
     visible: "TEAM"
     timeout: 20000
 - tapOn: "TEAM"
+# (Tapped again if the Simulator ignored it.)
+- extendedWaitUntil:
+    visible:
+      id: "team-you-card"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "team-you-card"
+    commands:
+      - tapOn: "TEAM"
 - extendedWaitUntil:
     visible:
       id: "team-you-card"
@@ -348,6 +360,18 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 5000
 - tapOn: "TEAM"
+# (Tapped again if the Simulator ignored it.)
+- extendedWaitUntil:
+    visible:
+      id: "menu-panel-header"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "menu-panel-header"
+    commands:
+      - tapOn: "TEAM"
 - extendedWaitUntil:
     visible:
       id: "menu-panel-header"

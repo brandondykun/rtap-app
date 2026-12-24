@@ -2,7 +2,8 @@
 # Missions; test users 1 and 2 reset on the server (missions, invites, requests and test plans gone; callsigns,
 # names and Terms put back); with PLAN (battalion, squad...), user 1 then gets that test plan. Account is opened and
 # closed so the app asks /me again (as flows do after a plan changes). Ends on Missions once the server's missions have
-# gone from the device (Hosting and Joined at 0); personal missions, which never reach the server, stay.
+# gone from the device (Hosting and Joined read 0) and its notices are dismissed; personal missions stay (they never
+# reach the server).
 appId: ${APP_ID}
 ---
 # Whatever is open over Missions or a map (a sheet, Team, Account...) closes first.
@@ -54,9 +55,21 @@ appId: ${APP_ID}
     visible:
       id: "missions-screen"
     timeout: 10000
+# Waited for by name, not by the absence of a count: either no missions at all ("No missions yet", no filter row) or
+# only personal ones (the filter row reads Hosting and Joined 0).
 - extendedWaitUntil:
-    notVisible: "(Hosting|Joined), [1-9][0-9]* missions?"
+    visible: "No missions yet|Hosting, 0 missions"
     timeout: 45000
+- runFlow:
+    when:
+      notVisible: "No missions yet"
+    commands:
+      - extendedWaitUntil:
+          visible: "Hosting, 0 missions"
+          timeout: 45000
+      - extendedWaitUntil:
+          visible: "Joined, 0 missions"
+          timeout: 45000
 # The notices the reset leaves ("… is no longer on this device") are dismissed, as on a fresh install.
 - repeat:
     while:
@@ -66,3 +79,4 @@ appId: ${APP_ID}
       - tapOn: "Dismiss: .*"
       - waitForAnimationToEnd:
           timeout: 1000
+- assertVisible: "No missions yet|Hosting, 0 missions"
