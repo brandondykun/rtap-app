@@ -1,0 +1,375 @@
+# Plan display, merged from flows 84, 83 and 85 (one fresh install; section 84 starts signed out and signs user 1 in;
+# the server is reset between sections, the last onto a Squad test plan). Release checks: Purchases → Empty Hosting
+# and Joined, Buy then share (before the store), Plan chip, Avatar badge, Op Passes on Account, Run tag on Missions.
+appId: ${APP_ID}
+name: Plan display
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+
+# ── 84 Empty Hosting and Joined · starts: Missions, signed out, nothing on the device
+# Release checks: Purchases → Empty Hosting and Joined, Buy then share (the parts before the store; flows 08 and 36
+# cover the "Sharing needs a plan or pass" sheet). Signed out with a mission on the device: Hosting's dashed card says
+# Sign in (opens Sign in); Joined's opens the join sheet saying an account is needed; searching hides both. Test user 1
+# with no plan and "Maestro Alpha" (made through the API): See plans, opening Plans with "To start sharing, pick a plan
+# or an Op Pass…". A Squad test plan: Start sharing naming the mission, which shares it (Hosting holds it). With only a
+# joined mission (user 2's) and none of its own: Create.
+# Signed out: Sign in, and joining needs an account.
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-hosting"
+    timeout: 10000
+- assertVisible: "Host a mission\\. Share a mission with your team\\. Sign in first; it's free\\."
+- assertVisible:
+    id: "missions-empty-joined"
+    text: "Join a mission\\. Scan or type your host's mission code\\. It's free\\."
+- tapOn:
+    id: "missions-empty-hosting"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-joined"
+    timeout: 10000
+- tapOn:
+    id: "missions-empty-joined"
+- extendedWaitUntil:
+    visible:
+      id: "join-sign-in"
+    timeout: 10000
+- assertVisible: "Joining a mission needs an account."
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    notVisible:
+      id: "join-sign-in"
+    timeout: 10000
+
+# Searching hides the dashed cards.
+- tapOn: "Search missions"
+- extendedWaitUntil:
+    notVisible:
+      id: "missions-empty-hosting"
+    timeout: 5000
+- assertNotVisible:
+    id: "missions-empty-joined"
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-hosting"
+    timeout: 5000
+
+# The signed-out mission goes, so signing in doesn't ask to add it to the account.
+- tapOn: "More for Maestro Alpha"
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Alpha\\?"
+    timeout: 10000
+- tapOn:
+    text: "Delete"
+    below: "Delete Maestro Alpha\\?"
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 15000
+
+# No plan: See plans, and Plans says it's to start sharing.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha" }
+- evalScript: ${output.alphaId = output.missionId}
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 45000
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-hosting"
+      text: "Host a mission\\. Sharing needs a plan or an Op Pass\\. Only the host pays\\."
+    timeout: 10000
+- tapOn:
+    id: "missions-empty-hosting"
+- extendedWaitUntil:
+    visible: "To start sharing, pick a plan or an Op Pass. Only the host pays; teammates join free."
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# A plan: Start sharing, naming the mission; it shares, and Hosting holds it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: ".*Squad · 9 members.*"
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-hosting"
+      text: "Host a mission\\. Share Maestro Alpha with your team\\."
+    timeout: 15000
+- tapOn:
+    id: "missions-empty-hosting"
+- extendedWaitUntil:
+    notVisible:
+      id: "missions-empty-hosting"
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 20000
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "You host · 1/9 members"
+
+# Only a joined mission, none of its own: Create.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+- extendedWaitUntil:
+    notVisible: "(Open )?Maestro Alpha"
+    timeout: 45000
+- extendedWaitUntil:
+    visible:
+      id: "missions-empty-hosting"
+      text: "Host a mission\\. Create a mission, then share it with your team\\."
+    timeout: 15000
+- assertNotVisible:
+    id: "missions-empty-joined"
+
+# (Between sections: back to Missions, both users reset, no plan.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 83 Plan chip and avatar badge · starts: Missions, signed in as user 1, no plan or pass
+# Release checks: Purchases → Plan chip, Avatar badge, Op Passes on Account (flow 35 covers the row's "Not used yet"
+# and "In use on"; flow 57 the unconfirmed badge). Test user 1 with nothing: the chip reads free, the avatar has no
+# badge, and Account has no Op Passes row. An unused Squad test Op Pass: the chip counts it, the badge is the ticket.
+# A Squad test plan as well: the chip reads Squad · 9 with the pass, the badge is the star. The chip opens Plans.
+# Account is opened after each change so the app asks /me again.
+# Nothing: free, no badge, no Op Passes on Account.
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: free\\. Opens Plans"
+    timeout: 10000
+- assertVisible: "No plan"
+- assertNotVisible:
+    id: "account-badge-op_pass"
+- assertNotVisible:
+    id: "account-badge-subscription"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "account-plan"
+    timeout: 10000
+- repeat:
+    times: 4
+    while:
+      notVisible: "Change password"
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 55%
+- assertVisible:
+    id: "account-plan"
+- assertNotVisible:
+    id: "account-passes"
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# An unused pass: counted on the chip; the ticket badge.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: squad }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass.*"
+    direction: DOWN
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: free, 1 pass not used yet\\. Opens Plans"
+    timeout: 15000
+- assertVisible:
+    id: "account-badge-op_pass"
+- assertVisible: "Op Pass"
+- assertNotVisible:
+    id: "account-badge-subscription"
+
+# A plan as well: Squad · 9 with the pass; the star badge.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: ".*Squad · 9 members.*"
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "plan-chip"
+      text: "Plan: Squad, 9 members, 1 pass not used yet\\. Opens Plans"
+    timeout: 15000
+- assertVisible:
+    id: "account-badge-subscription"
+- assertVisible: "Squad subscription"
+- assertNotVisible:
+    id: "account-badge-op_pass"
+
+# The chip opens Plans.
+- tapOn:
+    id: "plan-chip"
+- extendedWaitUntil:
+    visible: "Share your map with your team"
+    timeout: 15000
+
+# (Between sections: back to Missions, both users reset, user 1 on a Squad test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: squad
+
+# ── 85 Run tags · starts: Missions, signed in as user 1 on Squad, no missions
+# Release checks: Purchases → Run tag on Missions (flow 37 covers STOPPED after the idle stop, flow 28 a member's card
+# locking). Host: test user 1 (Squad test plan) hosts "Maestro Alpha", started through the API: its card reads Live;
+# ended: Ended, By you; started and idle: Stopped, By itself. Member: test user 2 hosts "Maestro Host" and test user 1
+# joins: Live; user 2 ends it: Ended, By its host; starts it: Live again, all without leaving Missions. (NOT STARTED is
+# never reached from one device: a mission uploaded but never started stays under Personal.)
+# Host: Live, Ended by you, Stopped by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- evalScript: ${output.alphaId = output.missionId}
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "You host · 1/9 members"
+          timeout: 45000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open )?Maestro Alpha"
+          timeout: 45000
+- extendedWaitUntil:
+    visible: "Live"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+# (Android only: on iOS the card's details are the hint VoiceOver reads after its name, which Maestro doesn't see.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "By you · .*"
+          timeout: 30000
+- assertVisible: "Ended"
+- assertNotVisible: "Live"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+- extendedWaitUntil:
+    visible: "Live"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "1", MISSION_ID: "${output.alphaId}" }
+- extendedWaitUntil:
+    visible: "Stopped"
+    timeout: 30000
+# (iOS reads the card by its name alone: the line under it only on Android.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "By itself · .*"
+- assertNotVisible: "Live"
+
+# Member: the card follows the host's End and Start through sync.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- extendedWaitUntil:
+    visible: "Live"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "By its host · .*"
+          timeout: 30000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "mission-card-run"
+            text: "Ended"
+          timeout: 30000
+- assertVisible:
+    id: "mission-card-run"
+    text: "Ended"
+- assertNotVisible: "Live"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Live"
+    timeout: 30000
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertNotVisible: "By its host · .*"
+- assertVisible:
+    id: "missions-screen"

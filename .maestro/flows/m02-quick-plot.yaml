@@ -1,0 +1,236 @@
+# Quick plot, merged from flows 04, 11 and 43 (one fresh install, signed out, "Maestro Alpha" open; each section opens
+# Quick plot itself and leaves it closed). Release checks: Missions → create one; Quick plot → Open, Validation, Plot,
+# Clear, Stays open, Typing, Clear and save, Cancel / another tool ending it.
+appId: ${APP_ID}
+name: Quick plot
+tags:
+  - ios-quick
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# ── 04 Mission and quick plot · starts: on the map, Quick plot closed
+# Release checks: Missions → create one; Quick plot → Open, Validation, Plot, Clear, Stays open.
+# Zone and square come from the crosshair, so the test types only easting and northing (works anywhere).
+- runFlow: ../subflows/open-quick-plot.yaml
+- assertVisible: "Easting"
+- assertVisible: "Northing"
+
+# Validation (easting has the keyboard)
+- inputText: "1234"
+- tapOn: "Northing"
+# Shorter northing is still being typed (no message); longer is refused.
+- runFlow: ../subflows/field-ready.yaml
+- inputText: "56789"
+- assertVisible: "Easting and northing need the same number of digits"
+- eraseText: 1
+- assertVisible: "Valid.*from you"
+
+# Plot → TEMP POINT, then Clear
+# Text matching ignores case, so pick the Plot button under the fields, not the toolbar's PLOT.
+- tapOn:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+- extendedWaitUntil:
+    visible: "TEMP POINT"
+    timeout: 10000
+- assertVisible: "not saved"
+- tapOn: "Clear"
+- assertNotVisible: "TEMP POINT"
+
+# (Quick plot closed before the next section if Clear left it open: the keyboard first, then Cancel.)
+- runFlow:
+    when:
+      visible:
+        id: "quick-plot-entry"
+    commands:
+      - runFlow: ../subflows/hide-keyboard.yaml
+      - tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "quick-plot-entry"
+    timeout: 5000
+
+# ── 43 Quick plot typing · starts: on the map, Quick plot closed
+# Release checks: Quick plot → Open (zone and square from the crosshair), Typing (Backspace in an empty field goes back
+# one, so a whole grid erases in one go; each field moves on to the next once full), Plot (the card's grid and ALT),
+# Clear and save (Save → Point). Not here: pasting a whole grid (Maestro types one character at a time) and "digits
+# only" (the fields drop anything else, so only a paste reaches it).
+- runFlow: ../subflows/open-quick-plot.yaml
+
+# Zone and square come filled from the crosshair; easting and northing are empty. (No braces in the patterns: they
+# would end Maestro's ${…}.)
+- copyTextFrom: "MGRS zone"
+- assertTrue: ${new RegExp('^[0-9][0-9]?[C-HJ-NP-X]$').test(maestro.copiedText)}
+- copyTextFrom: "100 km square"
+- assertTrue: ${new RegExp('^[A-HJ-NP-Z][A-HJ-NP-Z]$').test(maestro.copiedText)}
+
+# Easting has the cursor: Backspace in it (empty) goes back to the square, and on through the zone, erasing it all.
+# Tapped on the on-screen keyboard (Gboard's ⌫, bottom right): Maestro's Backspace is a hardware key, which React
+# Native doesn't report in an empty field, unlike a real tap on the keyboard.
+# On the iPhone number pad Maestro sees no keys: its eraseText presses delete instead.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - repeat:
+          times: 7
+          commands:
+            - tapOn:
+                point: 87%, 85%
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - eraseText: 7
+      # The Simulator can drop keystrokes, backspaces too: erased again while the zone still has some.
+      - copyTextFrom: "MGRS zone"
+      - repeat:
+          while:
+            true: ${maestro.copiedText !== '' && maestro.copiedText !== '18S'}
+          times: 3
+          commands:
+            - eraseText: 7
+            - copyTextFrom: "MGRS zone"
+# (An empty field reads as its placeholder, 18S and UJ, on Android.)
+- copyTextFrom: "MGRS zone"
+- assertTrue: ${maestro.copiedText === '' || maestro.copiedText === '18S'}
+- copyTextFrom: "100 km square"
+- assertTrue: ${maestro.copiedText === '' || maestro.copiedText === 'UJ'}
+- assertNotVisible: "Valid.*"
+
+# Typed from the zone, each part moves on to the next field by itself.
+- tapOn: "MGRS zone"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "MGRS zone"}}
+- eraseText: 5
+- inputText: "18S"
+- inputText: "UJ"
+- inputText: "23483"
+- inputText: "06479"
+- extendedWaitUntil:
+    visible: "Valid.*from you"
+    timeout: 5000
+- copyTextFrom: "100 km square"
+- assertTrue: ${maestro.copiedText === 'UJ'}
+- copyTextFrom: "Easting"
+- assertTrue: ${maestro.copiedText === '23483'}
+
+# Plot: the card shows the grid and its ground altitude.
+- tapOn:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+- extendedWaitUntil:
+    visible: "TEMP POINT"
+    timeout: 10000
+- assertVisible: "18S UJ 23483 06479"
+- assertVisible:
+    id: "quick-plot-altitude"
+
+# Save → Point opens Add point with the location filled in.
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "SAVE TEMP POINT AS"
+    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Point", EXPECT: "ADD POINT"}}
+- assertVisible: "23483"
+- assertVisible: "06479"
+
+# (Add point cancelled, and Quick plot closed if it is still open, before the next section.)
+# (Not hide-keyboard on Android: with the keyboard down it goes back, past Add point to Missions. Cancel is tapped
+# again if the first tap only closed the keyboard.)
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - runFlow: ../subflows/hide-keyboard.yaml
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "ADD POINT"}}
+- runFlow:
+    when:
+      visible:
+        id: "quick-plot-entry"
+    commands:
+      - tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "quick-plot-entry"
+    timeout: 5000
+
+# ── 11 Quick plot, more · starts: on the map, Quick plot closed (last: it ends with MEASURE on)
+# Release checks: Quick plot → Validation (Plot disabled until valid), Stays open, Clear and save (Save → Unit),
+# and Cancel / another tool ending it. Zone and square come from the crosshair; easting and northing are typed.
+- runFlow: ../subflows/open-quick-plot.yaml
+
+# Plot stays disabled until the grid is valid.
+- assertVisible:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+    enabled: false
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "12345"
+      EACH: "1"
+- tapOn: "Northing"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Northing"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "6789"
+      EACH: "1"
+- assertVisible:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+    enabled: false
+
+# Completing the northing makes it valid. (Not covered here: pasting a grid, since Maestro's paste types one
+# character at a time; "digits only" and "Not an MGRS reference", which typing can't reach.)
+- inputText: "0"
+- extendedWaitUntil:
+    visible: "Valid.*"
+    timeout: 5000
+
+# Plot; tapping the map doesn't close the card.
+- tapOn:
+    text: "Plot"
+    below:
+      id: "mgrs-northing"
+- extendedWaitUntil:
+    visible: "TEMP POINT"
+    timeout: 10000
+- tapOn:
+    point: 50%, 45%
+- assertVisible: "TEMP POINT"
+
+# Save → Unit opens Add unit with the location filled in; Cancel it.
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "SAVE TEMP POINT AS"
+    timeout: 5000
+# (The sheet's Unit, not the toolbar's UNIT: text matching ignores case, and earlier sections leave UNIT in view.)
+- tapOn:
+    text: "Unit"
+    below: "SAVE TEMP POINT AS"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- assertVisible: "12345"
+- assertVisible: "67890"
+- tapOn: "Cancel"
+
+# Cancel ends quick plot; so does opening another tool.
+- runFlow: ../subflows/open-quick-plot.yaml
+- tapOn: "Cancel"
+- assertNotVisible:
+    id: "quick-plot-entry"
+- runFlow: ../subflows/open-quick-plot.yaml
+# (The toolbar is scrolled to PLOT, so LAYERS is out of view; MEASURE sits next to PLOT.) The keyboard goes first:
+# with it up, the toolbar's first tap only closes it (its scroller doesn't set keyboardShouldPersistTaps; noted
+# 2026-12-17, to fix in the app).
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "MEASURE"
+- assertNotVisible:
+    id: "quick-plot-entry"

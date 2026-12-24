@@ -1,0 +1,68 @@
+# Between sections of a merged flow, instead of a fresh install: from any screen of signed-in test user 1, back to
+# Missions; test users 1 and 2 reset on the server (missions, invites, requests and test plans gone; callsigns,
+# names and Terms put back); with PLAN (battalion, squad...), user 1 then gets that test plan. Account is opened and
+# closed so the app asks /me again (as flows do after a plan changes). Ends on Missions once the server's missions have
+# gone from the device (Hosting and Joined at 0); personal missions, which never reach the server, stay.
+appId: ${APP_ID}
+---
+# Whatever is open over Missions or a map (a sheet, Team, Account...) closes first.
+- repeat:
+    while:
+      notVisible:
+        id: "missions-screen"
+    times: 4
+    commands:
+      - runFlow:
+          when:
+            visible: "LAYERS"
+          commands:
+            - runFlow: open-menu.yaml
+            - tapOn: "Back to missions"
+            - extendedWaitUntil:
+                visible:
+                  id: "missions-screen"
+                timeout: 10000
+      - runFlow:
+          when:
+            notVisible:
+              id: "missions-screen"
+            visible: "Close|Back"
+          commands:
+            - runFlow: go-back.yaml
+            - waitForAnimationToEnd:
+                timeout: 2000
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: reset-both.yaml
+- runScript:
+    when:
+      true: ${typeof PLAN !== 'undefined' && PLAN !== ''}
+    file: ../scripts/api.js
+    env:
+      ACTION: testPlan
+      AS: "1"
+      PLAN: ${PLAN}
+- runFlow: open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- runFlow: go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "(Hosting|Joined), [1-9][0-9]* missions?"
+    timeout: 45000
+# The notices the reset leaves ("… is no longer on this device") are dismissed, as on a fresh install.
+- repeat:
+    while:
+      visible: "Dismiss: .*"
+    times: 8
+    commands:
+      - tapOn: "Dismiss: .*"
+      - waitForAnimationToEnd:
+          timeout: 1000

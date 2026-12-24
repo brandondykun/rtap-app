@@ -1,0 +1,404 @@
+# Team menu, merged from flows 68, 69, 71 and 70 (one fresh install, user 1 signed in; each section sets up its own
+# missions through the API, and the server is reset between sections). Release checks: Map → Team menu (rows, search,
+# statuses, mission not running, closes when sharing stops, landscape); Live locations → Closing the app dims, Removed,
+# left or stopped.
+appId: ${APP_ID}
+name: Team menu
+tags:
+  - ios-quick
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 68 Team menu rows and search · starts: Missions, signed in as user 1, no shared missions
+# Release checks: Map → Team menu on shared missions only, header, your card, untappable rows, tap centers, search
+# and Manage team. A personal mission's map has no TEAM. Test user 2 (named Avery Maestro, SGT) hosts "Maestro Host"
+# and test user 1 joins on the device. The menu's header reads TEAM with Open search and Manage team; your card comes
+# first with the YOU pill; user 2 without a position reads Not sharing and can't be tapped (nor can your row). User 2
+# sends a position from Sydney: Active · map open, and tapping the row centers the map there (the CTR grid starts
+# with 56H) with the menu still open. Search finds user 2 by callsign, rank and name; your row shows only while it
+# matches; no match says so.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
+
+# A personal mission: no TEAM.
+- runFlow: ../subflows/open-new-mission.yaml
+- assertNotVisible: "TEAM"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# The shared one: TEAM, and its header.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Not sharing their location"}}
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 20000
+- assertVisible: "Open search"
+- assertVisible: "Manage team"
+- assertNotVisible: "TEAM · .*"
+- assertNotVisible: "TEAM [0-9]+"
+
+# Your card first, and not tappable; user 2 not sharing, not tappable.
+- assertVisible:
+    id: "team-you-card"
+    above: "${USER2_CALLSIGN}, Not sharing their location"
+- assertVisible:
+    text: "${USER1_CALLSIGN} \\(you\\), Active · sharing your location"
+    enabled: false
+- assertVisible: "YOU"
+- assertVisible:
+    text: "${USER2_CALLSIGN}, Not sharing their location"
+    enabled: false
+
+# User 2 in Sydney: Active, and a tap centers the map there; the menu stays.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.8688", LON: "151.2093" }
+- extendedWaitUntil:
+    visible:
+      text: "${USER2_CALLSIGN}, Active · map open"
+      enabled: true
+    timeout: 15000
+- tapOn: "${USER2_CALLSIGN}, Active · map open"
+- extendedWaitUntil:
+    visible:
+      id: "readout-coordinate"
+      index: 0
+      text: "56H.*"
+    timeout: 10000
+- assertVisible:
+    id: "team-you-card"
+
+# Search: callsign, rank, name; your row only while it matches; no match.
+- tapOn: "Open search"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Open search"}}
+- inputText: "${USER2_CALLSIGN}"
+- assertVisible: "${USER2_CALLSIGN}, Active · map open"
+- eraseText: 20
+- inputText: "SGT"
+- assertVisible: "${USER2_CALLSIGN}"
+- assertNotVisible:
+    id: "team-you-card"
+- eraseText: 10
+- inputText: "Avery"
+- assertVisible: "${USER2_CALLSIGN}"
+- eraseText: 10
+- inputText: "${USER1_CALLSIGN}"
+- assertVisible:
+    id: "team-you-card"
+- eraseText: 20
+- inputText: "zzz"
+- assertVisible: "No members match \"zzz\"."
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Close search"
+- assertVisible:
+    id: "team-you-card"
+- assertVisible: "${USER2_CALLSIGN}"
+
+# Manage team opens the Team screen.
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Leave mission"
+    timeout: 15000
+- assertVisible: "(Open )?Maestro Host"
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 69 Team menu statuses · starts: Missions, signed in as user 1, no shared missions
+# Release checks: Map → Team menu statuses, and Live locations → Closing the app dims (the viewer's side). Test user 2
+# hosts "Maestro Host" and test user 1 joins on the device and opens TEAM. User 2's statuses follow what user 2 sends
+# through the API: from the background "Active · in the background", then after a minute without updates "Last seen
+# 1 min ago · was in the background"; from the map "Active · map open", then "Last seen 1 min ago · had the map open"
+# (the map dims a closed app's marker the same way); Your location off: "Not sharing their location" at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Not sharing their location"}}
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Not sharing their location"
+    timeout: 20000
+
+# From the background, then silent for a minute.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", SOURCE: background }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · in the background"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Last seen 1 min ago · was in the background"
+    timeout: 90000
+
+# From the map, then silent for a minute.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · map open"
+    timeout: 15000
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Last seen 1 min ago · had the map open"
+    timeout: 90000
+
+# Your location off: gone at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Not sharing their location"
+    timeout: 15000
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 71 Team menu when the mission stops or goes · starts: Missions, signed in as user 1, no shared missions
+# Release checks: Map → Team menu, mission not running, and Team menu closes when sharing stops (losing the mission);
+# Live locations → Removed, left or stopped, the rest (the mission going idle; deleted). Test user 2 hosts "Maestro
+# Host" and test user 1 joins on the device with the map and TEAM open. The mission goes idle: the menu says locations
+# show while it runs, everyone reads Not sharing. Started again, user 2 shows Active again.
+# User 2 removes user 1 with the menu open: the menu closes for the Removed from mission sheet, and TEAM goes. Then a
+# second mission is deleted by user 2 while its map is open: the Mission deleted sheet.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Active · map open"}}
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · map open"
+    timeout: 20000
+
+# Idle: not running, nobody shown. (The server drops the idle mission's positions lazily, and a real idle takes the
+# 24 h a position lives anyway, so only what teammates see is checked.)
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Locations show while the mission is running."
+    timeout: 30000
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Not sharing their location"
+    timeout: 15000
+- assertVisible: "${USER1_CALLSIGN} \\(you\\), Not sharing your location"
+
+# Started again: both come back.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    notVisible: "Locations show while the mission is running."
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}, Active · map open"
+    timeout: 20000
+
+# Removed with the menu open: the menu closes for the sheet; TEAM goes.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
+- extendedWaitUntil:
+    visible: "Removed from mission"
+    timeout: 45000
+- assertNotVisible:
+    id: "team-you-card"
+- assertNotVisible: "TEAM"
+- tapOn: "Go to Missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# A second mission, deleted with its map open.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Two", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: {file: ../subflows/open-mission.yaml, env: {MISSION: "Maestro Two"}}
+- extendedWaitUntil:
+    visible: "TEAM"
+    timeout: 20000
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-card"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Mission deleted"
+    timeout: 45000
+- assertVisible: "Maestro Two was deleted by its host.*"
+- assertNotVisible:
+    id: "team-you-card"
+- assertNotVisible: "TEAM"
+- tapOn: "Go to Missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 70 Team menu in landscape · starts: Missions, signed in as user 1, no shared missions (last: landscape, undone by onFlowComplete)
+# Release checks: Map → Team menu layouts, search and tap centers in landscape. Test user 2 hosts "Maestro Host" with
+# placeholder members up to 20 and test user 1 joins on the device. Portrait: TEAM is a sheet under the toolbar and its
+# long list scrolls to the end. Landscape: a drawer beside the map (its header left of the toolbar), whose list
+# scrolls too; search works with the keyboard up; tapping user 2 (sending from Sydney) centers the map there with the
+# drawer open (the crosshair, in the middle of the map beside the drawer, reads a 56H grid).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: fillSeats, AS: "2", MISSION_ID: "${output.missionId}", PLAYERS: "20" }
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+
+# Portrait: a sheet under the toolbar; the long list scrolls to its end.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "SEAT.*, Not sharing their location"}}
+- extendedWaitUntil:
+    visible: "SEAT.*, Not sharing their location"
+    timeout: 20000
+- assertNotVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- assertVisible:
+    id: "menu-panel-header"
+    below: "LAYERS"
+- repeat:
+    times: 12
+    while:
+      notVisible: "${USER2_CALLSIGN}, Not sharing their location"
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 80%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- tapOn: "Close"
+
+# Landscape: a drawer beside the map; the list scrolls; search with the keyboard up.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible:
+      id: "menu-panel-header"
+      leftOf: "LAYERS"
+    timeout: 15000
+- assertNotVisible:
+    id: "menu-panel-header"
+    below: "LAYERS"
+# The drawer's long list scrolls (user 2, not sharing yet, sorts after the placeholders).
+- assertNotVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- repeat:
+    times: 12
+    while:
+      notVisible: "${USER2_CALLSIGN}, Not sharing their location"
+    commands:
+      - swipe:
+          start: 20%, 85%
+          end: 20%, 45%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- tapOn: "Open search"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Open search"}}
+- inputText: "${USER2_CALLSIGN}"
+- assertVisible:
+    id: "menu-panel-header"
+- assertVisible: "${USER2_CALLSIGN}, Not sharing their location"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Close search"
+
+# User 2 in Sydney: a tap centers the map there beside the drawer, which stays open.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.8688", LON: "151.2093" }
+- repeat:
+    times: 12
+    while:
+      notVisible: "${USER2_CALLSIGN}, Active · map open"
+    commands:
+      - swipe:
+          start: 20%, 85%
+          end: 20%, 45%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN}, Active · map open"
+- tapOn: "${USER2_CALLSIGN}, Active · map open"
+- extendedWaitUntil:
+    visible:
+      id: "readout-coordinate"
+      index: 0
+      text: "56H.*"
+    timeout: 10000
+- assertVisible:
+    id: "menu-panel-header"
+    leftOf: "LAYERS"
+- setOrientation: PORTRAIT
