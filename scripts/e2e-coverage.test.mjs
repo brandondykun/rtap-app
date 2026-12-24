@@ -67,3 +67,23 @@ test('CLI: an old check missing from the new flow fails and is printed; allowed,
   writeFileSync(allow, `${line}  # moved to jest\n`);
   assert.equal(run('--allow', allow).code, 0);
 });
+
+test('CLI: a check two old flows each have, kept once in the merged flow, is missing one copy', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cov-'));
+  const a = join(dir, '68-a.yaml');
+  const b = join(dir, '69-b.yaml');
+  const merged = join(dir, 'm20-new.yaml');
+  writeFileSync(a, flow('- assertVisible: "TEAM"\n'));
+  writeFileSync(b, flow('- assertVisible: "TEAM"\n'));
+  writeFileSync(merged, flow('- assertVisible: "TEAM"\n'));
+  let code = 0;
+  let out = '';
+  try {
+    out = execFileSync('node', [script, '--old-files', `${a},${b}`, '--new', merged], { encoding: 'utf8' });
+  } catch (e) {
+    code = e.status;
+    out = e.stdout;
+  }
+  assert.equal(code, 1);
+  assert.match(out, /TEAM.*1 of 2/);
+});

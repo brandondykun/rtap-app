@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Lists the checks in old Maestro flows that a merged flow no longer has, so merging never drops one silently.
-//   node scripts/e2e-coverage.mjs --base 21f0cd7f --old 04,11,43 --new .maestro/flows/m02-quick-plot.yaml [--allow FILE]
+//   node scripts/e2e-coverage.mjs --base 21f0cd7f --old 04,11,43 --new .maestro/flows/m02-quick-plot.yaml --allow .maestro/coverage-allow.txt
 //   node scripts/e2e-coverage.mjs --old-files a.yaml,b.yaml --new merged.yaml
 // A check is an assertVisible / assertNotVisible / extendedWaitUntil / assertTrue, or an api.js runScript whose ACTION
 // starts with "expect", anywhere in the flow (inside runFlow commands, repeat and retry too; not in subflow files).
-// Timeouts and optional don't count. Old flows come from git at --base (map/.maestro/flows/NN-*.yaml). --allow lists
+// Timeouts and optional don't count; a check made N times in the old flows must be made N times in the new ones. Old flows come from git at --base (map/.maestro/flows/NN-*.yaml). --allow lists
 // checks dropped on purpose, one per line as printed, then "# reason". Exit 1 when one is missing and not allowed.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -85,19 +85,23 @@ function main() {
     console.error('Usage: e2e-coverage.mjs --base REV --old 04,11 --new a.yaml[,b.yaml] [--allow FILE]');
     process.exit(2);
   }
-  const have = new Set(o.new.split(',').flatMap((p) => checksOf(readFileSync(p, 'utf8'))));
+  const have = new Map();
+  for (const c of o.new.split(',').flatMap((p) => checksOf(readFileSync(p, 'utf8')))) have.set(c, (have.get(c) ?? 0) + 1);
   const allowed = new Set(
     o.allow ? readFileSync(o.allow, 'utf8').split('\n').map((l) => l.replace(/\s+#.*$/, '').trim()).filter(Boolean) : [],
   );
+  // Counted, not just present: a check two old flows each make must be made twice in the merged flow.
+  const want = new Map(); // check → the old flows' ids, once per copy
+  for (const { id, text } of oldFlows(o)) for (const c of checksOf(text)) want.set(c, [...(want.get(c) ?? []), id]);
   let missing = 0;
   let total = 0;
-  for (const { id, text } of oldFlows(o)) {
-    for (const check of new Set(checksOf(text))) {
-      total++;
-      if (have.has(check) || allowed.has(check)) continue;
-      missing++;
-      console.log(`${id}: ${check}`);
-    }
+  for (const [check, ids] of want) {
+    total += ids.length;
+    const kept = have.get(check) ?? 0;
+    if (kept >= ids.length || allowed.has(check)) continue;
+    missing += ids.length - kept;
+    const from = [...new Set(ids)].join(',');
+    console.log(kept ? `${from}: ${check} (${kept} of ${ids.length})` : `${from}: ${check}`);
   }
   console.log(missing ? `${missing} of ${total} old checks missing.` : `All ${total} old checks are in the new flows.`);
   process.exit(missing ? 1 : 0);
