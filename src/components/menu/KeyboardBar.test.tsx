@@ -48,6 +48,22 @@ describe('KeyboardBar', () => {
     expect(screen.getByLabelText('Next field')).toBeDisabled();
   });
 
+  // The bar rides the keyboard height the library reports; when that misses a hide (seen on the iOS Simulator and once
+  // on an Android device), the height stays up with the keyboard gone. No field focused means no keyboard, so it hides.
+  it('moves off screen with no field focused, even when the keyboard height still reads open', async () => {
+    const keyboard = jest.requireMock('react-native-keyboard-controller');
+    jest.spyOn(keyboard, 'useReanimatedFocusedInput').mockReturnValue({ input: { value: null }, update: async () => {} });
+    await renderBar();
+    const inner = StyleSheet.flatten(screen.getByTestId('keyboard-bar-drop').props.style);
+    expect(inner.transform[0].translateY).toBeGreaterThan(1000);
+  });
+
+  it('stays in place while a field is focused', async () => {
+    await renderBar();
+    const inner = StyleSheet.flatten(screen.getByTestId('keyboard-bar-drop').props.style);
+    expect(inner.transform[0].translateY).toBe(0);
+  });
+
   it('fits its buttons, at the right, not across the screen; in portrait further in and higher above the keyboard', async () => {
     const { rerender } = await renderBar();
     const portrait = screen.getByTestId('keyboard-bar').props;

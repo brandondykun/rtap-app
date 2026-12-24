@@ -38,6 +38,8 @@ jest.mock('react-native-keyboard-controller', () => {
     KeyboardEvents: { addListener: () => ({ remove: () => {} }) },
     FocusedInputEvents: { addListener: () => ({ remove: () => {} }) },
     KeyboardController: { ...mock.KeyboardController, isVisible: () => false, setFocusTo: () => {}, dismiss: async () => {} },
+    // A field focused, as the mock's own; a test spies on it for none.
+    useReanimatedFocusedInput: () => ({ input: { value: { target: 1, parentScrollViewTarget: -1, layout: { x: 0, y: 0, width: 200, height: 40, absoluteX: 0, absoluteY: 100 } } }, update: async () => {} }),
   };
 });
 
