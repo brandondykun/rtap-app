@@ -1,0 +1,18 @@
+# Reads the crosshair's grid once the map has stopped moving (two reads a moment apart agree) into output.ctr.
+# A swipe keeps the map gliding for a while on iOS, so a single read can catch it mid-glide.
+appId: ${APP_ID}
+---
+- evalScript: ${output.ctr = undefined; output.ctrPrev = null}
+- repeat:
+    times: 8
+    while:
+      true: ${output.ctr !== output.ctrPrev}
+    commands:
+      - evalScript: ${output.ctrPrev = output.ctr}
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - copyTextFrom:
+          id: "readout-coordinate"
+          index: 0
+      - evalScript: ${output.ctr = maestro.copiedText}
+- assertTrue: ${output.ctr === output.ctrPrev}

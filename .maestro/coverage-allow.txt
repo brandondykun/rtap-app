@@ -1,2 +1,3 @@
 ["extendedWaitUntil.visible",{"text":"No missions yet"}]  # setup: after sign-in, once per merged flow; section resets wait for the shared missions to go instead
 ["extendedWaitUntil.notVisible",{"text":".*from your account"}]  # setup: the after-sign-in banner, once per merged flow (sections don't sign in again)
+["assertTrue","${maestro.copiedText === output.ctrBefore}"]  # 48: now compares settled reads (subflows/settled-ctr.yaml), as the map can still be gliding after the swipe
