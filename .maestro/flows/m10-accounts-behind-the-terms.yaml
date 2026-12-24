@@ -6,6 +6,8 @@
 # restore it."), and the map under it is still open.
 appId: ${APP_ID}
 name: Accounts behind the Terms
+tags:
+  - ios-quick
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runScript:
