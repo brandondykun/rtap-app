@@ -1,0 +1,320 @@
+# Welcome and accounts, merged from flows 01, 02, 60 and 64 (signed out at the start of every section).
+# Sections: 01 welcome and sign in (a fresh install it makes itself); 02 password rules (Missions, after 01); 60 create
+# account and 64 too many tries (each a fresh install, as the one before may leave test user 4 signed in).
+# (62 and 03, forgot password, are m35: together over 15 minutes on the Simulator.)
+appId: ${APP_ID}
+name: Welcome and accounts
+tags:
+  - ios-quick
+---
+# ── 01 Welcome and sign in (release checks: "Sign in and the welcome screen" → First launch (after the Terms gate),
+# Empty fields, Wrong details, Continue without an account) · starts: nothing (it clears the app's data itself)
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
+# GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
+# On the iOS Simulator, Maestro's stop before a launch sometimes lands just after it, ending the app it has launched (the
+# home screen shows): launch again (data already cleared). A cold launch there can take over 20 s.
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 40000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "Terms and Privacy"
+    commands:
+      - launchApp
+- extendedWaitUntil:
+    visible: "Terms and Privacy"
+    timeout: 40000
+- assertVisible: ".*Before you start"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible: "GET STARTED"
+    timeout: 20000
+# Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
+# checked by hand 2026-12-17). Tap again until Sign in opens.
+- repeat:
+    while:
+      notVisible: "Pick up where your team left off."
+    times: 15
+    commands:
+      - tapOn: "GET STARTED"
+      - waitForAnimationToEnd:
+          timeout: 2000
+- assertVisible: "Pick up where your team left off."
+
+# Empty fields
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- assertVisible: "Enter your email."
+- assertVisible: "Enter your password."
+
+# Wrong details (one try against the API; no account has this address)
+- tapOn: "Email"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "maestro-nobody@example.com"
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "not-the-password-1"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- extendedWaitUntil:
+    visible: "Wrong email or password."
+    timeout: 15000
+
+# Continue without an account → Choose your callsign (first run) → Not now → Missions
+- tapOn: "Continue without an account"
+- extendedWaitUntil:
+    visible: "Choose your callsign"
+    timeout: 15000
+# Leaving the sign-in screen brings the system's offer to save the password typed above (iOS: over the sheet, and its
+# "Not Now" would match the sheet's "Not now"): close it first.
+- runFlow: ../subflows/after-sign-in.yaml
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Not now", GONE: "Choose your callsign"}}
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+
+- runFlow: ../subflows/section-reset-signed-out.yaml
+
+# ── 02 Create account password rules (release checks: Accounts → Password rules. Nothing is sent: the rules are checked
+# as you type) · starts: signed out, on Missions, no callsign
+# (01's own launch runs the installed build's code; the other sections take the update in fresh-signed-out, so with
+# OTA=1 it is taken here too.)
+- runFlow:
+    when:
+      true: ${typeof OTA !== 'undefined' && OTA !== ''}
+    file: ../subflows/take-update.yaml
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+- tapOn: "Email"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "maestro.tester@example.com"
+# iOS: the password shown, as plain text (a hidden one lost the typing after an erase on the Simulator).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Show password"
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "short1"
+- assertVisible: ".*At least 8 characters\\..*"
+- eraseText: 20
+
+- inputText: "12345678901"
+- assertVisible: ".*Can't be only numbers\\..*"
+- eraseText: 20
+
+- inputText: "password"
+- assertVisible: ".*Too common\\..*"
+- eraseText: 20
+
+- inputText: "maestrotester"
+- assertVisible: ".*Too close to your email\\..*"
+- eraseText: 20
+
+# A strong one is allowed: no reason shown.
+- inputText: "Copper-Kettle-Ridge-47"
+- assertNotVisible: ".*Too close to your email\\..*"
+- assertNotVisible: ".*Too common\\..*"
+
+# ── 60 Create account (release checks: Accounts → Create account, Confirm email (the first half)) · starts: a fresh
+# install, signed out, with the device's callsign set (test user 4's)
+# On a fresh install with the device's callsign set, test user 4 (a throwaway account, purged first) creates an account:
+# Callsign starts as the device's, the strength meter shows, Create account stays disabled until the agreement is ticked,
+# and the Terms and Privacy Policy show their Updated dates. Then Confirm email: a wrong code says so, and the code
+# (swapped in on staging, standing in for the inbox) confirms; Account shows CONFIRMED.
+- runFlow:
+    file: ../subflows/fresh-signed-out.yaml
+    env:
+      DEVICE_CALLSIGN: ${USER4_CALLSIGN}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
+- evalScript: ${output.email4 = USER4_EMAIL.replace(/\+/g, '\\+').replace(/\./g, '\\.')}
+
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+- assertVisible: "${USER4_CALLSIGN}"
+- tapOn: "Email"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_EMAIL}"
+# iOS: the new password shown, as plain text (a hidden new-password field didn't take the typing on the Simulator).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Show password"
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
+- runFlow: ../subflows/hide-keyboard.yaml
+- assertVisible:
+    id: "strength-meter"
+- assertVisible: ".*\\(Updated .*\\).*\\(Updated .*\\).*"
+- assertVisible:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+    enabled: false
+- tapOn: "I agree to the Terms and Privacy Policy"
+- assertVisible:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+    enabled: true
+- tapOn:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+
+# Confirm email: Resend already counting down (the code was just sent); a wrong code, then the right one.
+- extendedWaitUntil:
+    visible: "Confirm email"
+    timeout: 20000
+- runFlow: ../subflows/after-sign-in.yaml
+- assertVisible: "Resend in [0-9]+ s"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: emailCode, AS: "1", TARGET: "4", PURPOSE: confirm_email }
+- tapOn:
+    id: "code-row"
+- runFlow: ../subflows/field-ready.yaml
+- inputText: ${output.wrongCode}
+- tapOn: "Verify"
+- extendedWaitUntil:
+    visible: "That code didn't work."
+    timeout: 15000
+- tapOn:
+    id: "code-row"
+- runFlow: ../subflows/field-ready.yaml
+- inputText: ${output.code}
+- tapOn: "Verify"
+- extendedWaitUntil:
+    notVisible: "Confirm email"
+    timeout: 20000
+
+# Back on Account, the email is confirmed.
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 20000
+- scrollUntilVisible:
+    element: "CONFIRMED"
+    direction: DOWN
+- assertVisible: "${output.email4}"
+- assertNotVisible: "Not confirmed yet."
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
+
+# ── 64 Too many tries (release checks: Sign in → Too many tries) · starts: a fresh install, signed out (60 leaves test
+# user 4 signed in)
+# Repeated wrong passwords for test user 4 (made fresh) until "Too many tries. Wait N s."; once the wait is over, the
+# right password signs in. Sign-in limits count per network address, so the API calls come first and the section ends
+# only after the wait, leaving what follows a clean limit.
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4" }
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Email"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_EMAIL}"
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Wrong-Password-1!"
+- runFlow: ../subflows/hide-keyboard.yaml
+- repeat:
+    while:
+      notVisible: "Too many tries\\. Wait [0-9]+ s\\."
+    times: 15
+    commands:
+      - tapOn:
+          text: "Sign in"
+          below: "Password"
+      - waitForAnimationToEnd:
+          timeout: 3000
+- assertVisible: "Too many tries\\. Wait [0-9]+ s\\."
+
+# After the wait, the right password.
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- eraseText: 40
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER4_PASSWORD}"
+- runFlow: ../subflows/hide-keyboard.yaml
+- repeat:
+    while:
+      notVisible:
+        id: "missions-screen"
+    times: 8
+    commands:
+      - runFlow:
+          when:
+            visible: "Too many tries.*"
+          commands:
+            - extendedWaitUntil:
+                notVisible: "Too many tries.*"
+                timeout: 15000
+                optional: true
+      - tapOn:
+          text: "Sign in"
+          below: "Password"
+          optional: true
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+          optional: true
+- runFlow: ../subflows/after-sign-in.yaml
+- assertVisible:
+    id: "missions-screen"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
