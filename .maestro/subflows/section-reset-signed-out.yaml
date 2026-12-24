@@ -32,3 +32,30 @@ appId: ${APP_ID}
     visible:
       id: "missions-screen"
     timeout: 10000
+# CLEAR=true: every mission on the device is deleted (each card's ⋯ → Delete → Delete), ending on "No missions yet" with
+# the empty screen's Create mission, as after a fresh install. Settings the section changed stay: a section that needs
+# defaults keeps fresh-signed-out instead.
+- runFlow:
+    when:
+      true: ${typeof CLEAR !== 'undefined' && String(CLEAR) === 'true'}
+    commands:
+      - repeat:
+          while:
+            visible: "More for .*"
+          times: 12
+          commands:
+            - tapOn: "More for .*"
+            - tapOn: "Delete.*"
+            - extendedWaitUntil:
+                visible: "Delete .*\\?"
+                timeout: 10000
+            - tapOn:
+                text: "Delete"
+                below: "Delete .*\\?"
+            - extendedWaitUntil:
+                notVisible:
+                  id: "mission-actions"
+                timeout: 10000
+      - extendedWaitUntil:
+          visible: "No missions yet"
+          timeout: 15000
