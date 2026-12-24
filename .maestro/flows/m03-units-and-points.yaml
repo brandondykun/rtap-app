@@ -1,11 +1,93 @@
+# Units and points, merged from flows 06 and 49 (signed out, one fresh install). Each section makes its own
+# "Maestro Alpha"; between them every mission is deleted, so open-new-mission finds the empty screen again and names
+# used twice never meet. The last unit and point types used stay (49 leaves a friendly dismounted Commander).
+# (44 and 45 are m36: together over 15 minutes on the Simulator.)
+appId: ${APP_ID}
+name: Units and points
+tags:
+  - ios-quick
+---
+# ── 06 Add a unit and a point · starts: fresh install, signed out
+# Release checks: Map → Add a unit, Add a point, View and edit an item (parts), Layers (finds the unit).
+# Items go at the crosshair (CTR), so the test works wherever the device is.
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/open-new-mission.yaml
+
+# UNIT → CTR → Add unit. With no name, Add stays disabled.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Tap map"}}
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- assertVisible:
+    text: "Add"
+    enabled: false
+- runFlow: ../subflows/field-ready.yaml
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO U1"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Add"
+
+# The new unit opens read-only, with its actions (Ring only shows once it has a ring).
+- extendedWaitUntil:
+    visible: "MAESTRO U1(, .*)?"
+    timeout: 10000
+- assertVisible: "Center"
+- assertVisible: "Delete"
+- tapOn: "Hide"
+- assertVisible: "Show"
+- tapOn: "Show"
+- assertVisible: "Hide"
+# Edit unlocks, Cancel locks again.
+- tapOn: "Edit"
+- assertVisible: "EDIT UNIT"
+- tapOn: "Cancel"
+- assertVisible: "Edit"
+- tapOn: "Close"
+
+# POINT, the same way, then Delete (tap twice).
+- tapOn: "POINT"
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "ADD POINT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO P1"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "MAESTRO P1(, .*)?"
+    timeout: 10000
+# Delete arms for 4 s ("Tap again"), and finding a button over the live map takes Maestro longer than that, so
+# find it once and tap twice.
+- tapOn:
+    text: "Delete"
+    repeat: 2
+    delay: 700
+- extendedWaitUntil:
+    notVisible: "MAESTRO P1(, .*)?"
+    timeout: 10000
+
+# Layers lists the unit.
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "MAESTRO U1(, .*)?"
+    timeout: 10000
+
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 49 Add a unit and a point fully · starts: signed out, no missions
 # Release checks: Map → Add a unit (every field: tap map, name, affiliation, type, echelon, ring, notes, location by
 # Center and by Map; the unit shows on the map; the next unit starts with the last one's affiliation, type and
 # echelon), Unit symbol sets (a dismounted unit draws and reopens with its set and type), Add a point (the same way).
 # "Shows on the map" is checked by tapping the map where the item is: only a drawn symbol opens its view.
-appId: ${APP_ID}
-name: Add a unit and a point fully
----
-- runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/open-new-mission.yaml
 
 # UNIT → "Tap map" → a tap on the map opens Add unit there.
@@ -109,7 +191,11 @@ name: Add a unit and a point fully
 - assertVisible:
     text: "Ring"
     enabled: true
-- tapOn: "Close"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Close"
+      GONE: "MAESTRO ARTY(, .*)?"
 - extendedWaitUntil:
     notVisible: "MAESTRO ARTY(, .*)?"
     timeout: 5000
