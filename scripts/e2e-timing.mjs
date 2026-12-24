@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Splits a Maestro run's time per flow into setup, section resets, the flow's own steps, and Maestro's overhead.
 //   node scripts/e2e-timing.mjs build/maestro/<run>/<timestamp> <runner output .txt>
-// Wall time comes from the runner's "[Passed] Name (5m 3s)" lines. Each step in <flow>/commands.json counts toward the
-// outermost subflow around it: setup (fresh-signed-out, sign-in-user*, reset-*, take-update), resets (section-reset*),
-// or the flow's steps. Overhead is wall time minus all three (Maestro's logs, screenshots, driver). Steps over 120 s are
+// Wall time comes from the runner's "[Passed] Name (5m 3s)" lines. Each top-level step in <flow>/commands.json counts toward
+// what it is: setup (fresh-signed-out, sign-in-user*, reset-*, take-update), resets (section-reset*),
+// or the flow's steps; each top-level command counts in full. Conditions is the part of steps spent checking when:/while:
+// (a container's time beyond its commands'). Overhead is wall time minus setup, resets and steps. Steps over 120 s are
 // flagged: a stall (the Mac asleep) would skew the totals.
 import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -41,33 +42,40 @@ export function timeRun(runDir, outFile) {
   for (const name of readdirSync(runDir).sort()) {
     const file = join(runDir, name, 'commands.json');
     if (!existsSync(file) || !walls[name]) continue;
-    const sums = { setup: 0, resets: 0, steps: 0 };
-    const stack = []; // the kind of the outermost named subflow at each depth
-    for (const e of JSON.parse(readFileSync(file, 'utf8'))) {
+    const sums = { setup: 0, resets: 0, steps: 0, conditions: 0 };
+    const cmds = JSON.parse(readFileSync(file, 'utf8'));
+    let top = 'steps'; // the kind of the current top-level command
+    cmds.forEach((e, i) => {
       const command = Object.keys(e.command ?? {})[0] ?? '?';
       const depth = e.metadata?.depth ?? 0;
       const ms = e.metadata?.duration ?? 0;
-      stack.length = depth;
-      const outer = stack.find(Boolean) ?? null;
-      if (CONTAINERS.has(command)) {
-        stack[depth] = outer ?? kindOf(e.command[command]?.sourceDescription);
-        continue;
+      const container = CONTAINERS.has(command);
+      if (depth === 0) {
+        top = (container && kindOf(e.command[command]?.sourceDescription)) || 'steps';
+        sums[top] += ms;
       }
-      sums[outer ?? 'steps'] += ms;
-      if (ms > SLOW_MS) slow.push({ flow: name, command, seconds: Math.round(ms / 1000) });
-    }
+      if (container && top === 'steps') {
+        // Its own time, beyond what its commands took: checking its when:/while: (and Maestro between them).
+        let children = 0;
+        for (let j = i + 1; j < cmds.length && (cmds[j].metadata?.depth ?? 0) > depth; j++) {
+          if ((cmds[j].metadata?.depth ?? 0) === depth + 1) children += cmds[j].metadata?.duration ?? 0;
+        }
+        sums.conditions += Math.max(0, ms - children);
+      }
+      if (!container && ms > SLOW_MS) slow.push({ flow: name, command, seconds: Math.round(ms / 1000) });
+    });
     const s = (ms) => Math.round(ms / 1000);
-    const f = { name, wall: walls[name].wall, passed: walls[name].passed, setup: s(sums.setup), resets: s(sums.resets), steps: s(sums.steps) };
+    const f = { name, wall: walls[name].wall, passed: walls[name].passed, setup: s(sums.setup), resets: s(sums.resets), steps: s(sums.steps), conditions: s(sums.conditions) };
     f.overhead = f.wall - f.setup - f.resets - f.steps;
     flows.push(f);
   }
-  const keys = ['wall', 'setup', 'resets', 'steps', 'overhead'];
+  const keys = ['wall', 'setup', 'resets', 'steps', 'conditions', 'overhead'];
   const total = Object.fromEntries(keys.map((k) => [k, flows.reduce((a, f) => a + f[k], 0)]));
   const med = Object.fromEntries(keys.map((k) => [k, median(flows.map((f) => f[k]))]));
   return { flows, total, median: med, slow };
 }
 
-const mmss = (sec) => `${Math.floor(sec / 60)}m ${String(sec % 60).padStart(2, '0')}s`;
+const mmss = (sec) => { const r = Math.round(sec); return `${Math.floor(r / 60)}m ${String(r % 60).padStart(2, '0')}s`; };
 
 function main() {
   const [runDir, outFile] = process.argv.slice(2);
@@ -76,8 +84,8 @@ function main() {
     process.exit(2);
   }
   const r = timeRun(runDir, outFile);
-  const row = (label, f) => `${label.padEnd(44)} ${mmss(f.wall).padStart(8)} ${mmss(f.setup).padStart(8)} ${mmss(f.resets).padStart(8)} ${mmss(f.steps).padStart(8)} ${mmss(f.overhead).padStart(8)}`;
-  console.log(`${'flow'.padEnd(44)} ${'wall'.padStart(8)} ${'setup'.padStart(8)} ${'resets'.padStart(8)} ${'steps'.padStart(8)} ${'overhead'.padStart(8)}`);
+  const row = (label, f) => `${label.padEnd(44)} ${mmss(f.wall).padStart(8)} ${mmss(f.setup).padStart(8)} ${mmss(f.resets).padStart(8)} ${mmss(f.steps).padStart(8)} ${mmss(f.conditions).padStart(10)} ${mmss(f.overhead).padStart(8)}`;
+  console.log(`${'flow'.padEnd(44)} ${'wall'.padStart(8)} ${'setup'.padStart(8)} ${'resets'.padStart(8)} ${'steps'.padStart(8)} ${'conditions'.padStart(10)} ${'overhead'.padStart(8)}`);
   for (const f of r.flows) console.log(row(`${f.passed ? '' : '✗ '}${f.name}`, f));
   console.log(row(`TOTAL (${r.flows.length} flows)`, r.total));
   console.log(row('MEDIAN', r.median));
