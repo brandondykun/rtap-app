@@ -1,9 +1,12 @@
-# Release checks: Accounts → Nothing carries over between accounts. On one device, test user 1 leaves a unit's view
-# open on its map, signs out and test user 2 signs in: user 2's map opens with nothing selected. User 2 leaves an
-# unsaved Add unit and then Quick plot open; back as user 1, and as user 2 again, neither is there.
+# Nothing carries over between accounts (flow 58, renamed; split from m13).
 appId: ${APP_ID}
-name: Nothing carries over
+name: Nothing carries over between accounts
 ---
+# ── 58 Nothing carries over (release checks: Accounts → Nothing carries over between accounts) · starts: nothing (its
+# own fresh install, signed out; test users 1 and 2 reset)
+# On one device, test user 1 leaves a unit's view open on its map, signs out and test user 2 signs in: user 2's map
+# opens with nothing selected. User 2 leaves an unsaved Add unit and then Quick plot open; back as user 1, and as user 2
+# again, neither is there.
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml
 - runFlow: ../subflows/sign-in-user1.yaml
