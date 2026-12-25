@@ -1,0 +1,231 @@
+# Account and callsign, merged from flows 05, 10 and 56 (test user 1, no plan). Sections and their start states:
+#   05 Signed-in account: fresh install, user 1 just signed in (ends signed out)
+#   10 Callsign sheet and sign out: its own fresh install, signed out (ends signed out, "Maestro Alpha" on the device)
+#   56 Edit callsign: missions deleted signed out, then signed in again
+# (55 and 46 are m38: together over 15 minutes on the Simulator.)
+appId: ${APP_ID}
+name: Account and callsign
+tags:
+  - ios-quick
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 05 Signed-in account (release checks: Sign in; Accounts → My code, Sign out; Name and rank → the sheet's fields
+# (cancelled, so the account isn't changed)) · starts: Missions, just signed in as user 1, no missions
+# Back on Missions, signed in: the header shows the account's callsign (its button, "Account, <callsign>": iOS
+# exposes the button's name only, not the text inside it).
+- assertVisible: "Account, ${USER1_CALLSIGN}"
+- assertNotVisible: "Sign in to join your team"
+
+# Menu → Account. (The wait above, for the "Callsign set to … from your account" message to go, is the setup's: it
+# covers the menu button.)
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+
+# My code: the QR draws
+- tapOn: "Show my code"
+- extendedWaitUntil:
+    visible:
+      id: "my-code-qr"
+    timeout: 10000
+- runFlow: ../subflows/go-back.yaml
+
+# Name and rank: the three fields, then Cancel
+- tapOn: "Edit name and rank"
+- extendedWaitUntil:
+    visible: "Name and rank"
+    timeout: 10000
+- assertVisible: "Rank"
+- assertVisible: "First name"
+- assertVisible: "Last name"
+- tapOn: "Cancel"
+- assertNotVisible:
+    id: "name-and-rank-form"
+
+# Sign out: straight back, signed out
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 10000
+
+# (Between sections: a fresh install. After 05's sign-in the device has the account's callsign, so the first-launch sheet
+# wouldn't come back whatever Not now did.)
+- runFlow: ../subflows/fresh-signed-out.yaml
+
+# ── 10 Callsign sheet and sign out (release checks: Accounts → First-launch callsign sheet (doesn't come back after
+# Not now), Sign out (instant, back to Missions; the mission and the account's callsign stay on the device)) · starts:
+# Missions, fresh install, signed out
+# Not now was tapped in the setup: after a restart the sheet doesn't come back.
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Choose your callsign"
+
+# Signed in, on a mission's map: sign out from the map's menu.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Account is on the Missions menu: back to missions, then Menu → Account → Sign out.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Sign out"
+    direction: DOWN
+- tapOn: "Sign out"
+
+# Straight back to Missions, signed out, with the mission still on the device.
+- extendedWaitUntil:
+    visible: "Sign in to join your team"
+    timeout: 10000
+- assertVisible: "(Open )?Maestro Alpha"
+# The account's callsign stays as the device's: Create account's Callsign field starts with it.
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+# (Shown in capitals; Maestro matches text ignoring case.)
+- assertVisible: "${USER1_CALLSIGN}"
+
+# (Between sections: back to Missions signed out, the mission deleted, then user 1 signs in again.)
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 56 Edit callsign (release checks: Accounts → Edit callsign (online)) · starts: Missions, signed in as user 1, no
+# missions
+# Test user 1 opens the Callsign sheet from Account: Cancel and ✕ keep the old callsign; over 16 characters or other
+# symbols shows the rule; emptied, it says one is needed; Save saves, on the device and on the account (asked through
+# the API). The next reset puts it back.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- assertVisible: "${USER1_CALLSIGN}"
+
+# The sheet: the field holds the callsign, with the default line. Cancel keeps it.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- assertVisible: "Your default. You can set a different callsign and rank in each mission on its Team screen."
+- tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "${USER1_CALLSIGN}"
+- assertNotVisible: "EDIT 7"
+
+# ✕ keeps it too.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "${USER1_CALLSIGN}"
+
+# The rules: too long, a symbol, empty. Each keeps the sheet open with the reason.
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- inputText: "ABCDEFGHIJKLMNOPQ"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
+- assertVisible:
+    id: "callsign-form"
+- tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- inputText: "AB!"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
+- tapOn: "Clear Callsign"
+- tapOn: "Save"
+- assertVisible: "Set a callsign so your team can see who you are"
+- assertVisible:
+    id: "callsign-form"
+
+# Save: the new callsign on Account and on the server.
+- tapOn:
+    # The box, not the sheet's title (also "Callsign").
+    text: "Callsign"
+    childOf:
+      id: "callsign-form-scroll"
+- runFlow: ../subflows/field-ready.yaml
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "EDIT 7"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible:
+      id: "callsign-form"
+    timeout: 5000
+- assertVisible: "EDIT 7"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectAccountCallsign, AS: "1", CALLSIGN: "EDIT 7" }

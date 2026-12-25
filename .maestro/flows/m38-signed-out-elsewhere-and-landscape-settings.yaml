@@ -1,0 +1,121 @@
+# Signed out elsewhere and landscape Settings, merged from flows 55 and 46 (test user 1, no plan).
+#   55 Signed out elsewhere: fresh install, both users reset, user 1 signed in (ends signed out, "Maestro Alpha" on the
+#      device)
+#   46 Landscape Settings and Name and rank: missions deleted signed out, then signed in again; last (landscape)
+appId: ${APP_ID}
+name: Signed out elsewhere and landscape Settings
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+
+# ── 55 Signed out elsewhere (release checks: Accounts → Signed out elsewhere) · starts: Missions, signed in as user 1,
+# no missions
+# Test user 1 is signed in on the device with a mission open; through the API, user 1's password is changed and changed
+# back (as from another device), which ends every other sign-in. Account then says "You're signed out.", and the map
+# tells once that the sign-in ended. The password is back as it was before the step ends.
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: signOutElsewhere, AS: "1" }
+
+# Account finds the sign-in gone.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "You're signed out."
+    timeout: 30000
+- tapOn: "Back"
+
+# The map says so once; the mission is still there.
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+- tapOn: "(Open )?Maestro Alpha"
+- extendedWaitUntil:
+    visible: "Your sign-in ended. Sign in again to use your account."
+    timeout: 15000
+# (The toast goes before the reset taps the map's Menu.)
+- extendedWaitUntil:
+    notVisible: "Your sign-in ended. Sign in again to use your account."
+    timeout: 15000
+
+# (Between sections: back to Missions signed out, the mission deleted, then user 1 signs in again.)
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 46 Landscape Settings and Name and rank (release checks: Screens and Android → Settings layout (landscape: Units
+# alone on the left; flow 09 covers portrait); Name and rank (account) → Edit name and rank (landscape: the three fields
+# on one row, each labelled over it, and ✕ closes the sheet; flow 05 covers portrait)) · starts: Missions, signed in as
+# user 1, no missions
+- runFlow: ../subflows/open-new-mission.yaml
+- setOrientation: LANDSCAPE_LEFT
+
+# Settings: Units alone on the left, Location to its right.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- assertVisible: "(\\S+, )?Units"
+- assertVisible:
+    text: "(\\S+, )?Location"
+    rightOf: "(\\S+, )?Units"
+- assertNotVisible: "Callsign"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# Name and rank, opened in portrait and turned to landscape: Rank, First name and Last name side by side; ✕ closes it.
+- setOrientation: PORTRAIT
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- tapOn: "Edit name and rank"
+- extendedWaitUntil:
+    visible:
+      id: "name-and-rank-form"
+    timeout: 10000
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible: "Last name"
+    timeout: 10000
+- assertVisible:
+    text: "First name"
+    rightOf: "Rank"
+- assertVisible:
+    text: "Last name"
+    rightOf: "First name"
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "name-and-rank-form"
+    timeout: 10000
+- setOrientation: PORTRAIT
