@@ -1,0 +1,300 @@
+# Personal missions and Terms, merged from flows 08, 53, 17 and 42 (test user 1, no plan). One fresh install and sign-in
+# at the top; the server is reset between sections.
+#   08 Team on a personal mission  starts: Missions, signed in, no missions
+#   53 Personal missions stay      starts: a fresh install, signed in (08's mission stays on the device otherwise)
+#   17 New Terms version           starts: a fresh install, signed out
+#   42 Terms gate offline and sign out (Android only)  starts: Missions, signed in, no missions
+# The Terms versions published by 17 and 42 stay published: test-setup/reset (section-reset-signed-in → reset-both, and
+# every sign-in) agrees users 1 and 2 to them, and the device has agreed in each section by its end.
+appId: ${APP_ID}
+name: Personal missions and Terms
+# 42 turns airplane mode on: off again even if it fails part way.
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 08 Team on a personal mission · starts: Missions, signed in as user 1, no missions
+# Release checks: Team screen → Opens as a modal with ✕ (Android: full screen), Personal mission;
+# Purchases → No plan on Team. Signs in as test user 1, who has no plan or pass.
+# Plans only has to open: on Android its prices load once the Play products exist.
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Map menu → Manage team: full screen, the mission never shared.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+- assertVisible: "(Open )?Maestro Alpha"
+- assertVisible: ".*On device"
+
+# No plan: Start sharing opens "Sharing needs a plan or pass"; See plans opens Plans.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Sharing needs a plan or pass"
+    timeout: 10000
+- tapOn: "See plans"
+- extendedWaitUntil:
+    visible: "To start sharing, pick a plan or an Op Pass.*"
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+
+# ✕ closes it, back on the map with the map menu already closed.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- assertNotVisible: "Manage team"
+
+# ── 53 Personal missions stay · starts: a fresh install, signed in as user 1
+# Release checks: Personal sync → Personal missions stay on the phone. Test user 1, signed in, makes two missions and
+# a unit on the device without starting sharing: the server has none of them (asked as user 1 through the API), and
+# each mission's Activity says it stays on this device.
+# Fresh install again: 08's "Maestro Alpha" is still on the device, so there would be no Create mission button and two
+# missions by that name.
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Maestro Alpha, with a unit; its Activity says it stays here.
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "MAESTRO LOCAL"
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+
+# Maestro Bravo too.
+- tapOn: "New( mission)?"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
+- tapOn: "Create"
+# Made from the list's New, it opens straight away.
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Close"
+
+# Neither reached the server.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+
+# ── 17 New Terms version · starts: a fresh install, signed out
+# Release checks: Terms and Privacy agreement → New version, signed out; New version, signed in (the gate, the
+# server's refusal, and Agree; not the open sync pass or live connection). Test user 2 publishes a new Privacy version through the API
+# (test-setup/legal/); user 1, signed in on the device, sees the gate when the app comes back to the foreground.
+# The new version stays published: the next sign-in's reset agrees to it.
+# Fresh install again: it starts signed out, and 53's two personal missions would break "No missions yet" after sign-in.
+- runFlow: ../subflows/fresh-signed-out.yaml
+
+# Signed out: a new Privacy version shows the gate with Agree only, once the app comes back to the foreground.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Agree"
+- assertNotVisible: "Sign out"
+- assertNotVisible: "Delete account"
+- tapOn: "Agree"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertNotVisible:
+    id: "terms-gate"
+
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: syncPass
+      AS: "1"
+
+# A new Privacy version: the server refuses user 1's new requests until they agree.
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: publishLegal
+      AS: "2"
+      KINDS: privacy
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: expectTermsNeeded
+      AS: "1"
+
+# Back to the foreground: the app fetches the current versions and shows the gate, signed in.
+- pressKey: home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "Terms and Privacy"
+- assertVisible: "Agree"
+- assertVisible: "Sign out"
+- assertVisible: "Delete account"
+
+# Agree: back on Missions, and the server takes requests again.
+- tapOn: "Agree"
+- extendedWaitUntil:
+    notVisible:
+      id: "terms-gate"
+    timeout: 20000
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: syncPass
+      AS: "1"
+
+# ── 42 Terms gate offline and sign out · starts: Missions, signed in as user 1, no missions (17 leaves it so)
+# Release checks: Terms and Privacy agreement → Account behind while offline; Sign out and Delete account while behind
+# (Sign out). Test user 2 publishes new Privacy versions through the API; test user 1 is signed in on the device.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - runFlow: ../subflows/section-reset-signed-in.yaml
+
+      # The gate shows; then offline, and it's still there after a restart.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+      - pressKey: home
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible:
+            id: "terms-gate"
+          timeout: 20000
+      - setAirplaneMode: enabled
+      - stopApp
+      - launchApp
+      - extendedWaitUntil:
+          visible:
+            id: "terms-gate"
+          timeout: 20000
+      - assertVisible: "Agree"
+
+      # Agree offline opens the app, which works offline: a new mission opens its map.
+      - tapOn: "Agree"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 15000
+      - assertNotVisible:
+          id: "terms-gate"
+      - runFlow: ../subflows/open-new-mission.yaml
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+
+      # Back online with the app open, the agreement reaches the server by itself (sync's refused retries send it), and the
+      # gate doesn't ask again.
+      - setAirplaneMode: disabled
+      - evalScript: ${output.agreed = false}
+      - repeat:
+          while:
+            true: ${output.agreed !== true}
+          times: 12
+          commands:
+            # A pause: Missions stays on screen, so this waits its whole timeout.
+            - extendedWaitUntil:
+                notVisible:
+                  id: "missions-screen"
+                timeout: 5000
+                optional: true
+            - runScript:
+                file: ../scripts/api.js
+                env: { ACTION: checkAgreed, AS: "1" }
+      - assertTrue: ${output.agreed === true}
+      - assertNotVisible:
+          id: "terms-gate"
+      - pressKey: home
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 15000
+      - assertNotVisible:
+          id: "terms-gate"
+
+      # Another new version: Sign out on the gate signs the device out.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: publishLegal, AS: "2", KINDS: privacy }
+      - pressKey: home
+      - launchApp:
+          stopApp: false
+      - extendedWaitUntil:
+          visible:
+            id: "terms-gate"
+          timeout: 20000
+      - assertVisible: "Sign out"
+      - tapOn: "Sign out"
+      # Signed out, the device itself hasn't agreed to the new version: the signed-out gate, Agree only; then Missions.
+      - extendedWaitUntil:
+          visible: "The Terms or Privacy Policy changed. Read them, then agree to keep using RTAP."
+          timeout: 20000
+      - assertNotVisible: "Sign out"
+      - assertNotVisible: "Delete account"
+      - tapOn: "Agree"
+      - extendedWaitUntil:
+          visible: "Sign in to join your team"
+          timeout: 20000
+      - assertNotVisible:
+          id: "terms-gate"
