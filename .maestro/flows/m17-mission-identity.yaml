@@ -1,0 +1,189 @@
+# Mission identity, merged from flows 22 and 23 (one fresh install and sign-in; the server is reset between sections,
+# which puts users 1 and 2's callsigns, names and ranks back). Test user 1 has no plan. Flows 32 and 40 are in m39.
+#   22 Mission callsign and rank      · starts: Missions, user 1 signed in
+#   23 Callsign numbered              · starts: Missions, after the section reset
+appId: ${APP_ID}
+name: Mission identity
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 22 Mission callsign and rank (release checks: Mission rank and callsign → The card on Team, The screen, Taken
+# callsign refused, Set a mission callsign and rank, Clear back to the account values) · starts: Missions, user 1 signed
+# in. Test user 1 joins user 2's "Maestro Host" through the API and sets a callsign and rank for that mission on the
+# device; the host's side (Activity) is checked through the API.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+
+# The You card: the account's callsign, no rank yet (Add rank and role), and Edit.
+- assertVisible:
+    id: "team-you-callsign"
+    text: "${USER1_CALLSIGN}"
+- assertVisible: "Add rank and role"
+
+# The screen names the mission; empty fields show the account's values; Rank is Optional; ✕ closes it.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- assertVisible: "For Maestro Host"
+- assertVisible:
+    id: "rank-optional"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Close"
+      GONE: "Callsign, rank and role"
+- extendedWaitUntil:
+    visible: "Hosted by ${USER2_CALLSIGN}"
+    timeout: 10000
+
+# Another member's callsign is refused, and the screen stays open.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER2_CALLSIGN}"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "The callsign .* is already taken in this mission. Callsigns within a mission must be unique. Choose another."
+    timeout: 15000
+- assertVisible: "Callsign, rank and role"
+
+# A callsign and rank for this mission: the You card shows them, and the host's Activity has the change.
+- tapOn: "Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO 7"
+- tapOn: "Rank"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rank"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "CPL"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "MAESTRO 7(, .*)?"
+    timeout: 15000
+- assertVisible: "CPL.*"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectCallsignEvent, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", FROM: "${USER1_CALLSIGN}", TO: "MAESTRO 7" }
+
+# Both fields emptied: back to the account's callsign and no rank.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Callsign"
+- eraseText: 30
+- tapOn: "Rank"
+- eraseText: 10
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "${USER1_CALLSIGN}"
+    timeout: 15000
+- assertVisible: "Add rank and role"
+
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 23 Callsign numbered (release checks: Mission rank and callsign → Numbered on joining, Saving only a rank keeps the
+# number, Changing the account callsign (a mission where none was set follows it)) · starts: Missions, user 1 signed in,
+# no server missions. Test user 1 takes user 2's callsign on the account, then joins user 2's "Maestro Host" through the
+# API. The next section reset puts user 1's callsign back.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow:
+    file: ../subflows/set-account-callsign.yaml
+    env: { CALLSIGN: "${USER2_CALLSIGN}" }
+
+# Joining with a callsign already in the mission: "<callsign> 2", a one-time notice, a note on the card, and Activity's
+# joined row shows "<callsign> 2" (a new member's first callsign rides on joined, with no separate change row).
+- runFlow: ../subflows/join-host-mission.yaml
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN} is already taken in Maestro Host, so you're ${USER2_CALLSIGN} 2 there. Change it on its Team screen."
+    timeout: 30000
+- tapOn: "Dismiss: .*already taken in Maestro Host.*"
+- runFlow: ../subflows/open-host-team.yaml
+- assertVisible:
+    id: "team-you-callsign"
+    text: "${USER2_CALLSIGN} 2"
+- assertVisible: "${USER2_CALLSIGN} is already taken in this mission, so you're ${USER2_CALLSIGN} 2 here. Tap Edit to change it."
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectJoinedAs, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", CALLSIGN: "${USER2_CALLSIGN} 2" }
+
+# Saving only a rank keeps the number and the note.
+- tapOn: "Edit your callsign, rank and role in this mission"
+- extendedWaitUntil:
+    visible: "Callsign, rank and role"
+    timeout: 10000
+- tapOn: "Rank"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rank"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "PFC"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "PFC.*"
+    timeout: 15000
+- assertVisible:
+    id: "team-you-callsign"
+    text: "${USER2_CALLSIGN} 2"
+- assertVisible: "${USER2_CALLSIGN} is already taken in this mission, so you're ${USER2_CALLSIGN} 2 here. Tap Edit to change it."
+
+# A new account callsign: the mission, where none was set, follows it, and the note goes.
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow:
+    file: ../subflows/set-account-callsign.yaml
+    env: { CALLSIGN: "MAESTRO 9" }
+- runFlow: ../subflows/open-host-team.yaml
+- extendedWaitUntil:
+    visible:
+      id: "team-you-callsign"
+      text: "MAESTRO 9(, .*)?"
+    timeout: 20000
+- assertNotVisible: ".* is already taken in this mission.*"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectCallsignEvent, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", FROM: "${USER2_CALLSIGN} 2", TO: "MAESTRO 9" }
