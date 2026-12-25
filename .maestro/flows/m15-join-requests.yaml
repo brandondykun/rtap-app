@@ -1,0 +1,434 @@
+# Join requests, merged from flows 75, 19 and 74 (one fresh install). Sections:
+#   75 Joining by code: starts signed out (Join a mission says an account is needed), then signs user 1 in.
+#   19 Request cancel, decline and approve: starts signed in as user 1, server reset. Airplane mode part (Android).
+#   74 Mission code on the ⋯ sheet: starts signed in as user 1, server reset, no missions. Airplane mode (Android) and
+#      landscape; last.
+appId: ${APP_ID}
+name: Join requests
+tags:
+  - ios-quick
+onFlowComplete:
+  - setOrientation: PORTRAIT
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+
+# ── 75 Joining by code · starts: Missions, signed out, nothing on the device
+# Release checks: Asking to join with the mission code → Join sheet, Code boxes, Type the code (with the dash; flow 19
+# covers lower case without it, a wrong code and Cancel). Signed out, Join a mission opens a sheet saying joining needs
+# an account. Signed in, it offers Scan QR code and Enter code. Enter code: eight boxes; typing fills them in capitals
+# left to right; backspace clears from the end; pasting "k7mq-4xrt" or "K7MQ 4XRT" fills all eight; in landscape all
+# eight boxes are on screen. Test user 2 hosts "Maestro Host"; typing its code with the dash sends the request:
+# "Request sent to Maestro Host", and it waits under JOINED.
+# Signed out: an account is needed.
+- tapOn: "Join a mission"
+- extendedWaitUntil:
+    visible:
+      id: "join-sign-in"
+    timeout: 10000
+- assertVisible: "Joining a mission needs an account."
+- tapOn: "Close"
+
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# Signed in: Scan QR code and Enter code, not the camera.
+- tapOn: "Join a mission"
+- extendedWaitUntil:
+    visible: "Enter code"
+    timeout: 10000
+- assertVisible: "Scan QR code"
+- tapOn: "Enter code"
+- extendedWaitUntil:
+    visible:
+      id: "join-code-form"
+    timeout: 10000
+
+# Typing: capitals, left to right; backspace from the end. (The boxes are hidden from screen readers by design: the
+# field over them holds what they draw.)
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- inputText: "k7m"
+- assertVisible: "K7M"
+- pressKey: Backspace
+- assertVisible: "K7"
+- eraseText: 10
+
+# Pasting either form fills all eight.
+- setClipboard: "k7mq-4xrt"
+- tapOn: "Mission code"
+- pasteText
+- assertVisible: "K7MQ4XRT"
+- eraseText: 12
+- setClipboard: "K7MQ 4XRT"
+- tapOn: "Mission code"
+- pasteText
+- assertVisible: "K7MQ4XRT"
+
+# Landscape: all eight boxes on screen.
+- runFlow: ../subflows/hide-keyboard.yaml
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+# The boxes are hidden from screen readers (the field reads the code): Android still shows them to Maestro, iOS doesn't.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          id: "code-box-0"
+      - assertVisible:
+          id: "code-box-7"
+      - assertVisible:
+          id: "code-dash"
+- assertVisible: "K7MQ4XRT"
+- setOrientation: PORTRAIT
+- waitForAnimationToEnd:
+    timeout: 5000
+
+# User 2's code, typed with the dash: the request is sent and waits under JOINED.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.oldCode = output.joinCode}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: resetCode, AS: "2", MISSION_ID: "${output.missionId}" }
+
+# A short code and the code from before a reset are refused.
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- eraseText: 12
+- inputText: "K7MQ4XR"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- eraseText: 12
+- inputText: ${output.oldCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+
+# The new code in lower case with the dash.
+- evalScript: ${output.codeTyped = (output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)).toLowerCase()}
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- eraseText: 12
+- inputText: ${output.codeTyped}
+- assertVisible: "${output.joinCode}"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Request sent to Maestro Host"
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: "request-card"
+    timeout: 15000
+- assertVisible: "Waiting for approval"
+
+# (Between sections: back to Missions, both users reset, no plan.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 19 Request cancel, decline and approve · starts: Missions, signed in as user 1, no plan, no missions
+# Release checks: Asking to join with the mission code → Type the code (wrong code, lower case without the dash),
+# Cancel asks first (with Keep waiting, and offline), Decline (Declined, Dismiss), Approve. Test user 2 hosts
+# "Maestro Host" through the API and answers user 1's requests there; user 1 types the code on the device.
+# The request section 75 left waiting has gone with the reset.
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 45000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.codeLower = output.joinCode.replace('-', '').toLowerCase()}
+
+# A code of the right shape that matches no mission.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- extendedWaitUntil:
+    visible:
+      id: "join-code-form"
+    timeout: 10000
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- inputText: "22222222"
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Invalid code. Double check the code and try again."
+    timeout: 15000
+
+# The real code, typed in lower case without the dash: the sheet closes and the request waits under JOINED.
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- eraseText: 10
+- inputText: ${output.codeLower}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Request sent to Maestro Host"
+    timeout: 15000
+- assertNotVisible:
+    id: "join-code-form"
+- extendedWaitUntil:
+    visible:
+      id: "request-card"
+    timeout: 15000
+- assertVisible: "Waiting for approval"
+
+# Cancel asks first in a sheet; Keep waiting keeps the request.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Cancel request?"
+    timeout: 10000
+- assertVisible: "Keep waiting"
+- tapOn: "Keep waiting"
+- extendedWaitUntil:
+    notVisible: "Cancel request?"
+    timeout: 10000
+- assertVisible: "Waiting for approval"
+
+# Offline, Cancel request says so in the sheet, which stays; back online it goes through.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Cancel request?"
+    timeout: 10000
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - tapOn: "Cancel request"
+      - extendedWaitUntil:
+          visible: "You're offline.*"
+          timeout: 20000
+      - assertVisible: "Cancel request?"
+      - setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Cancel request"
+    timeout: 10000
+- repeat:
+    while:
+      visible: "Cancel request?"
+    times: 6
+    commands:
+      - tapOn:
+          text: "Cancel request"
+          optional: true
+      - waitForAnimationToEnd:
+          timeout: 5000
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 20000
+
+# Asked again; the host declines: Declined shows by itself, and Dismiss clears it.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- inputText: ${output.joinCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Waiting for approval"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: declineRequest, AS: "2", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    visible: "Declined"
+    timeout: 45000
+- tapOn: "Dismiss"
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 15000
+
+# Asked once more; the host approves: the request goes and the mission arrives by itself.
+- tapOn: "Join a mission"
+- tapOn: "Enter code"
+- tapOn: "Mission code"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
+- inputText: ${output.joinCode}
+- tapOn: "Request to join"
+- extendedWaitUntil:
+    visible: "Waiting for approval"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "2", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    notVisible:
+      id: "request-card"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Host"
+    timeout: 45000
+- assertVisible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
+
+# (Between sections: back to Missions, both users reset, no plan.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 74 Mission code on the ⋯ sheet · starts: Missions, signed in as user 1, no plan, no missions
+# Release checks: Asking to join with the mission code → Code on the ⋯ sheet, Copy and Share (Copy), Mission code
+# works offline, Tall sheets scroll (the ⋯ sheet and the ☰ menu, in landscape). Test user 2 hosts "Maestro Host" and
+# test user 1 joins on the device. The member's ⋯ sheet shows MISSION CODE with the code, Copy and Share, and Manage
+# team opens Team; a mission only on this device has no code and no Manage team. Copy puts the code on the clipboard
+# (pasted into the empty Missions search, it reads the code). In airplane
+# mode the code still shows. In landscape the ⋯ sheet's and the ☰ menu's last rows can be reached (scrolling if they
+# don't fit), with the sheet and its ✕ still on screen.
+# A mission only on this device: no code, no Manage team.
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "More for Maestro Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 10000
+- assertVisible: "Rename"
+- assertVisible: "Delete"
+- assertVisible: "Start sharing"
+- assertNotVisible:
+    id: "mission-code-card"
+- assertNotVisible: "Manage team"
+- tapOn: "Close"
+
+# The member's ⋯ sheet: the code, Copy and Share; Manage team opens Team.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+- assertVisible:
+    id: "mission-code-card-code"
+    text: "${output.codeShown}"
+- assertVisible: "Share"
+- assertVisible: "Leave"
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Leave mission"
+    timeout: 15000
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Copy: the clipboard holds the code.
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+# (Copied shows for only 2 s, too short to catch reliably: the clipboard is what's checked.)
+- tapOn: "Copy"
+- extendedWaitUntil:
+    visible: "Copy"
+    timeout: 5000
+- tapOn: "Close"
+- tapOn: "Search missions"
+- tapOn: "Search by name"
+# The device's clipboard, pasted through Android's own menu (Maestro's pasteText uses its own copy).
+- longPressOn: "Search by name"
+- tapOn: "Paste"
+- assertVisible: "${output.codeShown}"
+- eraseText: 20
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Cancel"
+
+# Offline, the code still shows.
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - tapOn: "More for Maestro Host"
+      - extendedWaitUntil:
+          visible:
+            id: "mission-code-card"
+          timeout: 10000
+      - assertVisible:
+          id: "mission-code-card-code"
+          text: "${output.codeShown}"
+      - tapOn: "Close"
+      - setAirplaneMode: disabled
+
+# Landscape: the ⋯ sheet reaches Leave; the ☰ menu reaches About; the sheet and ✕ stay.
+- setOrientation: LANDSCAPE_LEFT
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card"
+    timeout: 10000
+# (A member's sheet fits in landscape, its rows beside the code; the swipes only run if it doesn't.)
+- repeat:
+    times: 8
+    while:
+      notVisible: "Leave"
+    commands:
+      - swipe:
+          start: 70%, 85%
+          end: 70%, 35%
+          duration: 600
+- assertVisible: "Leave"
+- assertVisible: "Close"
+- assertVisible:
+    id: "mission-actions"
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- extendedWaitUntil:
+    visible:
+      id: "app-menu"
+    timeout: 10000
+# (The menu fits in landscape on this device; the swipes only run where it doesn't.)
+- repeat:
+    times: 8
+    while:
+      notVisible: "About"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 35%
+          duration: 600
+- assertVisible: "About"
+- assertVisible: "Close"
+- assertVisible:
+    id: "app-menu"
+- tapOn: "Close"
+- setOrientation: PORTRAIT
