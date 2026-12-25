@@ -1,0 +1,517 @@
+# Leaving and removal, merged from flows 20, 21, 78, 77 and 79 (one fresh install, user 1 signed in without a plan, user 2
+# hosts through the API). Between sections both users are reset on the server and the personal copies the last section
+# kept are deleted from the device, as every section counts missions. Sections:
+#   20 Member leaves · Missions, signed in as user 1, no missions
+#   21 Removed and deleted · the same
+#   78 Gone while the map is open · the same
+#   77 Leaving offline and from the other device (Android only) · the same; airplane mode off as its last step
+#   79 Ended and started, the member's side (Android only) · the same; airplane mode off as its last step
+appId: ${APP_ID}
+name: Leaving and removal
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 20 Member leaves (release checks: Leaving, removing, deleting → Leave without a copy, Leave, keeping a copy) · starts: Missions, signed in as user 1, no missions
+# Release checks: Leaving, removing, deleting → Leave without a copy, Leave, keeping a copy. Test user 2 hosts
+# "Maestro Host" and invites test user 1, who joins through the API (joining isn't what this checks) and leaves on
+# the device. The host's side (members, Activity) is checked through the API.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Leave without a copy: the mission goes from the device entirely.
+- runFlow: ../subflows/open-host-team.yaml
+- tapOn: "Leave mission"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host?"
+    timeout: 10000
+- tapOn: "Leave without a copy"
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- assertNotVisible: "(Open )?Maestro Host"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "false" }
+
+# Back in, then Leave → Keep a copy: the mission stays on the device as a personal one, and the host's Team no
+# longer lists user 1, whose leaving shows in Activity.
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+- tapOn: "Leave mission"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host?"
+    timeout: 10000
+- tapOn: "Keep a copy"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+# The copy stays open on the map; on Missions it's a personal mission, only on this device.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 15000
+- assertVisible: "(Open )?Maestro Host"
+- assertVisible: "Personal, 1 mission"
+- assertVisible: "Joined, 0 missions"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "ON DEVICE"
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "false" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "left", TARGET: "${output.publicId1}" }
+
+# (Between sections: back to Missions, both users reset; the personal copies are deleted from the device.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 21 Removed and deleted (release checks: Leaving, removing, deleting → Removed while on the map, Owner removes a member, Notices stay dismissed, Owner force removes a member, Owner deletes the mission) · starts: Missions, signed in as user 1, no missions
+# Release checks: Leaving, removing, deleting → Removed while on the map, Owner removes a member, Notices stay
+# dismissed (the removal notice; the others are dismissed the same way), Owner force removes a member, Owner deletes the mission. Test user 2 hosts "Maestro Host" and acts
+# through the API; test user 1 joins through the API each time (joining isn't what this checks).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Removed while on the map: the map explains it and offers the copy or Missions.
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
+- extendedWaitUntil:
+    visible: "Removed from mission"
+    timeout: 45000
+- assertVisible: "You've been removed from Maestro Host. Your copy is kept on this device: open it to keep working, or go to Missions."
+- assertVisible: "Open my copy"
+- tapOn: "Go to Missions"
+
+# On Missions: the copy, only on this device; no notice, as the map already said it. The host's Activity shows the
+# removal.
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+- assertVisible: "Joined, 0 missions"
+- assertNotVisible:
+    id: "notice-card"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "removed", TARGET: "${output.publicId1}" }
+
+# Removed again while on Missions: the notice says so, and a second copy is kept.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
+- extendedWaitUntil:
+    visible: "You were removed from Maestro Host. Your copy is kept on this device."
+    timeout: 45000
+- assertVisible: "Personal, 2 missions"
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+
+# Dismissed, the notice stays gone after the app restarts.
+- tapOn: "Dismiss: You were removed from Maestro Host.*"
+- extendedWaitUntil:
+    notVisible:
+      id: "notice-card"
+    timeout: 10000
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Personal, 2 missions"
+    timeout: 10000
+- assertNotVisible:
+    id: "notice-card"
+
+# Force removed: the mission goes from the device, with a notice.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
+- extendedWaitUntil:
+    visible: "Maestro Host was removed from this device by its owner."
+    timeout: 45000
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "Personal, 2 missions"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectEvent, AS: "2", MISSION_ID: "${output.missionId}", EVENT: "force_removed", TARGET: "${output.publicId1}" }
+- tapOn: "Dismiss: Maestro Host was removed.*"
+
+# The owner deletes the mission: a notice, and a copy is kept.
+- runFlow: ../subflows/join-host-mission.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Maestro Host was deleted by its owner. Your copy is kept on this device."
+    timeout: 45000
+- assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+- assertVisible: "Personal, 3 missions"
+
+# (Between sections: back to Missions, both users reset; the personal copies are deleted from the device.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 78 Gone while the map is open (release checks: One account on two phones → Gone while open, the rest) · starts: Missions, signed in as user 1, no missions
+# Release checks: One account on two phones → Gone while open, the rest (flow 21 covers removed with a copy, and flow
+# 71 a deletion's sheet). Test user 2 hosts "Maestro Host" and test user 1 joins on the device. Deleted while the map
+# is open: the Mission deleted sheet saves a copy, and Open my copy opens it. Force removed while the map is open (no
+# copy): Removed from mission with Go to Missions alone; Android's back button goes to Missions. Missions then shows no
+# notice for what the map already said.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+
+# Deleted with the map open: Open my copy opens the copy.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- extendedWaitUntil:
+    visible: "TEAM"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Mission deleted"
+    timeout: 45000
+- assertVisible: "Maestro Host was deleted by its host. A copy of this mission has been saved to your device. Open your copy to continue working."
+- assertVisible: "Go to Missions"
+- assertNotVisible: "Close"
+- tapOn: "Open my copy"
+- extendedWaitUntil:
+    notVisible: "Mission deleted"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "TEAM"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+- assertNotVisible:
+    id: "notice-card"
+
+# Force removed with the map open (no copy): Go to Missions alone; back goes to Missions; no notice there.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Two", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Two"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Two"
+- extendedWaitUntil:
+    visible: "TEAM"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
+- extendedWaitUntil:
+    visible: "Removed from mission"
+    timeout: 45000
+- assertVisible: "You've been removed from Maestro Two. Go to Missions to open another mission."
+- assertVisible: "Go to Missions"
+- assertNotVisible: "Open my copy"
+- assertNotVisible: "Close"
+# Android's back button; iOS has none, so Go to Missions.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Go to Missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- assertNotVisible: "(Open )?Maestro Two"
+- assertVisible: "Personal, 1 mission"
+- assertNotVisible:
+    id: "notice-card"
+
+# ── 77 Leaving offline and from the other device (release checks: Leaving, removing, deleting → Leave while offline; One account on two devices → Leave on one phone, Queued edits on the other phone) · starts: Missions, signed in as user 1, no missions, Android only
+# Release checks: Leaving, removing, deleting → Leave while offline; One account on two devices → Leave on one phone,
+# Queued edits on the other phone. Test user 2 hosts "Maestro Host" and test user 1 joins on the device. Offline,
+# Leave says it couldn't reach the server and nothing changes. Then test user 1's other device (the API, signed in as
+# the same account) leaves keeping its copy while this device has the map open: with nothing unsent here, this device
+# goes back to Missions with no popup, notice or copy (the copy is the other device's alone: without a subscription
+# it doesn't sync). Rejoined, this device goes offline and adds a unit; the other device leaves; back online, the
+# map stays open on a copy holding the unit, the only mission on Missions.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # (Between sections: back to Missions, both users reset; the personal copies are deleted from the device.)
+      - runFlow: ../subflows/section-reset-signed-in.yaml
+      - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: myPublicId, AS: "1" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+      - runFlow: ../subflows/join-host-mission.yaml
+
+      # Leave while offline: the message; still a member.
+      - runFlow: ../subflows/open-host-team.yaml
+      - setAirplaneMode: enabled
+      - tapOn: "Leave mission"
+      - extendedWaitUntil:
+          visible: "Leave Maestro Host?"
+          timeout: 10000
+      - tapOn: "Keep a copy"
+      - extendedWaitUntil:
+          visible: "Couldn't reach the server, so leaving Maestro Host was unsuccessful. Make sure you're online, then try again."
+          timeout: 30000
+      - setAirplaneMode: disabled
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "true" }
+      - tapOn: "Cancel"
+      - extendedWaitUntil:
+          notVisible: "Leave Maestro Host?"
+          timeout: 10000
+      - assertVisible: "Hosted by ${USER2_CALLSIGN}"
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "TEAM"
+          timeout: 10000
+
+      # The other device leaves keeping a copy while this map is open: the copy is that device's alone (no subscription, so
+      # it doesn't sync), so this device makes none: back to Missions, with no popup, no notice and no copy.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: leave, AS: "1", MISSION_ID: "${output.missionId}", KEEP_COPY: "true" }
+      - extendedWaitUntil:
+          notVisible: "TEAM"
+          timeout: 45000
+      - assertNotVisible: "Removed from mission"
+      - assertNotVisible: "You left this mission"
+      - runFlow:
+          when:
+            notVisible:
+              id: "missions-screen"
+          commands:
+            - runFlow: ../subflows/open-menu.yaml
+            - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+      - assertNotVisible: "Host ${USER2_CALLSIGN}.*"
+      - assertVisible: "No missions yet"
+
+      # Rejoined; offline, a unit; the other device leaves; online: the unit is kept, in a copy on this device.
+      - runFlow: ../subflows/join-host-mission.yaml
+      - tapOn: "(Open )?Maestro Host"
+      - extendedWaitUntil:
+          visible: "TEAM"
+          timeout: 20000
+      - setAirplaneMode: enabled
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "Queued Unit"
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: leave, AS: "1", MISSION_ID: "${output.missionId}", KEEP_COPY: "true" }
+      - setAirplaneMode: disabled
+      # Edits that hadn't gone out are kept: the map stays open on a copy holding them.
+      - extendedWaitUntil:
+          notVisible: "TEAM"
+          timeout: 60000
+      - assertVisible: "LAYERS"
+      - assertNotVisible: "Removed from mission"
+      - tapOn: "LAYERS"
+      - extendedWaitUntil:
+          visible: "Queued Unit"
+          timeout: 15000
+      - tapOn: "Close"
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+      - extendedWaitUntil:
+          visible: "Joined, 0 missions"
+          timeout: 15000
+      - assertVisible:
+          text: "Maestro Host.*"
+          index: 0
+      # (Airplane mode off for whatever follows.)
+      - setAirplaneMode: disabled
+
+# ── 79 Ended and started, the member's side (release checks: Starting and ending a mission → End, Start again picks up, Edits made while stopped; Map → Activity dot red) · starts: Missions, signed in as user 1, no missions, Android only
+# Release checks: Starting and ending a mission → End (the member's side: flow 28 covers the toast and the greyed
+# tools; this checks the live position going), Start again picks up, Edits made while stopped; Map → Activity dot
+# red. Test user 2 hosts "Maestro Host" and test user 1 joins on the device with the map open and a unit added. User 2
+# ends it: the device's position leaves the server. User 2 starts it again: the unit is still there, a new one can be
+# added, and the position returns. Then offline while user 2 ends it, a unit added, back online: the change goes into
+# "Maestro Host (copy)" on this device, Activity is red ("needs fixing") and says "Changed while the mission wasn't
+# running.".
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # (Between sections: back to Missions, both users reset; the personal copies are deleted from the device.)
+      - runFlow: ../subflows/section-reset-signed-in.yaml
+      - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: myPublicId, AS: "1" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+      - runFlow: ../subflows/join-host-mission.yaml
+      - tapOn: "(Open )?Maestro Host"
+      - extendedWaitUntil:
+          visible:
+            text: "UNIT"
+            enabled: true
+          timeout: 20000
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "Before End"
+      - retry:
+          maxRetries: 3
+          commands:
+            - runScript:
+                file: ../scripts/api.js
+                env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+      # Ended: view only, and the position leaves the server.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+      - extendedWaitUntil:
+          visible:
+            text: "UNIT"
+            enabled: false
+          timeout: 30000
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
+
+      # Started again: the unit is still there, a new one can be added, the position returns.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+      - extendedWaitUntil:
+          visible:
+            text: "UNIT"
+            enabled: true
+          timeout: 30000
+      - tapOn: "LAYERS"
+      - extendedWaitUntil:
+          visible: "Before End"
+          timeout: 10000
+      - tapOn: "Close"
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "After Start"
+      - extendedWaitUntil:
+          notVisible: "Activity, changes waiting"
+          timeout: 60000
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
+
+      # Offline while the host ends it; a unit added; back online: the change goes to a copy, and Activity says why.
+      - setAirplaneMode: enabled
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "While Stopped"
+      - extendedWaitUntil:
+          visible: "Activity, changes waiting"
+          timeout: 15000
+      - setAirplaneMode: disabled
+      - extendedWaitUntil:
+          visible: "Activity, needs fixing"
+          timeout: 90000
+      - tapOn: "Activity.*"
+      - extendedWaitUntil:
+          visible: "Changed while the mission wasn't running."
+          timeout: 15000
+      - tapOn: "Close"
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+      - extendedWaitUntil:
+          visible: "Maestro Host \\(copy\\)"
+          timeout: 30000
+      - tapOn: "Maestro Host \\(copy\\)"
+      - extendedWaitUntil:
+          visible: "LAYERS"
+          timeout: 20000
+      - tapOn: "LAYERS"
+      - extendedWaitUntil:
+          visible: "While Stopped"
+          timeout: 10000
+      # (Airplane mode off for whatever follows.)
+      - setAirplaneMode: disabled
