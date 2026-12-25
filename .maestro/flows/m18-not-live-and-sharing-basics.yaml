@@ -1,0 +1,432 @@
+# Not live and sharing basics, merged from flows 28, 30, 35 and 98 (one fresh install, user 1 signed in with no plan; the
+# server is reset between sections). Sections: 28 mission not live (starts signed in, no missions); 30 members can add
+# people (signed in, no missions; also uses test user 3); 35 Op Pass (signed in, no missions; gets an unused test Squad
+# Op Pass); 98 mission sheet actions (signs out first, no missions on the device; then signs user 1 in again).
+appId: ${APP_ID}
+name: Not live and sharing basics
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 28 Mission not live (release checks: Starting and ending a mission → Paused on Missions; Idle end) · starts: Missions, signed in as user 1, no missions
+# Release checks: Starting and ending a mission → Paused on Missions; Idle end (the member's side of End and Start:
+# the open map turns view only at once, the card locks and unlocks by itself). Test user 2 hosts "Maestro Host" and
+# ends and starts it through the API; test user 1 is a member on the device.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# On the map while the host ends it: a toast says so, and the add tools grey out.
+- runFlow:
+    file: ../subflows/tap-until.yaml
+    env:
+      TAP: "(Open )?Maestro Host"
+      EXPECT: "UNIT"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again."
+    timeout: 30000
+- assertVisible:
+    text: "UNIT"
+    enabled: false
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+
+# On Missions: the card carries the ENDED tag, by its host; a tap asks in a sheet. ✕ closes it.
+- extendedWaitUntil:
+    visible: "ENDED"
+    timeout: 15000
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "By its host.*"
+- tapOn: "(Open )?Maestro Host"
+- extendedWaitUntil:
+    visible: "Maestro Host isn't live"
+    timeout: 10000
+- assertVisible: "This mission isn't being shared right now, so you can view the map, but you cannot make changes until the host starts sharing again. Make a copy to keep working on your own."
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Maestro Host isn't live"
+    timeout: 10000
+
+# Open: the map, view only.
+- tapOn: "(Open )?Maestro Host"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertVisible:
+    text: "UNIT"
+    enabled: false
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+
+# Make a copy: the copy opens, editable, and stays as a personal mission.
+- extendedWaitUntil:
+    visible: "ENDED"
+    timeout: 15000
+- tapOn: "(Open )?Maestro Host"
+- tapOn: "Make a copy"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+
+# The host starts it again: the member's card unlocks by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    notVisible: "ENDED"
+    timeout: 30000
+- assertVisible: "LIVE"
+
+- runFlow: ../subflows/section-reset-signed-in.yaml
+# 28's copy of "Maestro Host" is personal, so the server reset leaves it: delete it, so 30's "Maestro Host" is the only
+# one and 35 starts on an empty list.
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 30 Members can add people (release checks: Members can add people → Switch on, Switch off) · starts: Missions, signed in as user 1, no missions
+# Release checks: Members can add people → Switch on, Switch off. Test user 2 hosts "Maestro Host" and flips the
+# switch through the API; test user 1 is a member on the device; test user 3 asks to join and is invited, through the
+# API.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: reset, AS: "3" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "3" }
+- evalScript: ${output.typedId3 = output.publicId3.replace('-', '').toLowerCase()}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: ../subflows/open-host-team.yaml
+- assertNotVisible: "Invite someone"
+
+# Switch on: user 1's Team gains + Invite within seconds, and the mission code says requests come to them.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "true" }
+- extendedWaitUntil:
+    visible: "Invite someone"
+    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible: "Anyone who scans or types this code asks to join. Requests show on Team, where you can approve them."
+    timeout: 15000
+- tapOn: "Close"
+
+# User 3 asks to join: the request shows on user 1's Team, and user 1's Approve adds them.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "3", CODE: "${output.joinCode}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER3_CALLSIGN}"
+    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER3_CALLSIGN}", EXPECT: "3 members"}}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}", IS: "true" }
+
+# User 3 leaves; user 1 invites them by ID.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "3", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+- extendedWaitUntil:
+    visible: "2 members"
+    timeout: 30000
+- tapOn: "Invite someone"
+- tapOn: "Enter ID"
+- extendedWaitUntil:
+    visible:
+      id: "invite-id-form"
+    timeout: 10000
+- tapOn: "Public ID"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Public ID"}}
+- inputText: ${output.typedId3}
+- tapOn: "Send invite"
+- extendedWaitUntil:
+    visible: "Cancel invite to ${USER3_CALLSIGN}"
+    timeout: 20000
+
+# Switch off: user 1's controls go within seconds, and the invite user 1 sent still works.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "false" }
+- extendedWaitUntil:
+    notVisible: "Invite someone"
+    timeout: 30000
+- assertNotVisible: "Cancel invite to ${USER3_CALLSIGN}"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "3", NAME: "Maestro Host", IS: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "3", INVITE_ID: "${output.inviteId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId3}", IS: "true" }
+- extendedWaitUntil:
+    visible: "3 members"
+    timeout: 30000
+
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 35 Op Pass (release checks: Starting and ending a mission → Op Pass) · starts: Missions, signed in as user 1, no missions, no plan, an unused test Squad Op Pass
+# Release checks: Starting and ending a mission → Op Pass. Test user 1 has no plan, only an unused test Squad Op Pass;
+# sharing a mission uses it, Account lists it in use there, and another mission can't share with it.
+# The pass is granted here (the reset above ends passes); opening Account makes the app ask /me again and see it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPass, AS: "1", PLAN: squad }
+
+# Before: Account lists it, not used yet.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass.*"
+    direction: DOWN
+- assertVisible: ".*Not used yet\\. Bought .*"
+- runFlow: ../subflows/go-back.yaml
+
+# Sharing Maestro Alpha uses the pass (Squad: 9 seats).
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+# The first Start sharing asks what covers it (a pass is only used on purpose), with the pass to pick.
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Start with"
+    timeout: 10000
+- assertVisible: "SQUAD OP PASS"
+- assertNotVisible: "Only one of your Op Passes.*"
+- tapOn:
+    text: "Start sharing"
+    below: "SQUAD OP PASS"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "1/9 members"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
+- tapOn:
+    text: "End sharing"
+    below: "End sharing\\?"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 20000
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# After: in use on Maestro Alpha, with when it expires.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Squad Op Pass.*"
+    direction: DOWN
+- assertVisible: "(.*\\. )?In use on Maestro Alpha\\. Expires .*"  # iOS: with the pass's name first
+- runFlow: ../subflows/go-back.yaml
+
+# Another mission can't share with it.
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- tapOn: "New( mission)?"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Sharing needs a plan or pass"
+    timeout: 10000
+# The sheet closes with Not now (the reset's Close/Back would hit Team behind it).
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Not now"
+      GONE: "Sharing needs a plan or pass"
+
+- runFlow: ../subflows/section-reset-signed-in.yaml
+# 98 starts signed out with nothing on the device.
+- runFlow: ../subflows/sign-out.yaml
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 98 Mission sheet actions (release checks: Purchases → A mission's ⋯) · starts: Missions, signed out, no missions (the member part signs user 1 in again)
+# Release checks: Purchases → A mission's ⋯ (the parts one device can check; flow 74 covers the code and the rows).
+# Signed out, "Maestro Alpha": a long press on the card opens its sheet too. Rename edits the name in the sheet itself
+# (Cancel goes back to the rows unchanged; Save renames it and the sheet slides away). Delete asks in the sheet ("Delete
+# Maestro Renamed?"): Cancel goes back to the rows, Delete removes it. Then a member (test user 1 joins test user 2's
+# "Maestro Host"): Leave asks in the sheet, and Cancel goes back with nothing changed.
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- tapOn: "Create mission"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Alpha"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+
+# A long press opens the sheet.
+- longPressOn: "(Open )?Maestro Alpha"
+# (Again if the sheet didn't open: the Simulator can ignore a press just after the list changes.)
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "mission-actions"
+    commands:
+      - longPressOn: "(Open )?Maestro Alpha"
+- extendedWaitUntil:
+    visible:
+      id: "mission-actions"
+    timeout: 10000
+- assertVisible: "Rename.*"
+
+# Rename in the sheet: Cancel keeps the name; Save renames.
+- tapOn: "Rename.*"
+- extendedWaitUntil:
+    visible: "Mission name"
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 5000
+- assertVisible: "(Open )?Maestro Alpha"
+- tapOn: "Rename.*"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Renamed"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    notVisible:
+      id: "mission-actions"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Renamed"
+    timeout: 10000
+- assertNotVisible: "(Open )?Maestro Alpha"
+
+# Delete asks in the sheet: Cancel back to the rows; Delete removes it.
+- tapOn: "More for Maestro Renamed"
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Renamed\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 5000
+- tapOn: "Delete.*"
+- extendedWaitUntil:
+    visible: "Delete Maestro Renamed\\?"
+    timeout: 10000
+- tapOn:
+    text: "Delete"
+    below: "Delete Maestro Renamed\\?"
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 15000
+
+# A member: Leave asks in the sheet; Cancel changes nothing.
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT: "Leave.*"}}
+- tapOn: "Leave.*"
+- extendedWaitUntil:
+    visible: "Leave Maestro Host\\?"
+    timeout: 10000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Manage team.*"
+    timeout: 5000
+- runFlow: ../subflows/go-back.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "true" }
