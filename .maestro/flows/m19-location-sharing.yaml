@@ -1,0 +1,424 @@
+# Location sharing, merged from flows 41, 59, 66, 67 and 73 (test user 1 on the device with no plan; test user 2 hosts
+# through the API). Sections: 41 Your location on by default (fresh install, user 1 signed in); 59 the switch is hidden
+# signed out (server reset; signs user 1 out); 66 sharing stops while behind the Terms (fresh install and sign-in again,
+# as 59 leaves its "Maestro Host" on the signed-out device); 67 Share off hides you (server reset); 73 Your location
+# while offline (server reset; Android only: airplane mode, turned off again at its end and by onFlowComplete).
+appId: ${APP_ID}
+name: Location sharing
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 41 Your location on by default · starts: Missions, signed in as user 1, no shared missions
+# Release checks: Live locations → Your location on by default; Joined after an owner stop (the joiner's side). Test
+# user 2 hosts "Maestro Host" and stops everyone's location sharing before test user 1 joins: user 1's Your location is
+# on, with no notice. Then user 2 stops everyone again while user 1's map is open: the notice, and the switch off.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- assertVisible:
+    text: "Your location"
+    checked: true
+- assertVisible: "Shared.*"
+- assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# The owner stops everyone now: the notice, and Your location turns off.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+    timeout: 30000
+- assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- assertVisible: "Not shared"
+- assertNotVisible:
+    text: "Your location"
+    checked: true
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 59 Location switch signed out · starts: Missions, signed in as user 1, no shared missions (ends signed out)
+# Release checks: Live locations → Switch hidden (signed out). Test user 1 joins user 2's running "Maestro Host"
+# through the API: its Team screen has Your location. Signed out, the same mission's Team has no Your location row.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Signed in: Team has Your location.
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- runFlow: ../subflows/sign-out.yaml
+
+# Signed out: the mission is still here, and its Team has no Your location row.
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Host"
+    timeout: 10000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Host"
+    timeout: 20000
+- assertNotVisible: "Your location"
+
+# ── 66 Live locations while behind · starts: a fresh install, user 1 signed in again (59 signed out and left its "Maestro Host" on the device)
+# Release checks: Terms and Privacy agreement → Stopping sharing while behind, and Live locations reconnect after Agree.
+# Test user 2 hosts "Maestro Host" and test user 1 joins and shares with the map open: the server shows user 1 (read
+# back as user 2). A new Terms version brings up the gate over the map, and user 1's position leaves the server at
+# once (the gate covers the app, so the mission's own switch can't be reached; nobody sees a frozen marker for 24
+# hours). Agree: the map is still open under the gate, user 1 shares again, and user 2 (sending through the API) is
+# back on the map's Team menu, without reopening the map.
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# A new Terms version (user 2 agrees at once): the gate comes up over the map, and user 1's position goes at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: publishLegal, AS: "2", KINDS: terms }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: agreeTerms, AS: "2" }
+- extendedWaitUntil:
+    visible:
+      id: "terms-gate"
+    timeout: 90000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
+
+# Agree: back on the map, which stayed open; user 1 shares again and user 2's position reaches the device.
+- tapOn: "Agree"
+- extendedWaitUntil:
+    notVisible:
+      id: "terms-gate"
+    timeout: 20000
+- assertVisible: "LAYERS"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 20000
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: ../subflows/section-reset-signed-in.yaml
+
+# ── 67 Share off hides you · starts: Missions, signed in as user 1, no shared missions
+# Release checks: Live locations → Share off hides you (the sharer's side). Test user 2 hosts "Maestro Host" and test
+# user 1 joins (Your location on by default). With user 1's map open, the server shows user 1's position; turning
+# Your location off on the Team screen removes it from the server at once (read back as user 2).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+
+# Map open: user 1's position reaches the server.
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# Your location off: gone from the server at once.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: true
+- extendedWaitUntil:
+    visible:
+      text: "Your location"
+      checked: false
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
+
+# ── 73 Your location while offline · starts: Missions, signed in as user 1, no shared missions (last: Android only)
+# Release checks: Live locations → Share off while offline, Owner stop, offline device, and Joined after an owner stop,
+# the marker. Test user 2 hosts "Maestro Host" and test user 1 joins on the device, sharing with the map open.
+# Offline, Your location off on Team: once back online, user 1's position leaves the server. Shared again; offline
+# while user 2 stops everyone's sharing; back online: Your location is off, the owner's notice shows once on the next
+# open of the mission and not on the one after; turned on again, it stays on and the position returns. Then a new
+# mission where user 2 stops everyone before user 1 joins: user 1's position is still accepted. Airplane mode is off
+# at the end (scripts/e2e.sh also turns it off whatever happens).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # (Between sections: back to Missions, both users reset.)
+      - runFlow: ../subflows/section-reset-signed-in.yaml
+
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: myPublicId, AS: "1" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+      - runFlow: ../subflows/join-host-mission.yaml
+      - runFlow:
+          file: ../subflows/open-mission.yaml
+          env:
+            MISSION: "Maestro Host"
+      - retry:
+          maxRetries: 3
+          commands:
+            - runScript:
+                file: ../scripts/api.js
+                env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+      # Your location off while offline: gone once back online.
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Manage team"
+      - extendedWaitUntil:
+          visible: "Your location"
+          timeout: 20000
+      - setAirplaneMode: enabled
+      # The switch, not its label (iOS lists both by the name).
+      - tapOn:
+          text: "Your location"
+          checked: true
+      - extendedWaitUntil:
+          visible:
+            text: "Your location"
+            checked: false
+          timeout: 10000
+      - setAirplaneMode: disabled
+      # The switch's request waits for the connection and is retried on the app's backoff (up to 30 s apart).
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "", SECONDS: "90" }
+
+      # Shared again.
+      - extendedWaitUntil:
+          visible:
+            text: "Your location"
+            enabled: true
+          timeout: 30000
+      # The switch, not its label (iOS lists both by the name).
+      - tapOn:
+          text: "Your location"
+          checked: false
+      - extendedWaitUntil:
+          visible:
+            text: "Your location"
+            checked: true
+          timeout: 15000
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "LAYERS"
+          timeout: 10000
+      - retry:
+          maxRetries: 3
+          commands:
+            - runScript:
+                file: ../scripts/api.js
+                env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+      # Offline on Missions while the owner stops everyone; back online.
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+      - setAirplaneMode: enabled
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+      - setAirplaneMode: disabled
+
+      # The next open: the notice once, and Your location off.
+      - extendedWaitUntil:
+          visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
+          timeout: 30000
+      - tapOn: "(Open )?Maestro Host"
+      - extendedWaitUntil:
+          visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+          timeout: 45000
+      - assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Manage team"
+      - extendedWaitUntil:
+          visible:
+            text: "Your location"
+            checked: false
+          timeout: 20000
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "LAYERS"
+          timeout: 10000
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+
+      # Not again on the open after; turned on, it stays on and the position returns.
+      - runFlow:
+          file: ../subflows/open-mission.yaml
+          env:
+            MISSION: "Maestro Host"
+      # Long enough for a toast fired once the mission's data loads; shown, it would still be up for the assert.
+      - extendedWaitUntil:
+          visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+          timeout: 10000
+          optional: true
+      - assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Manage team"
+      - extendedWaitUntil:
+          visible: "Your location"
+          timeout: 20000
+      # The switch, not its label (iOS lists both by the name).
+      - tapOn:
+          text: "Your location"
+          checked: false
+      - extendedWaitUntil:
+          visible:
+            text: "Your location"
+            checked: true
+          timeout: 15000
+      - tapOn: "Close"
+      - extendedWaitUntil:
+          visible: "LAYERS"
+          timeout: 10000
+      # The live connection the owner's stop closed reconnects on its backoff (up to 30 s apart).
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
+      - assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
+
+      # Joined after an owner stop: the position is accepted.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - extendedWaitUntil:
+          visible:
+            id: "missions-screen"
+          timeout: 10000
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: createMission, AS: "2", NAME: "Maestro Two", START: "true" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: stopLocations, AS: "2", MISSION_ID: "${output.missionId}" }
+      - runFlow: ../subflows/join-host-mission.yaml
+      - extendedWaitUntil:
+          visible: "(Open )?Maestro Two"
+          timeout: 45000
+      - runFlow:
+          file: ../subflows/open-mission.yaml
+          env:
+            MISSION: "Maestro Two"
+      - retry:
+          maxRetries: 3
+          commands:
+            - runScript:
+                file: ../scripts/api.js
+                env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}" }
+
+      # Airplane mode off again, whatever the section left.
+      - setAirplaneMode: disabled
