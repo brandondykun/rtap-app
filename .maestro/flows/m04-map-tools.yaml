@@ -1,0 +1,421 @@
+# Map tools, merged from flows 99, 102 and 100 (one fresh install, signed out). Each section makes its own
+# "Maestro Alpha"; between sections the CLEAR reset deletes the missions (settings stay: 99 changes none that 102 or 100
+# depend on, and 102's "Long press to add unit" doesn't matter to 100). 100 is last: it turns location off, and turns it
+# back on as its own last steps (and again in onFlowComplete, for a failure partway).
+# Sections: 99 draw a line and a polygon (starts from the fresh install); 102 long press and 100 notes, stray tap and
+# location off (each starts on an empty Missions screen).
+appId: ${APP_ID}
+name: Map tools
+tags:
+  - ios-quick
+onFlowComplete:
+  # 100 turns location off: on iOS, allowed again even if it failed partway.
+  - runFlow:
+      when:
+        platform: iOS
+      commands:
+        - launchApp:
+            stopApp: true
+            permissions:
+              location: always
+---
+# ── 99 Draw a line and a polygon · starts: a fresh install, signed out
+# Release checks: Map → Draw a line, Draw a polygon. Signed out, "Maestro Alpha" open. LINE: with one point Save is off; at 2 points "A line needs at least 2 points" says why none can be taken away; CTR adds a point at the crosshair (the map moved
+# between), Undo takes the last one back, two points turn Save on, and Save adds the line (Layers' Lines tab counts
+# it). POLYGON: three points make one; as a circle, Set center at CTR, then a radius of 0 or over 500 km keeps Save
+# off and says why ("Radius must be more than 0 and at most 500 km"); 2 km clears the message and saves it.
+- runFlow: ../subflows/fresh-signed-out.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# A line: under 2 points, the message and no Save.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LINE", EXPECT: "Add line"}}
+- extendedWaitUntil:
+    visible: "Add line"
+    timeout: 10000
+- assertVisible:
+    text: "Save"
+    enabled: false
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 1"}}
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 30%, 20%
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
+# At the minimum, why its points can't be taken away.
+- assertVisible: "A line needs at least 2 points"
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "POINTS · 1"
+    timeout: 5000
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 70%, 20%
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
+- assertVisible:
+    text: "Save"
+    enabled: true
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Add line"}}
+- tapOn: "Close"
+- tapOn: "LAYERS"
+- tapOn: "Lines.*"
+- assertNotVisible: "No lines yet.*"
+- tapOn: "Close"
+
+# A polygon from points: 3 make one.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "POLYGON", EXPECT: "Add polygon"}}
+- extendedWaitUntil:
+    visible: "Add polygon"
+    timeout: 10000
+# (The form scrolled to its points, so their count shows. Swipes stay inside the panel.)
+- repeat:
+    while:
+      notVisible: "POINTS · 0"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 1"}}
+- assertVisible:
+    text: "Save"
+    enabled: false
+- swipe:
+    start: 50%, 30%
+    end: 30%, 20%
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "POINTS · 2"}}
+- swipe:
+    start: 50%, 30%
+    end: 50%, 15%
+# (On Android the form can scroll back to its top as the third point makes the polygon, so scroll to the count first;
+# if the Simulator ignored the tap, the count still says 2 and the tap is repeated.)
+- tapOn: "Add at center"
+- repeat:
+    while:
+      notVisible: "POINTS · [0-9]+"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- runFlow:
+    when:
+      visible: "POINTS · 2"
+    commands:
+      - tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "POINTS · 3"
+    timeout: 10000
+# Three points make one: Save on.
+- assertVisible:
+    text: "Save"
+    enabled: true
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Add polygon"
+    timeout: 10000
+
+# A circle: the radius decides whether it can be saved.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "POLYGON", EXPECT: "Add polygon"}}
+- extendedWaitUntil:
+    visible: "Add polygon"
+    timeout: 10000
+- tapOn: "Circle"
+# (Setting the center turns the button into Set edge; the Simulator can ignore the first tap.)
+- runFlow:
+    file: ../subflows/tap-until.yaml
+    env:
+      TAP: "Set center at crosshair"
+      EXPECT: "Set edge at crosshair"
+- repeat:
+    times: 6
+    while:
+      notVisible: "Radius"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 65%
+- assertVisible: "Radius"
+- tapOn: "km"
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
+- eraseText: 10
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "0"
+      BELOW: "Radius"
+- runFlow: ../subflows/hide-keyboard.yaml
+- assertVisible:
+    text: "Save"
+    enabled: false
+# (Swiped until the message shows: on iOS the panel scrolls back up as the keyboard closes.)
+- repeat:
+    while:
+      notVisible: "Radius must be more than 0 and at most 500 km"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Radius must be more than 0 and at most 500 km"
+    timeout: 5000
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
+- eraseText: 10
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "600"
+      BELOW: "Radius"
+- runFlow: ../subflows/hide-keyboard.yaml
+- assertVisible:
+    text: "Save"
+    enabled: false
+# (Swiped until the message shows: on iOS the panel scrolls back up as the keyboard closes.)
+- repeat:
+    while:
+      notVisible: "Radius must be more than 0 and at most 500 km"
+    times: 6
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 70%
+- extendedWaitUntil:
+    visible: "Radius must be more than 0 and at most 500 km"
+    timeout: 5000
+# (The field, not the label above it with the same name.)
+- tapOn:
+    text: "Radius"
+    below: "Radius"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Radius", BELOW: "Radius"}}
+- eraseText: 10
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "2"
+      BELOW: "Radius"
+- runFlow: ../subflows/hide-keyboard.yaml
+- assertVisible:
+    text: "Save"
+    enabled: true
+- assertNotVisible: "Radius must be more than 0 and at most 500 km"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Add polygon"}}
+- tapOn: "Close"
+- tapOn: "LAYERS"
+- tapOn: "Polys.*|Polygons.*"
+- assertNotVisible: "No polygons yet.*"
+
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 102 Long press · starts: signed out, no missions
+# Release checks: Map → Long press. Off on a fresh install: a long press on the map adds nothing. With Settings' "Long
+# press to add unit" on: a long press opens Add unit with an enemy unit there; while drawing a line, a long press adds
+# a point instead.
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Off: nothing.
+- longPressOn:
+    point: 50%, 55%
+- assertNotVisible: "ADD UNIT"
+
+# On: an enemy unit where pressed.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Long press to add unit"
+    direction: DOWN
+- tapOn: "Long press to add unit"
+- assertVisible:
+    text: "Long press to add unit"
+    checked: true
+# (The Simulator can ignore a tap just after the switch moves: Close again if the map hasn't come back.)
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "LAYERS"
+    commands:
+      - tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- longPressOn:
+    point: 50%, 55%
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- assertVisible: "HOS-1"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "ADD UNIT"}}
+
+# While drawing, a point.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LINE", EXPECT: "Add line"}}
+- extendedWaitUntil:
+    visible: "Add line"
+    timeout: 10000
+- longPressOn:
+    point: 50%, 40%
+- extendedWaitUntil:
+    visible: "POINTS · 1"
+    timeout: 5000
+- assertNotVisible: "ADD UNIT"
+
+# (The drawing is cancelled, so the reset can get back to Missions.)
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "Add line"}}
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 100 Notes, stray tap and location off · starts: signed out, no missions (last: it turns location off)
+# Release checks: Map → Notes, Stray map tap, Location off. Signed out, "Maestro Alpha" open with a unit "Noted":
+# its view's "No notes — tap to add" edits in place (Save keeps the note, which the view then shows). In Quick plot,
+# digits typed into Easting stay after a tap on blank map. Then the app restarts with location denied: the banner
+# "Location is off, so your position and range are hidden…" with Settings and Dismiss; dismissed, it stays gone.
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow:
+    file: ../subflows/add-unit-at-crosshair.yaml
+    env:
+      NAME: "Noted"
+
+# Notes edit in place. (iOS names the empty box "Add notes", its screen-reader name.)
+- tapOn: "LAYERS"
+# (Layers keeps the tab last used, Polys from 99.)
+- tapOn: "Units.*"
+- tapOn: "Noted"
+- extendedWaitUntil:
+    visible: "No notes — tap to add|Add notes"
+    timeout: 10000
+- tapOn: "Add notes"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Add notes"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Bring water"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Notes: Bring water"
+    timeout: 10000
+- assertNotVisible: "No notes — tap to add|Add notes"
+# Opened from Layers: Back to Layers, then close it.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Back", EXPECT: "Close"}}
+- tapOn: "Close"
+
+# A stray tap on the map keeps what was typed in Quick plot.
+- runFlow: ../subflows/open-quick-plot.yaml
+# (Quick plot opens with MGRS zone focused: the keyboard is closed first, so a missed tap on Easting shows as no keyboard
+# and is tapped again, rather than the digits going into the zone.)
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Easting"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
+# (Android only: the field is empty, and on iOS each erase is a Backspace, which in an empty MGRS field moves back to the
+# field before it.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - eraseText: 6
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "123"
+      EACH: "1"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn:
+    point: 50%, 30%
+- copyTextFrom: "Easting"
+- assertTrue: ${maestro.copiedText === '123'}
+
+# Location denied: the banner, and Dismiss keeps it gone.
+# (iOS takes "never" for a denied location; Android "deny".)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: deny
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: never
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 30000
+- tapOn: "(Open )?Maestro Alpha"
+# Revoked, the app asks again: turned down.
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 15000
+    optional: true
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "Location is off, so your position and range are hidden\\. You can turn it on any time in Settings\\."
+    timeout: 20000
+- assertVisible: "Settings"
+- tapOn: "Dismiss"
+- extendedWaitUntil:
+    notVisible: "Location is off, so your position and range are hidden.*"
+    timeout: 5000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- tapOn: "(Open )?Maestro Alpha"
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 10000
+    optional: true
+- runFlow:
+    when:
+      visible: "Don.t allow"
+    commands:
+      - tapOn: "Don.t allow"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- assertNotVisible: "Location is off, so your position and range are hidden.*"
+
+# Location allowed again for the flows after this one (on iOS, a later "all: allow" leaves it denied).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - launchApp:
+          stopApp: true
+          permissions:
+            location: always
