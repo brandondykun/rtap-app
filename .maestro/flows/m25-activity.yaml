@@ -1,0 +1,160 @@
+# Activity, merged from flows 39 and 54 (one fresh install, user 1 signed in on a Battalion test plan; each section
+# makes its own "Maestro Alpha" with test user 2, and the server is reset between sections, which also removes the
+# callsign user 2 took for the mission). Sections: 39 callsign at the time (starts: Missions, signed in, no missions);
+# 54 Activity dots (starts: Missions, signed in, no missions; its offline part is Android only).
+# Release checks: Activity → Callsign at the time, Activity dots.
+appId: ${APP_ID}
+name: Activity
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 39 Activity callsign at the time (release checks: Activity → Callsign at the time) · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Activity → Callsign at the time. Test user 2 joins test user 1's Maestro Alpha under the account
+# callsign, takes MAESTRO NEW for this mission, then leaves: each Activity row names them as they were then.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setMissionCallsign, AS: "2", MISSION_ID: "${output.missionId}", CALLSIGN: "MAESTRO NEW" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 30000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- tapOn: "Activity.*"
+# Newest first: left (as MAESTRO NEW), the change, then joined (as the account callsign it had then).
+- extendedWaitUntil:
+    visible: "MAESTRO NEW left the mission"
+    timeout: 30000
+# The change itself names them by the new callsign, with the old one struck through.
+- assertVisible: "MAESTRO NEW changed callsign from ${USER2_CALLSIGN} to MAESTRO NEW"
+- repeat:
+    while:
+      notVisible: "${USER2_CALLSIGN} joined the mission"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN} joined the mission"
+- assertNotVisible: "MAESTRO NEW joined the mission"
+- assertNotVisible: "${USER2_CALLSIGN} left the mission"
+# (Activity closes, so the reset starts from the map.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: battalion
+
+# ── 54 Activity dots (release checks: Activity → Activity dots) · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Activity → Activity dots (amber while changes wait, blue for others' unseen changes). Test user 1
+# hosts "Maestro Alpha" on the device and test user 2 joins. User 2 adds a point through the API: the blue dot, the
+# change in Activity and the point in Layers. Then with airplane mode on, user 1 adds a unit: the amber dot, which
+# goes once the device is back online and the change uploads. (scripts/e2e.sh turns airplane mode off whatever happens.)
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# User 2's joining is someone else's change: open Activity once so its dot goes, and start from none.
+- extendedWaitUntil:
+    visible:
+      id: "activity-dot"
+    timeout: 30000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN} joined the mission"
+    timeout: 15000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-dot"
+    timeout: 10000
+
+# User 2 adds a point: the blue dot ("new changes"), the change in Activity, the point in Layers.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: addPoint, AS: "2", MISSION_ID: "${output.requestMissionId}", NAME: "MAESTRO REMOTE" }
+- extendedWaitUntil:
+    visible: "Activity, new changes"
+    timeout: 30000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN} added.*MAESTRO REMOTE.*"
+    timeout: 15000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-dot"
+    timeout: 10000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "MAESTRO REMOTE(, .*)?"
+    timeout: 10000
+- tapOn: "Close"
+
+# Offline, user 1's own change waits: the amber dot ("changes waiting"). Back online it uploads and the dot goes.
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - runFlow:
+          file: ../subflows/add-unit-at-crosshair.yaml
+          env:
+            NAME: "MAESTRO OFFLINE"
+      - extendedWaitUntil:
+          visible: "Activity, changes waiting"
+          timeout: 15000
+      - setAirplaneMode: disabled
+      - extendedWaitUntil:
+          notVisible:
+            id: "activity-dot"
+          timeout: 90000
