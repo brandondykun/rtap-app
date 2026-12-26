@@ -1,8 +1,6 @@
-# Release checks: Purchases → Start with… (flow 35 covers a single pass alone; flow 36 a plan alone on a first mission).
-# Test user 1 has a Squad test plan and an unused Platoon test Op Pass. Team → Start sharing opens Start with: Squad
-# picked, the Platoon Op Pass listed; in landscape its Start sharing is reachable. Starting with the pass: 1/30
-# members, and Account shows the pass in use. With the pass used, Start sharing on a second mission starts at once on
-# Squad (1/9). Then, signed in again with two unused Squad passes and no plan: Start with lists them once, "2 unused".
+# Start with (flow 80, split from m30 to keep each flow under 15 minutes). Release checks: Purchases → Start with….
+# Starts: Missions, signed in as user 1 with a Squad plan and an unused Platoon Op Pass (both given before sign-in, so
+# the app sees them at sign-in, as in flow 80), no missions. Turns landscape partway; ends portrait.
 appId: ${APP_ID}
 name: Start with
 onFlowComplete:
@@ -21,6 +19,12 @@ onFlowComplete:
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
+
+# ── 80 Start with (release checks: Purchases → Start with…) · starts: Missions, signed in as user 1, Squad plan and an unused Platoon Op Pass, no missions
+# Flow 35 covers a single pass alone; flow 36 a plan alone on a first mission. Team → Start sharing opens Start with:
+# Squad picked, the Platoon Op Pass listed; in landscape its Start sharing is reachable. Starting with the pass: 1/30
+# members, and Account shows the pass in use. With the pass used, Start sharing on a second mission starts at once on
+# Squad (1/9). Then, signed in again with two unused Squad passes and no plan: Start with lists them once, "2 unused".
 
 # A plan and a bigger pass: Start with, the plan picked.
 - runFlow: ../subflows/open-new-mission.yaml
@@ -217,3 +221,6 @@ onFlowComplete:
     notVisible:
       id: "cover-sheet"
     timeout: 10000
+
+# Portrait again (the landscape check above already turns it back; this covers the flow's end).
+- setOrientation: PORTRAIT
