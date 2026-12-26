@@ -1,0 +1,413 @@
+# Team and locations, merged from flows 52, 72, 87 and 103 (one fresh install, test user 1 signed in on a Battalion test
+# plan; the server is reset between sections, back onto Battalion). Sections:
+#   52 Teammate locations on Team · starts: Missions, signed in as user 1, no missions
+#   72 Your location in one mission, and manual · starts: the same (puts the position back to GPS itself)
+#   87 Team in landscape · starts: the same (rotates back to portrait itself)
+#   103 Team pull to refresh (Android only, last) · starts: the same, and test user 3 reset
+appId: ${APP_ID}
+name: Team and locations
+tags:
+  - ios-quick
+onFlowComplete:
+  - setOrientation: PORTRAIT
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 52 Teammate locations on Team · starts: Missions, signed in as user 1, no missions
+# Release checks: Live locations → Share off hides you, and Removed, left or stopped (the viewer's side). Test user 1
+# hosts "Maestro Alpha" on the device and keeps the map open; test user 2 joins and sends live positions through the
+# API. The map's Team menu lists each teammate in the same states the markers are drawn in (a test can't read the
+# map), so it shows user 2 Active while sending, and Not sharing once user 2 turns Your location off. User 2 leaves,
+# rejoins and is removed, then rejoins and the mission ends: each time user 2 goes from the menu.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- evalScript: ${output.code = maestro.copiedText}
+- tapOn: "Close"
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- evalScript: ${output.missionId = output.requestMissionId}
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+
+# On the map's Team menu: user 2 is listed, not sharing yet.
+- tapOn: "TEAM"
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 20000
+# (iOS names the row "<callsign>, <status>".)
+- assertVisible: "${USER2_CALLSIGN}(, .*)?"
+
+# User 2 sends a position: Active with the map open. Turns Your location off: Not sharing, at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: stopPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 15000
+- assertNotVisible: "Active · map open"
+
+# Sharing again, then user 2 leaves: gone from the menu.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.missionId}", KEEP_COPY: "false" }
+- extendedWaitUntil:
+    notVisible: "${USER2_CALLSIGN}(, .*)?"
+    timeout: 30000
+- assertNotVisible: "Active · map open"
+
+# User 2 rejoins (user 1 approves through the API to keep the menu open) and shares; removed: gone.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${output.code}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "1", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN}(, .*)?"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: removeMember, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}", FORCE: "false" }
+- extendedWaitUntil:
+    notVisible: "${USER2_CALLSIGN}(, .*)?"
+    timeout: 30000
+
+# Once more, then the mission ends: no locations at all.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${output.code}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: approve, AS: "1", MISSION_ID: "${output.missionId}", REQUEST_ID: "${output.requestId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 30000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Locations show while the mission is running."
+    timeout: 30000
+- assertNotVisible: "Active · map open"
+
+# (Between sections: back to Missions, users 1 and 2 reset.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+
+# ── 72 Your location in one mission, and manual · starts: Missions, signed in as user 1, no missions
+# Release checks: Live locations → Off in one mission only, and Manual position. Test user 1 (Battalion test plan) is
+# in two running shared missions: "Maestro Host", hosted by test user 2, and "Maestro Two", user 1's own (started
+# through the API). Your location off in Maestro Host: user 1's position leaves that mission's server copy, and with
+# Maestro Two's map open it shows there. Switching the device's position to Manual hides user 1 from Maestro Two;
+# back to GPS shows user 1 again.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+
+# User 1's own Maestro Two, running.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Two", START: "true" }
+- evalScript: ${output.twoId = output.missionId}
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Two"
+    timeout: 45000
+
+# User 2's Maestro Host, joined; its map open: user 1 shows there.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- evalScript: ${output.hostId = output.missionId}
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# Your location off in Maestro Host only.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Your location"
+    timeout: 20000
+# The switch, not its label (iOS lists both by the name).
+- tapOn:
+    text: "Your location"
+    checked: true
+- extendedWaitUntil:
+    visible:
+      text: "Your location"
+      checked: false
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "" }
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Maestro Two's map: user 1 shows there, and still not in Maestro Host.
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Two"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "1", MISSION_ID: "${output.twoId}", PUBLIC_IDS: "${output.publicId1}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "" }
+
+# Manual: hidden; GPS again: back.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- tapOn: "Manual"
+- extendedWaitUntil:
+    visible: "Not set"
+    timeout: 5000
+- tapOn:
+    text: "Set"
+    rightOf: "Not set"
+- extendedWaitUntil:
+    visible:
+      id: "manual-location-entry"
+    timeout: 10000
+- tapOn: "Easting"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Easting"}}
+- inputText: "12345"
+- inputText: "67890"
+- tapOn:
+    text: "Set"
+    below:
+      id: "manual-location-grid-row"
+- extendedWaitUntil:
+    visible:
+      id: "gps-manual"
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectPositions, AS: "1", MISSION_ID: "${output.twoId}", PUBLIC_IDS: "" }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: "SETTINGS"
+    timeout: 10000
+- tapOn: "GPS"
+- extendedWaitUntil:
+    notVisible:
+      id: "gps-manual"
+    timeout: 10000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "1", MISSION_ID: "${output.twoId}", PUBLIC_IDS: "${output.publicId1}" }
+
+# (Between sections: back to Missions, users 1 and 2 reset.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+
+# ── 87 Team in landscape · starts: Missions, signed in as user 1, no missions (undoes landscape at its end)
+# Release checks: Team screen → Landscape. Test user 1 (Battalion test plan) hosts "Maestro Alpha" with its Team open,
+# then rotates: Team stays one scrolling column, its sections stacked in order (the sharing card, You, Mission settings,
+# Teammates), each below the last and none beside another; swiping inside Team reaches Teammates at the bottom.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: "team-mission-name"
+    timeout: 10000
+- assertVisible:
+    id: "team-sharing"
+- assertVisible:
+    id: "team-you"
+    below:
+      id: "team-sharing"
+# Nothing side by side: no section to the right of the sharing card or of You.
+- assertNotVisible:
+    id: "team-you"
+    rightOf:
+      id: "team-sharing"
+- assertNotVisible:
+    id: "team-settings"
+    rightOf:
+      id: "team-you"
+
+# Down the one column in short swipes: Mission settings below You, then Teammates below Mission settings, each pair on
+# screen together (below needs both).
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: "team-settings"
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 55%
+- assertVisible:
+    id: "team-settings"
+    below:
+      id: "team-you"
+- repeat:
+    times: 10
+    while:
+      notVisible:
+        id: "team-members"
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 55%
+- assertVisible:
+    id: "team-members"
+    below:
+      id: "team-settings"
+- assertVisible: "Teammates.*"
+- setOrientation: PORTRAIT
+
+# ── 103 Team pull to refresh · starts: Missions, signed in as user 1, no missions; test user 3 reset (Android only)
+# Release checks: Team screen → Pull to refresh (Android, approvers). A request made through test-setup/quiet-request/
+# moves nobody's inbox stamp, so Team can only show it by asking again: it stays off Team for 8 s, and pulling down
+# brings it in. First as the owner: test user 1 (Battalion test plan) shares "Maestro Alpha" on the device and test user
+# 2 asks quietly. Then as a member while Members can add people is on: user 1 joins user 2's "Maestro Host" and test
+# user 3 asks quietly. Switch off, the member has no requests at all, and pulling brings none.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # (Between sections: back to Missions, users 1 and 2 reset; user 3, used only here, after them.)
+      - runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: reset, AS: "3" }
+
+      # The owner: a quiet request doesn't arrive by itself; a pull brings it.
+      - runFlow: ../subflows/host-maestro-alpha.yaml
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: missionId, AS: "1", NAME: "Maestro Alpha" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: quietRequest, AS: "2", MISSION_ID: "${output.missionId}" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: wait, AS: "1", SECONDS: "8" }
+      - assertNotVisible: "Approve ${USER2_CALLSIGN}"
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 75%
+          duration: 800
+      - extendedWaitUntil:
+          visible: "Approve ${USER2_CALLSIGN}"
+          timeout: 15000
+
+      # A member who can add people: the same.
+      - tapOn: "Close"
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Back to missions"
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: myPublicId, AS: "1" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+      - runFlow: ../subflows/join-host-mission.yaml
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "true" }
+      - runFlow: ../subflows/open-host-team.yaml
+      - extendedWaitUntil:
+          visible: "Invite someone"
+          timeout: 30000
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: quietRequest, AS: "3", MISSION_ID: "${output.missionId}" }
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: wait, AS: "1", SECONDS: "8" }
+      - assertNotVisible: "Approve ${USER3_CALLSIGN}"
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 75%
+          duration: 800
+      - extendedWaitUntil:
+          visible: "Approve ${USER3_CALLSIGN}"
+          timeout: 15000
+
+      # Switch off: no requests for this member, and pulling brings none.
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: membersCanAdd, AS: "2", MISSION_ID: "${output.missionId}", ON: "false" }
+      - extendedWaitUntil:
+          notVisible: "Invite someone"
+          timeout: 30000
+      - assertNotVisible: "Approve ${USER3_CALLSIGN}"
+      - swipe:
+          start: 50%, 30%
+          end: 50%, 75%
+          duration: 800
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: wait, AS: "1", SECONDS: "3" }
+      - assertNotVisible: "Approve ${USER3_CALLSIGN}"
+      - assertNotVisible: "Requests.*"
