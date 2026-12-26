@@ -1,11 +1,10 @@
-# Release checks: Purchases → Sync to cloud on two devices (this device's half), Personal grouping, Delete from all
-# devices (the cloud's half). Test user 1, no plan, "Maestro Alpha" made on the device (ON DEVICE): ⋯ → Sync to cloud
-# says "Sync needs a subscription" (Not now back to the rows; See plans opens Plans); with an Op Pass alone, the same.
-# A Squad test plan: Sync to cloud uploads it ("Maestro Alpha is syncing to the cloud."), the card says SYNCED and the
-# server has it. Started from Team it moves to Hosting, and stays there after End sharing. "Maestro Bravo" synced too,
-# then deleted on the device: off the server.
+# Cloud sync, merged from flows 86 and 93 (one fresh install and one sign-in of test user 1; the server is reset
+# between sections and the device's missions cleared).
+#   86 Sync to cloud on one device · starts: Missions, signed in, no plan, no missions (it gets the pass and plan itself)
+#   93 Keep on this device only    · starts: Missions, signed in, Squad test plan, no missions
+# The setup takes no PLAN: 86 first checks what an account without a subscription sees.
 appId: ${APP_ID}
-name: Sync to cloud on one device
+name: Cloud sync
 ---
 - runFlow: ../subflows/fresh-signed-out.yaml
 - runFlow: ../subflows/reset-both.yaml
@@ -16,6 +15,15 @@ name: Sync to cloud on one device
 - extendedWaitUntil:
     notVisible: ".*from your account"
     timeout: 15000
+
+# ── 86 Sync to cloud on one device (release checks: Purchases → Sync to cloud on two devices (this device's half),
+# Personal grouping, Delete from all devices (the cloud's half)) · starts: Missions, signed in, no plan, no missions
+# Release checks: Purchases → Sync to cloud on two devices (this device's half), Personal grouping, Delete from all
+# devices (the cloud's half). Test user 1, no plan, "Maestro Alpha" made on the device (ON DEVICE): ⋯ → Sync to cloud
+# says "Sync needs a subscription" (Not now back to the rows; See plans opens Plans); with an Op Pass alone, the same.
+# A Squad test plan: Sync to cloud uploads it ("Maestro Alpha is syncing to the cloud."), the card says SYNCED and the
+# server has it. Started from Team it moves to Hosting, and stays there after End sharing. "Maestro Bravo" synced too,
+# then deleted on the device: off the server.
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
@@ -184,3 +192,49 @@ name: Sync to cloud on one device
       - runScript:
           file: ../scripts/api.js
           env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha" }
+
+# ── 93 Keep on this device only (release checks: Purchases → Keep on this device only (this device)) · starts:
+# Missions, signed in, Squad test plan, nothing on the device
+# Release checks: Purchases → Keep on this device only (this device). Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" (made through the API). ⋯ → Keep on this device only asks first, "Keep on this
+# device only?"; Keep on device: the card says ON DEVICE, stays under Personal (never Joined), with no notice on this
+# device, and the mission is off the server.
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: squad}}
+# Whatever 86 left on the device goes too: the checks below count the missions.
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- extendedWaitUntil:
+    visible: "Synced"
+    timeout: 45000
+
+- tapOn: "More for Maestro Synced"
+- tapOn: "Keep on this device only.*"
+- extendedWaitUntil:
+    visible: "Keep on this device only\\?"
+    timeout: 10000
+- assertVisible: ".*Stops syncing\\..*"
+- tapOn: "Keep on device"
+- extendedWaitUntil:
+    visible: "On device"
+    timeout: 30000
+- assertNotVisible: "Synced"
+- assertVisible: "Personal, 1 mission"
+- assertVisible: "Joined, 0 missions"
+- assertNotVisible:
+    id: "notice-card"
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+# Still none a moment later (the departure, once handled here, adds no notice).
+- extendedWaitUntil:
+    visible:
+      id: "notice-card"
+    timeout: 10000
+    optional: true
+- assertNotVisible:
+    id: "notice-card"
