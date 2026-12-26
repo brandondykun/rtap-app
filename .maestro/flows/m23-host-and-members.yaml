@@ -1,0 +1,278 @@
+# Host and members, merged from flows 25, 26 and 95. Test user 1 hosts "Maestro Alpha" on a Battalion test plan; test
+# users 2 and 4 act through the API. Sections:
+#   25 Host manages members: fresh install, signed in as user 1 on Missions.
+#   26 Host invites by ID: signed in as user 1 on Missions, users 1 and 2 reset (the signed-in section reset).
+#   95 Email already used and the deleted row: its own fresh install, signed out (users 1 and 2 reset again).
+appId: ${APP_ID}
+name: Host and members
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 25 Host manages members (release checks: Team screen → The right ⋯ actions (the host's side); Name and rank → Shown
+# to the team (on a join request and on Team); Activity → Member events (joined, left, removed, force removed), Blue dot
+# for unseen changes) · starts: Missions, signed in as user 1 on Battalion, no missions
+# Test user 2 (with a name and rank) asks to join and leaves through the API, and user 1 approves and removes on the
+# device.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+
+# A request shows the person's rank and name; once approved, so does their Teammates row.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- assertVisible: "SGT Avery Maestro"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
+- assertVisible: "SGT Avery Maestro"
+
+# User 2 leaves (keeping a copy).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: leave, AS: "2", MISSION_ID: "${output.requestMissionId}", KEEP_COPY: "true" }
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 30000
+
+# Back in; the host's ⋯ offers Remove and Force remove. Remove asks first, saying they keep a copy.
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- tapOn: "More for ${USER2_CALLSIGN}"
+- assertVisible: "Remove ${USER2_CALLSIGN}"
+- assertVisible: "Force remove ${USER2_CALLSIGN}"
+- tapOn: "Remove ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "Remove?"
+    timeout: 10000
+- assertVisible: ".*They keep a copy.*"
+- tapOn:
+    text: "Remove"
+    below: "Remove?"
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 20000
+
+# Back in again; Force remove asks first, saying it can't be undone.
+- runFlow: ../subflows/user2-asks-and-user1-approves.yaml
+- tapOn: "More for ${USER2_CALLSIGN}"
+- tapOn: "Force remove ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    visible: "Force remove?"
+    timeout: 10000
+- assertVisible: "This can't be undone."
+- tapOn:
+    text: "Force remove"
+    below: "Force remove?"
+- extendedWaitUntil:
+    visible: "1/300 members"
+    timeout: 20000
+
+# Back on the map: Activity carries the blue dot for others' changes, and lists each member event.
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- extendedWaitUntil:
+    visible:
+      id: "activity-dot"
+    timeout: 30000
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "You force removed ${USER2_CALLSIGN} from the mission"
+    timeout: 15000
+- assertVisible: "You removed ${USER2_CALLSIGN}"
+- assertVisible: "${USER2_CALLSIGN} joined the mission"
+# Older rows are further down: swipe inside the panel (a swipe higher up would pan the map).
+- repeat:
+    while:
+      notVisible: "${USER2_CALLSIGN} left the mission"
+    times: 4
+    commands:
+      - swipe:
+          start: 50%, 92%
+          end: 50%, 75%
+          duration: 600
+- assertVisible: "${USER2_CALLSIGN} left the mission"
+
+# Opened, Activity's dot goes.
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "activity-dot"
+    timeout: 10000
+
+# (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: battalion
+
+# ── 26 Host invites by ID (release checks: Inviting someone → Invite by typing their ID; Team screen → Invites and
+# requests arrive on their own (the host's side: a declined invite drops from Team by itself; a cancelled one leaves the
+# invitee's list)) · starts: Missions, signed in as user 1 on Battalion, no missions
+# Test user 2 answers through the API.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- evalScript: ${output.typedId2 = output.publicId2.replace('-', '').toLowerCase()}
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+# + Invite → Enter ID → user 2's public ID, typed in lower case without the dash → Send invite: user 2 has it, and
+# it waits on Team.
+- runFlow: ../subflows/invite-user2-by-id.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "2", NAME: "Maestro Alpha", IS: "true" }
+
+# User 2 declines: the pending invite drops from the open Team by itself.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: declineInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 30000
+
+# Invited again, then cancelled on Team: it leaves user 2's list.
+- runFlow: ../subflows/invite-user2-by-id.yaml
+- tapOn: "Cancel invite to ${USER2_CALLSIGN}"
+- extendedWaitUntil:
+    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectInvite, AS: "2", NAME: "Maestro Alpha", IS: "false" }
+
+# ── 95 Email already used and the deleted row (release checks: Accounts → Email already used; Activity → Account deleted
+# row) · starts: a fresh install, signed out, on Missions
+# Signed out, Create account with test user 1's email: "That email already has an account." Then test user 1 (Battalion
+# test plan) hosts "Maestro Alpha" on the device; test user 4 (made fresh, MAESTRO 4) asks to join with its code and is
+# approved; user 4's account is purged through the API (as the daily purge does 30 days after a deletion): the member
+# goes, and the host's Activity reads "MAESTRO 4 deleted their account and left the mission".
+# (No section reset before it: the fresh install replaces it.)
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+
+# An email that has an account.
+- tapOn: "Create account"
+- extendedWaitUntil:
+    visible: "Set up your account and get on the map."
+    timeout: 10000
+- tapOn: "Email"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "${USER1_EMAIL}"
+- tapOn: "Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
+- eraseText: 20
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "MAESTRO NINE"
+# iOS: the new password shown, as plain text (a hidden new-password field didn't take the typing on the Simulator).
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Show password"
+- tapOn: "Password"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Copper-Kettle-Ridge-47"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "I agree to the Terms and Privacy Policy"
+- tapOn:
+    text: "Create account"
+    below: "I agree to the Terms and Privacy Policy"
+- extendedWaitUntil:
+    visible: "That email already has an account."
+    timeout: 15000
+- repeat:
+    times: 3
+    while:
+      notVisible:
+        id: "missions-screen"
+    commands:
+      - runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# A member deletes their account: the host's Activity says so.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: freshAccount, AS: "1", TARGET: "4" }
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "4", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve MAESTRO 4"
+    timeout: 30000
+- tapOn: "Approve MAESTRO 4"
+- extendedWaitUntil:
+    visible: "2/.* members"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
+- extendedWaitUntil:
+    visible: "1/.* members"
+    timeout: 30000
+- tapOn: "Close"
+- tapOn: "Activity.*"
+- extendedWaitUntil:
+    visible: "MAESTRO 4 deleted their account and left the mission"
+    timeout: 30000
