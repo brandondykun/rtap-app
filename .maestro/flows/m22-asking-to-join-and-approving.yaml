@@ -1,0 +1,332 @@
+# Asking to join and approving, merged from flows 16, 31, 76 and 51 (one fresh install, user 1 signed in on a
+# Battalion test plan; users 1 and 2 are reset on the server between sections). Sections, each starting on Missions,
+# signed in as user 1 with no missions:
+#   16 Ask to join: the mission code draws; user 2 asks with it; Approve on Team.
+#   31 Requests waiting: the pill, the TEAM dot and Manage team's count, gone once approved.
+#   76 Reset code, the rest: the hint, the earlier request still waits; a member's open code switches by itself.
+#   51 Mission code reset: asks first; the new code; the old one refused.
+appId: ${APP_ID}
+name: Asking to join and approving
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 16 Ask to join · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Asking to join with the mission code → Mission code draws. Also the host's side of a request: it
+# shows on Team by itself, and Approve adds the person (the checklist's Approve row is the joiner's side).
+# Test user 1 (given a Battalion test plan through the API) creates and shares "Maestro Alpha" on the device; test
+# user 2 asks to join with the code read off the mission code screen, and user 1 approves on Team.
+- runFlow: ../subflows/open-new-mission.yaml
+
+# Map menu → Manage team → Start sharing.
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Only on this device. Start sharing to bring your team in."
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- assertVisible: "1/300 members"
+
+# The mission code draws, with the code to type under it: 8 letters and numbers in fours, never 0, O, 1, I, L or U.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+      text: "[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}"
+    timeout: 20000
+- assertVisible:
+    id: "mission-code-qr"
+- assertNotVisible:
+    id: "mission-code-failed"
+# The code is read off the screen, as a person would type it.
+- copyTextFrom:
+    id: "mission-code-code"
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: requestJoin
+      AS: "2"
+      CODE: ${maestro.copiedText}
+- tapOn: "Close"
+
+# The request shows on Team by itself; Approve, and user 2 is a teammate.
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
+- assertVisible: "Teammates · 1"
+- assertVisible: "${USER2_CALLSIGN}"
+- assertNotVisible: "Approve ${USER2_CALLSIGN}"
+# (Team closes, so the reset starts from the map.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: battalion
+
+# ── 31 Requests waiting · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Map → Requests waiting indicators (without pulling down: the Missions card's pill that opens Team, the
+# map's TEAM dot, Manage team's count; all go once the request is answered). Test user 1 (Battalion test plan) shares
+# "Maestro Alpha" on the device; test user 2 asks to join with its code through the API.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+
+# A request arrives: the card's pill reads "1 request waiting", and tapping it opens Team with the request.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "1 request waiting"
+    timeout: 30000
+- tapOn: "1 request waiting"
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 15000
+- assertVisible: "Requests, 1 request waiting"
+- tapOn: "Close"
+
+# On the map: TEAM carries the dot, and Manage team in the menu shows the count.
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- assertVisible:
+    id: "team-dot"
+- assertVisible: "TEAM, requests waiting"
+- runFlow: ../subflows/open-menu.yaml
+- assertVisible: "Manage team, 1 request waiting"
+
+# Approved: every indicator goes.
+- tapOn: "Manage team"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
+- assertNotVisible: "Requests, .*"
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible:
+      id: "team-dot"
+    timeout: 15000
+- assertVisible: "TEAM"
+- runFlow: ../subflows/open-menu.yaml
+- assertVisible: "Manage team"
+- assertNotVisible: "Manage team, .*waiting"
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+- assertNotVisible: "1 request waiting"
+
+# (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: battalion
+
+# ── 76 Reset code, the rest · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Asking to join with the mission code → Reset code, the rest (flow 51 covers the confirm, the new
+# code and the old one refused). Test user 1 (Battalion test plan) hosts "Maestro Alpha" on the device; test user 2
+# asks to join with the code before user 1 resets it. After Reset, the green hint "Code reset. The old code no longer
+# works." shows until the sheet closes; the earlier request still waits on Team and Approve adds user 2. Then the
+# member's side: user 1 is a member of user 2's "Maestro Host" with its ⋯ sheet open on the code; user 2 resets it
+# through the API and the open sheet switches to the new code by itself.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+# User 2 asks with the code as it is.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+      text: "[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- evalScript: ${output.oldCode = maestro.copiedText}
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: requestJoin
+      AS: "2"
+      CODE: ${output.oldCode}
+
+# Reset: the hint until the sheet closes.
+- tapOn: "Reset code"
+- extendedWaitUntil:
+    visible:
+      id: "reset-code"
+    timeout: 5000
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible: "Code reset. The old code no longer works."
+    timeout: 20000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Code reset. The old code no longer works."
+    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- assertNotVisible: "Code reset. The old code no longer works."
+- tapOn: "Close"
+
+# The request from before the reset still waits, and Approve adds user 2.
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/.* members"}}
+
+# The member's side: an open code switches by itself when the host resets it.
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- tapOn: "More for Maestro Host"
+# (Again if the sheet didn't open: the Simulator can ignore a tap just after the list changes.)
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible:
+        id: "mission-code-card-code"
+    commands:
+      - tapOn: "More for Maestro Host"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+      text: "${output.codeShown}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: resetCode, AS: "2", MISSION_ID: "${output.missionId}" }
+- evalScript: ${output.newShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
+- assertTrue: ${output.newShown !== output.codeShown}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-card-code"
+      text: "${output.newShown}"
+    timeout: 45000
+# (The ⋯ sheet closes, so the reset starts from Missions.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env:
+      PLAN: battalion
+
+# ── 51 Mission code reset · starts: Missions, signed in as user 1 on Battalion, no missions
+# Release checks: Screens and Android → QR sheets draw (the code after a reset); Team → the owner's Reset code: it asks
+# first, the new code draws marked new, and the old code no longer lets anyone ask to join (test user 2 tries it
+# through the API) while the new one does.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+
+# The code as it is.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+      text: "[A-HJKMNP-TV-Z2-9]{4}-[A-HJKMNP-TV-Z2-9]{4}"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- evalScript: ${output.oldCode = maestro.copiedText}
+- assertNotVisible:
+    id: "mission-code-new"
+
+# Reset code asks first; Cancel keeps the code.
+- tapOn: "Reset code"
+- extendedWaitUntil:
+    visible:
+      id: "reset-code"
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 5000
+- copyTextFrom:
+    id: "mission-code-code"
+- assertTrue: ${maestro.copiedText === output.oldCode}
+
+# Reset: a new code, marked new, and it draws.
+- tapOn: "Reset code"
+- extendedWaitUntil:
+    visible:
+      id: "reset-code"
+    timeout: 5000
+- tapOn: "Reset"
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-new"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- assertTrue: ${maestro.copiedText !== output.oldCode}
+- evalScript: ${output.newCode = maestro.copiedText}
+- assertVisible:
+    id: "mission-code-qr"
+- assertNotVisible:
+    id: "mission-code-failed"
+
+# The old code is refused; the new one asks to join.
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: expectCodeRefused
+      AS: "2"
+      CODE: ${output.oldCode}
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: requestJoin
+      AS: "2"
+      CODE: ${output.newCode}
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 30000
