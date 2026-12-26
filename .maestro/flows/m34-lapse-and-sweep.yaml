@@ -1,0 +1,350 @@
+# Lapse and sweep, merged from flows 88, 91 and 92 (one fresh install, user 1 signed in on Squad; between sections the
+# server is reset, user 1 gets Squad again, and the device's personal missions are deleted).
+# Sections, each starting on Missions, signed in as user 1 on Squad, with no missions:
+#   88 Lapse (host and member; ends with user 2's plan ended)
+#   91 Lapse freeze and warning (leaves "Maestro Synced (copy)" on the device)
+#   92 Sweep, online and offline (last: airplane mode on Android, turned off again in the section and on completion)
+appId: ${APP_ID}
+name: Lapse and sweep
+onFlowComplete:
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: squad
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 88 Lapse (release checks: Starting and ending a mission → Lapse) · starts: Missions, signed in as user 1 on Squad, no missions
+# Release checks: Starting and ending a mission → Lapse. Host: test user 1 (Squad test plan) hosts "Maestro Alpha",
+# Live on Team; the plan ends (the API turns the test plan off): Team's card turns red, "Stopped: your subscription or
+# Op Pass has ended…", with See plans and no Start sharing. A plan again: the mission is Live again by itself.
+# Member: test user 2 hosts "Maestro Host" and test user 1 joins with the map open and its position on the server;
+# user 2's plan ends: the map turns view only (UNIT greyed) within seconds, and Team reads the member's stopped line
+# (a member isn't told why it stopped). (The stopped mission's stored position is cleared lazily on the server, as for
+# an idle stop, and no one can see it: not checked here.)
+# Host: Live, then the plan ends.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 1/9 members"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped: your subscription or Op Pass has ended\\. Get a subscription or an Op Pass in Plans, then start sharing again\\."
+    timeout: 45000
+- assertVisible: "See plans"
+- assertNotVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+
+# A plan again (Account asks /me again).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: ".*Squad · 9 members.*"
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+# Renewed while stopped by the lapse, the mission picks up by itself (the server carries a run its cover stopped on
+# once cover is back): Live again, with End sharing.
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 30000
+- assertVisible:
+    id: "team-sharing-status"
+    text: "Live · 1/9 members"
+- assertNotVisible: "See plans"
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Member: user 2's plan ends while the map is open.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- tapOn: "(Open )?Maestro Host"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "${output.publicId1}", SECONDS: "60" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "2" }
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: false
+    timeout: 30000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible:
+      id: "team-sharing-line"
+      text: "Stopped by itself\\. You can look but not change it until its host starts sharing it again\\."
+    timeout: 20000
+# (Team closes first, so the reset starts from the map.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset, Squad again; any personal mission left on the device is deleted.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: squad}}
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 91 Lapse freeze and warning (release checks: Purchases → Lapse freeze and warning (this device)) · starts: Missions, signed in as user 1 on Squad, no missions
+# Release checks: Purchases → Lapse freeze and warning (this device). Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" and a hosted, ended "Maestro Hosted" (both made through the API). The plan ends:
+# a unit added to "Maestro Synced" is set aside: Activity is red with "Maestro Synced wasn't saved to the cloud: you're
+# not subscribed." and "Your changes are in Maestro Synced (copy), on this device only. See plans to sync again.", and
+# "Maestro Synced (copy)" holds the unit. Once the sweep stamps them (the API runs it with 30 days' grace), each one's ⋯
+# sheet shows its warning with the removal date. A plan again: the warnings go at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Hosted", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 45000
+- extendedWaitUntil:
+    visible: "Personal, 1 mission"
+    timeout: 15000
+
+# The plan ends: an edit is set aside into a copy, and Activity says why.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Synced"
+# Added here; the server sets it aside at once, and the map goes back to the mission as the cloud has it (so the
+# unit's view closes by itself).
+- tapOn: "UNIT"
+- tapOn: "Add at center"
+- extendedWaitUntil:
+    visible: "ADD UNIT"
+    timeout: 10000
+- tapOn: "Clear Name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Lapsed Unit"
+- runFlow: ../subflows/hide-keyboard.yaml
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Activity, needs fixing"
+    timeout: 60000
+# (Once the map has gone back to the cloud copy and closed the unit's view: that also closes a panel opened before it.)
+- extendedWaitUntil:
+    notVisible: "Lapsed Unit(, .*)?"
+    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "Dismiss Unit|Maestro Synced wasn't saved to the cloud.*"}}
+# (iOS gives the card's message to screen readers as a hint, which Maestro doesn't see: there, the card and its Dismiss.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Maestro Synced wasn't saved to the cloud: you're not subscribed\\."
+          timeout: 15000
+      - assertVisible: "Your changes are in Maestro Synced \\(copy\\), on this device only\\. See plans to sync again\\."
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Dismiss Unit"
+          timeout: 15000
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Synced \\(copy\\)"
+    timeout: 30000
+- tapOn: "(Open )?Maestro Synced \\(copy\\)"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- tapOn: "LAYERS"
+- extendedWaitUntil:
+    visible: "Lapsed Unit"
+    timeout: 10000
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# The sweep stamps them: each ⋯ sheet warns, with the date.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1", GRACE: "30" }
+- tapOn: "More for Maestro Synced"
+- extendedWaitUntil:
+    visible: "Your subscription ended, so changes here no longer sync\\. On .+, Maestro Synced leaves the cloud and this device keeps its own copy, as does any other device you're signed in on\\. Subscribe again before then to keep syncing\\."
+    timeout: 45000
+- runFlow: ../subflows/go-back.yaml
+- tapOn: "More for Maestro Hosted"
+- extendedWaitUntil:
+    visible: "Your plan or Op Pass for Maestro Hosted ended, so changes no longer reach your team\\. On .+, it leaves the cloud and each device keeps its own copy\\. Renew before then to keep everything, team included\\."
+    timeout: 15000
+- runFlow: ../subflows/go-back.yaml
+
+# A plan again: the warnings go at once.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- tapOn: "More for Maestro Synced"
+- extendedWaitUntil:
+    visible: "Rename.*"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Your subscription ended.*"
+    timeout: 45000
+- runFlow: ../subflows/go-back.yaml
+- tapOn: "More for Maestro Hosted"
+- extendedWaitUntil:
+    visible: "Manage team.*"
+    timeout: 10000
+- assertNotVisible: "Your plan or Op Pass for Maestro Hosted ended.*"
+- runFlow: ../subflows/go-back.yaml
+
+# (Between sections: back to Missions, both users reset, Squad again; any personal mission left on the device is deleted.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: squad}}
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 92 Sweep, online and offline (release checks: Purchases → Dev sweep (this device), Offline on sweep day) · starts: Missions, signed in as user 1 on Squad, no missions
+# Release checks: Purchases → Dev sweep (this device), Offline on sweep day. Test user 1 (Squad test plan) has a synced
+# personal mission "Maestro Synced" (made through the API). The plan ends and the sweep runs with no grace (the API's
+# dev sweep): the mission leaves the cloud, this device keeps its own copy, and Missions says "Maestro Synced is no
+# longer in the cloud because you're not subscribed. This device kept its own copy, as does any other device you're
+# signed in on. See plans to sync again." Then "Maestro Later", the same way, but with the device offline while the
+# sweep runs: back online, it still makes its copy and shows the notice.
+# Online: the sweep takes it off; this device keeps its own copy and says so.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Synced" }
+- extendedWaitUntil:
+    visible: "Synced"
+    timeout: 45000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1" }
+- extendedWaitUntil:
+    visible: "Maestro Synced is no longer in the cloud because you're not subscribed\\. This device kept its own copy, as does any other device you're signed in on\\. See plans to sync again\\."
+    timeout: 60000
+- extendedWaitUntil:
+    visible: "On device"
+    timeout: 15000
+- assertNotVisible: "Synced"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Synced"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+- runFlow:
+    when:
+      visible:
+        id: "notice-card"
+    commands:
+      - tapOn: "Dismiss.*"
+
+# Offline on sweep day: the copy and notice come once back online.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: squad }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Later" }
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Later"
+    timeout: 45000
+# Offline (Android only: no airplane mode on the iOS Simulator), the sweep shows nothing until the device is back.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endPlan, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: sweep, AS: "1" }
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "(Open )?Maestro Later"
+          timeout: 5000
+      - assertNotVisible: "Maestro Later is no longer in the cloud.*"
+      - setAirplaneMode: disabled
+- extendedWaitUntil:
+    visible: "Maestro Later is no longer in the cloud because you're not subscribed\\. This device kept its own copy, as does any other device you're signed in on\\. See plans to sync again\\."
+    timeout: 120000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "" }
+- assertVisible: "Personal, 2 missions"
