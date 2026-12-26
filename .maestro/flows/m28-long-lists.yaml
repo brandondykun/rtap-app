@@ -1,0 +1,127 @@
+# Long lists, merged from flows 101 and 104 (one fresh install, user 1 signed in on the Battalion test plan; the server
+# is reset between sections, so each section's "Maestro Alpha" is its own). Sections:
+#   101 Layers long list · starts: Missions, signed in as user 1, no missions
+#   104 Team answers arrive · starts: Missions, signed in as user 1, no missions
+appId: ${APP_ID}
+name: Long lists
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+# ── 101 Layers long list (release checks: Map → Layers, long lists) · starts: Missions, signed in as user 1, no missions
+# Release checks: Map → Layers, long lists. Test user 1 (Battalion test plan) hosts "Maestro Alpha" (made and started
+# through the API) holding 105 points. Layers' Points tab counts "99+"; scrolling down the list brings up Back to top,
+# which goes back to the first point.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: addPoints, AS: "1", MISSION_ID: "${output.missionId}", COUNT: "105" }
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- tapOn: "LAYERS"
+# Android only for the count: iOS gives Maestro the tab's name alone.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "99\\+"
+          timeout: 30000
+- extendedWaitUntil:
+    visible: "105 points"
+    timeout: 30000
+- assertVisible: "105 points"
+- tapOn: "Points.*"
+- extendedWaitUntil:
+    visible: "Maestro P001"
+    timeout: 10000
+- assertNotVisible: "Back to top"
+- repeat:
+    times: 12
+    while:
+      notVisible: "Back to top"
+    commands:
+      - swipe:
+          start: 50%, 85%
+          end: 50%, 55%
+- assertVisible: "Back to top"
+- assertNotVisible: "Maestro P001"
+- tapOn: "Back to top"
+- extendedWaitUntil:
+    visible: "Maestro P001"
+    timeout: 10000
+
+# (The Layers panel closes before leaving the map.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+
+# ── 104 Team answers arrive (release checks: Sharing → Invites and requests arrive on their own, the host's side) · starts: Missions, signed in as user 1, no missions
+# Release checks: Sharing → Invites and requests arrive on their own (the host's side; flows 15, 16, 18, 19 and 31
+# cover the rest). Test user 1 (Battalion test plan) shares "Maestro Alpha" on the device and keeps Team open, touching
+# nothing. User 1 invites test user 2 through the API: the pending invite shows by itself. User 2 declines: it goes by
+# itself. User 2 asks to join with the code: the request shows by itself. User 2 takes the request back: it goes by
+# itself. Each within 15 s, with no pull.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: missionId, AS: "1", NAME: "Maestro Alpha" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+
+# An invite sent elsewhere shows; declined, it goes.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}" }
+- extendedWaitUntil:
+    visible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: declineInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+- extendedWaitUntil:
+    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
+    timeout: 15000
+
+# A request shows; taken back, it goes.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
+- extendedWaitUntil:
+    visible:
+      id: "mission-code-code"
+    timeout: 20000
+- copyTextFrom:
+    id: "mission-code-code"
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 10000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }
+- extendedWaitUntil:
+    visible: "Approve ${USER2_CALLSIGN}"
+    timeout: 15000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: cancelRequest, AS: "2", REQUEST_ID: "${output.requestId}" }
+- extendedWaitUntil:
+    notVisible: "Approve ${USER2_CALLSIGN}"
+    timeout: 15000
