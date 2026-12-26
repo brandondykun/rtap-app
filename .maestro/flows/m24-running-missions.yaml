@@ -1,0 +1,246 @@
+# Running missions, merged from flows 29, 37 and 38 (one fresh install; test user 1 on a Battalion test plan, signed
+# in once; the server is reset between sections). Sections:
+#   29 One running mission · starts: signed out, fresh install (signs user 1 in)
+#   37 Idle end            · starts: Missions, signed in as user 1, no missions
+#   38 Mission groups      · starts: Missions, signed in as user 1, no missions (it counts them)
+appId: ${APP_ID}
+name: Running missions
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/reset-both.yaml
+- runFlow:
+    file: ../subflows/sign-in-user1.yaml
+    env:
+      PLAN: battalion
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 29 One running mission (release checks: Starting and ending a mission → One running mission) · starts: signed out, fresh install
+# Test user 1 (Battalion test plan) shares "Maestro Alpha", then tries to share a second mission on the device.
+- runFlow: ../subflows/host-maestro-alpha.yaml
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+
+# A second mission can't start sharing while the first one is.
+- tapOn: "New( mission)?"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Bravo"
+- tapOn: "Create"
+# New opens the new mission's map straight away.
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "\"Maestro Alpha\" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again."
+    timeout: 20000
+- assertVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+# (Team closes before the reset.)
+- tapOn: "Close"
+
+# (Between sections: back to Missions, both users reset; "Maestro Bravo", only on the device, is deleted too.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+- runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
+
+# ── 37 Idle end (release checks: Starting and ending a mission → Idle end) · starts: Missions, signed in as user 1, no missions
+# A shared mission unused for 24 hours stops by itself (the staging dev endpoint moves its last use back a day). Host's
+# side: test user 1's Team says why, with Start sharing. Member's side: test user 1's open map of test user 2's mission
+# turns view only at once.
+
+# The host's side: Maestro Alpha, shared and running, reaches the device; Team open on it while it goes idle.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 30000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Alpha"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "1", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "Stopped by itself after 24 hours unused. Start sharing again to pick up where you left off."
+    timeout: 30000
+- assertVisible: "By itself · .*"
+- assertVisible: "Start sharing"
+- assertNotVisible: "End sharing"
+- tapOn: "Close"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "STOPPED"
+    timeout: 15000
+# The card's run line: Android only (iOS shows Maestro the card's name alone; the line is the hint VoiceOver reads).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "By itself.*"
+
+# The member's side: on test user 2's running mission's map when it goes idle, a toast says so and the add tools
+# grey out.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Host"
+- extendedWaitUntil:
+    visible:
+      text: "UNIT"
+      enabled: true
+    timeout: 20000
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: makeIdle, AS: "2", MISSION_ID: "${output.missionId}" }
+- extendedWaitUntil:
+    visible: "This mission isn't being shared any more, so you can look at it but not change it. Its host can start sharing it again."
+    timeout: 30000
+- assertVisible:
+    text: "UNIT"
+    enabled: false
+
+# (Between sections: back to Missions, both users reset.)
+- runFlow: {file: ../subflows/section-reset-signed-in.yaml, env: {PLAN: battalion}}
+
+# ── 38 Mission groups (release checks: Sync and the shared mark → Who hosts, on the card; Groups and filters) · starts: Missions, signed in as user 1, no missions
+# Test user 1 has a mission only on the device (Maestro Alpha), hosts one test user 2 joins (Maestro Hosted), and joins
+# test user 2's (Maestro Host).
+
+- runFlow: ../subflows/open-new-mission.yaml
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 10000
+
+# Maestro Hosted: user 1's, running, and user 2 joins it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "2" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Hosted", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: invite, AS: "1", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId2}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: acceptInvite, AS: "2", INVITE_ID: "${output.inviteId}" }
+# Maestro Host: user 2's, and user 1 joins it.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
+- runFlow: ../subflows/join-host-mission.yaml
+
+# Each card says who hosts it and its members; the mission only on this device says neither.
+# (Android only: iOS shows Maestro the card's name alone; its details are the hint VoiceOver reads after it.)
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "You host · 2/\\d+ members"
+          timeout: 30000
+# Android only: iOS shows Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Host ${USER2_CALLSIGN} · 2/\\d+ members"
+# Android only: iOS gives Maestro the card's name alone (its details are the hint VoiceOver reads after it).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible:
+          text: "ON DEVICE"
+          below: "(Open )?Maestro Alpha"
+- assertNotVisible:
+    text: "(You host|Host ).*"
+    below: "Just for you, not shared yet.*"
+
+# The groups, in order, with their counts; All picked.
+- assertVisible: "All, 3 missions"
+- assertVisible: "Hosting, 1 mission"
+- assertVisible: "Joined, 1 mission"
+- assertVisible: "Personal, 1 mission"
+# (iOS reads a group's heading as "Hosting: 1 mission".)
+- assertVisible: "HOSTING  ·  1|Hosting: 1 mission"
+- assertVisible:
+    text: "JOINED  ·  1|Joined: 1 mission"
+    below: "(Open )?Maestro Hosted"
+- assertVisible:
+    text: "PERSONAL  ·  1|Personal: 1 mission"
+    below: "(Open )?Maestro Host"
+
+# A filter lists only its group, and stays picked after the app restarts.
+- tapOn: "Joined, 1 mission"
+- extendedWaitUntil:
+    notVisible: "(Open )?Maestro Hosted"
+    timeout: 10000
+- assertVisible: "(Open )?Maestro Host"
+- assertNotVisible: "(Open )?Maestro Alpha"
+- assertNotVisible: "HOSTING  ·  .*"
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible:
+      id: "missions-screen"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Host"
+    timeout: 15000
+- assertVisible:
+    text: "Joined, 1 mission"
+    selected: true
+- assertNotVisible: "(Open )?Maestro Hosted"
+- assertNotVisible: "(Open )?Maestro Alpha"
+- tapOn: "Hosting, 1 mission"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Hosted"
+    timeout: 10000
+- assertNotVisible: "(Open )?Maestro Host"
+- assertNotVisible: "(Open )?Maestro Alpha"
+- tapOn: "Personal, 1 mission"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
+- assertNotVisible: "Maestro Host.*"
+- tapOn: "All, 3 missions"
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Hosted"
+    timeout: 10000
