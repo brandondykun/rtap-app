@@ -189,7 +189,12 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.hostId}", PUBLIC_IDS: "" }
-- tapOn: "Close"
+# The Simulator sometimes ignores this Close: tap again while Team is still open.
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Close"
+      GONE: "Leave mission"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
