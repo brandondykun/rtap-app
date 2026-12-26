@@ -1,0 +1,234 @@
+# Account on a plan, merged from flows 57 and 90 (one fresh install; test user 1).
+# Sections:
+#   57 Account screen · starts: Missions, fresh install, user 1 signed in with no plan (it gives itself Battalion).
+#   90 Hosted missions limit · starts: Missions, signed in, server reset, a Battalion test plan (section reset).
+# 57 goes first with no PLAN at sign-in: it checks "Plan: Free".
+appId: ${APP_ID}
+name: Account on a plan
+onFlowComplete:
+  - setOrientation: PORTRAIT
+  - runFlow:
+      when:
+        platform: Android
+      commands:
+        - setAirplaneMode: disabled
+  - runScript:
+      file: ../scripts/api.js
+      env: { ACTION: setLimit, AS: "1", LIMIT: "100" }
+---
+- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow: ../subflows/sign-in-user1.yaml
+- extendedWaitUntil:
+    visible: "No missions yet"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*from your account"
+    timeout: 15000
+
+# ── 57 Account screen (release checks: Accounts → Account screen) · starts: Missions, signed in as user 1, no plan
+# Release checks: Accounts → Account screen. Test user 1, signed in with no plan: Profile (callsign with its edit
+# button, Name and rank, Public ID with Copy turning to Copied, the note), Sign-in & plan (Email CONFIRMED, Plan Free,
+# Change password), then Sign out with its note and Delete account. Given a test plan through the API, Plan shows the
+# tier and members. Landscape: Profile on the left, the rest on the right. Offline it shows the last copy.
+# (scripts/e2e.sh turns airplane mode off whatever happens.)
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: myPublicId, AS: "1" }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+
+# Profile.
+- assertVisible: "Show my code"
+- assertVisible: "${USER1_CALLSIGN}"
+- assertVisible: "Edit callsign"
+- assertVisible: "Name and rank"
+- assertVisible: "Add your name and rank"
+- assertVisible: "Public ID"
+- assertVisible: "${output.publicId1}"
+- assertVisible: "Your default callsign and rank. Each mission can have its own, set on its Team screen. Teammates add you with your public ID or QR code."
+- tapOn: "Copy public ID"
+- extendedWaitUntil:
+    visible: "Copied"
+    timeout: 5000
+
+# Sign-in & plan, then leaving.
+- scrollUntilVisible:
+    element: "Change password"
+    direction: DOWN
+- assertVisible: "Sign-in & plan"
+- assertVisible: "${USER1_EMAIL}"
+- assertVisible: "CONFIRMED"
+- assertNotVisible: "Not confirmed yet."
+- assertVisible: "Plan: Free. See plans"
+- scrollUntilVisible:
+    element: "Delete account"
+    direction: DOWN
+- assertVisible: "Sign out"
+- assertVisible: "Your maps stay on this device when you sign out."
+
+# With a plan: the tier and its members, as a test subscription.
+- tapOn: "Back"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: testPlan, AS: "1", PLAN: battalion }
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- scrollUntilVisible:
+    element: "Plan: Battalion · 300 members.*"
+    direction: DOWN
+    timeout: 20000
+- assertVisible: ".*Test subscription.*"
+
+# Landscape: Profile on the left, Sign-in & plan and leaving on the right.
+- setOrientation: LANDSCAPE_LEFT
+- extendedWaitUntil:
+    visible:
+      id: "account-landscape"
+    timeout: 10000
+- assertVisible:
+    id: "account-left"
+- assertVisible: "Profile"
+- assertVisible: "Sign-in & plan"
+- assertVisible: "${output.publicId1}"
+- setOrientation: PORTRAIT
+- extendedWaitUntil:
+    visible:
+      id: "account-portrait"
+    timeout: 10000
+
+# Offline, reopened: the last copy.
+- tapOn: "Back"
+# Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - setAirplaneMode: enabled
+      - runFlow: ../subflows/open-menu.yaml
+      - tapOn: "Account"
+      - extendedWaitUntil:
+          visible: "Profile"
+          timeout: 10000
+      - assertVisible: "${output.publicId1}"
+      - scrollUntilVisible:
+          element: "Plan: Battalion · 300 members.*"
+          direction: DOWN
+      - assertVisible: "${USER1_EMAIL}"
+      - setAirplaneMode: disabled
+# Portrait again for the next section (the old flow's onFlowComplete).
+- setOrientation: PORTRAIT
+
+- runFlow:
+    file: ../subflows/section-reset-signed-in.yaml
+    env: {PLAN: battalion}
+
+# ── 90 Hosted missions limit (release checks: Purchases → Hosted missions limit) · starts: Missions, signed in, server reset, Battalion
+# Release checks: Purchases → Hosted missions limit. The site's limit set to 2 through the API (put back to 100 when
+# the flow ends, and by every reset). Test user 1 (Battalion test plan) hosts "Maestro Alpha" and "Maestro Bravo"
+# (made through the API, then ended). Start sharing a third, "Maestro Charlie", made on the device: "Max missions in
+# the cloud reached. Delete an old mission, then try again." and nothing new reaches the server. "Maestro Alpha"
+# deleted, Start sharing again: it shares.
+# Two hosted missions, both ended; the limit at 2 (Account asks /me again, so the app knows it).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Alpha", START: "true" }
+- evalScript: ${output.alphaId = output.missionId}
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: createMission, AS: "1", NAME: "Maestro Bravo", START: "true" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: endMission, AS: "1", MISSION_ID: "${output.missionId}" }
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setLimit, AS: "1", LIMIT: "2" }
+- extendedWaitUntil:
+    visible: "Hosting, 2 missions"
+    timeout: 45000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Account"
+- extendedWaitUntil:
+    visible: "Profile"
+    timeout: 10000
+- runFlow: ../subflows/go-back.yaml
+
+# A third: refused, and nothing new on the server.
+- tapOn: "New( mission)?"
+- tapOn: "Mission name"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
+- eraseText: 30
+- runFlow:
+    file: ../subflows/type.yaml
+    env:
+      TEXT: "Maestro Charlie"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 20000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "Max missions in the cloud reached\\. Delete an old mission, then try again\\."
+    timeout: 20000
+- assertNotVisible: "End sharing"
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha,Maestro Bravo" }
+
+# One deleted: the third shares.
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: deleteMission, AS: "1", MISSION_ID: "${output.alphaId}" }
+# Back (the message has a close of its own).
+- runFlow: ../subflows/go-back.yaml
+# (Again if Team is still up: the Simulator can ignore the tap.)
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      notVisible: "LAYERS"
+    commands:
+      - runFlow: ../subflows/go-back.yaml
+- extendedWaitUntil:
+    visible: "LAYERS"
+    timeout: 10000
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Back to missions"
+- extendedWaitUntil:
+    visible: "Hosting, 1 mission"
+    timeout: 45000
+- runFlow:
+    file: ../subflows/open-mission.yaml
+    env:
+      MISSION: "Maestro Charlie"
+- runFlow: ../subflows/open-menu.yaml
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible: "Start sharing"
+    timeout: 10000
+- tapOn: "Start sharing"
+- extendedWaitUntil:
+    visible: "End sharing"
+    timeout: 30000
+- retry:
+    maxRetries: 3
+    commands:
+      - runScript:
+          file: ../scripts/api.js
+          env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Bravo,Maestro Charlie" }
+# The limit back to 100 (the old flow's onFlowComplete).
+- runScript:
+    file: ../scripts/api.js
+    env: { ACTION: setLimit, AS: "1", LIMIT: "100" }
