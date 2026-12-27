@@ -205,7 +205,7 @@ onFlowComplete:
 - assertVisible: ".*[0-9]° [NS] .*[0-9]° [EW].*"
 - assertVisible: ".*[0-9] mils.*"
 - assertVisible: ".*[0-9] ft.*"
-# (Units back to MGRS, Degrees, Meters for the sections after, as flow 44 does it.)
+# (Units back to MGRS, Degrees, Meters for the sections after.)
 - runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:

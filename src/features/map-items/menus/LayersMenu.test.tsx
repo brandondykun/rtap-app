@@ -57,6 +57,8 @@ describe('LayersMenu', () => {
     expect(screen.getByLabelText('Units')).toBeSelected();
     expect(screen.getByText('No units yet')).toBeTruthy();
     expect(screen.getByText('Units you add to the map\nwill be listed here.')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Points'));
+    expect(screen.getByText('No points yet')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Lines'));
     expect(screen.getByText('No lines yet')).toBeTruthy();
     await fireEvent.press(screen.getByLabelText('Polygons'));

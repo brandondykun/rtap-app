@@ -61,6 +61,16 @@ describe('AddLineMenu', () => {
     expect(useMenu.getState().stack).toEqual([{ id: 'line.edit', params: { itemId: item.id } }]);
   });
 
+  it('keeps Save off with one point, and turns it on at the second', async () => {
+    await open();
+    await fireEvent.changeText(screen.getByLabelText('Name'), 'RED');
+    await act(async () => useDraft.getState().addVertex(p(0)));
+    expect(screen.getByText('POINTS · 1')).toBeTruthy();
+    expect(screen.getByLabelText('Save')).toBeDisabled();
+    await act(async () => useDraft.getState().addVertex(p(1)));
+    expect(screen.getByLabelText('Save')).toBeEnabled();
+  });
+
   it('fills the next name for the line type and follows a type change', async () => {
     const ctx = makeTestContext();
     await placeLine(ctx, { missionId: 'm1', points: [p(0), p(1)], lineType: 'phase-line', name: 'PL-1' });

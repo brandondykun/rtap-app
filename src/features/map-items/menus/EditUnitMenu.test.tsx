@@ -201,6 +201,19 @@ describe('EditUnitMenu', () => {
     expect(screen.getByLabelText('Echelon: Battalion')).toBeTruthy();
   });
 
+  it('reopens an air unit with its symbol set and type', async () => {
+    const ctx = makeTestContext();
+    const r = await placePoint(ctx, { missionId: 'm1', coord: AT, sidc: composeSidc('hostile', 'air-fixed-wing'), name: 'HOS-5' });
+    if (!r.ok) throw new Error('setup');
+    await renderWithProviders(<MenuHost landscape={false} missionId="m1" />, ctx);
+    await act(async () => useMenu.getState().openMenu('unit.edit', { itemId: r.value.id }));
+    await waitFor(() => expect(screen.getByLabelText('Edit')).toBeEnabled());
+    await fireEvent.press(screen.getByLabelText('Edit'));
+    expect(screen.getByLabelText('Air')).toBeSelected();
+    expect(screen.getByLabelText('Unit type: Fixed wing')).toBeTruthy();
+    expect(screen.queryByTestId('menu-section-Echelon')).toBeNull();
+  });
+
   it('Edit unlocks the form; Save writes and returns to the read-only view', async () => {
     const { ctx, id } = await openEditor();
     await fireEvent.press(screen.getByLabelText('Edit'));

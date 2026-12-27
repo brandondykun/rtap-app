@@ -277,6 +277,14 @@ describe('Leave, from the sheet', () => {
   const named = (name: string) => mockCtx!.db.getAll('SELECT id FROM missions WHERE name = ?', [name]);
   const mine = (name: string) => mockCtx!.db.getAll('SELECT id FROM missions WHERE name = ? AND created_by = ?', [name, ME]);
 
+  it('Cancel goes back to the rows and leaves nothing', async () => {
+    await leaveWith('Cancel');
+    expect(rows()).toEqual(['Manage team', 'Leave']);
+    expect(sharingApi.leaveMission).not.toHaveBeenCalled();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(await named('Op Iron')).toHaveLength(1);
+  });
+
   it('Keep a copy leaves with a copy, then the sheet goes', async () => {
     const id = await leaveWith('Keep a copy');
     await waitFor(() => expect(sharingApi.leaveMission).toHaveBeenCalledWith(id, expect.any(String), true));

@@ -295,6 +295,20 @@ describe('AddUnitMenu', () => {
     expect(screen.getByTestId('menu-section-Echelon')).toBeTruthy();
   });
 
+  it('has no Echelon for a dismounted unit either', async () => {
+    await open();
+    await fireEvent.press(screen.getByLabelText('Dismounted'));
+    expect(screen.getByLabelText('Dismounted')).toBeSelected();
+    expect(screen.queryByTestId('menu-section-Echelon')).toBeNull();
+  });
+
+  it('keeps the location fields in MGRS with Lat/Lon chosen (they are for typing a grid)', async () => {
+    useSettings.setState({ coordinateFormat: 'latlon' });
+    await open();
+    expect(screen.getByText('MGRS · Zone / 100K / Easting / Northing')).toBeTruthy();
+    expect(screen.getByLabelText('Northing')).toHaveDisplayValue(mgrsFieldsFor(CENTER).northing);
+  });
+
   it('names each symbol set in words, not just its frame', async () => {
     await open();
     const set = screen.getByTestId('menu-section-Symbol set');

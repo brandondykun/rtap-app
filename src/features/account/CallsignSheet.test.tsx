@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { components } from '@/lib/api/schema';
 import { saveTokens } from '@/lib/api/tokens';
 import { CALLSIGN_RULE } from '@/lib/identity/callsign';
-import { CALLSIGN_DEFAULT_LINE } from '@/features/sharing/messages';
+import { CALLSIGN_DEFAULT_LINE, CALLSIGN_REQUIRED } from '@/features/sharing/messages';
 import { DEFAULT_ACCOUNT, useAccount } from '@/stores/account';
 import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { useToast } from '@/stores/toast';
@@ -112,10 +112,20 @@ describe('CallsignSheet', () => {
     expect(screen.queryByText(CALLSIGN_RULE)).toBeNull();
   });
 
+  it('one over 16 characters shows the rule and stays open', async () => {
+    await renderWithProviders(<CallsignSheet />);
+    await fireEvent.changeText(screen.getByLabelText('Callsign'), 'ABCDEFGHIJKLMNOPQ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(CALLSIGN_RULE)).toBeTruthy();
+    expect(mockRouter.back).not.toHaveBeenCalled();
+    expect(useProfile.getState().callsign).toBe('VIPER 1');
+  });
+
   it('signed in, it cannot be emptied', async () => {
     await renderWithProviders(<CallsignSheet />);
     await fireEvent.changeText(screen.getByLabelText('Callsign'), '   ');
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText(CALLSIGN_REQUIRED)).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
     expect(useProfile.getState().callsign).toBe('VIPER 1');
   });

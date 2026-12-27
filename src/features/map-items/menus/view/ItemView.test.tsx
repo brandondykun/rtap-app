@@ -1,5 +1,5 @@
 import { itemCategory } from '@/features/symbology/categories';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { firstValueFrom } from 'rxjs';
 
 import { composeSidc } from '@/features/symbology/presets';
@@ -94,6 +94,26 @@ describe('ItemView', () => {
     expect(screen.getByText(`DIR (${v.refLabel})`)).toBeTruthy();
     expect(screen.getByText(v.bearingLabel)).toBeTruthy();
     expect(screen.queryByText(new RegExp(`${v.bearingLabel}.*${v.refLabel}`))).toBeNull();
+  });
+
+  it('with Lat/Lon, Mils and Feet: reads LAT/LON, the DIR in mils and ALT in ft, and follows the settings back', async () => {
+    useSettings.setState({ coordinateFormat: 'latlon', angleUnit: 'mil', altitudeUnit: 'ft' });
+    useOp.setState({ phase: 'on', at: OP_AT });
+    await open(composeSidc('friend', 'armor'), { elevationM: 88 });
+    const mils = describeVector(OP_AT, AT, { date: new Date(), declinationOverrideDeg: null, unit: 'mil', ref: useSettings.getState().northRef });
+    expect(screen.getByText('LAT/LON')).toBeTruthy();
+    expect(screen.getByTestId('coordinate-value')).toHaveTextContent(/^[0-9.]+° [NS] [0-9.]+° [EW]$/);
+    expect(mils.bearingLabel).toMatch(/^[0-9]+ mils$/);
+    expect(screen.getByText(`DIR (${mils.refLabel})`)).toBeTruthy();
+    expect(screen.getByText(mils.bearingLabel)).toBeTruthy();
+    expect(screen.getByText('289 ft')).toBeTruthy();
+
+    await act(async () => useSettings.setState({ coordinateFormat: 'mgrs', angleUnit: 'deg', altitudeUnit: 'm' }));
+    expect(screen.getByText('MGRS')).toBeTruthy();
+    expect(screen.queryByText('LAT/LON')).toBeNull();
+    expect(screen.queryByText(/mils/)).toBeNull();
+    expect(screen.queryByText(/ ft$/)).toBeNull();
+    expect(screen.getByText('88 m')).toBeTruthy();
   });
 
   it('air defense with only a ceiling: Ring disabled, ring row shows the ceiling', async () => {

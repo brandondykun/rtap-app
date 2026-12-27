@@ -174,6 +174,18 @@ describe('Overlays menu', () => {
     expect(await screen.findByText('Phase 2')).toBeTruthy();
   });
 
+  it('hides and shows an overlay from its row', async () => {
+    const { ctx } = await withOverlay();
+    await openMenu(ctx);
+    const hidden = async () => (await firstValueFrom(observeMissionOverlays(ctx.db, M)))[0].hidden;
+    await fireEvent.press(await screen.findByLabelText('Hide Phase 1'));
+    const show = await screen.findByLabelText('Show Phase 1');
+    expect(await hidden()).toBe(true);
+    await fireEvent.press(show);
+    await screen.findByLabelText('Hide Phase 1');
+    expect(await hidden()).toBe(false);
+  });
+
   it('Delete asks first, in its sheet', async () => {
     const { ctx, overlayId } = await withOverlay();
     await openMenu(ctx);

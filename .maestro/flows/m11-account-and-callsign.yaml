@@ -1,7 +1,8 @@
 # Account and callsign, merged from flows 05, 10 and 56 (test user 1, no plan). Sections and their start states:
 #   05 Signed-in account: fresh install, user 1 just signed in (ends signed out)
 #   10 Callsign sheet and sign out: its own fresh install, signed out (ends signed out, "Maestro Alpha" on the device)
-#   56 Edit callsign: missions deleted signed out, then signed in again
+#   56 Edit callsign (one Save, to the server; its rules are the CallsignSheet tests'): missions deleted signed out, then
+#      signed in again
 # (55 and 46 are m38: together over 15 minutes on the Simulator.)
 appId: ${APP_ID}
 name: Account and callsign
@@ -130,9 +131,9 @@ tags:
 
 # ── 56 Edit callsign (release checks: Accounts → Edit callsign (online)) · starts: Missions, signed in as user 1, no
 # missions
-# Test user 1 opens the Callsign sheet from Account: Cancel and ✕ keep the old callsign; over 16 characters or other
-# symbols shows the rule; emptied, it says one is needed; Save saves, on the device and on the account (asked through
-# the API). The next reset puts it back.
+# Test user 1 opens the Callsign sheet from Account; Save saves, on the device and on the account (asked through the
+# API). The next reset puts it back. Cancel, the ✕, too long, other symbols and emptied are the CallsignSheet component
+# tests'.
 - runFlow: ../subflows/open-menu.yaml
 - tapOn: "Account"
 - extendedWaitUntil:
@@ -140,81 +141,14 @@ tags:
     timeout: 10000
 - assertVisible: "${USER1_CALLSIGN}"
 
-# The sheet: the field holds the callsign, with the default line. Cancel keeps it.
-- tapOn: "Edit callsign"
-- extendedWaitUntil:
-    visible:
-      id: "callsign-form"
-    timeout: 10000
-- assertVisible: "Your default. You can set a different callsign and rank in each mission on its Team screen."
-- tapOn: "Clear Callsign"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
-- runFlow:
-    file: ../subflows/type.yaml
-    env:
-      TEXT: "EDIT 7"
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    notVisible:
-      id: "callsign-form"
-    timeout: 5000
-- assertVisible: "${USER1_CALLSIGN}"
-- assertNotVisible: "EDIT 7"
-
-# ✕ keeps it too.
-- tapOn: "Edit callsign"
-- extendedWaitUntil:
-    visible:
-      id: "callsign-form"
-    timeout: 10000
-- tapOn: "Clear Callsign"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
-- runFlow:
-    file: ../subflows/type.yaml
-    env:
-      TEXT: "EDIT 7"
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible:
-      id: "callsign-form"
-    timeout: 5000
-- assertVisible: "${USER1_CALLSIGN}"
-
-# The rules: too long, a symbol, empty. Each keeps the sheet open with the reason.
-- tapOn: "Edit callsign"
-- extendedWaitUntil:
-    visible:
-      id: "callsign-form"
-    timeout: 10000
-- tapOn: "Clear Callsign"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
-- inputText: "ABCDEFGHIJKLMNOPQ"
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
-- assertVisible:
-    id: "callsign-form"
-- tapOn: "Clear Callsign"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
-- inputText: "AB!"
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- assertVisible: "Up to 16 letters, numbers, spaces or hyphens"
-- tapOn: "Clear Callsign"
-- tapOn: "Save"
-- assertVisible: "Set a callsign so your team can see who you are"
-- assertVisible:
-    id: "callsign-form"
-
 # Save: the new callsign on Account and on the server.
-- tapOn:
-    # The box, not the sheet's title (also "Callsign").
-    text: "Callsign"
-    childOf:
-      id: "callsign-form-scroll"
-- runFlow: ../subflows/field-ready.yaml
+- tapOn: "Edit callsign"
+- extendedWaitUntil:
+    visible:
+      id: "callsign-form"
+    timeout: 10000
+- tapOn: "Clear Callsign"
+- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - runFlow:
     file: ../subflows/type.yaml
     env:

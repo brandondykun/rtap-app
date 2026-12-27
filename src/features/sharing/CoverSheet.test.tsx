@@ -60,6 +60,14 @@ describe('Start with…', () => {
     expect(useSharingAnswers.getState().answer).toMatchObject({ missionId: M, status: SHARING });
   });
 
+  it('with no plan and two unused passes of one tier, lists that tier once, "2 unused"', async () => {
+    useAccount.setState({ user: { ...user(OWNER), subscription: null, op_passes: [opPass('s1', 'squad', 9), opPass('s2', 'squad', 9)] } });
+    await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />);
+    const radios = screen.getAllByRole('radio');
+    expect(radios.map((r) => r.props.accessibilityLabel)).toEqual(['Squad Op Pass, Up to 9 members · 72 hours · 2 unused']);
+    expect(screen.queryByLabelText(/your subscription/)).toBeNull();
+  });
+
   it('starts with the pass picked', async () => {
     const ctx = makeTestContext();
     await renderWithProviders(<CoverSheet missionId={M} mode="start" players={2} seats={9} />, ctx);
