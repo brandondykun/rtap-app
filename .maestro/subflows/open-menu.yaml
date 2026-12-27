@@ -2,6 +2,9 @@
 # sliding in, on the item that was there (Back to missions opened Settings): wait for it to settle first. The Simulator
 # can also ignore the Menu tap itself (just after the screen turns, or a page closes): tap again if the menu
 # (its Settings row) hasn't come.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - tapOn: "Menu"
@@ -11,9 +14,15 @@ appId: ${APP_ID}
     commands:
       - waitForAnimationToEnd:
           timeout: 2000
+      - evalScript: ${output.menuOpen = false}
       - runFlow:
           when:
-            notVisible: "Settings"
+            visible: "Settings"
+          commands:
+            - evalScript: ${output.menuOpen = true}
+      - runFlow:
+          when:
+            true: ${!output.menuOpen}
           commands:
             - tapOn: "Menu"
             - waitForAnimationToEnd:

@@ -3,6 +3,9 @@
 # keyboard away" does it: a sheet's title, the map's keyboard bar (Done), or elsewhere the blank space just under the
 # page's header. (While the keyboard is up, a button under it can't be tapped: that tap only closes the keyboard.)
 # The bar is found by its own id: iOS's keyboard also reports a "toolbar", and lists the bar's Done outside the bar.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -16,17 +19,22 @@ appId: ${APP_ID}
     commands:
       - waitForAnimationToEnd:
           timeout: 1000
+      - evalScript: ${output.sheetTitle = true}
       - runFlow:
           when:
-            visible:
+            notVisible:
               id: "form-sheet-title"
+          commands:
+            - evalScript: ${output.sheetTitle = false}
+      - runFlow:
+          when:
+            true: ${output.sheetTitle}
           commands:
             - tapOn:
                 id: "form-sheet-title"
       - runFlow:
           when:
-            notVisible:
-              id: "form-sheet-title"
+            true: ${!output.sheetTitle}
           commands:
             - runFlow:
                 when:
@@ -67,10 +75,16 @@ appId: ${APP_ID}
                             point: 50%, 14%
                         - waitForAnimationToEnd:
                             timeout: 1000
+                        - evalScript: ${output.keyboardStayed = true}
                         - runFlow:
                             when:
-                              visible:
+                              notVisible:
                                 id: "UIKeyboardLayout.*"
+                            commands:
+                              - evalScript: ${output.keyboardStayed = false}
+                        - runFlow:
+                            when:
+                              true: ${output.keyboardStayed}
                             commands:
                               - tapOn:
                                   point: 50%, 18%

@@ -1,5 +1,8 @@
 # Taps TAP and waits for GONE to go. The Simulator can ignore a tap just after the screen changed, so if GONE is still
 # there after a few seconds, TAP once more.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - tapOn: "${TAP}"
@@ -7,9 +10,15 @@ appId: ${APP_ID}
     notVisible: "${GONE}"
     timeout: 5000
     optional: true
+- evalScript: ${output.tapUntilStayed = true}
 - runFlow:
     when:
-      visible: "${GONE}"
+      notVisible: "${GONE}"
+    commands:
+      - evalScript: ${output.tapUntilStayed = false}
+- runFlow:
+    when:
+      true: ${output.tapUntilStayed}
     commands:
       - tapOn: "${TAP}"
 - extendedWaitUntil:

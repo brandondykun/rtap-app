@@ -1,5 +1,8 @@
 # Taps TAP and waits for EXPECT. The Simulator can ignore a tap just after the screen changed (a button that has just
 # appeared), so if EXPECT hasn't come in a few seconds and TAP is still there, TAP once more.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - tapOn: "${TAP}"
@@ -7,9 +10,15 @@ appId: ${APP_ID}
     visible: "${EXPECT}"
     timeout: 5000
     optional: true
+- evalScript: ${output.tapUntilGot = false}
 - runFlow:
     when:
-      notVisible: "${EXPECT}"
+      visible: "${EXPECT}"
+    commands:
+      - evalScript: ${output.tapUntilGot = true}
+- runFlow:
+    when:
+      true: ${!output.tapUntilGot}
       visible: "${TAP}"
     commands:
       - tapOn: "${TAP}"

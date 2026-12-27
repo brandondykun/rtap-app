@@ -1,6 +1,9 @@
 # Back from the screen or sheet on top, as a person would: Android's back button; on iOS (which has none) the ✕
 # (Close) or ‹ (Back) in the top bar or sheet. Close first: a sheet's ✕ sits over the page's ‹, which stays on the
 # screen under it. Fails when iOS shows neither, rather than doing nothing.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -14,9 +17,15 @@ appId: ${APP_ID}
     commands:
       - assertVisible: "Close|Back"
       - evalScript: ${output.wentBack = false}
+      - evalScript: ${output.hasClose = true}
       - runFlow:
           when:
-            visible: "Close"
+            notVisible: "Close"
+          commands:
+            - evalScript: ${output.hasClose = false}
+      - runFlow:
+          when:
+            true: ${output.hasClose}
           commands:
             - tapOn: "Close"
             - evalScript: ${output.wentBack = true}

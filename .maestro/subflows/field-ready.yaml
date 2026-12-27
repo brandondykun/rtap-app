@@ -3,6 +3,9 @@
 # offer "Use Strong Password?", which takes the keystrokes: closed (✕) so the flow types its own. Android types at once.
 # After a field's Clear (✕) no tap on the field: Clear already focuses it, and a second tap while the iOS keyboard is
 # coming up can close it again, so the text goes nowhere.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -11,9 +14,15 @@ appId: ${APP_ID}
     commands:
       - waitForAnimationToEnd:
           timeout: 3000
+      - evalScript: ${output.strongPassword = true}
       - runFlow:
           when:
-            visible: "Use Strong Password\\?"
+            notVisible: "Use Strong Password\\?"
+          commands:
+            - evalScript: ${output.strongPassword = false}
+      - runFlow:
+          when:
+            true: ${output.strongPassword}
           commands:
             - tapOn:
                 id: "xmark"

@@ -4,6 +4,9 @@
 # that something else on screen may already show (a "0"), BELOW names the label over the field, so only the field counts.
 # EACH (any value) types one character at a time on iOS instead, with no erasing: for MGRS fields, where a Backspace in
 # an empty field moves back to the field before it.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - runFlow:
@@ -31,27 +34,50 @@ appId: ${APP_ID}
           file: ../scripts/type-re.js
           env:
             TEXT: ${TEXT}
+      - evalScript: ${output.typed = false}
       - runFlow:
           when:
             true: ${typeof BELOW === 'undefined'}
           commands:
+            - runFlow:
+                when:
+                  visible: ${output.typeRe}
+                commands:
+                  - evalScript: ${output.typed = true}
             - repeat:
                 while:
-                  notVisible: ${output.typeRe}
+                  true: ${!output.typed}
                 times: 2
                 commands:
                   - eraseText: 60
                   - inputText: ${TEXT}
+                  - runFlow:
+                      when:
+                        visible: ${output.typeRe}
+                      commands:
+                        - evalScript: ${output.typed = true}
       - runFlow:
           when:
             true: ${typeof BELOW !== 'undefined'}
           commands:
-            - repeat:
-                while:
-                  notVisible:
+            - runFlow:
+                when:
+                  visible:
                     text: ${output.typeRe}
                     below: ${BELOW}
+                commands:
+                  - evalScript: ${output.typed = true}
+            - repeat:
+                while:
+                  true: ${!output.typed}
                 times: 2
                 commands:
                   - eraseText: 60
                   - inputText: ${TEXT}
+                  - runFlow:
+                      when:
+                        visible:
+                          text: ${output.typeRe}
+                          below: ${BELOW}
+                      commands:
+                        - evalScript: ${output.typed = true}

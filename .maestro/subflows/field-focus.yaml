@@ -2,6 +2,9 @@
 # The Simulator can ignore a tap just after a page or sheet opens, and the typing then goes nowhere. (The keyboard is
 # seen by its layout's id, or on the map by the app's keyboard bar.) With BELOW, the field is the FIELD below BELOW: where
 # a shown label above it has the field's own name.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - runFlow: field-ready.yaml
@@ -9,10 +12,16 @@ appId: ${APP_ID}
     when:
       platform: iOS
     commands:
+      - evalScript: ${output.keyboardUp = false}
       - runFlow:
           when:
-            notVisible:
+            visible:
               id: "UIKeyboardLayout.*"
+          commands:
+            - evalScript: ${output.keyboardUp = true}
+      - runFlow:
+          when:
+            true: ${!output.keyboardUp}
           commands:
             - runFlow:
                 when:
