@@ -21,6 +21,15 @@ describe('reportSuspect', () => {
 const MISSION = '0b1c2d3e-4f50-4617-8899-aabbccddeeff';
 
 describe('redactTransaction', () => {
+  it("drops the performance data of Maestro's sign-in link, whose route params carry a session", () => {
+    const event = {
+      type: 'transaction',
+      transaction: '/e2e-sign-in',
+      contexts: { trace: { data: { 'route.params': { auth: '{"tokens":{}}' } } } },
+    } as unknown as TransactionEvent;
+    expect(redactTransaction(event)).toBeNull();
+  });
+
   it('strips ids and query strings from the name, request and every span', () => {
     const event = {
       type: 'transaction',
@@ -84,6 +93,11 @@ describe('redactBreadcrumb', () => {
       url: 'https://api.rtap.app/api/v1/missions/[id]/leave/',
       method: 'POST',
     });
+  });
+
+  it("drops any breadcrumb about Maestro's sign-in link, which carries a session", () => {
+    expect(redactBreadcrumb({ category: 'navigation', data: { to: '/e2e-sign-in', params: { auth: '{"tokens":{}}' } } })).toBeNull();
+    expect(redactBreadcrumb({ category: 'navigation', message: 'map-preview://e2e-sign-in?auth=x' })).toBeNull();
   });
 
   it('still redacts grids in breadcrumb messages', () => {

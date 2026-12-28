@@ -37,16 +37,33 @@ export function onSimulator(os: string, documentUri: string): boolean {
   return os === 'ios' && documentUri.includes('/CoreSimulator/Devices/');
 }
 
-/** Console breadcrumbs are dropped; request breadcrumbs lose ids and query strings from their address. */
+/** Whether a breadcrumb or event is about Maestro's sign-in link (`e2e-sign-in`), whose parameters carry a session. */
+const aboutE2eSignIn = (value: unknown): boolean => {
+  try {
+    return JSON.stringify(value)?.includes('e2e-sign-in') ?? false;
+  } catch {
+    return true;
+  }
+};
+
+/**
+ * Console breadcrumbs are dropped, and any about Maestro's sign-in link; request breadcrumbs lose ids and query strings
+ * from their address.
+ */
 export function redactBreadcrumb(crumb: Breadcrumb): Breadcrumb | null {
   if (crumb.category === 'console') return null;
+  if (aboutE2eSignIn(crumb)) return null;
   if (crumb.message) crumb.message = redactLocation(crumb.message);
   if (typeof crumb.data?.url === 'string') crumb.data.url = redactUrlIds(crumb.data.url);
   return crumb;
 }
 
-/** Performance data: ids and query strings out of the screen name, the request address and every span. */
+/**
+ * Performance data: ids and query strings out of the screen name, the request address and every span. Dropped whole
+ * for Maestro's sign-in link.
+ */
 export function redactTransaction(event: TransactionEvent): TransactionEvent | null {
+  if (aboutE2eSignIn(event)) return null;
   if (event.transaction) event.transaction = redactUrlIds(event.transaction);
   if (event.request?.url) event.request.url = redactUrlIds(event.request.url);
   // The screen's own span (its data can hold `route.href`, the path with ids) and every child span.
