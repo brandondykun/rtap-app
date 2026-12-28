@@ -18,6 +18,23 @@ describe('parseE2eAuth', () => {
     expect(parseE2eAuth(link(accented))).toEqual(accented);
   });
 
+  it('decodes without atob, which the app’s JavaScript engine lacks (Jest has it)', () => {
+    const { atob } = globalThis as { atob?: unknown };
+    delete (globalThis as { atob?: unknown }).atob;
+    try {
+      expect(parseE2eAuth(link(AUTH))).toEqual(AUTH);
+    } finally {
+      (globalThis as { atob?: unknown }).atob = atob;
+    }
+  });
+
+  it('decodes every padding length the same as Node', () => {
+    for (const name of ['A', 'AB', 'ABC', 'ABCD', 'ABCDE', 'ÉLAN ✓']) {
+      const value = { ...AUTH, user: { ...AUTH.user, preferred_callsign: name } };
+      expect(parseE2eAuth(link(value))).toEqual(value);
+    }
+  });
+
   it('refuses plain JSON: iOS hands the app a partly decoded link, so only base64url arrives intact', () => {
     expect(parseE2eAuth(JSON.stringify(AUTH))).toBeNull();
   });

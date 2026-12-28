@@ -21,13 +21,22 @@ export function e2eLinksAllowed(channel: string | null, apiUrl: string | null): 
 
 const isString = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
+const BASE64URL = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
 /** base64url (no padding) → text. Only letters, digits, - and _ survive iOS opening the link, which decodes some of a
- * %-encoded value on the way (seen: : , + arrive bare). Null for anything that isn't base64url. */
+ * %-encoded value on the way (seen: : , + arrive bare). Decoded by hand: the app's JavaScript engine has no atob. Null
+ * for anything that isn't base64url of UTF-8 text. */
 function fromBase64Url(text: string): string | null {
-  if (!/^[A-Za-z0-9_-]+$/.test(text)) return null;
+  if (!/^[A-Za-z0-9_-]+$/.test(text) || text.length % 4 === 1) return null;
+  let percent = '';
+  for (let i = 0; i < text.length; i += 4) {
+    const [a, b, c, d] = Array.from(text.slice(i, i + 4), (ch) => BASE64URL.indexOf(ch));
+    const n = (a << 18) | (b << 12) | ((c ?? 0) << 6) | (d ?? 0);
+    const bytes = [n >> 16, c === undefined ? -1 : (n >> 8) & 255, d === undefined ? -1 : n & 255];
+    for (const byte of bytes) if (byte >= 0) percent += '%' + byte.toString(16).padStart(2, '0');
+  }
   try {
-    const bytes = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
-    return decodeURIComponent(Array.from(bytes, (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+    return decodeURIComponent(percent);
   } catch {
     return null;
   }
