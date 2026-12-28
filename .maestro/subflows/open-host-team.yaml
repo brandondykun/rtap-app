@@ -6,7 +6,12 @@ appId: ${APP_ID}
     env:
       MISSION: "Maestro Host"
 - runFlow: open-menu.yaml
-- tapOn: "Manage team"
+# The Simulator sometimes ignores Manage team (the menu stays open): tap again while it's still there.
+- runFlow:
+    file: tap-until.yaml
+    env:
+      TAP: "Manage team"
+      EXPECT: "Hosted by ${USER2_CALLSIGN}"
 - extendedWaitUntil:
     visible: "Hosted by ${USER2_CALLSIGN}"
     timeout: 20000

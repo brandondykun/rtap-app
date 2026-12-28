@@ -97,6 +97,22 @@ describe('CodeInput', () => {
     expect(screen.getAllByTestId('code-dash', { includeHiddenElements: true })).toHaveLength(1);
   });
 
+  it('letters: the cursor stays at the end, so Backspace clears from the end', async () => {
+    function Letters() {
+      const [code, setCode] = useState('');
+      return <CodeInput kind="letters" length={8} group={4} label="Mission code" value={code} onChange={setCode} />;
+    }
+    await renderWithProviders(<Letters />);
+    const input = () => screen.getByLabelText('Mission code');
+    await fireEvent.changeText(input(), 'k7m');
+    expect(input().props.selection).toEqual({ start: 3, end: 3 });
+    // What Backspace at the end leaves: the last box empties.
+    await fireEvent.changeText(input(), 'K7');
+    expect(boxText(1)).toHaveTextContent('7');
+    expect(boxText(2)).toHaveTextContent('');
+    expect(input().props.selection).toEqual({ start: 2, end: 2 });
+  });
+
   it('letters: one character to a box', async () => {
     await renderWithProviders(<CodeInput kind="letters" length={8} group={4} label="Mission code" value="K7MQ4" onChange={jest.fn()} />);
     expect(screen.getByTestId('code-box-4', { includeHiddenElements: true })).toHaveTextContent('4');

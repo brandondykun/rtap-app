@@ -138,6 +138,17 @@ describe('RegisterScreen', () => {
     expect(screen.getByText(passwordStrength(PASSWORD, '').label)).toBeTruthy();
   });
 
+  it('the meter checks the password against the typed email, and gives no reason for a strong one', async () => {
+    serve(() => json(201, AUTH));
+    await renderWithProviders(<RegisterScreen from="welcome" />);
+    await fireEvent.changeText(email(), 'maestro.tester@example.com');
+    await fireEvent.changeText(password(), 'maestrotester');
+    expect(screen.getByText('Too close to your email.')).toBeTruthy();
+    await fireEvent.changeText(password(), 'Copper-Kettle-Ridge-47');
+    expect(screen.queryByText('Too close to your email.')).toBeNull();
+    expect(screen.getByText('Strong')).toBeTruthy();
+  });
+
   it('CREATE ACCOUNT stays off until the email, a password the server accepts and the terms are all there', async () => {
     serve(() => json(201, AUTH));
     await renderWithProviders(<RegisterScreen from="welcome" />);

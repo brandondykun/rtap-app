@@ -59,6 +59,21 @@ describe('QuickPlotEntry', () => {
     expect(useQuickPlot.getState().entryOpen).toBe(false);
   });
 
+  it('says when the northing has more digits than the easting, not while it is still shorter', async () => {
+    useInteraction.getState().setCamera({ center: C, zoom: 14, bearing: 0 });
+    await renderWithProviders(<QuickPlotEntry landscape={false} />);
+    const mismatch = () => screen.queryByText('Easting and northing need the same number of digits');
+    await fireEvent.changeText(screen.getByLabelText('Easting'), '1234');
+    await fireEvent.changeText(screen.getByLabelText('Northing'), '567');
+    expect(mismatch()).toBeNull();
+    await fireEvent.changeText(screen.getByLabelText('Northing'), '56789');
+    expect(mismatch()).toBeTruthy();
+    expect(screen.getByLabelText('Plot')).toBeDisabled();
+    await fireEvent.changeText(screen.getByLabelText('Northing'), '5678');
+    expect(mismatch()).toBeNull();
+    expect(screen.getByTestId('mgrs-status')).toHaveTextContent(/^Valid/);
+  });
+
   it('shows range and bearing from me', async () => {
     useInteraction.getState().setCamera({ center: C, zoom: 14, bearing: 0 });
     usePresence.getState().setSelfPosition({ position: C, accuracyM: 5, timestamp: 1 });

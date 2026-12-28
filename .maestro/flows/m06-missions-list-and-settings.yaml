@@ -1,10 +1,11 @@
-# Missions list and settings, merged from flows 96, 09, 14, 48, 97 and 47 (signed out throughout). Sections:
-#   96 first run and Help      · fresh install; leaves "Maestro Alpha" on Missions, never opened
+# Missions list and settings, merged from flows 96, 09, 48, 97 and 47 (signed out throughout). Sections:
+#   96 first run               · fresh install; leaves "Maestro Alpha" on Missions, never opened
 #   09 settings                · opens that "Maestro Alpha"; puts the units back at its end
-#   14 last opened and About   · opens the same "Maestro Alpha" (the only mission), adds "Maestro Bravo"
 #   48 opens where you left it · missions deleted (it needs a new mission)
 #   97 sort and filters kept   · missions deleted (starts from "No missions yet"); puts sort and filter back at its end
 #   47 new mission, manual pos · missions deleted (position never set)
+# (Help's and About's contents, the join sheet's Sign in and the LAST tag (was 14) are jest's: onboarding.test.tsx,
+# AboutScreen.test.tsx, AppMenuScreen.test.tsx, cards.test.tsx and MissionsScreen.test.tsx.)
 appId: ${APP_ID}
 name: Missions list and settings
 onFlowComplete:
@@ -14,11 +15,9 @@ onFlowComplete:
 
 # ── 96 First run and How RTAP works (release checks: Purchases → First run: empty Missions, How RTAP works) · starts: fresh install, signed out, no missions
 # A fresh install, signed out, no missions: "No missions yet", the line on what a mission is, Create mission, Join a
-# mission and How RTAP works, nothing else. How RTAP works opens Help: Ways to use RTAP (On your own, Join a team, Host
-# a team), the four hosting steps, joining, and the sections on plans, when sharing ends and personal missions. Signed
-# out, Join a mission opens the sheet saying an account is needed; its Sign in opens Sign in. The app menu's How RTAP
-# works opens the same Help. In landscape the empty screen's three choices are all reachable (portrait again straight
-# after). Create mission stays on Missions (the new card is there).
+# mission and How RTAP works, nothing else. How RTAP works opens Help. The app menu's About opens About. In landscape
+# the empty screen's three choices are all reachable (portrait again straight after). Create mission stays on Missions
+# (the new card is there).
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
@@ -37,76 +36,22 @@ onFlowComplete:
     visible:
       id: "help"
     timeout: 10000
-- assertVisible: "Map with your team in four steps\\. Only the host pays\\."
-- assertVisible: "Ways to use RTAP"
-- assertVisible: "On your own.*"
-- assertVisible: "Join a team.*"
-- assertVisible: "Host a team.*"
-- repeat:
-    times: 8
-    while:
-      notVisible: "Personal missions"
-    commands:
-      - swipe:
-          start: 50%, 75%
-          end: 50%, 35%
-- assertVisible: "Personal missions"
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 10000
 
-# Signed out, Join a mission: an account is needed; Sign in opens Sign in.
-- tapOn: "Join a mission"
-- extendedWaitUntil:
-    visible:
-      id: "join-sign-in"
-    timeout: 10000
-- assertVisible: "Joining a mission needs an account."
-- tapOn:
-    text: "Sign in"
-    below: "Joining a mission needs an account\\."
-- extendedWaitUntil:
-    visible: "Pick up where your team left off."
-    timeout: 10000
-- runFlow: ../subflows/go-back.yaml
-- extendedWaitUntil:
-    visible: "No missions yet"
-    timeout: 10000
-
-# The app menu's How RTAP works: the same Help (the join sheet gone first: it has a How RTAP works of its own).
-- repeat:
-    times: 3
-    while:
-      visible:
-        id: "join-sign-in"
-    commands:
-      - runFlow: ../subflows/go-back.yaml
+# The app menu's About.
 - runFlow: ../subflows/open-menu.yaml
 - extendedWaitUntil:
     visible:
       id: "app-menu"
     timeout: 10000
-# The menu's row, not the empty screen's own How RTAP works link behind the sheet.
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn: "Host a mission, or join one"
-# iOS gives Maestro the row's title alone (the subtitle is its hint): the title inside the menu sheet.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          text: "How RTAP works"
-          childOf:
-            id: "app-menu"
+- tapOn: "About"
 - extendedWaitUntil:
     visible:
-      id: "help"
+      id: "about-scroll"
     timeout: 10000
-- assertVisible: "Ways to use RTAP"
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
@@ -152,7 +97,7 @@ onFlowComplete:
 
 - runFlow: ../subflows/section-reset-signed-out.yaml
 
-# ── 09 Settings (release checks: Screens and Android → Settings layout (portrait), MGRS grid options; Map → Units of measure) · starts: Missions, "Maestro Alpha" never opened, default settings
+# ── 09 Settings (release checks: Map → Units of measure) · starts: Missions, "Maestro Alpha" never opened, default settings
 # (Section 96 made "Maestro Alpha" and never opened it: opened here, which is all open-new-mission has left to do.)
 - runFlow:
     file: ../subflows/open-mission.yaml
@@ -167,35 +112,17 @@ onFlowComplete:
 - waitForAnimationToEnd:
     timeout: 2000
 
-# Map menu → Settings: Units first, then Location; no callsign field.
+# Map menu → Settings. (Its layout and the MGRS grid's options are jest's: SettingsScreen.test.tsx.)
 - runFlow: ../subflows/open-menu.yaml
 - tapOn: "Settings"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- assertVisible: "(\\S+, )?Units"
-- assertVisible:
-    text: "(\\S+, )?Location"
-    below: "(\\S+, )?Units"
-- assertNotVisible: "Callsign"
 
 # Units: Lat/Lon, Mils, Feet
 - tapOn: "Lat/Lon"
 - tapOn: "Mils"
 - tapOn: "Feet"
-
-# MGRS grid: its other settings show only while Show MGRS grid is on (off on a fresh install).
-- scrollUntilVisible:
-    element: "Show MGRS grid"
-    direction: DOWN
-- assertNotVisible: "Show grid labels"
-- tapOn: "Show MGRS grid"
-- scrollUntilVisible:
-    element: "Show grid labels"
-    direction: DOWN
-- assertVisible: "Show 100 m grid lines"
-- tapOn: "Show MGRS grid"
-- assertNotVisible: "Show grid labels"
 
 # The readouts follow the units.
 - tapOn: "Close"
@@ -218,73 +145,6 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 10000
-
-- runFlow: ../subflows/section-reset-signed-out.yaml
-
-# ── 14 Last opened and About (release checks: Screens and Android → Last-opened mission card (the LAST tag follows the mission opened last); Mission rank and callsign → About explains it) · starts: Missions, "Maestro Alpha" the only mission
-- runFlow:
-    file: ../subflows/open-mission.yaml
-    env:
-      MISSION: "Maestro Alpha"
-
-# A second mission, made from the list's New (it opens straight away), then back to Missions.
-- runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
-- tapOn: "New( mission)?"
-- tapOn: "Mission name"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
-- eraseText: 30
-- runFlow:
-    file: ../subflows/type.yaml
-    env:
-      TEXT: "Maestro Bravo"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
-- runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
-# (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
-- assertVisible:
-    text: "(Open )?Maestro Bravo"
-    above: "(Open )?Maestro Alpha"
-- assertVisible:
-    id: "mission-card-last-opened"
-    above: "(Open )?Maestro Alpha"
-
-# Open Alpha and come back: the tag moves.
-- runFlow:
-    file: ../subflows/open-mission.yaml
-    env:
-      MISSION: "Maestro Alpha"
-- runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Bravo"
-    timeout: 10000
-# (Missions list the last opened first; "right of" ignores rows, so check the tag is in the top card.)
-- assertVisible:
-    text: "(Open )?Maestro Alpha"
-    above: "(Open )?Maestro Bravo"
-- assertVisible:
-    id: "mission-card-last-opened"
-    above: "(Open )?Maestro Bravo"
-
-# About explains callsign and rank.
-- runFlow: ../subflows/open-menu.yaml
-- tapOn: "About"
-# About is long: scroll faster and for longer than the default.
-- scrollUntilVisible:
-    element: ".*Your account callsign and rank are used in every mission.*"
-    direction: DOWN
-    speed: 80
-    timeout: 90000
-- scrollUntilVisible:
-    element: ".*A mission can have its own.*"
-    direction: DOWN
 
 # ── 48 Opens where you left it (release checks: Map → Open a mission (it opens where you left it: the crosshair reads the same grid after leaving and coming back)) · starts: Missions emptied (units back to default after 09)
 - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}

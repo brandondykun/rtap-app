@@ -19,12 +19,12 @@ onFlowComplete:
 - runFlow: ../subflows/reset-both.yaml
 
 # ── 75 Joining by code · starts: Missions, signed out, nothing on the device
-# Release checks: Asking to join with the mission code → Join sheet, Code boxes, Type the code (with the dash; flow 19
-# covers lower case without it, a wrong code and Cancel). Signed out, Join a mission opens a sheet saying joining needs
-# an account. Signed in, it offers Scan QR code and Enter code. Enter code: eight boxes; typing fills them in capitals
-# left to right; backspace clears from the end; pasting "k7mq-4xrt" or "K7MQ 4XRT" fills all eight; in landscape all
-# eight boxes are on screen. Test user 2 hosts "Maestro Host"; typing its code with the dash sends the request:
-# "Request sent to Maestro Host", and it waits under JOINED.
+# Release checks: Asking to join with the mission code → Join sheet, Code boxes (landscape), Type the code (with the
+# dash; flow 19 covers lower case without it, a wrong code and Cancel). Signed out, Join a mission opens a sheet saying
+# joining needs an account. Signed in, it offers Scan QR code and Enter code. Enter code: eight boxes; typing fills them
+# in capitals; in landscape all eight boxes are on screen. Test user 2 hosts "Maestro Host"; typing its code with the
+# dash sends the request: "Request sent to Maestro Host", and it waits under JOINED. (Backspace from the end and pasting
+# either form are jest's: CodeInput.test.tsx.)
 # Signed out: an account is needed.
 - tapOn: "Join a mission"
 - extendedWaitUntil:
@@ -54,25 +54,10 @@ onFlowComplete:
       id: "join-code-form"
     timeout: 10000
 
-# Typing: capitals, left to right; backspace from the end. (The boxes are hidden from screen readers by design: the
-# field over them holds what they draw.)
+# Typing: capitals. (The boxes are hidden from screen readers by design: the field over them holds what they draw.)
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
-- inputText: "k7m"
-- assertVisible: "K7M"
-- pressKey: Backspace
-- assertVisible: "K7"
-- eraseText: 10
-
-# Pasting either form fills all eight.
-- setClipboard: "k7mq-4xrt"
-- tapOn: "Mission code"
-- pasteText
-- assertVisible: "K7MQ4XRT"
-- eraseText: 12
-- setClipboard: "K7MQ 4XRT"
-- tapOn: "Mission code"
-- pasteText
+- inputText: "k7mq4xrt"
 - assertVisible: "K7MQ4XRT"
 
 # Landscape: all eight boxes on screen.
@@ -293,31 +278,10 @@ onFlowComplete:
 # Release checks: Asking to join with the mission code → Code on the ⋯ sheet, Copy and Share (Copy), Mission code
 # works offline, Tall sheets scroll (the ⋯ sheet and the ☰ menu, in landscape). Test user 2 hosts "Maestro Host" and
 # test user 1 joins on the device. The member's ⋯ sheet shows MISSION CODE with the code, Copy and Share, and Manage
-# team opens Team; a mission only on this device has no code and no Manage team. Copy puts the code on the clipboard
-# (pasted into the empty Missions search, it reads the code). In airplane
-# mode the code still shows. In landscape the ⋯ sheet's and the ☰ menu's last rows can be reached (scrolling if they
-# don't fit), with the sheet and its ✕ still on screen.
-# A mission only on this device: no code, no Manage team.
-- runFlow: ../subflows/open-new-mission.yaml
-- runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 10000
-- tapOn: "More for Maestro Alpha"
-- extendedWaitUntil:
-    visible:
-      id: "mission-actions"
-    timeout: 10000
-- assertVisible: "Rename"
-- assertVisible: "Delete"
-- assertVisible: "Start sharing"
-- assertNotVisible:
-    id: "mission-code-card"
-- assertNotVisible: "Manage team"
-- tapOn: "Close"
-
+# team opens Team (a mission only on this device having neither is jest's: MissionActionsSheet.test.tsx). Copy puts the
+# code on the clipboard (pasted into the empty Missions search, it reads the code). In airplane mode the code still
+# shows. In landscape the ⋯ sheet's and the ☰ menu's last rows can be reached (scrolling if they don't fit), with the
+# sheet and its ✕ still on screen.
 # The member's ⋯ sheet: the code, Copy and Share; Manage team opens Team.
 - runScript:
     file: ../scripts/api.js

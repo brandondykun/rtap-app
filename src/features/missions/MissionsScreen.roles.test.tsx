@@ -297,6 +297,31 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     expect(screen.queryByRole('button', { name: JOINED_EMPTY.action })).toBeNull();
   });
 
+  it("the empty Joined card says how to join, and opens the join sheet", async () => {
+    useAccount.setState({ user: null });
+    const ctx = makeTestContext({ synced: true });
+    await createMission(ctx, { name: 'Op One' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    const joined = within(await screen.findByTestId('missions-empty-joined'));
+    expect(joined.getByText(JOINED_EMPTY.text)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('missions-empty-joined'));
+    expect(mockRouter.push).toHaveBeenCalledWith('/missions/join');
+  });
+
+  it('searching hides both dashed cards; Cancel brings them back', async () => {
+    useAccount.setState({ user: null });
+    const ctx = makeTestContext({ synced: true });
+    await createMission(ctx, { name: 'Op One' });
+    await renderWithProviders(<MissionsScreen />, ctx);
+    await screen.findByTestId('missions-empty-hosting');
+    await fireEvent.press(screen.getByLabelText('Search missions'));
+    expect(screen.queryByTestId('missions-empty-hosting')).toBeNull();
+    expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
+    await fireEvent.press(screen.getByText('Cancel'));
+    expect(screen.getByTestId('missions-empty-hosting')).toBeTruthy();
+    expect(screen.getByTestId('missions-empty-joined')).toBeTruthy();
+  });
+
   it('empty Hosting, signed out: Sign in', async () => {
     useAccount.setState({ user: null });
     const ctx = makeTestContext({ synced: true });
@@ -343,6 +368,10 @@ describe('MissionsScreen: a mission\'s ⋯, and empty Hosting and Joined', () =>
     await renderWithProviders(<MissionsScreen />, ctx);
     await screen.findByTestId('missions-empty-hosting');
     expect(hostingCard().getByText(HOSTING_EMPTY.create.text)).toBeTruthy();
+    // It has joined one, so no dashed card under Joined.
+    await fireEvent.press(screen.getByLabelText('All, 1 mission'));
+    await screen.findByText('JOINED  ·  1');
+    expect(screen.queryByTestId('missions-empty-joined')).toBeNull();
     await fireEvent.press(screen.getByTestId('missions-empty-hosting'));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/missions/new', params: { stay: '1' } });
   });

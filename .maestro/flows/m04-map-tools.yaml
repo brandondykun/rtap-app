@@ -161,43 +161,15 @@ onFlowComplete:
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "Add line"}}
 - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
 
-# ── 100 Notes, stray tap and location off · starts: signed out, no missions (last: it turns location off)
-# Release checks: Map → Notes, Stray map tap, Location off. Signed out, "Maestro Alpha" open with a unit "Noted":
-# its view's "No notes — tap to add" edits in place (Save keeps the note, which the view then shows). In Quick plot,
-# digits typed into Easting stay after a tap on blank map. Then the app restarts with location denied: the banner
-# "Location is off, so your position and range are hidden…" with Settings and Dismiss; dismissed, it stays gone.
+# ── 100 Stray tap and location off · starts: signed out, no missions (last: it turns location off)
+# Release checks: Map → Stray map tap, Location off. Signed out, "Maestro Alpha" open. In Quick plot, digits typed into
+# Easting stay after a tap on blank map. Then the app restarts with location denied: the banner "Location is off, so
+# your position and range are hidden…" with Settings and Dismiss; dismissed, it stays gone. (Notes edited in place are
+# jest's: EditUnitMenu.test.tsx and NotesPreview.test.tsx.)
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
 - runFlow: ../subflows/open-new-mission.yaml
-- runFlow:
-    file: ../subflows/add-unit-at-crosshair.yaml
-    env:
-      NAME: "Noted"
-
-# Notes edit in place. (iOS names the empty box "Add notes", its screen-reader name.)
-- tapOn: "LAYERS"
-# (Layers keeps the tab last used, Polys from 99.)
-- tapOn: "Units.*"
-- tapOn: "Noted"
-- extendedWaitUntil:
-    visible: "No notes — tap to add|Add notes"
-    timeout: 10000
-- tapOn: "Add notes"
-- runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Add notes"}}
-- runFlow:
-    file: ../subflows/type.yaml
-    env:
-      TEXT: "Bring water"
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "Notes: Bring water"
-    timeout: 10000
-- assertNotVisible: "No notes — tap to add|Add notes"
-# Opened from Layers: Back to Layers, then close it.
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Back", EXPECT: "Close"}}
-- tapOn: "Close"
 
 # A stray tap on the map keeps what was typed in Quick plot.
 - runFlow: ../subflows/open-quick-plot.yaml

@@ -1040,6 +1040,14 @@ describe('TeamScreen sharing', () => {
     expect(await screen.findByLabelText('Live · 2 members')).toBeTruthy();
   });
 
+  it('a member of a mission that stopped by itself is told, with no Start', async () => {
+    const ctx = await sharedMission('member');
+    await setRun(ctx.db, M, 'stopped');
+    await openTeam(ctx);
+    expect(await screen.findByText('Stopped by itself. You can look but not change it until its host starts sharing it again.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Start sharing' })).toBeNull();
+  });
+
   it("an Op Pass whose end stops sharing: when, for the host and for members", async () => {
     const onPass = { ok: true as const, value: { ...mockSharing('running'), op_pass_plan: 'platoon' as const, op_pass_expires_at: new Date(2099, 11, 4, 14, 5).toISOString(), op_pass_ends_sharing: true } };
     jest.mocked(api.missionSharing).mockResolvedValue(onPass);

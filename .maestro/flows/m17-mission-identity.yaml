@@ -15,7 +15,7 @@ name: Mission identity
     notVisible: ".*from your account"
     timeout: 15000
 
-# ── 22 Mission callsign and rank (release checks: Mission rank and callsign → The card on Team, The screen, Taken
+# ── 22 Mission callsign and rank (release checks: Mission rank and callsign → The card on Team, Taken
 # callsign refused, Set a mission callsign and rank, Clear back to the account values) · starts: Missions, user 1 signed
 # in. Test user 1 joins user 2's "Maestro Host" through the API and sets a callsign and rank for that mission on the
 # device; the host's side (Activity) is checked through the API.
@@ -34,22 +34,7 @@ name: Mission identity
     text: "${USER1_CALLSIGN}"
 - assertVisible: "Add rank and role"
 
-# The screen names the mission; empty fields show the account's values; Rank is Optional; ✕ closes it.
-- tapOn: "Edit your callsign, rank and role in this mission"
-- extendedWaitUntil:
-    visible: "Callsign, rank and role"
-    timeout: 10000
-- assertVisible: "For Maestro Host"
-- assertVisible:
-    id: "rank-optional"
-- runFlow:
-    file: ../subflows/tap-until-gone.yaml
-    env:
-      TAP: "Close"
-      GONE: "Callsign, rank and role"
-- extendedWaitUntil:
-    visible: "Hosted by ${USER2_CALLSIGN}"
-    timeout: 10000
+# (The screen's empty state and ✕ are jest's: MissionIdentityScreen.test.tsx.)
 
 # Another member's callsign is refused, and the screen stays open.
 - tapOn: "Edit your callsign, rank and role in this mission"

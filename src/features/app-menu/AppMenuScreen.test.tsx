@@ -50,6 +50,14 @@ describe('AppMenuScreen', () => {
     expect(mockRouter.push).toHaveBeenCalledWith('/about');
   });
 
+  it('How RTAP works swaps the sheet for Help', async () => {
+    await renderWithProviders(<AppMenuScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'How RTAP works' }));
+    nextFrame();
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
+    expect(mockRouter.push).toHaveBeenCalledWith('/help');
+  });
+
   it('a second tap while the sheet closes does nothing', async () => {
     await renderWithProviders(<AppMenuScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'About' }));

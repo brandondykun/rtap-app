@@ -1130,6 +1130,24 @@ describe('MapScreen', () => {
       expect(screen.queryByTestId('quick-plot-card')).toBeNull();
     });
 
+    it('the plotted card stays on a map tap, and MEASURE closes the entry box', async () => {
+      await openMap();
+      const tapMap = () =>
+        act(async () =>
+          (mapboxMock().__props.MapView.main.onPress as (f: unknown) => void)({ type: 'Feature', geometry: { type: 'Point', coordinates: [-77, 38.9] }, properties: {} }),
+        );
+      await fireEvent.press(screen.getByLabelText('PLOT'));
+      await plotGrid({ lat: 38.91, lon: -77 });
+      await tapMap();
+      expect(screen.getByTestId('quick-plot-card')).toBeTruthy();
+      // PLOT ends the plotted point, and again opens a fresh box.
+      await fireEvent.press(screen.getByLabelText('PLOT'));
+      await fireEvent.press(screen.getByLabelText('PLOT'));
+      expect(screen.getByTestId('quick-plot-entry')).toBeTruthy();
+      await fireEvent.press(screen.getByLabelText('MEASURE'));
+      expect(screen.queryByTestId('quick-plot-entry')).toBeNull();
+    });
+
     it('stays open on a map tap while entering (only Cancel closes it), and ends when Layers opens or MEASURE starts', async () => {
       await openMap();
       await fireEvent.press(screen.getByLabelText('PLOT'));

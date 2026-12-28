@@ -193,6 +193,22 @@ describe('TeamMenu', () => {
     expect(screen.getByLabelText('Search').props.value).toBe('');
   });
 
+  it('searches by first or last name, which the rows do not show', async () => {
+    jest.spyOn(roles, 'observeMissionAccess').mockImplementation(() => {
+      const { of } = jest.requireActual('rxjs');
+      const named = { ...member('a', 'ALPHA', 'SGT'), firstName: 'Avery', lastName: 'Maestro' };
+      return of({ role: 'member', canInvite: false, members: [member('me', 'ME-SIX', 'CPT'), named, member('b', 'BRAVO')], joinedAt: '2026-01-01' });
+    });
+    await openTeam();
+    await fireEvent.press(screen.getByLabelText('Open search'));
+    for (const query of ['avery', 'Maestro']) {
+      await fireEvent.changeText(screen.getByLabelText('Search'), query);
+      expect(screen.getByText('ALPHA')).toBeTruthy();
+      expect(screen.queryByText('BRAVO')).toBeNull();
+      expect(screen.queryByLabelText(/^ME-SIX \(you\), /)).toBeNull();
+    }
+  });
+
   it('says locations show while running, and everyone reads Not sharing, when the mission is not running', async () => {
     mockRun.running = false;
     await openTeam();

@@ -207,7 +207,7 @@ name: Running missions
     text: "PERSONAL  ·  1|Personal: 1 mission"
     below: "(Open )?Maestro Host"
 
-# A filter lists only its group, and stays picked after the app restarts.
+# A filter lists only its group. (The choice being kept over a restart is flow m06's section 97.)
 - tapOn: "Joined, 1 mission"
 - extendedWaitUntil:
     notVisible: "(Open )?Maestro Hosted"
@@ -215,20 +215,6 @@ name: Running missions
 - assertVisible: "(Open )?Maestro Host"
 - assertNotVisible: "(Open )?Maestro Alpha"
 - assertNotVisible: "HOSTING  ·  .*"
-- stopApp
-- launchApp
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 20000
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Host"
-    timeout: 15000
-- assertVisible:
-    text: "Joined, 1 mission"
-    selected: true
-- assertNotVisible: "(Open )?Maestro Hosted"
-- assertNotVisible: "(Open )?Maestro Alpha"
 - tapOn: "Hosting, 1 mission"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Hosted"

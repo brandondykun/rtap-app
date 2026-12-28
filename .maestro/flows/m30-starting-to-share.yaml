@@ -117,11 +117,10 @@ tags:
 - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
 
 # ── 82 Team sharing states (release checks: Team screen → Every sharing state) · starts: Missions, signed in as user 1, Squad plan, no missions
-# Every sharing state as one device reaches them (flow 33 covers too many members, flow 81 the full card and the Op Pass
-# card, flow 37 the idle stop's toast). Host: test user 1 (Squad test plan) hosts "Maestro Alpha", made through the API:
-# Not shared yet; Live · 1/9 members; Sharing ended, By you; Stopped by itself, By itself. Member: test user 2 hosts
-# "Maestro Host" and test user 1 joins: Live with Hosted by; its host ended it; stopped by itself. (A member can't join
-# a mission that never started, and the plan running out waits for batch 4.)
+# Team's sharing state, for a host and a member, as the server and sync give it. Host: test user 1 (Squad test plan)
+# hosts "Maestro Alpha", made through the API: Not shared yet; Start sharing: Live · 1/9 members. Member: test user 2
+# hosts "Maestro Host" and test user 1 joins: Live with Hosted by. (The ended and stopped wordings are jest's:
+# TeamScreen.test.tsx.)
 
 - runScript:
     file: ../scripts/api.js
@@ -153,45 +152,12 @@ tags:
     id: "team-sharing-status"
     text: "Live · 1/9 members"
 
-# Host: ended, by you.
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible:
-      id: "team-sharing-line"
-      text: "Sharing ended. Start sharing again to pick up where you left off."
-    timeout: 20000
-- assertVisible:
-    id: "team-sharing-when"
-    text: "By you.*"
-- assertVisible:
-    id: "team-sharing-status"
-    text: "Ended · .*"
-- assertVisible: "Start sharing"
-
-# Host: stopped by itself.
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
-- runScript:
-    file: ../scripts/api.js
-    env: { ACTION: makeIdle, AS: "1", MISSION_ID: "${output.missionId}" }
-- extendedWaitUntil:
-    visible:
-      id: "team-sharing-line"
-      text: "Stopped by itself after 24 hours unused. Start sharing again to pick up where you left off."
-    timeout: 30000
-- assertVisible:
-    id: "team-sharing-when"
-    text: "By itself.*"
-- assertVisible:
-    id: "team-sharing-status"
-    text: "Stopped · .*"
-- assertVisible: "Start sharing"
-- tapOn: "Close"
+# The Simulator sometimes ignores this Close: tap again while Team is still open.
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Close"
+      GONE: "End sharing"
 - runFlow: ../subflows/open-menu.yaml
 - tapOn: "Back to missions"
 - extendedWaitUntil:
@@ -216,33 +182,3 @@ tags:
     text: "Hosted by ${USER2_CALLSIGN}"
 - assertNotVisible: "Start sharing"
 - assertNotVisible: "End sharing"
-
-# Member: its host ended it.
-- runScript:
-    file: ../scripts/api.js
-    env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
-- extendedWaitUntil:
-    visible:
-      id: "team-sharing-line"
-      text: "Its host ended sharing. You can look but not change it until they start sharing again."
-    timeout: 30000
-- assertNotVisible: "Start sharing"
-
-# Member: stopped by itself.
-- runScript:
-    file: ../scripts/api.js
-    env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
-- extendedWaitUntil:
-    visible:
-      id: "team-sharing-status"
-      text: "Live · .*"
-    timeout: 30000
-- runScript:
-    file: ../scripts/api.js
-    env: { ACTION: makeIdle, AS: "2", MISSION_ID: "${output.missionId}" }
-- extendedWaitUntil:
-    visible:
-      id: "team-sharing-line"
-      text: "Stopped by itself. You can look but not change it until its host starts sharing it again."
-    timeout: 30000
-- assertNotVisible: "Start sharing"

@@ -5,7 +5,7 @@ import { renderWithProviders } from '@/test-utils/render';
 import { EmptyMissions } from './EmptyMissions';
 import { HelpScreen } from './HelpScreen';
 import { JoinSignInSheet } from './JoinSignInSheet';
-import { HELP_SECTIONS, HOST_STEPS, JOIN_SIGN_IN, JOIN_TEXT, plainText, WAYS } from './steps';
+import { HELP_SECTIONS, HOST_STEPS, HOST_TITLE, JOIN_SIGN_IN, JOIN_TEXT, JOIN_TITLE, plainText, WAYS } from './steps';
 
 const mockRouter = { back: jest.fn(), push: jest.fn() };
 const mockNavigation = { setOptions: jest.fn() };
@@ -70,6 +70,15 @@ describe('HelpScreen', () => {
     for (const [i, step] of HOST_STEPS.entries()) expect(help.getByTestId(`step-${i + 1}`)).toHaveTextContent(plainText(step.text), { exact: false });
     expect(help.getByText(JOIN_TEXT)).toBeTruthy();
     for (const section of HELP_SECTIONS) expect(help.getByText(section.text)).toBeTruthy();
+  });
+
+  it('says the promise and heads each part, ways first and missions on this device last', async () => {
+    await renderWithProviders(<HelpScreen />);
+    expect(screen.getByText('Map with your team in four steps. Only the host pays.')).toBeTruthy();
+    const headings = within(screen.getByTestId('help')).getAllByRole('header').map((h) => String(h.props.children));
+    expect(headings.slice(0, 3)).toEqual(['WAYS TO USE RTAP', HOST_TITLE.toUpperCase(), JOIN_TITLE.toUpperCase()]);
+    expect(headings.slice(3)).toEqual(HELP_SECTIONS.map((s) => s.title.toUpperCase()));
+    expect(headings.at(-1)).toBe('PERSONAL MISSIONS');
   });
 
   it('names itself in the top bar, in place of RTAP and the eyebrow', async () => {

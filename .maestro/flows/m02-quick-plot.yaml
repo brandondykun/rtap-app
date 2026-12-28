@@ -10,20 +10,17 @@ tags:
 - runFlow: ../subflows/open-new-mission.yaml
 
 # ── 04 Mission and quick plot · starts: on the map, Quick plot closed
-# Release checks: Missions → create one; Quick plot → Open, Validation, Plot, Clear, Stays open.
+# Release checks: Missions → create one; Quick plot → Open, Plot, Clear.
 # Zone and square come from the crosshair, so the test types only easting and northing (works anywhere).
 - runFlow: ../subflows/open-quick-plot.yaml
 - assertVisible: "Easting"
 - assertVisible: "Northing"
 
-# Validation (easting has the keyboard)
+# (Easting has the keyboard. The digit-count messages are jest's: QuickPlotEntry.test.tsx.)
 - inputText: "1234"
 - tapOn: "Northing"
-# Shorter northing is still being typed (no message); longer is refused.
 - runFlow: ../subflows/field-ready.yaml
-- inputText: "56789"
-- assertVisible: "Easting and northing need the same number of digits"
-- eraseText: 1
+- inputText: "5678"
 - assertVisible: "Valid.*from you"
 
 # Plot → TEMP POINT, then Clear
@@ -157,17 +154,11 @@ tags:
       id: "quick-plot-entry"
     timeout: 5000
 
-# ── 11 Quick plot, more · starts: on the map, Quick plot closed (last: it ends with MEASURE on)
-# Release checks: Quick plot → Validation (Plot disabled until valid), Stays open, Clear and save (Save → Unit),
-# and Cancel / another tool ending it. Zone and square come from the crosshair; easting and northing are typed.
+# ── 11 Quick plot, more · starts: on the map, Quick plot closed
+# Release checks: Quick plot → Clear and save (Save → Unit). Zone and square come from the crosshair; easting and
+# northing are typed. (Plot disabled until valid, the card staying on a map tap, and Cancel / another tool ending it are
+# jest's: QuickPlotEntry.test.tsx and MapScreen.test.tsx.)
 - runFlow: ../subflows/open-quick-plot.yaml
-
-# Plot stays disabled until the grid is valid.
-- assertVisible:
-    text: "Plot"
-    below:
-      id: "mgrs-northing"
-    enabled: false
 - runFlow:
     file: ../subflows/type.yaml
     env:
@@ -178,22 +169,11 @@ tags:
 - runFlow:
     file: ../subflows/type.yaml
     env:
-      TEXT: "6789"
+      TEXT: "67890"
       EACH: "1"
-- assertVisible:
-    text: "Plot"
-    below:
-      id: "mgrs-northing"
-    enabled: false
-
-# Completing the northing makes it valid. (Not covered here: pasting a grid, since Maestro's paste types one
-# character at a time; "digits only" and "Not an MGRS reference", which typing can't reach.)
-- inputText: "0"
 - extendedWaitUntil:
     visible: "Valid.*"
     timeout: 5000
-
-# Plot; tapping the map doesn't close the card.
 - tapOn:
     text: "Plot"
     below:
@@ -201,9 +181,6 @@ tags:
 - extendedWaitUntil:
     visible: "TEMP POINT"
     timeout: 10000
-- tapOn:
-    point: 50%, 45%
-- assertVisible: "TEMP POINT"
 
 # Save → Unit opens Add unit with the location filled in; Cancel it.
 - tapOn: "Save"
@@ -220,17 +197,3 @@ tags:
 - assertVisible: "12345"
 - assertVisible: "67890"
 - tapOn: "Cancel"
-
-# Cancel ends quick plot; so does opening another tool.
-- runFlow: ../subflows/open-quick-plot.yaml
-- tapOn: "Cancel"
-- assertNotVisible:
-    id: "quick-plot-entry"
-- runFlow: ../subflows/open-quick-plot.yaml
-# (The toolbar is scrolled to PLOT, so LAYERS is out of view; MEASURE sits next to PLOT.) The keyboard goes first:
-# with it up, the toolbar's first tap only closes it (its scroller doesn't set keyboardShouldPersistTaps; noted
-# 2026-12-17, to fix in the app).
-- runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "MEASURE"
-- assertNotVisible:
-    id: "quick-plot-entry"
