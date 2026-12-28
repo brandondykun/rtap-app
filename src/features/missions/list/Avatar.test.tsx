@@ -25,3 +25,14 @@ it('a pass in use: the ticket badge, which drops off by itself once the pass run
   });
   expect(screen.queryByTestId('account-badge-op_pass')).toBeNull();
 });
+
+it("tells a screen reader the plan: no plan, or the subscription's name (m31 checks only the badge on iOS)", async () => {
+  const first = await renderWithProviders(<Avatar text="TA" user={user()} size="portrait" />);
+  expect(screen.getByLabelText('No plan')).toBeTruthy();
+  expect(screen.queryByTestId('account-badge-subscription')).toBeNull();
+  first.unmount();
+  const squad = { plan: 'squad', source: 'dev', started_at: '2026-01-01T00:00:00Z', expires_at: null };
+  await renderWithProviders(<Avatar text="TA" user={user({ subscription: squad } as unknown as Partial<User>)} size="portrait" />);
+  expect(screen.getByLabelText('Squad subscription')).toBeTruthy();
+  expect(screen.getByTestId('account-badge-subscription')).toBeTruthy();
+});

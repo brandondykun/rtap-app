@@ -75,7 +75,13 @@ name: Plan display
       id: "plan-chip"
       text: "Plan: free\\. Opens Plans"
     timeout: 10000
-- assertVisible: "No plan"
+# The avatar's spoken plan: Android only. On iOS it sits inside the "Account, …" button, which hides it from Maestro
+# at random (Avatar.test.tsx checks the words); the badge ids below hold on both.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "No plan"
 - assertNotVisible:
     id: "account-badge-op_pass"
 - assertNotVisible:
@@ -101,7 +107,11 @@ name: Plan display
     timeout: 15000
 - assertVisible:
     id: "account-badge-subscription"
-- assertVisible: "Squad subscription"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - assertVisible: "Squad subscription"
 - assertNotVisible:
     id: "account-badge-op_pass"
 
