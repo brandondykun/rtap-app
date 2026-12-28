@@ -1,7 +1,8 @@
 # From Missions, signed out: test user 1 signed in through the app's test sign-in link (no Sign in screen, no typing).
-# The script signs user 1 in on staging (a session of the app's own) and opens <scheme>://e2e-sign-in with that session's
-# refresh token; the app trades it for a pair, reads the account and finishes as a sign-in from Sign in does, asking first if the device's missions would join the account. The
-# Sign in screen keeps its own flows (m01, m07, the user 4 account flows, and sign-in-user1-typed.yaml for m13).
+# The script signs user 1 in on staging (a session of the app's own) and opens <scheme>://e2e-sign-in with that
+# session's refresh token; the app trades it for a pair, reads the account and finishes as a sign-in from Sign in does,
+# asking first if the device's missions would join the account. The Sign in screen keeps its own flows (m01, m07, the
+# user 4 account flows, and sign-in-user1-typed.yaml for m13).
 # Resets user 1 on the server first, so every flow starts from the same account state. With PLAN (battalion, squad...),
 # user 1 then gets that running test plan (after the reset, which ends test plans), so the app sees it at sign-in;
 # with PASS (squad...), an unused test Op Pass on that plan.
