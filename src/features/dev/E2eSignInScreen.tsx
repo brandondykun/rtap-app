@@ -6,7 +6,7 @@ import { afterSignIn } from '@/features/account/after-sign-in';
 import { useCombineConfirm } from '@/features/account/use-combine-confirm';
 import { useProfile } from '@/stores/profile';
 
-import { e2eLinksAllowed, parseE2eAuth } from './e2e-sign-in';
+import { e2eAuthProblem, e2eLinksAllowed, parseE2eAuth } from './e2e-sign-in';
 
 type Props = {
   auth: string | string[] | undefined;
@@ -26,7 +26,7 @@ export function E2eSignInScreen({ auth, channel, apiUrl }: Props) {
   const started = useRef(false);
   const allowed = e2eLinksAllowed(channel, apiUrl);
   const res = useMemo(() => parseE2eAuth(auth), [auth]);
-  const error = allowed && !res ? 'no sign-in in the link.' : failure;
+  const error = allowed && !res ? e2eAuthProblem(auth) : failure;
 
   useEffect(() => {
     if (!allowed) {

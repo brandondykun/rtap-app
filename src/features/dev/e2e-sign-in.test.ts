@@ -1,4 +1,4 @@
-import { e2eLinksAllowed, parseE2eAuth } from './e2e-sign-in';
+import { e2eAuthProblem, e2eLinksAllowed, parseE2eAuth } from './e2e-sign-in';
 
 const AUTH = {
   user: { id: '6f1c2a40-0000-4000-8000-000000000001', email: 'tester@example.com', preferred_callsign: 'TESTER 1' },
@@ -52,6 +52,30 @@ describe('parseE2eAuth', () => {
 
   it('takes the first value when the parameter comes twice', () => {
     expect(parseE2eAuth([link(AUTH), 'other'])).toEqual(AUTH);
+  });
+});
+
+describe('e2eAuthProblem', () => {
+  it('is null for a whole sign-in response', () => {
+    expect(e2eAuthProblem(link(AUTH))).toBeNull();
+  });
+
+  it('names the check that failed and the length that arrived, never the value', () => {
+    const notBase64 = 'abc%7Bdef';
+    expect(e2eAuthProblem(undefined)).toBe('the link has no auth value.');
+    expect(e2eAuthProblem('')).toBe('the link has no auth value.');
+    expect(e2eAuthProblem(notBase64)).toBe("auth (9 characters) isn't base64url: character 4 is code 37.");
+    expect(e2eAuthProblem('A')).toBe("auth (1 characters) isn't base64url: its length is wrong.");
+    expect(e2eAuthProblem('nonsense')).toBe("auth (8 characters) isn't base64url of UTF-8 text.");
+    expect(e2eAuthProblem(Buffer.from('not json').toString('base64url'))).toBe("auth (11 characters) isn't JSON.");
+    expect(e2eAuthProblem(link({ tokens: AUTH.tokens }))).toMatch(/^auth \(\d+ characters\) has no user id; keys: tokens\.$/);
+    expect(e2eAuthProblem(link({ ...AUTH, tokens: { ...AUTH.tokens, refresh: 7 } }))).toMatch(
+      /^auth \(\d+ characters\) is missing token refresh; keys: user,tokens\.$/,
+    );
+  });
+
+  it('says when the value came as a list', () => {
+    expect(e2eAuthProblem([])).toBe('the link has no auth value.');
   });
 });
 

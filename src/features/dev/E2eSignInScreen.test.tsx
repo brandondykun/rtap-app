@@ -60,7 +60,7 @@ it.each([
 
 it('says so when the link holds no sign-in', async () => {
   await render(<E2eSignInScreen auth="nonsense" channel="preview" apiUrl="https://staging-api.example.com" />);
-  expect(await screen.findByText('Test sign-in link failed: no sign-in in the link.')).toBeTruthy();
+  expect(await screen.findByText("Test sign-in link failed: auth (8 characters) isn't base64url of UTF-8 text.")).toBeTruthy();
   expect(afterSignIn).not.toHaveBeenCalled();
 });
 
