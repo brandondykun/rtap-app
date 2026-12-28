@@ -1,28 +1,35 @@
 # Runs on the channel's over-the-air update, not the code built into the installed app: clearState deletes a downloaded
-# update, and the app only switches to one on its next launch. Restart until About says "update …", then back on
-# Missions. Used by fresh-signed-out when the run is started with OTA=1 (to test an update before a new build).
+# update, and the app only switches to one on its next launch. Looks at About first (after the run's first flow the
+# update is already running, and a restart would cost 10-30 s); restarts and looks again until About says "update …",
+# then back on Missions. Used by fresh-signed-out when the run is started with OTA=1 (to test an update before a new
+# build). Starts on Missions.
 appId: ${APP_ID}
 ---
 - evalScript: ${output.updateRunning = false}
+- evalScript: ${output.updateLooked = false}
 - repeat:
     while:
       true: ${output.updateRunning !== true}
-    times: 8
+    times: 9
     commands:
-      - launchApp
-      # A cold launch on the iOS Simulator can take over 20 s, and Maestro's stop before a launch sometimes ends the
-      # app it has just launched there (the home screen shows): launch again.
-      - extendedWaitUntil:
-          visible:
-            id: "missions-screen"
-          timeout: 40000
-          optional: true
       - runFlow:
           when:
-            notVisible:
-              id: "missions-screen"
+            true: ${output.updateLooked}
           commands:
             - launchApp
+            # A cold launch on the iOS Simulator can take over 20 s, and Maestro's stop before a launch sometimes ends
+            # the app it has just launched there (the home screen shows): launch again.
+            - extendedWaitUntil:
+                visible:
+                  id: "missions-screen"
+                timeout: 40000
+                optional: true
+            - runFlow:
+                when:
+                  notVisible:
+                    id: "missions-screen"
+                commands:
+                  - launchApp
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
@@ -36,6 +43,7 @@ appId: ${APP_ID}
       - copyTextFrom:
           id: "about-update"
       - evalScript: ${output.updateRunning = / · update /.test(maestro.copiedText)}
+      - evalScript: ${output.updateLooked = true}
       - runFlow: go-back.yaml
       - extendedWaitUntil:
           visible:

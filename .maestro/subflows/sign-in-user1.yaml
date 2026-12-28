@@ -26,26 +26,7 @@ appId: ${APP_ID}
       ACTION: testPass
       AS: "1"
       PLAN: ${PASS}
-- runScript:
-    file: ../scripts/api.js
-    env:
-      ACTION: signInLink
-      AS: "1"
 - runFlow:
-    file: open-test-link.yaml
+    file: sign-in-by-link.yaml
     env:
-      LINK: ${output.signInLink}
-# The link's screen stays until the sign-in has finished (session kept, the account's missions open), then Missions is
-# back. It may come and go before the first wait sees it; the second waits for it to go. It stays, with the reason in
-# words, if the sign-in failed; and under the sheet when the device's missions would join the account (the flow answers
-# that, as after Sign in): so that wait is optional.
-- extendedWaitUntil:
-    visible:
-      id: "e2e-sign-in"
-    timeout: 3000
-    optional: true
-- extendedWaitUntil:
-    notVisible:
-      id: "e2e-sign-in"
-    timeout: 20000
-    optional: true
+      AS: "1"

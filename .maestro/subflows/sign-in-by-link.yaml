@@ -1,0 +1,30 @@
+# From Missions, signed out: test user AS (1, 2...) signed in through the app's test sign-in link, with no reset (the
+# caller resets first). The script signs the user in on staging (a session of the app's own) and opens
+# <scheme>://e2e-sign-in with that session's refresh token; the app trades it for a pair, reads the account and finishes
+# as a sign-in from Sign in does, asking first if the device's missions would join the account.
+# Design: root docs/superpowers/specs/2026-12-27-e2e-sign-in-link-design.md
+appId: ${APP_ID}
+---
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: signInLink
+      AS: ${AS}
+- runFlow:
+    file: open-test-link.yaml
+    env:
+      LINK: ${output.signInLink}
+# The link's screen stays until the sign-in has finished (session kept, the account's missions open), then Missions is
+# back. It may come and go before the first wait sees it; the second waits for it to go. It stays, with the reason in
+# words, if the sign-in failed; and under the sheet when the device's missions would join the account (the flow answers
+# that, as after Sign in): so that wait is optional.
+- extendedWaitUntil:
+    visible:
+      id: "e2e-sign-in"
+    timeout: 3000
+    optional: true
+- extendedWaitUntil:
+    notVisible:
+      id: "e2e-sign-in"
+    timeout: 20000
+    optional: true

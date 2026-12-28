@@ -102,7 +102,7 @@ name: Two accounts on one device
 - runFlow: ../subflows/sign-out.yaml
 
 # A second account: its own (empty) missions and its own callsign (no toast: switching accounts says whose it is).
-- runFlow: ../subflows/sign-in-user2.yaml
+- runFlow: ../subflows/sign-in-user2-typed.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
