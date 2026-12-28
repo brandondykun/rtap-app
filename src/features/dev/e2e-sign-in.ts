@@ -21,9 +21,23 @@ export function e2eLinksAllowed(channel: string | null, apiUrl: string | null): 
 
 const isString = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
-/** The link's `auth` value as a sign-in response, or null unless it's a whole one (tokens and a user with an id). */
+/** base64url (no padding) → text. Only letters, digits, - and _ survive iOS opening the link, which decodes some of a
+ * %-encoded value on the way (seen: : , + arrive bare). Null for anything that isn't base64url. */
+function fromBase64Url(text: string): string | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(text)) return null;
+  try {
+    const bytes = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+    return decodeURIComponent(Array.from(bytes, (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0')).join(''));
+  } catch {
+    return null;
+  }
+}
+
+/** The link's `auth` value (the sign-in response's JSON in base64url) as a sign-in response, or null unless it's a
+ * whole one (tokens and a user with an id). */
 export function parseE2eAuth(raw: string | string[] | undefined): AuthResponse | null {
-  const text = Array.isArray(raw) ? raw[0] : raw;
+  const encoded = Array.isArray(raw) ? raw[0] : raw;
+  const text = encoded ? fromBase64Url(encoded) : null;
   if (!text) return null;
   let value: unknown;
   try {

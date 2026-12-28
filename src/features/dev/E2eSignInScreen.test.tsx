@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 it("signs in with the link and finishes as a sign-in from the welcome (welcome marked seen), asking as Sign in does before the device's missions join", async () => {
-  await render(<E2eSignInScreen auth={JSON.stringify(AUTH)} channel="preview" apiUrl="https://staging-api.example.com" />);
+  await render(<E2eSignInScreen auth={Buffer.from(JSON.stringify(AUTH), 'utf8').toString('base64url')} channel="preview" apiUrl="https://staging-api.example.com" />);
   await waitFor(() => expect(afterSignIn).toHaveBeenCalledWith(AUTH, 'welcome', 2, mockConfirm));
   expect(afterSignIn).toHaveBeenCalledTimes(1);
   expect(useProfile.getState().landingSeen).toBe(true);
@@ -52,7 +52,7 @@ it.each([
   ['the production channel', 'production', 'https://staging-api.example.com'],
   ['the production API', 'preview', 'https://api.rtap.app'],
 ])('goes home without signing in on %s', async (_, channel, apiUrl) => {
-  await render(<E2eSignInScreen auth={JSON.stringify(AUTH)} channel={channel} apiUrl={apiUrl} />);
+  await render(<E2eSignInScreen auth={Buffer.from(JSON.stringify(AUTH), 'utf8').toString('base64url')} channel={channel} apiUrl={apiUrl} />);
   await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/'));
   expect(afterSignIn).not.toHaveBeenCalled();
   expect(useProfile.getState().landingSeen).toBe(false);
@@ -66,6 +66,6 @@ it('says so when the link holds no sign-in', async () => {
 
 it('says so when finishing the sign-in fails', async () => {
   jest.mocked(afterSignIn).mockRejectedValueOnce(new Error('keychain'));
-  await render(<E2eSignInScreen auth={JSON.stringify(AUTH)} channel="preview" apiUrl="https://staging-api.example.com" />);
+  await render(<E2eSignInScreen auth={Buffer.from(JSON.stringify(AUTH), 'utf8').toString('base64url')} channel="preview" apiUrl="https://staging-api.example.com" />);
   expect(await screen.findByText('Test sign-in link failed: keychain')).toBeTruthy();
 });

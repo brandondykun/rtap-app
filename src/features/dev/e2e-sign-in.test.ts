@@ -5,23 +5,36 @@ const AUTH = {
   tokens: { access: 'a.b.c', refresh: 'r-1', access_expires_at: '2026-12-27T10:00:00Z', refresh_expires_at: '2027-01-27T10:00:00Z' },
 };
 
+/** The link's value as .maestro/scripts/api.js writes it: the JSON's UTF-8 bytes in base64url, without padding. */
+const link = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+
 describe('parseE2eAuth', () => {
-  it('reads a sign-in response from the link (JSON, as Maestro opens it)', () => {
-    expect(parseE2eAuth(JSON.stringify(AUTH))).toEqual(AUTH);
+  it('reads a sign-in response from the link (base64url JSON, as Maestro opens it)', () => {
+    expect(parseE2eAuth(link(AUTH))).toEqual(AUTH);
+  });
+
+  it('keeps characters outside ASCII (a callsign with accents)', () => {
+    const accented = { ...AUTH, user: { ...AUTH.user, preferred_callsign: 'ÉLAN ✓' } };
+    expect(parseE2eAuth(link(accented))).toEqual(accented);
+  });
+
+  it('refuses plain JSON: iOS hands the app a partly decoded link, so only base64url arrives intact', () => {
+    expect(parseE2eAuth(JSON.stringify(AUTH))).toBeNull();
   });
 
   it('refuses anything that is not a whole sign-in response', () => {
     expect(parseE2eAuth(undefined)).toBeNull();
     expect(parseE2eAuth('')).toBeNull();
-    expect(parseE2eAuth('not json')).toBeNull();
-    expect(parseE2eAuth(JSON.stringify({ tokens: AUTH.tokens }))).toBeNull();
-    expect(parseE2eAuth(JSON.stringify({ user: AUTH.user }))).toBeNull();
-    expect(parseE2eAuth(JSON.stringify({ ...AUTH, tokens: { ...AUTH.tokens, refresh: 7 } }))).toBeNull();
-    expect(parseE2eAuth(JSON.stringify({ ...AUTH, user: { email: 'x@example.com' } }))).toBeNull();
+    expect(parseE2eAuth('not base64 !')).toBeNull();
+    expect(parseE2eAuth(Buffer.from('not json').toString('base64url'))).toBeNull();
+    expect(parseE2eAuth(link({ tokens: AUTH.tokens }))).toBeNull();
+    expect(parseE2eAuth(link({ user: AUTH.user }))).toBeNull();
+    expect(parseE2eAuth(link({ ...AUTH, tokens: { ...AUTH.tokens, refresh: 7 } }))).toBeNull();
+    expect(parseE2eAuth(link({ ...AUTH, user: { email: 'x@example.com' } }))).toBeNull();
   });
 
   it('takes the first value when the parameter comes twice', () => {
-    expect(parseE2eAuth([JSON.stringify(AUTH), 'other'])).toEqual(AUTH);
+    expect(parseE2eAuth([link(AUTH), 'other'])).toEqual(AUTH);
   });
 });
 
