@@ -1,81 +1,63 @@
-import { e2eAuthProblem, e2eLinksAllowed, parseE2eAuth } from './e2e-sign-in';
+import { e2eLinksAllowed, fetchE2eSession, readE2eRefresh } from './e2e-sign-in';
 
 const AUTH = {
   user: { id: '6f1c2a40-0000-4000-8000-000000000001', email: 'tester@example.com', preferred_callsign: 'TESTER 1' },
   tokens: { access: 'a.b.c', refresh: 'r-1', access_expires_at: '2026-12-27T10:00:00Z', refresh_expires_at: '2027-01-27T10:00:00Z' },
 };
 
-/** The link's value as .maestro/scripts/api.js writes it: the JSON's UTF-8 bytes in base64url, without padding. */
-const link = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+const REFRESH = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl';
+const API = 'https://staging-api.example.com';
 
-describe('parseE2eAuth', () => {
-  it('reads a sign-in response from the link (base64url JSON, as Maestro opens it)', () => {
-    expect(parseE2eAuth(link(AUTH))).toEqual(AUTH);
+describe('readE2eRefresh', () => {
+  it('takes a refresh token (a JWT: three base64url parts), the first if the parameter comes twice', () => {
+    expect(readE2eRefresh(REFRESH)).toEqual({ refresh: REFRESH });
+    expect(readE2eRefresh([REFRESH, 'other'])).toEqual({ refresh: REFRESH });
   });
 
-  it('keeps characters outside ASCII (a callsign with accents)', () => {
-    const accented = { ...AUTH, user: { ...AUTH.user, preferred_callsign: 'ÉLAN ✓' } };
-    expect(parseE2eAuth(link(accented))).toEqual(accented);
-  });
-
-  it('decodes without atob, which the app’s JavaScript engine lacks (Jest has it)', () => {
-    const { atob } = globalThis as { atob?: unknown };
-    delete (globalThis as { atob?: unknown }).atob;
-    try {
-      expect(parseE2eAuth(link(AUTH))).toEqual(AUTH);
-    } finally {
-      (globalThis as { atob?: unknown }).atob = atob;
-    }
-  });
-
-  it('decodes every padding length the same as Node', () => {
-    for (const name of ['A', 'AB', 'ABC', 'ABCD', 'ABCDE', 'ÉLAN ✓']) {
-      const value = { ...AUTH, user: { ...AUTH.user, preferred_callsign: name } };
-      expect(parseE2eAuth(link(value))).toEqual(value);
-    }
-  });
-
-  it('refuses plain JSON: iOS hands the app a partly decoded link, so only base64url arrives intact', () => {
-    expect(parseE2eAuth(JSON.stringify(AUTH))).toBeNull();
-  });
-
-  it('refuses anything that is not a whole sign-in response', () => {
-    expect(parseE2eAuth(undefined)).toBeNull();
-    expect(parseE2eAuth('')).toBeNull();
-    expect(parseE2eAuth('not base64 !')).toBeNull();
-    expect(parseE2eAuth(Buffer.from('not json').toString('base64url'))).toBeNull();
-    expect(parseE2eAuth(link({ tokens: AUTH.tokens }))).toBeNull();
-    expect(parseE2eAuth(link({ user: AUTH.user }))).toBeNull();
-    expect(parseE2eAuth(link({ ...AUTH, tokens: { ...AUTH.tokens, refresh: 7 } }))).toBeNull();
-    expect(parseE2eAuth(link({ ...AUTH, user: { email: 'x@example.com' } }))).toBeNull();
-  });
-
-  it('takes the first value when the parameter comes twice', () => {
-    expect(parseE2eAuth([link(AUTH), 'other'])).toEqual(AUTH);
+  it('says what is wrong otherwise: the length that arrived, never the value', () => {
+    expect(readE2eRefresh(undefined)).toEqual({ problem: 'the link has no refresh token.' });
+    expect(readE2eRefresh('')).toEqual({ problem: 'the link has no refresh token.' });
+    expect(readE2eRefresh([])).toEqual({ problem: 'the link has no refresh token.' });
+    expect(readE2eRefresh('abc.def')).toEqual({ problem: "refresh (7 characters) isn't a token." });
+    expect(readE2eRefresh('a.b.c%7B')).toEqual({ problem: "refresh (8 characters) isn't a token." });
   });
 });
 
-describe('e2eAuthProblem', () => {
-  it('is null for a whole sign-in response', () => {
-    expect(e2eAuthProblem(link(AUTH))).toBeNull();
+describe('fetchE2eSession', () => {
+  const fetchMock = jest.fn<Promise<Response>, [Request]>();
+  const realFetch = globalThis.fetch;
+  beforeEach(() => {
+    fetchMock.mockReset();
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+  });
+  afterAll(() => {
+    globalThis.fetch = realFetch;
+  });
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+  it("trades the refresh token for a new pair, then reads the account with it: the same sign-in a password gives", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, AUTH.tokens)).mockResolvedValueOnce(json(200, AUTH.user));
+    await expect(fetchE2eSession(REFRESH, API)).resolves.toEqual(AUTH);
+    const [refresh, me] = fetchMock.mock.calls.map(([request]) => request);
+    expect(refresh.method).toBe('POST');
+    expect(refresh.url).toBe(`${API}/api/v1/auth/refresh/`);
+    expect(await refresh.json()).toEqual({ refresh: REFRESH });
+    expect(me.method).toBe('GET');
+    expect(me.url).toBe(`${API}/api/v1/me/`);
+    expect(me.headers.get('Authorization')).toBe(`Bearer ${AUTH.tokens.access}`);
   });
 
-  it('names the check that failed and the length that arrived, never the value', () => {
-    const notBase64 = 'abc%7Bdef';
-    expect(e2eAuthProblem(undefined)).toBe('the link has no auth value.');
-    expect(e2eAuthProblem('')).toBe('the link has no auth value.');
-    expect(e2eAuthProblem(notBase64)).toBe("auth (9 characters) isn't base64url: character 4 is code 37.");
-    expect(e2eAuthProblem('A')).toBe("auth (1 characters) isn't base64url: its length is wrong.");
-    expect(e2eAuthProblem('nonsense')).toBe("auth (8 characters) isn't base64url of UTF-8 text.");
-    expect(e2eAuthProblem(Buffer.from('not json').toString('base64url'))).toBe("auth (11 characters) isn't JSON.");
-    expect(e2eAuthProblem(link({ tokens: AUTH.tokens }))).toMatch(/^auth \(\d+ characters\) has no user id; keys: tokens\.$/);
-    expect(e2eAuthProblem(link({ ...AUTH, tokens: { ...AUTH.tokens, refresh: 7 } }))).toMatch(
-      /^auth \(\d+ characters\) is missing token refresh; keys: user,tokens\.$/,
-    );
+  it('says which step failed, with its status, never a token', async () => {
+    fetchMock.mockResolvedValueOnce(json(401, { code: 'invalid_token' }));
+    await expect(fetchE2eSession(REFRESH, API)).rejects.toThrow('the refresh answered 401.');
+    fetchMock.mockResolvedValueOnce(json(200, AUTH.tokens)).mockResolvedValueOnce(json(500, {}));
+    await expect(fetchE2eSession(REFRESH, API)).rejects.toThrow('me/ answered 500.');
   });
 
-  it('says when the value came as a list', () => {
-    expect(e2eAuthProblem([])).toBe('the link has no auth value.');
+  it('says so when the server is not reached', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(fetchE2eSession(REFRESH, API)).rejects.toThrow('the refresh failed: Network request failed');
   });
 });
 
