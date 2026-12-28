@@ -1,0 +1,48 @@
+# From Missions, signed out: sign in as test user 1 on the Sign in screen, typing USER1_EMAIL / USER1_PASSWORD (from
+# .maestro/.env.local). For flows about the Sign in screen itself (m13's ask before the device's missions join); every
+# other flow signs in with sign-in-user1.yaml's link.
+# Resets user 1 on the server first, so every flow starts from the same account state. With PLAN (battalion, squad...),
+# user 1 then gets that running test plan (after the reset, which ends test plans), so the app sees it at sign-in;
+# with PASS (squad...), an unused test Op Pass on that plan.
+appId: ${APP_ID}
+---
+- runFlow: reset-user1.yaml
+- runScript:
+    when:
+      true: ${typeof PLAN !== 'undefined' && PLAN !== ''}
+    file: ../scripts/api.js
+    env:
+      ACTION: testPlan
+      AS: "1"
+      PLAN: ${PLAN}
+- runScript:
+    when:
+      true: ${typeof PASS !== 'undefined' && PASS !== ''}
+    file: ../scripts/api.js
+    env:
+      ACTION: testPass
+      AS: "1"
+      PLAN: ${PASS}
+- tapOn:
+    text: "Sign in"
+    below: "Sign in to join your team"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 10000
+- tapOn: "Email"
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Email"}}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${USER1_EMAIL}"
+- tapOn: "Password"
+- runFlow: {file: field-focus.yaml, env: {FIELD: "Password"}}
+- runFlow:
+    file: type.yaml
+    env:
+      TEXT: "${USER1_PASSWORD}"
+- runFlow: hide-keyboard.yaml
+- tapOn:
+    text: "Sign in"
+    below: "Password"
+- runFlow: after-sign-in.yaml

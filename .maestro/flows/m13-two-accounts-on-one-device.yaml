@@ -22,7 +22,7 @@ name: Two accounts on one device
     timeout: 10000
 
 # The first sign-in asks whether the device's missions join the account; Cancel stays signed out on Sign in.
-- runFlow: ../subflows/sign-in-user1.yaml
+- runFlow: ../subflows/sign-in-user1-typed.yaml
 - extendedWaitUntil:
     visible: "Add this device's missions to your account\\?"
     timeout: 15000

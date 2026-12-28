@@ -84,6 +84,15 @@ switch (ACTION) {
     as('POST', 'test-setup/reset/', {});
     as('PATCH', 'me/', { preferred_callsign: callsign, first_name: '', last_name: '', rank: '' });
     break;
+  case 'signInLink': // → output.signInLink: the app's sign-in link (subflows/sign-in-user1.yaml), holding the refresh
+    // token of a sign-in of its own (not this script's session, which a sign-out on the device would end); the app trades
+    // it for a pair and reads me/. Only the token: iOS cuts a link off at about 2048 characters.
+    var session = call('POST', 'auth/login/', { email: email, password: password, device_label: 'Maestro test' });
+    if (!session.tokens || !session.tokens.refresh) throw new Error('Sign-in as user ' + who + ' gave no session');
+    var scheme = /\.dev$/.test(APP_ID) ? 'map-dev' : /\.preview$/.test(APP_ID) ? 'map-preview' : null;
+    if (!scheme) throw new Error('No sign-in link for ' + APP_ID + ' (the store app never takes one)');
+    output.signInLink = scheme + '://e2e-sign-in?refresh=' + session.tokens.refresh;
+    break;
   case 'setAccountCallsign': // CALLSIGN (the account's; reset puts it back)
     as('PATCH', 'me/', { preferred_callsign: CALLSIGN });
     break;

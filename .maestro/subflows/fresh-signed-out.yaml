@@ -1,25 +1,93 @@
-# A fresh install, signed out, on Missions: clear the app's data, Agree on the Terms gate, GET STARTED, Continue
-# without an account, Not now on the callsign sheet (or, with DEVICE_CALLSIGN, that callsign saved).
+# A fresh app, signed out, on Missions: the app's data cleared, Agree on the Terms gate, GET STARTED, Continue without an
+# account, Not now on the callsign sheet (or, with DEVICE_CALLSIGN, that callsign saved).
+# The data is cleared by the app's test reset link (<scheme>://e2e-reset: the developer menu's Fresh install), then the
+# app restarted by the flow, not by reinstalling: a reinstall (launchApp clearState) takes longer, ignores the first
+# taps after it, and on the Simulator has failed and left no app. FRESH_INSTALL=true reinstalls instead, for flows about
+# a real first install (m06 first run, m10 the Terms gate); so does a reset that doesn't reach the Terms gate (an app
+# without the link, or one that wasn't running).
+# Design: root docs/superpowers/specs/2026-12-27-e2e-sign-in-link-design.md
 appId: ${APP_ID}
 ---
-- launchApp:
-    clearState: true
-    permissions:
-      all: allow
-- runFlow: dismiss-save-password.yaml
-# A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
-# GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
-# On the iOS Simulator, Maestro's stop before a launch sometimes lands just after it, ending the app it has launched (the
-# home screen shows): launch again (data already cleared). A cold launch there can take over 20 s.
-- extendedWaitUntil:
-    visible: "Terms and Privacy"
-    timeout: 40000
-    optional: true
+- evalScript: ${output.reinstall = typeof FRESH_INSTALL !== 'undefined' && String(FRESH_INSTALL) === 'true'}
 - runFlow:
     when:
-      notVisible: "Terms and Privacy"
+      true: ${!output.reinstall}
     commands:
-      - launchApp
+      # Brought forward, not restarted (the reset restarts it); permissions granted as on a fresh install.
+      - launchApp:
+          stopApp: false
+          permissions:
+            all: allow
+      # A Terms gate already up (a flow that ended on it) is agreed first, so the one after the reset can't be mistaken
+      # for it: the reset takes a few seconds, too quick to see its own screen.
+      - evalScript: ${output.staleGate = true}
+      - runFlow:
+          when:
+            notVisible: "Terms and Privacy"
+          commands:
+            - evalScript: ${output.staleGate = false}
+      - runFlow:
+          when:
+            true: ${output.staleGate}
+          commands:
+            - tapOn: "Agree"
+            - extendedWaitUntil:
+                notVisible: "Terms and Privacy"
+                timeout: 10000
+      - runFlow:
+          file: open-test-link.yaml
+          env:
+            LINK: "${(APP_ID.endsWith('.dev') ? 'map-dev' : 'map-preview') + '://e2e-reset'}"
+      # The app clears its data, and the Terms gate shows as soon as it has (clearing the agreement is the last step, and
+      # every store saves at once); then it restarts itself. That restart (expo-updates' reload) has left a blank or
+      # loading screen on the Simulator, and a gate seen before it would be tapped too early: so the flow restarts the
+      # app itself once the gate shows, a cold launch on the cleared data. No gate (an app without the link): reinstall
+      # below.
+      - evalScript: ${output.reinstall = true}
+      - extendedWaitUntil:
+          visible: "Terms and Privacy"
+          timeout: 30000
+          optional: true
+      - runFlow:
+          when:
+            visible: "Terms and Privacy"
+          commands:
+            - evalScript: ${output.reinstall = false}
+            - stopApp
+            - launchApp:
+                permissions:
+                  all: allow
+            # As after a reinstall: Maestro's stop before a launch sometimes ends the app it has just launched there.
+            - extendedWaitUntil:
+                visible: "Terms and Privacy"
+                timeout: 40000
+                optional: true
+            - runFlow:
+                when:
+                  notVisible: "Terms and Privacy"
+                commands:
+                  - launchApp
+- runFlow:
+    when:
+      true: ${output.reinstall}
+    commands:
+      - launchApp:
+          clearState: true
+          permissions:
+            all: allow
+      # A fresh install opens on the Terms gate; Agree opens the app. (Android also keeps the welcome screen's hidden
+      # GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
+      # On the iOS Simulator, Maestro's stop before a launch sometimes lands just after it, ending the app it has
+      # launched (the home screen shows): launch again (data already cleared). A cold launch there can take over 20 s.
+      - extendedWaitUntil:
+          visible: "Terms and Privacy"
+          timeout: 40000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "Terms and Privacy"
+          commands:
+            - launchApp
 - extendedWaitUntil:
     visible: "Terms and Privacy"
     timeout: 40000

@@ -1,0 +1,24 @@
+# Opens one of the app's test links (LINK: <scheme>://e2e-reset or e2e-sign-in?refresh=…). On iOS the system asks first
+# ("Open in "RTAP (P)"?", which hides the app from Maestro until answered): Open. Android opens it straight away (only
+# this variant's app takes its scheme).
+appId: ${APP_ID}
+---
+- openLink: ${LINK}
+# The prompt's Open is tapped by its place: Maestro sees the prompt's text but its buttons don't take a tap by name.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Open in .*"
+          timeout: 5000
+          optional: true
+      - repeat:
+          while:
+            visible: "Open in .*"
+          times: 3
+          commands:
+            - tapOn:
+                point: "68%,54%"
+            - waitForAnimationToEnd:
+                timeout: 1000

@@ -1,7 +1,11 @@
-# From Missions, signed out: sign in as test user 1 (USER1_EMAIL / USER1_PASSWORD from .maestro/.env.local).
+# From Missions, signed out: test user 1 signed in through the app's test sign-in link (no Sign in screen, no typing).
+# The script signs user 1 in on staging (a session of the app's own) and opens <scheme>://e2e-sign-in with that session's
+# refresh token; the app trades it for a pair, reads the account and finishes as a sign-in from Sign in does, asking first if the device's missions would join the account. The
+# Sign in screen keeps its own flows (m01, m07, the user 4 account flows, and sign-in-user1-typed.yaml for m13).
 # Resets user 1 on the server first, so every flow starts from the same account state. With PLAN (battalion, squad...),
 # user 1 then gets that running test plan (after the reset, which ends test plans), so the app sees it at sign-in;
 # with PASS (squad...), an unused test Op Pass on that plan.
+# Design: root docs/superpowers/specs/2026-12-27-e2e-sign-in-link-design.md
 appId: ${APP_ID}
 ---
 - runFlow: reset-user1.yaml
@@ -21,26 +25,26 @@ appId: ${APP_ID}
       ACTION: testPass
       AS: "1"
       PLAN: ${PASS}
-- tapOn:
-    text: "Sign in"
-    below: "Sign in to join your team"
+- runScript:
+    file: ../scripts/api.js
+    env:
+      ACTION: signInLink
+      AS: "1"
+- runFlow:
+    file: open-test-link.yaml
+    env:
+      LINK: ${output.signInLink}
+# The link's screen stays until the sign-in has finished (session kept, the account's missions open), then Missions is
+# back. It may come and go before the first wait sees it; the second waits for it to go. It stays, with the reason in
+# words, if the sign-in failed; and under the sheet when the device's missions would join the account (the flow answers
+# that, as after Sign in): so that wait is optional.
 - extendedWaitUntil:
-    visible: "Pick up where your team left off."
-    timeout: 10000
-- tapOn: "Email"
-- runFlow: {file: field-focus.yaml, env: {FIELD: "Email"}}
-- runFlow:
-    file: type.yaml
-    env:
-      TEXT: "${USER1_EMAIL}"
-- tapOn: "Password"
-- runFlow: {file: field-focus.yaml, env: {FIELD: "Password"}}
-- runFlow:
-    file: type.yaml
-    env:
-      TEXT: "${USER1_PASSWORD}"
-- runFlow: hide-keyboard.yaml
-- tapOn:
-    text: "Sign in"
-    below: "Password"
-- runFlow: after-sign-in.yaml
+    visible:
+      id: "e2e-sign-in"
+    timeout: 3000
+    optional: true
+- extendedWaitUntil:
+    notVisible:
+      id: "e2e-sign-in"
+    timeout: 20000
+    optional: true

@@ -9,7 +9,10 @@ name: Accounts behind the Terms
 tags:
   - ios-quick
 ---
-- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow:
+    file: ../subflows/fresh-signed-out.yaml
+    env:
+      FRESH_INSTALL: "true"
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: freshAccount, AS: "1", TARGET: "4", AGREED: "false" }

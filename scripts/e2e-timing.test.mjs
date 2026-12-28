@@ -84,3 +84,14 @@ test('time a flow spends checking a when or while condition is its own, not Maes
   assert.equal(f.conditions, 10); // 7 + 3, part of steps
   assert.equal(f.overhead, 85 - 40 - 20 - 20);
 });
+
+test('the typed sign-in (sign-in-user1-typed, for flows about the Sign in screen) is setup too', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'timing-'));
+  const cmds = [step('runFlowCommand', 0, 45_000, '../subflows/sign-in-user1-typed.yaml'), step('inputTextCommand', 1, 45_000), step('tapOnElement', 0, 5_000)];
+  mkdirSync(join(dir, 'run', 'F'), { recursive: true });
+  writeFileSync(join(dir, 'run', 'F', 'commands.json'), JSON.stringify(cmds));
+  writeFileSync(join(dir, 'out.txt'), '[Passed] F (0m 50s)\n');
+  const f = timeRun(join(dir, 'run'), join(dir, 'out.txt')).flows[0];
+  assert.equal(f.setup, 45);
+  assert.equal(f.steps, 5);
+});

@@ -16,7 +16,7 @@ const SLOW_MS = 120_000;
 function kindOf(source) {
   const s = String(source ?? '');
   if (/section-reset/.test(s)) return 'resets';
-  if (/(fresh-signed-out|sign-in-user\d|reset-(both|user\d)|take-update)\.yaml$/.test(s)) return 'setup';
+  if (/(fresh-signed-out|sign-in-user\d(-typed)?|reset-(both|user\d)|take-update)\.yaml$/.test(s)) return 'setup';
   return null;
 }
 

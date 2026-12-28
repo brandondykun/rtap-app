@@ -11,7 +11,10 @@ name: Missions list and settings
 onFlowComplete:
   - setOrientation: PORTRAIT
 ---
-- runFlow: ../subflows/fresh-signed-out.yaml
+- runFlow:
+    file: ../subflows/fresh-signed-out.yaml
+    env:
+      FRESH_INSTALL: "true"
 
 # ── 96 First run and How RTAP works (release checks: Purchases → First run: empty Missions, How RTAP works) · starts: fresh install, signed out, no missions
 # A fresh install, signed out, no missions: "No missions yet", the line on what a mission is, Create mission, Join a
