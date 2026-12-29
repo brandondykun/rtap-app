@@ -1,7 +1,8 @@
 # On a mission's map: add a unit at the crosshair named ${NAME}, then close its view.
 appId: ${APP_ID}
 ---
-- tapOn: "UNIT"
+# Often just after the map opened, when the Simulator can drop the tap: tapped until the unit menu shows.
+- runFlow: {file: tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Add at center"}}
 - runFlow: {file: tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: field-focus.yaml, env: {FIELD: "Name"}}
