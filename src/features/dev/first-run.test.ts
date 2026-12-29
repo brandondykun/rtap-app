@@ -20,6 +20,10 @@ it('is the stores after the first run: the Terms agreed, the welcome seen and th
   expect(profile).toEqual({ callsign: null, callsignPrompted: true, landingSeen: true });
 });
 
+it('has the accounts note done, as a first launch leaves it (the welcome seen at the next start must not read as an install from before accounts)', () => {
+  expect(firstRunStores({ latest: null }).account).toEqual({ accountsNote: 'done' });
+});
+
 it('agrees to the copy fetched before the reset when it is newer than the bundled one, and keeps it', () => {
   const { terms } = firstRunStores({ latest: NEWER });
 

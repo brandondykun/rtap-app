@@ -74,7 +74,7 @@ export async function freshInstall(firstRun?: FirstRun): Promise<{ failed: strin
   // The list before the profile: the open entry follows the phone's callsign, and there is none open by then.
   const after = firstRun ? firstRunStores(firstRun) : null;
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
-  useAccount.setState(DEFAULT_ACCOUNT);
+  useAccount.setState(after ? { ...DEFAULT_ACCOUNT, ...after.account } : DEFAULT_ACCOUNT);
   useProfile.setState(after?.profile ?? DEFAULT_PROFILE);
   useSettings.setState(DEFAULT_SETTINGS);
   useMyLocation.setState(DEFAULT_MY_LOCATION);

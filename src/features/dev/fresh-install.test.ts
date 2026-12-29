@@ -242,5 +242,6 @@ it('with a first run, puts the stores straight to after it: the welcome and the 
   expect(agreed).not.toContain(null);
   expect(useProfile.getState()).toMatchObject({ callsign: 'VIPER 2', callsignPrompted: true, landingSeen: true });
   expect(useTerms.getState().agreed).not.toBeNull();
+  expect(useAccount.getState()).toMatchObject({ ...DEFAULT_ACCOUNT, accountsNote: 'done' });
   expect(useSettings.getState()).toMatchObject(DEFAULT_SETTINGS);
 });
