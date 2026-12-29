@@ -28,7 +28,11 @@ tags:
 # Menu → Account. (The wait above, for the "Callsign set to … from your account" message to go, is the setup's: it
 # covers the menu button.)
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -101,7 +105,11 @@ tags:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -139,7 +147,11 @@ tags:
 # API). The next reset puts it back. Cancel, the ✕, too long, other symbols and emptied are the CallsignSheet component
 # tests'.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000

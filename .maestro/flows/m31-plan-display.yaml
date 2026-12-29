@@ -34,7 +34,11 @@ name: Plan display
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: ".*Squad · 9 members.*"
     timeout: 15000
@@ -95,7 +99,11 @@ name: Plan display
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: ".*Squad · 9 members.*"
     timeout: 15000

@@ -35,7 +35,11 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: myPublicId, AS: "1" }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -75,7 +79,11 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: battalion }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - scrollUntilVisible:
     element: "Plan: Battalion · 300 members.*"
     direction: DOWN
@@ -108,7 +116,11 @@ onFlowComplete:
     commands:
       - setAirplaneMode: enabled
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Account"
+      - runFlow:
+          file: ../subflows/menu-page.yaml
+          env:
+            TAP: "Account"
+            PAGE: "auth-top"
       - extendedWaitUntil:
           visible: "Profile"
           timeout: 10000
@@ -152,7 +164,11 @@ onFlowComplete:
     visible: "Hosting, 2 missions"
     timeout: 45000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000

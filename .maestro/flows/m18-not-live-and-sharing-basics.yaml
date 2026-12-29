@@ -226,7 +226,11 @@ name: Not live and sharing basics
 
 # Before: Account lists it, not used yet.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -283,7 +287,11 @@ name: Not live and sharing basics
 
 # After: in use on Maestro Alpha, with when it expires.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000

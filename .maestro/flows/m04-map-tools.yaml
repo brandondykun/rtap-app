@@ -112,7 +112,11 @@ onFlowComplete:
 
 # On: an enemy unit where pressed.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000

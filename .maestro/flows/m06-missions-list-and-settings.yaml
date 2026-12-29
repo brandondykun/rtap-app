@@ -117,7 +117,11 @@ onFlowComplete:
 
 # Map menu → Settings. (Its layout and the MGRS grid's options are jest's: SettingsScreen.test.tsx.)
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
@@ -137,7 +141,11 @@ onFlowComplete:
 - assertVisible: ".*[0-9] ft.*"
 # (Units back to MGRS, Degrees, Meters for the sections after.)
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
@@ -307,7 +315,11 @@ onFlowComplete:
 
 # Manual position: Settings → Manual → Set, type the easting and northing (zone and square come filled in), Set.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000

@@ -226,7 +226,11 @@ onFlowComplete:
 
 # Manual: hidden; GPS again: back.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
@@ -257,7 +261,11 @@ onFlowComplete:
     file: ../scripts/api.js
     env: { ACTION: expectPositions, AS: "1", MISSION_ID: "${output.twoId}", PUBLIC_IDS: "" }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000

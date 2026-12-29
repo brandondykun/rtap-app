@@ -67,7 +67,11 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: ".*Squad · 9 members.*"
     timeout: 15000

@@ -50,7 +50,11 @@ appId: ${APP_ID}
       AS: "1"
       PLAN: ${PLAN}
 - runFlow: open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000

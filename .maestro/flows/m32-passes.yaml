@@ -77,7 +77,11 @@ name: Passes
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: ".*Squad · 9 members.*"
     timeout: 15000
@@ -180,7 +184,11 @@ name: Passes
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -240,7 +248,11 @@ name: Passes
     file: ../scripts/api.js
     env: { ACTION: testPass, AS: "1", PLAN: platoon }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
@@ -331,7 +343,11 @@ name: Passes
 
 # Account: the used-up pass is gone from the Op Passes row (none left, so no row).
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible:
       id: "account-plan"
@@ -366,7 +382,11 @@ name: Passes
     file: ../scripts/api.js
     env: { ACTION: endPlan, AS: "1" }
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "(Plan: )?Free.*"
     timeout: 15000

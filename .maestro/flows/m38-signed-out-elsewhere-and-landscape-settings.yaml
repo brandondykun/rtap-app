@@ -37,7 +37,11 @@ onFlowComplete:
 
 # Account finds the sign-in gone.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "You're signed out."
     timeout: 30000
@@ -75,7 +79,11 @@ onFlowComplete:
 
 # Settings: Units alone on the left, Location to its right.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Settings"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Settings"
+      PAGE: "settings-top"
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
@@ -102,7 +110,11 @@ onFlowComplete:
       id: "missions-screen"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000

@@ -28,7 +28,11 @@ name: Delete and restore
 
 # Delete account: the timeline, Keep my account backs out.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Account"
+- runFlow:
+    file: ../subflows/menu-page.yaml
+    env:
+      TAP: "Account"
+      PAGE: "auth-top"
 - scrollUntilVisible:
     element: "Delete account"
     direction: DOWN
