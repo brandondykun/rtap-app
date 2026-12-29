@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { DevSettings } from 'react-native';
 
@@ -11,9 +12,10 @@ const reload = async () => {
 };
 
 /**
- * Maestro's reset link, `<scheme>://e2e-reset` (test runs only; see `@/features/dev/E2eResetScreen`): the app as if
+ * Maestro's reset link, `<scheme>://e2e-reset` (`?ready=1&callsign=…`: past the first run too) (test runs only; see `@/features/dev/E2eResetScreen`): the app as if
  * just installed, then restarted. Does nothing on the production channel or against the production API.
  */
 export default function E2eResetRoute() {
-  return <E2eResetScreen channel={Updates.channel ?? null} apiUrl={getApiUrl()} reload={reload} />;
+  const { ready, callsign } = useLocalSearchParams<{ ready?: string | string[]; callsign?: string | string[] }>();
+  return <E2eResetScreen ready={ready} callsign={callsign} channel={Updates.channel ?? null} apiUrl={getApiUrl()} reload={reload} />;
 }
