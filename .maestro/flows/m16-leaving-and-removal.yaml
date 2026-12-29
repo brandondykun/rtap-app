@@ -165,6 +165,11 @@ onFlowComplete:
 
 # Force removed: the mission goes from the device, with a notice.
 - runFlow: ../subflows/join-host-mission.yaml
+# The kept copy is also called Maestro Host, which join-host-mission's wait takes for the joined one: wait for the
+# joined card itself, or the removal comes before the mission has arrived (and no notice follows).
+- extendedWaitUntil:
+    visible: "Host ${USER2_CALLSIGN}.*"
+    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
