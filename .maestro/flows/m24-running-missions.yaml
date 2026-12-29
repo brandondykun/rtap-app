@@ -24,7 +24,11 @@ name: Running missions
 - runFlow: ../subflows/host-maestro-alpha.yaml
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 # A second mission can't start sharing while the first one is.
 - tapOn: "New( mission)?"
@@ -41,7 +45,7 @@ name: Running missions
     visible: "LAYERS"
     timeout: 20000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
@@ -75,7 +79,7 @@ name: Running missions
     env:
       MISSION: "Maestro Alpha"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "End sharing"
     timeout: 20000
@@ -90,7 +94,11 @@ name: Running missions
 - assertNotVisible: "End sharing"
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "STOPPED"
     timeout: 15000
@@ -138,7 +146,11 @@ name: Running missions
 
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

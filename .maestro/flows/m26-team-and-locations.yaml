@@ -173,7 +173,7 @@ onFlowComplete:
 
 # Your location off in Maestro Host only.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
@@ -199,7 +199,11 @@ onFlowComplete:
     visible: "LAYERS"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -369,7 +373,11 @@ onFlowComplete:
       # A member who can add people: the same.
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - runScript:
           file: ../scripts/api.js
           env: { ACTION: myPublicId, AS: "1" }

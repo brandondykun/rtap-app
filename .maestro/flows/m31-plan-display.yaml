@@ -75,17 +75,17 @@ name: Plan display
       id: "plan-chip"
       text: "Plan: free\\. Opens Plans"
     timeout: 10000
-# The avatar's spoken plan: Android only. On iOS it sits inside the "Account, …" button, which hides it from Maestro
-# at random (Avatar.test.tsx checks the words); the badge ids below hold on both.
+# The avatar's badge and spoken plan: Android only. On iOS the avatar is one "Account, …" button, which hides the
+# badge inside it from Maestro (Avatar.test.tsx checks the badge and its words); the plan chip holds on both.
 - runFlow:
     when:
       platform: Android
     commands:
       - assertVisible: "No plan"
-- assertNotVisible:
-    id: "account-badge-op_pass"
-- assertNotVisible:
-    id: "account-badge-subscription"
+      - assertNotVisible:
+          id: "account-badge-op_pass"
+      - assertNotVisible:
+          id: "account-badge-subscription"
 
 # A plan and an unused pass: Squad · 9 with the pass; the star badge.
 - runScript:
@@ -105,15 +105,15 @@ name: Plan display
       id: "plan-chip"
       text: "Plan: Squad, 9 members, 1 pass not used yet\\. Opens Plans"
     timeout: 15000
-- assertVisible:
-    id: "account-badge-subscription"
 - runFlow:
     when:
       platform: Android
     commands:
+      - assertVisible:
+          id: "account-badge-subscription"
       - assertVisible: "Squad subscription"
-- assertNotVisible:
-    id: "account-badge-op_pass"
+      - assertNotVisible:
+          id: "account-badge-op_pass"
 
 # The chip opens Plans.
 - tapOn:

@@ -49,7 +49,11 @@ name: Not live and sharing basics
     text: "UNIT"
     enabled: false
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 # On Missions: the card carries the ENDED tag, by its host; a tap asks in a sheet. ✕ closes it.
 - extendedWaitUntil:
@@ -81,7 +85,11 @@ name: Not live and sharing basics
     text: "UNIT"
     enabled: false
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 # Make a copy: the copy opens, editable, and stays as a personal mission.
 - extendedWaitUntil:
@@ -95,7 +103,11 @@ name: Not live and sharing basics
       enabled: true
     timeout: 20000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "Personal, 1 mission"
     timeout: 15000
@@ -231,7 +243,7 @@ name: Not live and sharing basics
     timeout: 10000
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
@@ -299,7 +311,7 @@ name: Not live and sharing basics
     visible: "LAYERS"
     timeout: 20000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000

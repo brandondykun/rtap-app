@@ -25,7 +25,11 @@ onFlowComplete:
 # tells once that the sign-in ended. The password is back as it was before the step ends.
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 - runScript:
     file: ../scripts/api.js
@@ -88,7 +92,11 @@ onFlowComplete:
 # Name and rank, opened in portrait and turned to landscape: Rank, First name and Last name side by side; ✕ closes it.
 - setOrientation: PORTRAIT
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

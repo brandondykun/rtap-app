@@ -238,7 +238,11 @@ onFlowComplete:
     notVisible: "Location is off, so your position and range are hidden.*"
     timeout: 5000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - tapOn: "(Open )?Maestro Alpha"
 - extendedWaitUntil:
     visible: "Don.t allow"

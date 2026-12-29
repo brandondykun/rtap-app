@@ -29,7 +29,11 @@ name: Nothing carries over between accounts
     visible: "MAESTRO ONE(, .*)?"
     timeout: 10000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
 # User 2: a mission of its own opens with nothing selected.
@@ -55,7 +59,11 @@ name: Nothing carries over between accounts
       TEXT: "MAESTRO DRAFT"
 - runFlow: ../subflows/hide-keyboard.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
 # User 1's map: no draft, and its unit no longer selected from before.
@@ -81,7 +89,11 @@ name: Nothing carries over between accounts
       EACH: "1"
 - runFlow: ../subflows/hide-keyboard.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
 # User 2's map: no Quick plot, no draft.

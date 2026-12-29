@@ -68,7 +68,11 @@ name: Account callsign and hidden names
     timeout: 15000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -89,7 +93,7 @@ name: Account callsign and hidden names
     env:
       MISSION: "Maestro Third"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Hosted by ${USER3_CALLSIGN}"
     timeout: 20000
@@ -99,7 +103,11 @@ name: Account callsign and hidden names
 - assertVisible: "${USER3_CALLSIGN} is already taken in this mission, so you're still ${USER1_CALLSIGN} here. Tap Edit to change it."
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -167,7 +175,7 @@ name: Account callsign and hidden names
     env:
       MISSION: "Maestro Host"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "SGT Avery Maestro"
     timeout: 20000

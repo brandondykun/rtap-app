@@ -57,7 +57,11 @@ onFlowComplete:
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -73,7 +77,7 @@ onFlowComplete:
     env:
       MISSION: "Maestro Alpha"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 # Renewed while stopped by the lapse, the mission picks up by itself (the server carries a run its cover stopped on
 # once cover is back): Live again, with End sharing.
 - extendedWaitUntil:
@@ -85,7 +89,11 @@ onFlowComplete:
 - assertNotVisible: "See plans"
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -120,7 +128,7 @@ onFlowComplete:
       enabled: false
     timeout: 30000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible:
       id: "team-sharing-line"
@@ -205,7 +213,11 @@ onFlowComplete:
           timeout: 15000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Synced \\(copy\\)"
     timeout: 30000
@@ -219,7 +231,11 @@ onFlowComplete:
     timeout: 10000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -298,7 +314,11 @@ onFlowComplete:
     env:
       MISSION: "Maestro Synced"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

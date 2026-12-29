@@ -17,7 +17,11 @@ name: Delete and restore
     timeout: 20000
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
@@ -88,7 +92,11 @@ name: Delete and restore
     visible: "LAYERS"
     timeout: 20000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - runFlow: ../subflows/sign-in-user4.yaml
 - extendedWaitUntil:
     visible: "Restore account\\?"

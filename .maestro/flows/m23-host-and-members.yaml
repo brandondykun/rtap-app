@@ -29,7 +29,7 @@ name: Host and members
     env: { ACTION: setNameAndRank, AS: "2", FIRST: "Avery", LAST: "Maestro", RANK: "SGT" }
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000

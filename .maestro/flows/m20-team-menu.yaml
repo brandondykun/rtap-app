@@ -31,7 +31,11 @@ onFlowComplete:
 - runFlow: ../subflows/open-new-mission.yaml
 - assertNotVisible: "TEAM"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -90,7 +94,7 @@ onFlowComplete:
     id: "team-you-card"
 
 # Manage team opens the Team screen.
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Leave mission"
     timeout: 15000

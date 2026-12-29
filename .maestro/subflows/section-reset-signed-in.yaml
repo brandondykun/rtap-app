@@ -18,7 +18,11 @@ appId: ${APP_ID}
             visible: "LAYERS"
           commands:
             - runFlow: open-menu.yaml
-            - tapOn: "Back to missions"
+            - runFlow:
+                file: tap-until-gone.yaml
+                env:
+                  TAP: "Back to missions"
+                  GONE: "Back to missions"
             - extendedWaitUntil:
                 visible:
                   id: "missions-screen"

@@ -33,7 +33,7 @@ onFlowComplete:
 
 # Map menu → Manage team: full screen, the mission never shared.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
@@ -88,7 +88,11 @@ onFlowComplete:
     timeout: 10000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 # Maestro Bravo too.
 - tapOn: "New( mission)?"
@@ -236,7 +240,11 @@ onFlowComplete:
           id: "terms-gate"
       - runFlow: ../subflows/open-new-mission.yaml
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"

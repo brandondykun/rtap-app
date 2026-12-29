@@ -301,7 +301,7 @@ onFlowComplete:
     text: "${output.codeShown}"
 - assertVisible: "Share"
 - assertVisible: "Leave"
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Leave mission"
     timeout: 15000

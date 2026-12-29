@@ -26,7 +26,11 @@ name: Cloud sync
 # server.
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "On device"
     timeout: 10000
@@ -89,7 +93,7 @@ name: Cloud sync
     env:
       MISSION: "Maestro Alpha"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
@@ -115,7 +119,11 @@ name: Cloud sync
     timeout: 20000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
     timeout: 15000
@@ -135,7 +143,11 @@ name: Cloud sync
     visible: "LAYERS"
     timeout: 20000
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

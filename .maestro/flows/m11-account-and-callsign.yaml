@@ -92,7 +92,11 @@ tags:
 
 # Account is on the Missions menu: back to missions, then Menu → Account → Sign out.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000

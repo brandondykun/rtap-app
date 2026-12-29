@@ -30,7 +30,7 @@ name: Asking to join and approving
 
 # Map menu → Manage team → Start sharing.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
@@ -94,7 +94,11 @@ name: Asking to join and approving
 - tapOn: "Close"
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
@@ -128,7 +132,7 @@ name: Asking to join and approving
 - assertVisible: "Manage team, 1 request waiting"
 
 # Approved: every indicator goes.
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "2/300 members"}}
 - assertNotVisible: "Requests, .*"
 - tapOn: "Close"
@@ -140,7 +144,11 @@ name: Asking to join and approving
 - runFlow: ../subflows/open-menu.yaml
 - assertVisible: "Manage team"
 - assertNotVisible: "Manage team, .*waiting"
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
@@ -209,7 +217,11 @@ name: Asking to join and approving
 # The member's side: an open code switches by itself when the host resets it.
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"

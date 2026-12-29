@@ -41,7 +41,7 @@ onFlowComplete:
     env:
       MISSION: "Maestro Host"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
@@ -64,7 +64,7 @@ onFlowComplete:
     timeout: 30000
 - assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
@@ -93,13 +93,17 @@ onFlowComplete:
     env:
       MISSION: "Maestro Host"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - runFlow: ../subflows/sign-out.yaml
 
 # Signed out: the mission is still here, and its Team has no Your location row.
@@ -111,7 +115,7 @@ onFlowComplete:
     env:
       MISSION: "Maestro Host"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "(Open )?Maestro Host"
     timeout: 20000
@@ -216,7 +220,7 @@ onFlowComplete:
 
 # Your location off: gone from the server at once.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Your location"
     timeout: 20000
@@ -268,7 +272,7 @@ onFlowComplete:
 
       # Your location off while offline: gone once back online.
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Manage team"
+      - runFlow: ../subflows/open-team.yaml
       - extendedWaitUntil:
           visible: "Your location"
           timeout: 20000
@@ -316,7 +320,11 @@ onFlowComplete:
 
       # Offline on Missions while the owner stops everyone; back online.
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
@@ -337,7 +345,7 @@ onFlowComplete:
           timeout: 45000
       - assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Manage team"
+      - runFlow: ../subflows/open-team.yaml
       - extendedWaitUntil:
           visible:
             text: "Your location"
@@ -348,7 +356,11 @@ onFlowComplete:
           visible: "LAYERS"
           timeout: 10000
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
@@ -366,7 +378,7 @@ onFlowComplete:
           optional: true
       - assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Manage team"
+      - runFlow: ../subflows/open-team.yaml
       - extendedWaitUntil:
           visible: "Your location"
           timeout: 20000
@@ -394,7 +406,11 @@ onFlowComplete:
           file: ../scripts/api.js
           env: { ACTION: endMission, AS: "2", MISSION_ID: "${output.missionId}" }
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"

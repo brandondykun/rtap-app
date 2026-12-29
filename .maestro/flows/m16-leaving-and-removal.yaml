@@ -66,7 +66,11 @@ onFlowComplete:
     timeout: 20000
 # The copy stays open on the map; on Missions it's a personal mission, only on this device.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -229,7 +233,11 @@ onFlowComplete:
     timeout: 20000
 - assertNotVisible: "TEAM"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -349,7 +357,11 @@ onFlowComplete:
               id: "missions-screen"
           commands:
             - runFlow: ../subflows/open-menu.yaml
-            - tapOn: "Back to missions"
+            - runFlow:
+                file: ../subflows/tap-until-gone.yaml
+                env:
+                  TAP: "Back to missions"
+                  GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
@@ -384,7 +396,11 @@ onFlowComplete:
           timeout: 15000
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"
@@ -497,7 +513,11 @@ onFlowComplete:
           timeout: 15000
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
-      - tapOn: "Back to missions"
+      - runFlow:
+          file: ../subflows/tap-until-gone.yaml
+          env:
+            TAP: "Back to missions"
+            GONE: "Back to missions"
       - extendedWaitUntil:
           visible:
             id: "missions-screen"

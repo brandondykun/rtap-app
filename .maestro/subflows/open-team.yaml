@@ -1,0 +1,31 @@
+# With the menu open (open-menu.yaml): taps Manage team and waits for the Team screen. The Simulator can ignore the
+# first tap on the menu just after it opened (the menu stays up): if Team hasn't come in a few seconds and Manage team
+# is still there, tap it once more.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
+appId: ${APP_ID}
+---
+- tapOn: "Manage team"
+- extendedWaitUntil:
+    visible:
+      id: "team-page"
+    timeout: 5000
+    optional: true
+- evalScript: ${output.teamOpen = false}
+- runFlow:
+    when:
+      visible:
+        id: "team-page"
+    commands:
+      - evalScript: ${output.teamOpen = true}
+- runFlow:
+    when:
+      true: ${!output.teamOpen}
+      visible: "Manage team"
+    commands:
+      - tapOn: "Manage team"
+- extendedWaitUntil:
+    visible:
+      id: "team-page"
+    timeout: 15000

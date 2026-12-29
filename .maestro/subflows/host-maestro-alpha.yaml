@@ -4,7 +4,7 @@ appId: ${APP_ID}
 ---
 - runFlow: open-new-mission.yaml
 - runFlow: open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000

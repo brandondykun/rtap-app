@@ -68,7 +68,7 @@ name: Invites
     env:
       MISSION: "Maestro Host"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Hosted by ${USER2_CALLSIGN}"
     timeout: 20000
@@ -115,7 +115,11 @@ name: Invites
 - assertVisible:
     text: "1"
     rightOf: "Back to missions"
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 
 # The card: the mission, who invited with rank and name, and the member count.
 - extendedWaitUntil:

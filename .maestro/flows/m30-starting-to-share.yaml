@@ -27,7 +27,11 @@ tags:
 # Two missions on the device: Maestro Alpha, then Maestro Bravo (New opens its map).
 - runFlow: ../subflows/open-new-mission.yaml
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - tapOn: "New( mission)?"
 - tapOn: "Mission name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission name"}}
@@ -43,7 +47,7 @@ tags:
 
 # No plan: Start sharing says a plan or pass is needed, and the mission stays on the device.
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
@@ -68,7 +72,11 @@ tags:
       NAMES: ""
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
@@ -91,7 +99,7 @@ tags:
     env:
       MISSION: "Maestro Alpha"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
@@ -133,7 +141,7 @@ tags:
     env:
       MISSION: "Maestro Alpha"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Manage team"
+- runFlow: ../subflows/open-team.yaml
 
 # Host: not started.
 - extendedWaitUntil:
@@ -159,7 +167,11 @@ tags:
       TAP: "Close"
       GONE: "End sharing"
 - runFlow: ../subflows/open-menu.yaml
-- tapOn: "Back to missions"
+- runFlow:
+    file: ../subflows/tap-until-gone.yaml
+    env:
+      TAP: "Back to missions"
+      GONE: "Back to missions"
 - extendedWaitUntil:
     visible:
       id: "missions-screen"
