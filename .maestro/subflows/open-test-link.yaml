@@ -1,24 +1,59 @@
 # Opens one of the app's test links (LINK: <scheme>://e2e-reset or e2e-sign-in?refresh=…). On iOS the system asks first
 # ("Open in "RTAP (P)"?", which hides the app from Maestro until answered): Open. Android opens it straight away (only
 # this variant's app takes its scheme).
+# OPENED (text) or OPENED_ID (id): what shows once the link has opened, waited for here (up to 30 s). The prompt is
+# looked for only when that didn't show: the Simulator hasn't asked in any run since 2026-12-28 (it remembers the
+# answer), and a look for it cost about 7 s per link (Maestro's "no" comes only after the screen has been still).
 appId: ${APP_ID}
 ---
 - openLink: ${LINK}
-# The prompt's Open is tapped by its place: Maestro sees the prompt's text but its buttons don't take a tap by name.
-# Looked for once, not waited for: the Simulator hasn't asked in any run since 2026-12-28 (it remembers the answer), and
-# a wait for it cost 5 s per link. Optional: the reset link restarts the app, and a look that lands in the restart finds
-# no app ("The app is not running"); the caller waits for the screen the link leads to.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - repeat:
-          while:
-            visible: "Open in .*"
-          times: 3
-          optional: true
+      - evalScript: ${output.linkOpened = false}
+      - runFlow:
+          when:
+            true: ${typeof OPENED_ID !== 'undefined' && OPENED_ID !== ''}
           commands:
-            - tapOn:
-                point: "68%,54%"
-            - waitForAnimationToEnd:
-                timeout: 1000
+            - extendedWaitUntil:
+                visible:
+                  id: ${OPENED_ID}
+                timeout: 30000
+                optional: true
+            - runFlow:
+                when:
+                  visible:
+                    id: ${OPENED_ID}
+                commands:
+                  - evalScript: ${output.linkOpened = true}
+      - runFlow:
+          when:
+            true: ${typeof OPENED !== 'undefined' && OPENED !== ''}
+          commands:
+            - extendedWaitUntil:
+                visible: ${OPENED}
+                timeout: 30000
+                optional: true
+            - runFlow:
+                when:
+                  visible: ${OPENED}
+                commands:
+                  - evalScript: ${output.linkOpened = true}
+      # The prompt's Open is tapped by its place: Maestro sees the prompt's text but its buttons don't take a tap by
+      # name. Optional: a look that lands in an app restart (a build whose reset restarts itself) finds no app ("The
+      # app is not running"); the caller waits for the screen the link leads to.
+      - runFlow:
+          when:
+            true: ${!output.linkOpened}
+          commands:
+            - repeat:
+                while:
+                  visible: "Open in .*"
+                times: 3
+                optional: true
+                commands:
+                  - tapOn:
+                      point: "68%,54%"
+                  - waitForAnimationToEnd:
+                      timeout: 1000

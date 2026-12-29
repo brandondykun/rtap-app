@@ -14,6 +14,8 @@ appId: ${APP_ID}
     file: open-test-link.yaml
     env:
       LINK: ${output.signInLink}
+      # Signed in on Missions, the ask about the device's missions, or the link's failure in words.
+      OPENED: "Account, .*|Add this device's missions to your account\\?|Test sign-in link failed: .*"
 # The link's screen stays until the sign-in has finished (session kept, the account's missions open), then Missions is
 # back. It has usually come and gone before Maestro looks (a wait to see it timed out in 73 of 78 sign-ins), so only
 # its going is waited for. It stays, with the reason in words, if the sign-in failed; and under the sheet when the

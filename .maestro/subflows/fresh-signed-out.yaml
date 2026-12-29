@@ -41,6 +41,7 @@ appId: ${APP_ID}
           file: open-test-link.yaml
           env:
             LINK: "${(APP_ID.endsWith('.dev') ? 'map-dev' : 'map-preview') + '://e2e-reset?ready=1' + (typeof DEVICE_CALLSIGN !== 'undefined' && DEVICE_CALLSIGN !== '' ? '&callsign=' + encodeURIComponent(DEVICE_CALLSIGN) : '')}"
+            OPENED_ID: "e2e-reset-done"
       # The app clears its data, records the first run and says done; the flow restarts it, a cold launch that opens
       # on Missions. (The done mark, not Missions, is waited for: Missions was up before the link too.)
       - extendedWaitUntil:
