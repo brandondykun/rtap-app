@@ -1,25 +1,31 @@
-import { saveCallsign } from '@/features/account/callsign-sync';
 import bundled from '@/features/terms/bundled-legal.json';
-import { currentDocs, type LegalPair } from '@/features/terms/terms-state';
+import { currentDocs, type Agreed, type LegalPair } from '@/features/terms/terms-state';
 import { normalizeCallsign } from '@/lib/identity/callsign';
-import { useProfile } from '@/stores/profile';
-import { useTerms } from '@/stores/terms';
 
 /**
- * Test runs only (the reset link's `ready`): records what the first run's taps would, after a fresh install, so the app
- * opens on Missions, signed out: Agree on the Terms gate (to the newer of `latest`, the copy fetched before the reset,
- * and the bundled one, as the gate shows), GET STARTED on the welcome, then on the callsign sheet Save with `callsign`
- * or, without one, Not now. A callsign that isn't valid records nothing and says so.
+ * Test runs only (the reset link's `ready`): the first run done as part of a fresh install. `latest`: the Terms copy
+ * fetched before the reset (the reset clears it). `callsign`: the device's, as if saved on the callsign sheet.
  */
-export function skipFirstRun(latest: LegalPair | null, callsign: string | undefined): string | null {
-  if (callsign !== undefined && normalizeCallsign(callsign) === null) return `callsign "${callsign}" is not valid`;
-  const terms = useTerms.getState();
-  if (latest) terms.setLatest(latest);
+export type FirstRun = { latest: LegalPair | null; callsign?: string };
+
+/** Why `callsign` can't be the device's (null: it can, or none was given). */
+export function firstRunProblem(callsign: string | undefined): string | null {
+  return callsign !== undefined && normalizeCallsign(callsign) === null ? `callsign "${callsign}" is not valid` : null;
+}
+
+/**
+ * The Terms and profile stores as the first run's taps leave them on a fresh install: Agree on the Terms gate (to the
+ * newer of `latest` and the bundled copy, as the gate shows), GET STARTED on the welcome, then on the callsign sheet
+ * Save with `callsign` or, without one, Not now. A fresh install has no account, so the callsign is the device's only.
+ * Set in place of the defaults, never after them: Missions sends a device whose welcome isn't seen to the welcome.
+ */
+export function firstRunStores({ latest, callsign }: FirstRun): {
+  terms: { agreed: Agreed | null; latest: LegalPair | null; pendingAccount: null };
+  profile: { callsign: string | null; callsignPrompted: boolean; landingSeen: boolean };
+} {
   const shown = currentDocs(latest, bundled as LegalPair);
-  if (shown) terms.agree(shown);
-  const profile = useProfile.getState();
-  profile.markLandingSeen();
-  if (callsign !== undefined) saveCallsign(callsign);
-  else profile.dismissCallsignPrompt();
-  return null;
+  return {
+    terms: { agreed: shown ? { terms: shown.terms.version, privacy: shown.privacy.version } : null, latest, pendingAccount: null },
+    profile: { callsign: callsign === undefined ? null : normalizeCallsign(callsign), callsignPrompted: true, landingSeen: true },
+  };
 }

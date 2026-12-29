@@ -14,6 +14,7 @@ import { DEFAULT_SETTINGS, useSettings } from '@/stores/settings';
 import { DEFAULT_TERMS, useTerms } from '@/stores/terms';
 
 import { clearMissionData } from './commands';
+import { firstRunStores, type FirstRun } from './first-run';
 
 /**
  * Development only: the phone as if the app were just installed. Stops sync first, for good until the reload. The file
@@ -22,9 +23,10 @@ import { clearMissionData } from './commands';
  * emptied, each in its own write. Deletes every thumbnail, forgets the session's tokens on the phone (the server isn't
  * told) and puts every persisted store back to its defaults. rtap.db is left open, as a new install opens it. The
  * caller reloads the JS next, so the app starts again on the welcome screen. A file that won't open, clear or delete is
- * skipped and named in `failed`.
+ * skipped and named in `failed`. With `firstRun` (test runs: the reset link's `ready`), the Terms and profile stores are
+ * put straight to after the first run instead of their defaults (`./first-run`).
  */
-export async function freshInstall(): Promise<{ failed: string[] }> {
+export async function freshInstall(firstRun?: FirstRun): Promise<{ failed: string[] }> {
   const failed: string[] = [];
   const clear = async (file: string, run: () => Promise<void>) => {
     try {
@@ -70,13 +72,14 @@ export async function freshInstall(): Promise<{ failed: string[] }> {
 
   await forgetTokens().catch(() => {});
   // The list before the profile: the open entry follows the phone's callsign, and there is none open by then.
+  const after = firstRun ? firstRunStores(firstRun) : null;
   usePhoneAccounts.setState(DEFAULT_PHONE_ACCOUNTS);
   useAccount.setState(DEFAULT_ACCOUNT);
-  useProfile.setState(DEFAULT_PROFILE);
+  useProfile.setState(after?.profile ?? DEFAULT_PROFILE);
   useSettings.setState(DEFAULT_SETTINGS);
   useMyLocation.setState(DEFAULT_MY_LOCATION);
   useLayersView.setState(INITIAL_LAYERS_VIEW);
-  // Nothing agreed: the first-launch Terms gate shows again.
-  useTerms.setState(DEFAULT_TERMS);
+  // Nothing agreed: the first-launch Terms gate shows again (with a first run: agreed).
+  useTerms.setState(after?.terms ?? DEFAULT_TERMS);
   return { failed };
 }

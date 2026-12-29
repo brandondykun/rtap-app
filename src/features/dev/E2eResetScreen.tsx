@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { useTerms } from '@/stores/terms';
 
 import { e2eLinksAllowed } from './e2e-sign-in';
-import { skipFirstRun } from './first-run';
+import { firstRunProblem } from './first-run';
 import { freshInstall } from './fresh-install';
 
 /** A link parameter's one value (a repeated one: the first). */
@@ -26,8 +26,8 @@ type Props = {
  * mission file, the session, the device's accounts and every persisted store back to defaults), then restarted, so the
  * Terms gate and the welcome come next. A flow starts this way instead of `launchApp` with `clearState`, which
  * reinstalls the app (slow, the first taps after it are ignored, and on the Simulator it has failed and left no app).
- * With `ready=1` (`&callsign=…`) the first run is recorded too, as its taps would (`./first-run`), and the screen says
- * done (`e2e-reset-done`) instead of restarting: the flow restarts the app itself, which opens on Missions, signed out.
+ * With `ready=1` (`&callsign=…`) the reset leaves the first run done too, as its taps would (`./first-run`), and says
+ * so (`e2e-reset-done`) instead of restarting: the flow restarts the app itself, which opens on Missions, signed out.
  * The app's own restart (expo-updates' reload) has left a blank screen on the Simulator, and a flow can't tell the
  * Missions from before the link from the one after it.
  * Not allowed in this build: home, nothing cleared. A file that wouldn't clear stays on screen in words, with no restart.
@@ -51,14 +51,15 @@ export function E2eResetScreen({ ready, callsign, channel, apiUrl, reload }: Pro
     started.current = true;
     void (async () => {
       try {
-        // The reset clears the fetched Terms; the gate would show the newer of them and the bundled copy.
-        const latest = useTerms.getState().latest;
+        if (pastFirstRun) {
+          const problem = firstRunProblem(deviceCallsign);
+          if (problem) return setError(problem);
+          // The reset clears the fetched Terms; the gate would show the newer of them and the bundled copy.
+          const { failed } = await freshInstall({ latest: useTerms.getState().latest, callsign: deviceCallsign });
+          return failed.length > 0 ? setError(`could not clear ${failed.join(', ')}`) : setDone(true);
+        }
         const { failed } = await freshInstall();
         if (failed.length > 0) return setError(`could not clear ${failed.join(', ')}`);
-        if (pastFirstRun) {
-          const problem = skipFirstRun(latest, deviceCallsign);
-          return problem ? setError(problem) : setDone(true);
-        }
         await reload();
       } catch (e: unknown) {
         setError(e instanceof Error ? e.message : String(e));

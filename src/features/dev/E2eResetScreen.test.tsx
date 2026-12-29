@@ -1,6 +1,5 @@
 import { render, screen, waitFor } from '@testing-library/react-native';
 
-import { DEFAULT_PROFILE, useProfile } from '@/stores/profile';
 import { DEFAULT_TERMS, useTerms } from '@/stores/terms';
 
 import { E2eResetScreen } from './E2eResetScreen';
@@ -52,40 +51,34 @@ it('says which files it could not clear, and does not restart', async () => {
 describe('ready (Missions next, signed out)', () => {
   beforeEach(() => {
     useTerms.setState(DEFAULT_TERMS);
-    useProfile.setState(DEFAULT_PROFILE);
   });
 
-  it('clears, then records the first run (Terms agreed, welcome seen, callsign sheet answered), says done and leaves the restart to the flow', async () => {
+  it('resets with the first run done, says done and leaves the restart to the flow', async () => {
     await render(<E2eResetScreen ready="1" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
     expect(await screen.findByTestId('e2e-reset-done')).toBeTruthy();
-    expect(freshInstall).toHaveBeenCalledTimes(1);
-    expect(useTerms.getState().agreed).not.toBeNull();
-    expect(useProfile.getState()).toMatchObject({ landingSeen: true, callsignPrompted: true, callsign: null });
+    expect(freshInstall).toHaveBeenCalledWith({ latest: null, callsign: undefined });
     expect(mockReload).not.toHaveBeenCalled();
   });
 
-  it('agrees to the copy fetched before the reset, which the reset clears', async () => {
+  it('hands over the Terms copy fetched before the reset (which the reset clears) and the callsign in the link', async () => {
     const fetched = { terms: { kind: 'terms', version: '2099-01-01', title: 'T', body: '' }, privacy: { kind: 'privacy', version: '2099-01-02', title: 'P', body: '' } } as const;
     useTerms.setState({ latest: fetched });
-    jest.mocked(freshInstall).mockImplementationOnce(async () => {
-      useTerms.setState(DEFAULT_TERMS);
-      return { failed: [] };
-    });
-    await render(<E2eResetScreen ready="1" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
-    await screen.findByTestId('e2e-reset-done');
-    expect(useTerms.getState().agreed).toEqual({ terms: '2099-01-01', privacy: '2099-01-02' });
-  });
-
-  it('saves the callsign in the link', async () => {
     await render(<E2eResetScreen ready="1" callsign="viper 2" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
     await screen.findByTestId('e2e-reset-done');
-    expect(useProfile.getState().callsign).toBe('VIPER 2');
+    expect(freshInstall).toHaveBeenCalledWith({ latest: fetched, callsign: 'viper 2' });
   });
 
-  it('says so for a callsign that is not valid, and is not done', async () => {
+  it('says so for a callsign that is not valid, and clears nothing', async () => {
     await render(<E2eResetScreen ready="1" callsign="!!" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
-    expect(await screen.findByText(/Test reset link failed: callsign "!!" is not valid/)).toBeTruthy();
+    expect(await screen.findByText('Test reset link failed: callsign "!!" is not valid')).toBeTruthy();
+    expect(freshInstall).not.toHaveBeenCalled();
     expect(screen.queryByTestId('e2e-reset-done')).toBeNull();
-    expect(mockReload).not.toHaveBeenCalled();
+  });
+
+  it('says which files it could not clear, and is not done', async () => {
+    jest.mocked(freshInstall).mockResolvedValueOnce({ failed: ['account-1.db'] });
+    await render(<E2eResetScreen ready="1" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
+    expect(await screen.findByText('Test reset link failed: could not clear account-1.db')).toBeTruthy();
+    expect(screen.queryByTestId('e2e-reset-done')).toBeNull();
   });
 });

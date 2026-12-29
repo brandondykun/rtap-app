@@ -223,3 +223,24 @@ it('forgets the tokens and resets every persisted store to its defaults', async 
   expect(useMyLocation.getState()).toMatchObject(DEFAULT_MY_LOCATION);
   expect(useTerms.getState()).toMatchObject(DEFAULT_TERMS);
 });
+
+it('with a first run, puts the stores straight to after it: the welcome and the Terms never read as not done on the way', async () => {
+  useProfile.setState({ callsign: 'GHOST', callsignPrompted: true, landingSeen: true });
+  useTerms.setState({ agreed: { terms: '2026-11-11', privacy: '2026-11-11' }, latest: null });
+  useSettings.setState({ showZoomButtons: false });
+  const landingSeen: boolean[] = [];
+  const agreed: unknown[] = [];
+  const stopProfile = useProfile.subscribe((s) => landingSeen.push(s.landingSeen));
+  const stopTerms = useTerms.subscribe((s) => agreed.push(s.agreed));
+
+  await freshInstall({ latest: null, callsign: 'viper 2' });
+  stopProfile();
+  stopTerms();
+
+  // The start screen sends a device whose welcome isn't seen to the welcome, taking the reset's screen away.
+  expect(landingSeen).not.toContain(false);
+  expect(agreed).not.toContain(null);
+  expect(useProfile.getState()).toMatchObject({ callsign: 'VIPER 2', callsignPrompted: true, landingSeen: true });
+  expect(useTerms.getState().agreed).not.toBeNull();
+  expect(useSettings.getState()).toMatchObject(DEFAULT_SETTINGS);
+});
