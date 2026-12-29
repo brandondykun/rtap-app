@@ -13,10 +13,12 @@ appId: ${APP_ID}
         id: "missions-screen"
     times: 4
     commands:
+      - evalScript: ${output.leftMap = false}
       - runFlow:
           when:
             visible: "LAYERS"
           commands:
+            - evalScript: ${output.leftMap = true}
             - runFlow: open-menu.yaml
             - runFlow:
                 file: tap-until-gone.yaml
@@ -27,8 +29,10 @@ appId: ${APP_ID}
                 visible:
                   id: "missions-screen"
                 timeout: 10000
+      # Not asked after leaving a map (Missions is up by then, and the "no" would cost about 7 s).
       - runFlow:
           when:
+            true: ${!output.leftMap}
             notVisible:
               id: "missions-screen"
             visible: "Close|Back"
@@ -85,13 +89,28 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible: "Joined, 0 missions"
           timeout: 45000
-# The notices the reset leaves ("… is no longer on this device") are dismissed, as on a fresh install.
+# The notices the reset leaves ("… is no longer on this device") are dismissed, as on a fresh install. Asked as "none
+# left?" (yes once the last is gone; a "no" just after a tap costs about 7 s). The tap is optional: a notice still
+# leaving can read as one left.
+- evalScript: ${output.noticesGone = false}
+- runFlow:
+    when:
+      notVisible: "Dismiss: .*"
+    commands:
+      - evalScript: ${output.noticesGone = true}
 - repeat:
     while:
-      visible: "Dismiss: .*"
+      true: ${!output.noticesGone}
     times: 8
     commands:
-      - tapOn: "Dismiss: .*"
+      - tapOn:
+          text: "Dismiss: .*"
+          optional: true
       - waitForAnimationToEnd:
           timeout: 1000
+      - runFlow:
+          when:
+            notVisible: "Dismiss: .*"
+          commands:
+            - evalScript: ${output.noticesGone = true}
 - assertVisible: "No missions yet|Hosting, 0 missions"
