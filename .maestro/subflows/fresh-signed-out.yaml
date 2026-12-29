@@ -41,32 +41,37 @@ appId: ${APP_ID}
       # The app clears its data, and the Terms gate shows as soon as it has (clearing the agreement is the last step, and
       # every store saves at once); then it restarts itself. That restart (expo-updates' reload) has left a blank or
       # loading screen on the Simulator, and a gate seen before it would be tapped too early: so the flow restarts the
-      # app itself once the gate shows, a cold launch on the cleared data. No gate (an app without the link): reinstall
-      # below.
-      - evalScript: ${output.reinstall = true}
+      # app itself, a cold launch on the cleared data, and only then asks whether the reset worked. (Asking before the
+      # restart lost the race with the app's own reload most times: the gate seen, then gone by the next check, and a
+      # reinstall for nothing.) No gate after the cold launch (an app without the link): reinstall below.
       - extendedWaitUntil:
           visible: "Terms and Privacy"
           timeout: 30000
           optional: true
+      - stopApp
+      - launchApp:
+          permissions:
+            all: allow
+      # As after a reinstall: Maestro's stop before a launch sometimes ends the app it has just launched there.
+      - extendedWaitUntil:
+          visible: "Terms and Privacy"
+          timeout: 40000
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "Terms and Privacy"
+          commands:
+            - launchApp
+            - extendedWaitUntil:
+                visible: "Terms and Privacy"
+                timeout: 20000
+                optional: true
+      - evalScript: ${output.reinstall = true}
       - runFlow:
           when:
             visible: "Terms and Privacy"
           commands:
             - evalScript: ${output.reinstall = false}
-            - stopApp
-            - launchApp:
-                permissions:
-                  all: allow
-            # As after a reinstall: Maestro's stop before a launch sometimes ends the app it has just launched there.
-            - extendedWaitUntil:
-                visible: "Terms and Privacy"
-                timeout: 40000
-                optional: true
-            - runFlow:
-                when:
-                  notVisible: "Terms and Privacy"
-                commands:
-                  - launchApp
 - runFlow:
     when:
       true: ${output.reinstall}
@@ -98,17 +103,34 @@ appId: ${APP_ID}
     timeout: 20000
 # Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
 # checked by hand 2026-12-17). Tap again until Sign in opens. The tap is optional: a late tap can open Sign in just
-# after the check, leaving no GET STARTED for the next one.
-- repeat:
-    while:
-      notVisible: "Pick up where your team left off."
-    times: 15
+# after the check, leaving no GET STARTED for the next one. The first tap usually works (after the reset link, not a
+# reinstall): it is checked with a "yes" question (Maestro answers "no" only after 7 s), and the loop, which always
+# ends on a "no", runs only when it didn't.
+- tapOn: "GET STARTED"
+- extendedWaitUntil:
+    visible: "Pick up where your team left off."
+    timeout: 5000
+    optional: true
+- evalScript: ${output.welcomeDone = false}
+- runFlow:
+    when:
+      visible: "Pick up where your team left off."
     commands:
-      - tapOn:
-          text: "GET STARTED"
-          optional: true
-      - waitForAnimationToEnd:
-          timeout: 2000
+      - evalScript: ${output.welcomeDone = true}
+- runFlow:
+    when:
+      true: ${!output.welcomeDone}
+    commands:
+      - repeat:
+          while:
+            notVisible: "Pick up where your team left off."
+          times: 15
+          commands:
+            - tapOn:
+                text: "GET STARTED"
+                optional: true
+            - waitForAnimationToEnd:
+                timeout: 2000
 - tapOn: "Continue without an account"
 - extendedWaitUntil:
     visible: "Choose your callsign"

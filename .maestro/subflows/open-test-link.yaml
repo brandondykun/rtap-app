@@ -5,18 +5,18 @@ appId: ${APP_ID}
 ---
 - openLink: ${LINK}
 # The prompt's Open is tapped by its place: Maestro sees the prompt's text but its buttons don't take a tap by name.
+# Looked for once, not waited for: the Simulator hasn't asked in any run since 2026-12-28 (it remembers the answer), and
+# a wait for it cost 5 s per link. Optional: the reset link restarts the app, and a look that lands in the restart finds
+# no app ("The app is not running"); the caller waits for the screen the link leads to.
 - runFlow:
     when:
       platform: iOS
     commands:
-      - extendedWaitUntil:
-          visible: "Open in .*"
-          timeout: 5000
-          optional: true
       - repeat:
           while:
             visible: "Open in .*"
           times: 3
+          optional: true
           commands:
             - tapOn:
                 point: "68%,54%"

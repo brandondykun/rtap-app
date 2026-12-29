@@ -32,61 +32,74 @@ appId: ${APP_ID}
           commands:
             - tapOn:
                 id: "form-sheet-title"
+      # No sheet: the map's keyboard bar (Done), else elsewhere. Asked as "no bar?" and "not on the map?", which off the
+      # map (the usual case here) are both yes.
+      - evalScript: ${output.noBar = false}
+      - evalScript: ${output.offMap = false}
       - runFlow:
           when:
             true: ${!output.sheetTitle}
+            notVisible:
+              id: "keyboard-bar"
           commands:
+            - evalScript: ${output.noBar = true}
+            - runFlow:
+                when:
+                  notVisible: "LAYERS"
+                commands:
+                  - evalScript: ${output.offMap = true}
+      # Done, then wait for the keyboard itself to have gone: a tap while it is still closing is dropped (Map on the unit
+      # form, right after Done).
+      - runFlow:
+          when:
+            true: ${!output.sheetTitle && !output.noBar}
+          commands:
+            - tapOn: "Done"
+            - extendedWaitUntil:
+                notVisible:
+                  id: "UIKeyboardLayout.*"
+                timeout: 5000
+                optional: true
+            - waitForAnimationToEnd:
+                timeout: 2000
+      # On the map with no bar yet: wait for it (a tap on the map would close the open form).
+      - runFlow:
+          when:
+            true: ${!output.sheetTitle && output.noBar && !output.offMap}
+          commands:
+            - extendedWaitUntil:
+                visible:
+                  id: "keyboard-bar"
+                timeout: 3000
+                optional: true
             - runFlow:
                 when:
                   visible:
                     id: "keyboard-bar"
                 commands:
                   - tapOn: "Done"
-            # On the map with no bar yet: wait for it (a tap on the map would close the open form).
+      # Elsewhere: just under the header; if that was still the header (a taller one, as on Team's pages) and the
+      # keyboard stayed, a little lower, on the page's own scroll.
+      - runFlow:
+          when:
+            true: ${!output.sheetTitle && output.offMap}
+          commands:
+            - tapOn:
+                point: 50%, 14%
+            - waitForAnimationToEnd:
+                timeout: 1000
+            - evalScript: ${output.keyboardStayed = true}
             - runFlow:
                 when:
                   notVisible:
-                    id: "keyboard-bar"
-                  visible: "LAYERS"
+                    id: "UIKeyboardLayout.*"
                 commands:
-                  - extendedWaitUntil:
-                      visible:
-                        id: "keyboard-bar"
-                      timeout: 3000
-                      optional: true
-                  - runFlow:
-                      when:
-                        visible:
-                          id: "keyboard-bar"
-                      commands:
-                        - tapOn: "Done"
-            # Elsewhere: just under the header; if that was still the header (a taller one, as on Team's pages) and
-            # the keyboard stayed, a little lower, on the page's own scroll.
+                  - evalScript: ${output.keyboardStayed = false}
             - runFlow:
                 when:
-                  notVisible: "LAYERS"
+                  true: ${output.keyboardStayed}
                 commands:
-                  - runFlow:
-                      when:
-                        notVisible:
-                          id: "keyboard-bar"
-                      commands:
-                        - tapOn:
-                            point: 50%, 14%
-                        - waitForAnimationToEnd:
-                            timeout: 1000
-                        - evalScript: ${output.keyboardStayed = true}
-                        - runFlow:
-                            when:
-                              notVisible:
-                                id: "UIKeyboardLayout.*"
-                            commands:
-                              - evalScript: ${output.keyboardStayed = false}
-                        - runFlow:
-                            when:
-                              true: ${output.keyboardStayed}
-                            commands:
-                              - tapOn:
-                                  point: 50%, 18%
+                  - tapOn:
+                      point: 50%, 18%
       - waitForAnimationToEnd:
           timeout: 1000

@@ -1,7 +1,8 @@
 # Opens the app menu (Menu on the map or Missions). On iOS the tap on an item can land while the menu is still
 # sliding in, on the item that was there (Back to missions opened Settings): wait for it to settle first. The Simulator
-# can also ignore the Menu tap itself (just after the screen turns, or a page closes): tap again if the menu
-# (its Settings row) hasn't come.
+# can also ignore the Menu tap itself (just after the screen turns, or a page closes): tap again if the menu hasn't
+# come. The menu is known by a row each one has: Settings on the map's, About on Missions' (a row only one of them has
+# would answer "no" on the other, after Maestro's 7 s wait, and tap Menu again for nothing).
 # Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
 # "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
 # rare case runs on the flag.
@@ -17,7 +18,7 @@ appId: ${APP_ID}
       - evalScript: ${output.menuOpen = false}
       - runFlow:
           when:
-            visible: "Settings"
+            visible: "Settings|About"
           commands:
             - evalScript: ${output.menuOpen = true}
       - runFlow:

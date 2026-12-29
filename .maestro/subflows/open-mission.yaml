@@ -1,6 +1,9 @@
 # Opens a mission from Missions by its card (env MISSION) and waits for its map. On the iOS Simulator a tap on a card
 # just after the list changes (a sheet closing, coming back from a map) is sometimes ignored: the list stays, so the
 # card is tapped once more.
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
 appId: ${APP_ID}
 ---
 - tapOn: "(Open )?${MISSION}"
@@ -8,15 +11,18 @@ appId: ${APP_ID}
     visible: "LAYERS"
     timeout: 10000
     optional: true
+- evalScript: ${output.missionOpen = false}
 - runFlow:
     when:
-      notVisible: "LAYERS"
+      visible: "LAYERS"
     commands:
-      - runFlow:
-          when:
-            visible: "(Open )?${MISSION}"
-          commands:
-            - tapOn: "(Open )?${MISSION}"
+      - evalScript: ${output.missionOpen = true}
+- runFlow:
+    when:
+      true: ${!output.missionOpen}
+      visible: "(Open )?${MISSION}"
+    commands:
+      - tapOn: "(Open )?${MISSION}"
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000

@@ -68,9 +68,16 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "No missions yet|Hosting, 0 missions"
     timeout: 45000
+# Asked as "no missions at all?" (the usual answer here is yes; Maestro answers "no" only after 7 s).
+- evalScript: ${output.noMissions = false}
 - runFlow:
     when:
-      notVisible: "No missions yet"
+      visible: "No missions yet"
+    commands:
+      - evalScript: ${output.noMissions = true}
+- runFlow:
+    when:
+      true: ${!output.noMissions}
     commands:
       - extendedWaitUntil:
           visible: "Hosting, 0 missions"
