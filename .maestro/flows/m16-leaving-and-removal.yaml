@@ -137,6 +137,10 @@ onFlowComplete:
 
 # Removed again while on Missions: the notice says so, and a second copy is kept.
 - runFlow: ../subflows/join-host-mission.yaml
+# As below: the kept copy is also called Maestro Host, so wait for the joined mission itself.
+- extendedWaitUntil:
+    visible: "Joined, 1 mission"
+    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
@@ -186,6 +190,10 @@ onFlowComplete:
 
 # The owner deletes the mission: a notice, and a copy is kept.
 - runFlow: ../subflows/join-host-mission.yaml
+# As above: wait for the joined mission itself, not a kept copy.
+- extendedWaitUntil:
+    visible: "Joined, 1 mission"
+    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
