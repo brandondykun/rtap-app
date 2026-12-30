@@ -34,7 +34,8 @@ name: Long lists
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Alpha"
-- tapOn: "LAYERS"
+# Tapped again if the sheet (its Close) doesn't come: just after the map opens the Simulator can drop the tap.
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Close"}}
 # Android only for the count: iOS gives Maestro the tab's name alone.
 - runFlow:
     when:

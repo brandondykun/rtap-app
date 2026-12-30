@@ -93,7 +93,8 @@ name: Running missions
 - assertVisible: "By itself · .*"
 - assertVisible: "Start sharing"
 - assertNotVisible: "End sharing"
-- tapOn: "Close"
+# Tapped again if Team stays: the Simulator dropped this tap once, just after the stopped card came in.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "Start sharing"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
     file: ../subflows/tap-until-gone.yaml
