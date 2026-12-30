@@ -55,12 +55,7 @@ name: Seats
     visible: "10/9 members"
     timeout: 30000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible: "Too many members to share it: 10, and your plan allows 9. Remove 1 member below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing."
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", EXPECT: "Too many members to share it: 10, and your plan allows 9. Remove 1 member below, or upgrade your subscription or get a larger Op Pass in Plans, then start sharing.", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "See plans"
 - assertNotVisible: "Start sharing"
 

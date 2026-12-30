@@ -48,12 +48,7 @@ name: Plan display
       id: "missions-empty-hosting"
       text: "Host a mission\\. Share Maestro Alpha with your team\\."
     timeout: 15000
-- tapOn:
-    id: "missions-empty-hosting"
-- extendedWaitUntil:
-    notVisible:
-      id: "missions-empty-hosting"
-    timeout: 30000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP_ID: "missions-empty-hosting", GONE_ID: "missions-empty-hosting", TIMEOUT: "30000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible: "Hosting, 1 mission"
     timeout: 20000
@@ -124,11 +119,7 @@ name: Plan display
           id: "account-badge-op_pass"
 
 # The chip opens Plans.
-- tapOn:
-    id: "plan-chip"
-- extendedWaitUntil:
-    visible: "Share your map with your team"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "plan-chip", EXPECT: "Share your map with your team", TIMEOUT: "15000"}}
 
 # (Between sections: back to Missions, both users reset, user 1 on a Squad test plan.)
 - runFlow:

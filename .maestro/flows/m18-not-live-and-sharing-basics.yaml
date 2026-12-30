@@ -239,20 +239,10 @@ name: Not live and sharing basics
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
 - assertVisible: "SQUAD OP PASS"
 - assertNotVisible: "Only one of your Op Passes.*"
-- tapOn:
-    text: "Start sharing"
-    below: "SQUAD OP PASS"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "SQUAD OP PASS", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "1/9 members"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible: "Start sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", EXPECT: "Start sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 # The Simulator can ignore this tap (the menu stays open): tap again until the menu has gone.

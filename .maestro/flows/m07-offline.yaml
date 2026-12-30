@@ -42,11 +42,6 @@ onFlowComplete:
     env:
       TEXT: "${USER1_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn:
-    text: "Sign in"
-    below: "Password"
-- extendedWaitUntil:
-    visible: "No connection. Try again when you have signal."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign in", TAP_BELOW: "Password", EXPECT: "No connection. Try again when you have signal.", TIMEOUT: "15000"}}
 
 - setAirplaneMode: disabled

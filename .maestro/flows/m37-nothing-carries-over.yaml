@@ -23,11 +23,7 @@ name: Nothing carries over between accounts
     file: ../subflows/add-unit-at-crosshair.yaml
     env:
       NAME: "MAESTRO ONE"
-- tapOn:
-    id: "crosshair-dot"
-- extendedWaitUntil:
-    visible: "MAESTRO ONE(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO ONE(, .*)?"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
     file: ../subflows/tap-until-gone.yaml

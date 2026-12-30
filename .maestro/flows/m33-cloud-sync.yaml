@@ -101,21 +101,9 @@ name: Cloud sync
     timeout: 10000
 # The unused pass fits too, so Start with opens; the subscription is picked.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
-- tapOn:
-    text: "Start sharing"
-    below: "Squad Op Pass.*"
-    childOf:
-      id: "cover-sheet"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "Squad Op Pass.*", TAP_CHILD_OF_ID: "cover-sheet", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible: "Sharing ended.*"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", EXPECT: "Sharing ended.*", TIMEOUT: "20000", FIRST: "10000"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -155,12 +143,7 @@ name: Cloud sync
     env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha,Maestro Bravo" }
 - tapOn: "More for Maestro Bravo"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete.*", EXPECT: "Delete Maestro Bravo\\?"}}
-- tapOn:
-    text: "Delete"
-    below: "Delete Maestro Bravo\\?"
-- extendedWaitUntil:
-    notVisible: "(Open )?Maestro Bravo"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Delete", TAP_BELOW: "Delete Maestro Bravo\\?", GONE: "(Open )?Maestro Bravo", TIMEOUT: "15000"}}
 - retry:
     maxRetries: 3
     commands:

@@ -8,13 +8,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Taps (`- tapOn: "…"`) whose next step, comments aside, is a wait for a result that isn't optional (not those marked
- * `# no-retry: <why>` just above). */
+/** Taps (`- tapOn: "…"`, `- tapOn: {…}` or `- tapOn:` with its selector on the lines below) whose next step, comments
+ * aside, is a wait for a result that isn't optional (not those marked `# no-retry: <why>` just above). */
 export function bareTaps(yaml) {
   const lines = yaml.split('\n');
   const found = [];
   lines.forEach((line, i) => {
-    const tap = line.match(/^(\s*)- tapOn: (".*")\s*$/);
+    const tap = line.match(/^(\s*)- tapOn:(?: (".*"|\{.*\}))?\s*$/);
     if (!tap) return;
     // A tap that can't be told by a plain result says why, in a comment ending just above it that starts "no-retry:".
     let c = i - 1;
@@ -22,6 +22,8 @@ export function bareTaps(yaml) {
     if (c >= 0 && /^\s*# no-retry:/.test(lines[c])) return;
     const indent = tap[1];
     let j = i + 1;
+    const selector = [];
+    if (!tap[2]) while (j < lines.length && lines[j].startsWith(`${indent}  `)) selector.push(lines[j++].trim());
     while (j < lines.length && lines[j].startsWith(`${indent}#`)) j++;
     if (lines[j] !== `${indent}- extendedWaitUntil:`) return;
     let k = j + 1;
@@ -30,7 +32,7 @@ export function bareTaps(yaml) {
       if (/^\s+optional: true\s*$/.test(lines[k])) optional = true;
       k++;
     }
-    if (!optional) found.push({ line: i + 1, tap: tap[2] });
+    if (!optional) found.push({ line: i + 1, tap: tap[2] ?? selector.join(' ') });
   });
   return found;
 }
@@ -63,7 +65,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     ? process.argv.slice(2)
     : ['flows', 'subflows'].flatMap((d) =>
         readdirSync(join(root, d))
-          .filter((f) => f.endsWith('.yaml') && !['tap-until.yaml', 'tap-until-gone.yaml', 'launched.yaml'].includes(f))
+          .filter((f) => f.endsWith('.yaml') && !['tap-until.yaml', 'tap-until-gone.yaml', 'tap-target.yaml', 'launched.yaml'].includes(f))
           .map((f) => join(root, d, f)),
       );
   const taps = files.flatMap((f) => bareTaps(readFileSync(f, 'utf8')).map((t) => `${f}:${t.line} tapOn ${t.tap}`));

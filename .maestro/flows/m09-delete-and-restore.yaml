@@ -54,12 +54,7 @@ name: Delete and restore
     env:
       TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn:
-    text: "Delete account"
-    below: "Enter password to confirm"
-- extendedWaitUntil:
-    visible: "Account deleted. Sign in within 30 days to restore it."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", TAP_BELOW: "Enter password to confirm", EXPECT: "Account deleted. Sign in within 30 days to restore it.", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     visible: "(Open )?Maestro Alpha"
     timeout: 10000
@@ -96,12 +91,7 @@ name: Delete and restore
 - assertVisible: "Requested [A-Z][a-z]{2} [0-9]+.*"
 # Back on Sign in, still filled in, and still deleted: signing in asks again.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign out", EXPECT: "Pick up where your team left off."}}
-- tapOn:
-    text: "Sign in"
-    below: "Password"
-- extendedWaitUntil:
-    visible: "Restore account\\?"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign in", TAP_BELOW: "Password", EXPECT: "Restore account\\?", TIMEOUT: "15000"}}
 
 # Restore account: signed in, with both missions.
 - tapOn: "Restore account"

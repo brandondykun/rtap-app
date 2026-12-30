@@ -2,12 +2,7 @@
 # flows about the Sign in screen itself (m13); others use sign-in-user2.yaml.
 appId: ${APP_ID}
 ---
-- tapOn:
-    text: "Sign in"
-    below: "Sign in to join your team"
-- extendedWaitUntil:
-    visible: "Pick up where your team left off."
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Sign in", TAP_BELOW: "Sign in to join your team", EXPECT: "Pick up where your team left off."}}
 - tapOn: "Email"
 - runFlow: {file: field-focus.yaml, env: {FIELD: "Email"}}
 - runFlow:

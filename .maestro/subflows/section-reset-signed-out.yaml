@@ -54,13 +54,7 @@ appId: ${APP_ID}
           commands:
             - tapOn: "More for .*"
             - runFlow: {file: tap-until.yaml, env: {TAP: "Delete.*", EXPECT: "Delete .*\\?"}}
-            - tapOn:
-                text: "Delete"
-                below: "Delete .*\\?"
-            - extendedWaitUntil:
-                notVisible:
-                  id: "mission-actions"
-                timeout: 10000
+            - runFlow: {file: tap-until-gone.yaml, env: {TAP: "Delete", TAP_BELOW: "Delete .*\\?", GONE_ID: "mission-actions"}}
       - extendedWaitUntil:
           visible: "No missions yet"
           timeout: 15000

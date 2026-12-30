@@ -67,12 +67,7 @@ tags:
     env:
       TEXT: "${USER4_PASSWORD}"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn:
-    text: "Delete account"
-    below: "Enter password to confirm"
-- extendedWaitUntil:
-    visible: "Account deleted. Sign in within 30 days to restore it."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", TAP_BELOW: "Enter password to confirm", EXPECT: "Account deleted. Sign in within 30 days to restore it.", TIMEOUT: "15000"}}
 # Signed out, the device itself hasn't agreed to the new version: the signed-out gate, then the map still open.
 - runFlow:
     when:

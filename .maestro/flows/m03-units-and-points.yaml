@@ -21,11 +21,7 @@ tags:
 # UNIT → "Tap map" → a tap on the map opens Add unit there. (UNIT tapped until "Tap map", as 06 did: this is the first
 # tap on a map just opened after a fresh install.)
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Tap map"}}
-- tapOn:
-    point: 30%, 30%
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_POINT: "30%, 30%", TAP_AGAIN_IF: "Tap map", EXPECT: "ADD UNIT"}}
 - copyTextFrom: "Northing"
 - evalScript: ${output.tapped = maestro.copiedText}
 
@@ -55,11 +51,7 @@ tags:
 # Location: Map, then a tap, moves it there; after panning the map, Center (CTR) moves it to the crosshair.
 - tapOn: "Map"
 - assertVisible: "Tap the map where the unit should go"
-- tapOn:
-    point: 25%, 25%
-- extendedWaitUntil:
-    notVisible: "Tap the map where the unit should go"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP_POINT: "25%, 25%", TAP_AGAIN_IF: "Tap the map where the unit should go", GONE: "Tap the map where the unit should go", TIMEOUT: "5000"}}
 - copyTextFrom: "Northing"
 - assertTrue: ${maestro.copiedText !== output.tapped}
 - evalScript: ${output.picked = maestro.copiedText}
@@ -81,21 +73,13 @@ tags:
     timeout: 5000
 
 # It is on the map: tapping the crosshair, where it was put, opens it (only a drawn symbol takes the tap).
-- tapOn:
-    id: "crosshair-dot"
-- extendedWaitUntil:
-    visible: "MAESTRO ARTY(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO ARTY(, .*)?"}}
 
 # Hidden, it is gone from the map: tapping the crosshair, where it sits, opens nothing. Shown again (Layers → Show
 # all), it opens.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Hide", EXPECT: "Show", TIMEOUT: "5000"}}
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO ARTY(, .*)?", TIMEOUT: "5000"}}
-- tapOn:
-    id: "crosshair-dot"
-- extendedWaitUntil:
-    notVisible: "MAESTRO ARTY(, .*)?"
-    timeout: 3000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP_ID: "crosshair-dot", GONE: "MAESTRO ARTY(, .*)?", TIMEOUT: "3000", FIRST: "3000"}}
 - extendedWaitUntil:
     visible: "MAESTRO ARTY(, .*)?"
     timeout: 3000
@@ -154,11 +138,7 @@ tags:
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO CDR(, .*)?"}}
 - assertVisible: ".* · Dismounted.*"
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CDR(, .*)?", TIMEOUT: "5000"}}
-- tapOn:
-    id: "crosshair-dot"
-- extendedWaitUntil:
-    visible: "MAESTRO CDR(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO CDR(, .*)?"}}
 - tapOn: "Edit"
 - swipe:
     start: 50%, 92%
@@ -214,8 +194,4 @@ tags:
 - assertVisible: ".*Casualty collection point.*"
 - assertVisible: ".*Point notes.*"
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CCP(, .*)?", TIMEOUT: "5000"}}
-- tapOn:
-    id: "crosshair-dot"
-- extendedWaitUntil:
-    visible: "MAESTRO CCP(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO CCP(, .*)?"}}

@@ -25,13 +25,7 @@ tags:
 
 # Plot → TEMP POINT, then Clear
 # Text matching ignores case, so pick the Plot button under the fields, not the toolbar's PLOT.
-- tapOn:
-    text: "Plot"
-    below:
-      id: "mgrs-northing"
-- extendedWaitUntil:
-    visible: "TEMP POINT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Plot", TAP_BELOW_ID: "mgrs-northing", EXPECT: "TEMP POINT"}}
 - assertVisible: "not saved"
 - tapOn: "Clear"
 - assertNotVisible: "TEMP POINT"
@@ -114,13 +108,7 @@ tags:
 - assertTrue: ${maestro.copiedText === '23483'}
 
 # Plot: the card shows the grid and its ground altitude.
-- tapOn:
-    text: "Plot"
-    below:
-      id: "mgrs-northing"
-- extendedWaitUntil:
-    visible: "TEMP POINT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Plot", TAP_BELOW_ID: "mgrs-northing", EXPECT: "TEMP POINT"}}
 - assertVisible: "18S UJ 23483 06479"
 - assertVisible:
     id: "quick-plot-altitude"
@@ -171,23 +159,12 @@ tags:
 - extendedWaitUntil:
     visible: "Valid.*"
     timeout: 5000
-- tapOn:
-    text: "Plot"
-    below:
-      id: "mgrs-northing"
-- extendedWaitUntil:
-    visible: "TEMP POINT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Plot", TAP_BELOW_ID: "mgrs-northing", EXPECT: "TEMP POINT"}}
 
 # Save → Unit opens Add unit with the location filled in; Cancel it.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "SAVE TEMP POINT AS", TIMEOUT: "5000"}}
 # (The sheet's Unit, not the toolbar's UNIT: text matching ignores case, and earlier sections leave UNIT in view.)
-- tapOn:
-    text: "Unit"
-    below: "SAVE TEMP POINT AS"
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Unit", TAP_BELOW: "SAVE TEMP POINT AS", EXPECT: "ADD UNIT"}}
 - assertVisible: "12345"
 - assertVisible: "67890"
 - tapOn: "Cancel"

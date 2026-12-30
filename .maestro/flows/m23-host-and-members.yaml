@@ -69,24 +69,14 @@ name: Host and members
 - assertVisible: "Force remove ${USER2_CALLSIGN}"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Remove ${USER2_CALLSIGN}", EXPECT: "Remove?"}}
 - assertVisible: ".*They keep a copy.*"
-- tapOn:
-    text: "Remove"
-    below: "Remove?"
-- extendedWaitUntil:
-    visible: "1/300 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Remove", TAP_BELOW: "Remove?", EXPECT: "1/300 members", TIMEOUT: "20000", FIRST: "10000"}}
 
 # Back in again; Force remove asks first, saying it can't be undone.
 - runFlow: ../subflows/user2-asks-and-user1-approves.yaml
 - tapOn: "More for ${USER2_CALLSIGN}"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Force remove ${USER2_CALLSIGN}", EXPECT: "Force remove?"}}
 - assertVisible: "This can't be undone."
-- tapOn:
-    text: "Force remove"
-    below: "Force remove?"
-- extendedWaitUntil:
-    visible: "1/300 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Force remove", TAP_BELOW: "Force remove?", EXPECT: "1/300 members", TIMEOUT: "20000", FIRST: "10000"}}
 
 # Back on the map: Activity carries the blue dot for others' changes, and lists each member event.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
@@ -189,12 +179,7 @@ name: Host and members
       TEXT: "Copper-Kettle-Ridge-47"
 - runFlow: ../subflows/hide-keyboard.yaml
 - tapOn: "I agree to the Terms and Privacy Policy"
-- tapOn:
-    text: "Create account"
-    below: "I agree to the Terms and Privacy Policy"
-- extendedWaitUntil:
-    visible: "That email already has an account."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", TAP_BELOW: "I agree to the Terms and Privacy Policy", EXPECT: "That email already has an account.", TIMEOUT: "15000"}}
 - repeat:
     times: 3
     while:

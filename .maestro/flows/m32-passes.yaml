@@ -44,14 +44,7 @@ name: Passes
     visible: "Start sharing"
     timeout: 10000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
-- tapOn:
-    text: "Start sharing"
-    below: "Platoon Op Pass.*"
-    childOf:
-      id: "cover-sheet"
-- extendedWaitUntil:
-    visible: "1/30 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "Platoon Op Pass.*", TAP_CHILD_OF_ID: "cover-sheet", EXPECT: "1/30 members", TIMEOUT: "20000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible:
       id: "team-sharing-pass"
@@ -108,12 +101,7 @@ name: Passes
       text: "Sharing stops .*, when your Platoon Op Pass ends\\."
     timeout: 30000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    notVisible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", GONE: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -268,12 +256,7 @@ name: Passes
     timeout: 10000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
 - tapOn: "Platoon Op Pass.*"
-- tapOn:
-    text: "Start sharing"
-    below: "Platoon Op Pass.*"
-- extendedWaitUntil:
-    visible: "1/30 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "Platoon Op Pass.*", EXPECT: "1/30 members", TIMEOUT: "20000", FIRST: "10000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.missionId}", PLAYERS: "12" }

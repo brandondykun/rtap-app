@@ -94,22 +94,10 @@ onFlowComplete:
           text: "Platoon Op Pass, Up to 30 members · 72 hours"
           checked: true
 - assertVisible: "Platoon Op Pass, Up to 30 members · 72 hours"
-- tapOn:
-    text: "Start sharing"
-    below: "Platoon Op Pass.*"
-    childOf:
-      id: "cover-sheet"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "Platoon Op Pass.*", TAP_CHILD_OF_ID: "cover-sheet", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "1/30 members"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible: "Start sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", EXPECT: "Start sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -161,12 +149,7 @@ onFlowComplete:
     id: "cover-sheet"
 - assertVisible: "1/9 members"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", EXPECT: "End sharing\\?"}}
-- tapOn:
-    text: "End sharing"
-    below: "End sharing\\?"
-- extendedWaitUntil:
-    visible: "Start sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "End sharing", TAP_BELOW: "End sharing\\?", EXPECT: "Start sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:

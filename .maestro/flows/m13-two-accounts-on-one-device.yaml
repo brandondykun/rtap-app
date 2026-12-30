@@ -36,12 +36,7 @@ name: Two accounts on one device
 - assertVisible: "Pick up where your team left off."
 
 # The back button on the sheet does the same as Cancel.
-- tapOn:
-    text: "Sign in"
-    below: "Password"
-- extendedWaitUntil:
-    visible: "Add this device's missions to your account\\?"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign in", TAP_BELOW: "Password", EXPECT: "Add this device's missions to your account\\?", TIMEOUT: "15000"}}
 # iOS has no back button: Cancel there.
 - runFlow:
     when:
@@ -59,12 +54,7 @@ name: Two accounts on one device
 - assertVisible: "Pick up where your team left off."
 
 # Add and sign in: the mission is now the account's.
-- tapOn:
-    text: "Sign in"
-    below: "Password"
-- extendedWaitUntil:
-    visible: "Add and sign in"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign in", TAP_BELOW: "Password", EXPECT: "Add and sign in", TIMEOUT: "15000"}}
 - tapOn: "Add and sign in"
 # The toast lasts ~6.5 s; waiting out Google's save-password offer (which may not come) can take longer, so on Android
 # look for it first, and again after the offer only if it hadn't shown yet.

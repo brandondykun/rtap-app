@@ -62,3 +62,24 @@ test('a launch followed by a wait for the first screen, not through launched.yam
   ].join('\n');
   assert.deepEqual(bareLaunches(yaml), [{ line: 1 }]);
 });
+
+test('a tap told by more than its text (below, an id, a point) is reported too, with its first line', () => {
+  const yaml = [
+    '- tapOn:',
+    '    text: "Set"',
+    '    below:',
+    '      id: "manual-location-grid-row"',
+    '- extendedWaitUntil:',
+    '    visible:',
+    '      id: "gps-manual"',
+    '    timeout: 10000',
+    '- tapOn: {id: "plan-chip"}',
+    '- extendedWaitUntil:',
+    '    visible: "Plan"',
+    '    timeout: 10000',
+  ].join('\n');
+  assert.deepEqual(bareTaps(yaml), [
+    { line: 1, tap: 'text: "Set" below: id: "manual-location-grid-row"' },
+    { line: 9, tap: '{id: "plan-chip"}' },
+  ]);
+});
