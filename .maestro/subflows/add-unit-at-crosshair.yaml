@@ -11,5 +11,9 @@ appId: ${APP_ID}
     env:
       TEXT: "${NAME}"
 - runFlow: hide-keyboard.yaml
-- runFlow: {file: tap-until.yaml, env: {TAP: "Add", EXPECT: "${NAME}(, .*)?"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: tap-until-gone.yaml, env: {TAP: "Add", GONE: "ADD UNIT"}}
+- extendedWaitUntil:
+    visible: "${NAME}(, .*)?"
+    timeout: 10000
 - tapOn: "Close"

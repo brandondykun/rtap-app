@@ -62,7 +62,11 @@ tags:
 - tapOn: "Center"
 - copyTextFrom: "Northing"
 - assertTrue: ${maestro.copiedText !== output.picked}
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO ARTY(, .*)?"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Add", GONE: "ADD UNIT"}}
+- extendedWaitUntil:
+    visible: "MAESTRO ARTY(, .*)?"
+    timeout: 10000
 - runFlow:
     file: ../subflows/tap-until-gone.yaml
     env:
@@ -73,6 +77,7 @@ tags:
     timeout: 5000
 
 # It is on the map: tapping the crosshair, where it was put, opens it (only a drawn symbol takes the tap).
+# typed-ok: the Add form went above; the name now shows on the opened unit.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO ARTY(, .*)?"}}
 
 # Hidden, it is gone from the map: tapping the crosshair, where it sits, opens nothing. Shown again (Layers → Show
@@ -135,9 +140,14 @@ tags:
 - extendedWaitUntil:
     visible: "Unit type: Commander"
     timeout: 5000
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO CDR(, .*)?"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Add", GONE: "ADD UNIT"}}
+- extendedWaitUntil:
+    visible: "MAESTRO CDR(, .*)?"
+    timeout: 10000
 - assertVisible: ".* · Dismounted.*"
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CDR(, .*)?", TIMEOUT: "5000"}}
+# typed-ok: the Add form went above; the name now shows on the opened unit.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO CDR(, .*)?"}}
 - tapOn: "Edit"
 - swipe:
@@ -190,8 +200,13 @@ tags:
     env:
       TEXT: "Point notes"
 - runFlow: ../subflows/hide-keyboard.yaml
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO CCP(, .*)?"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Add", GONE: "ADD POINT"}}
+- extendedWaitUntil:
+    visible: "MAESTRO CCP(, .*)?"
+    timeout: 10000
 - assertVisible: ".*Casualty collection point.*"
 - assertVisible: ".*Point notes.*"
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CCP(, .*)?", TIMEOUT: "5000"}}
+# typed-ok: the Add form went above; the name now shows on the opened point.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP_ID: "crosshair-dot", EXPECT: "MAESTRO CCP(, .*)?"}}

@@ -130,7 +130,11 @@ name: Mission identity
     env:
       TEXT: "PFC"
 - runFlow: ../subflows/hide-keyboard.yaml
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "PFC.*", TIMEOUT: "15000"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Callsign, rank and role", TIMEOUT: "15000"}}
+- extendedWaitUntil:
+    visible: "PFC.*"
+    timeout: 10000
 - assertVisible:
     id: "team-you-callsign"
     text: "${USER2_CALLSIGN} 2"

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Lists Maestro taps that wait for their result without going through tap-until.yaml / tap-until-gone.yaml, and
-// launches that wait for the first screen without launched.yaml (a launch on the Simulator can hang on the splash).
+// Lists Maestro taps that wait for their result without going through tap-until.yaml / tap-until-gone.yaml, taps
+// that wait for the text just typed (the form still shows it), and launches that wait for the first screen without
+// launched.yaml (a launch on the Simulator can hang on the splash).
 // The iOS Simulator drops taps just after the screen changes, and Maestro doesn't retry them there; those subflows tap
 // again when the result hasn't come. Run by scripts/e2e.sh before a run; exits 1 with the places to change.
 //   node scripts/check-taps.mjs [files…]   (default: .maestro/flows and .maestro/subflows)
@@ -33,6 +34,39 @@ export function bareTaps(yaml) {
       k++;
     }
     if (!optional) found.push({ line: i + 1, tap: tap[2] ?? selector.join(' ') });
+  });
+  return found;
+}
+
+/** Taps through tap-until that wait for (EXPECT matching) text typed earlier in the file. While the form is open it
+ * still shows that text, so the wait passes whether the tap landed or not: wait for the form to go (tap-until-gone)
+ * instead. Taps inside a form don't close it, and which tap does can't be told from here, so a wait on typed text
+ * after the form went says so in a comment ending just above it that starts "typed-ok:". */
+export function expectsTyped(yaml) {
+  const found = [];
+  const typed = [];
+  // `${NAME}` stands for itself on both sides, so it can sit inside a regex.
+  const literal = (s) => s.replace(/\$\{(\w+)\}/g, 'VAR_$1');
+  const lines = yaml.split('\n');
+  lines.forEach((line, i) => {
+    const text = line.match(/^\s*(?:- inputText|TEXT): "(.*)"\s*$/);
+    if (text) {
+      typed.push(literal(text[1]));
+      return;
+    }
+    const until = line.match(/tap-until\.yaml, env: \{.*\bEXPECT: "((?:[^"\\]|\\.)*)"/);
+    if (until) {
+      let rx;
+      try {
+        rx = new RegExp(`^(?:${literal(until[1]).replace(/\\\\/g, '\\')})$`);
+      } catch {
+        rx = null;
+      }
+      let c = i - 1;
+      while (c >= 0 && /^\s*#/.test(lines[c]) && !/^\s*# typed-ok:/.test(lines[c])) c--;
+      const ok = c >= 0 && /^\s*# typed-ok:/.test(lines[c]);
+      if (rx && !ok && typed.some((t) => rx.test(t))) found.push({ line: i + 1, expect: until[1] });
+    }
   });
   return found;
 }
@@ -72,5 +106,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const launches = files.flatMap((f) => bareLaunches(readFileSync(f, 'utf8')).map((l) => `${f}:${l.line} launchApp`));
   if (taps.length) console.error(`Taps that wait for their result should go through tap-until.yaml or tap-until-gone.yaml:\n${taps.join('\n')}`);
   if (launches.length) console.error(`Launches that wait for the first screen should go through launched.yaml:\n${launches.join('\n')}`);
-  if (taps.length || launches.length) process.exit(1);
+  const typed = files.flatMap((f) => expectsTyped(readFileSync(f, 'utf8')).map((t) => `${f}:${t.line} EXPECT "${t.expect}"`));
+  if (typed.length) console.error(`Taps that wait for the text just typed (the form still shows it) should wait for the form to go:\n${typed.join('\n')}`);
+  if (taps.length || launches.length || typed.length) process.exit(1);
 }

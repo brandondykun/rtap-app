@@ -227,6 +227,7 @@ onFlowComplete:
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Synced \\(copy\\)"
+# typed-ok: the unit was added well above; the name now shows in Layers.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Lapsed Unit"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml

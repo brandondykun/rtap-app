@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bareLaunches, bareTaps } from './check-taps.mjs';
+import { bareLaunches, bareTaps, expectsTyped } from './check-taps.mjs';
 
 test('a tap whose next step waits for its result is reported', () => {
   const yaml = '- tapOn: "Save"\n- extendedWaitUntil:\n    visible: "Saved"\n    timeout: 10000\n';
@@ -82,4 +82,33 @@ test('a tap told by more than its text (below, an id, a point) is reported too, 
     { line: 1, tap: 'text: "Set" below: id: "manual-location-grid-row"' },
     { line: 9, tap: '{id: "plan-chip"}' },
   ]);
+});
+
+test('a tap after typing that waits for the typed text is reported (the form still shows it)', () => {
+  const yaml = [
+    '- runFlow:',
+    '    file: type.yaml',
+    '    env:',
+    '      TEXT: "${NAME}"',
+    '- runFlow: hide-keyboard.yaml',
+    '- runFlow: {file: tap-until.yaml, env: {TAP: "Add", EXPECT: "${NAME}(, .*)?"}}',
+    '- inputText: "Maestro Alpha"',
+    '- runFlow: {file: tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}',
+  ].join('\n');
+  assert.deepEqual(expectsTyped(yaml), [
+    { line: 6, expect: '${NAME}(, .*)?' },
+    { line: 8, expect: '(Open )?Maestro Alpha' },
+  ]);
+});
+
+test('waiting for the typed text after taps inside the form is still reported; after the form went, it says so', () => {
+  const yaml = [
+    '- inputText: "Maestro Alpha"',
+    '- runFlow: {file: tap-until.yaml, env: {TAP: "Point type", EXPECT: "Pick a type"}}',
+    '- runFlow: {file: tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}',
+    '- runFlow: {file: tap-until-gone.yaml, env: {TAP: "Create", GONE: "Mission name"}}',
+    '# typed-ok: the form went above; the name now shows only in the list.',
+    '- runFlow: {file: tap-until.yaml, env: {TAP: "Open", EXPECT: "(Open )?Maestro Alpha"}}',
+  ].join('\n');
+  assert.deepEqual(expectsTyped(yaml), [{ line: 3, expect: '(Open )?Maestro Alpha' }]);
 });

@@ -80,7 +80,11 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Alpha"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Create", GONE: "Mission name"}}
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
 - assertVisible:
     id: "missions-screen"
 - assertNotVisible: "LAYERS"
@@ -190,7 +194,11 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Alpha"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}
+# The form keeps the typed name, so its going (not the name showing) says the tap landed.
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Create", GONE: "Mission name"}}
+- extendedWaitUntil:
+    visible: "(Open )?Maestro Alpha"
+    timeout: 10000
 # Opened, so both have a time to sort by (a mission never opened sorts last either way).
 - runFlow:
     file: ../subflows/open-mission.yaml
