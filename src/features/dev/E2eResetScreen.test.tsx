@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from '@testing-library/react-native';
 
+import { refreshLegal } from '@/features/terms/refresh-legal';
 import { DEFAULT_TERMS, useTerms } from '@/stores/terms';
 
 import { E2eResetScreen } from './E2eResetScreen';
@@ -15,11 +16,17 @@ jest.mock('expo-router', () => ({
 jest.mock('./fresh-install', () => ({
   freshInstall: jest.fn(async () => ({ failed: [] })),
 }));
+// Offline by default: the copy already on the device is what the reset hands over.
+jest.mock('@/features/terms/refresh-legal', () => ({
+  refreshLegal: jest.fn(async () => 'failed'),
+}));
 const mockReload = jest.fn(async () => {});
 
 beforeEach(() => {
   jest.mocked(freshInstall).mockClear();
   jest.mocked(freshInstall).mockImplementation(async () => ({ failed: [] }));
+  jest.mocked(refreshLegal).mockClear();
+  jest.mocked(refreshLegal).mockImplementation(async () => 'failed');
   mockReload.mockClear();
   mockRouter.replace.mockClear();
 });
@@ -66,6 +73,19 @@ describe('ready (Missions next, signed out)', () => {
     await render(<E2eResetScreen ready="1" callsign="viper 2" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
     await screen.findByTestId('e2e-reset-done');
     expect(freshInstall).toHaveBeenCalledWith({ latest: fetched, callsign: 'viper 2' });
+  });
+
+  it('asks the server for the current Terms first, so a copy fetched before they changed is not the one agreed', async () => {
+    const stale = { terms: { kind: 'terms', version: '2099-01-01', title: 'T', body: '' }, privacy: { kind: 'privacy', version: '2099-01-02', title: 'P', body: '' } } as const;
+    const current = { terms: { ...stale.terms, version: '2099-02-01' }, privacy: { ...stale.privacy, version: '2099-02-02' } } as const;
+    useTerms.setState({ latest: stale });
+    jest.mocked(refreshLegal).mockImplementationOnce(async () => {
+      useTerms.setState({ latest: current });
+      return 'ok';
+    });
+    await render(<E2eResetScreen ready="1" channel="preview" apiUrl="https://staging-api.example.com" reload={mockReload} />);
+    await screen.findByTestId('e2e-reset-done');
+    expect(freshInstall).toHaveBeenCalledWith({ latest: current, callsign: undefined });
   });
 
   it('says so for a callsign that is not valid, and clears nothing', async () => {

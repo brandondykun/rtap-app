@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { refreshLegal } from '@/features/terms/refresh-legal';
 import { useTerms } from '@/stores/terms';
 
 import { e2eLinksAllowed } from './e2e-sign-in';
@@ -54,7 +55,11 @@ export function E2eResetScreen({ ready, callsign, channel, apiUrl, reload }: Pro
         if (pastFirstRun) {
           const problem = firstRunProblem(deviceCallsign);
           if (problem) return setError(problem);
-          // The reset clears the fetched Terms; the gate would show the newer of them and the bundled copy.
+          // The Terms agreed are the server's current ones, as a first run sees them: the copy on the device can be
+          // older (published since it last asked), and the app would show it as updated once Missions asked again.
+          // Offline: the copy on the device. The reset clears the fetched Terms; the gate would show the newer of them
+          // and the bundled copy.
+          await refreshLegal();
           const { failed } = await freshInstall({ latest: useTerms.getState().latest, callsign: deviceCallsign });
           return failed.length > 0 ? setError(`could not clear ${failed.join(', ')}`) : setDone(true);
         }
