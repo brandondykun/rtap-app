@@ -112,7 +112,35 @@ else
   online() { adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true; }
   online
   scales 0
-  trap 'scales 1; online' EXIT
+
+  # A fixed position (Sydney), as on the Simulator. Indoors the device's own GPS can drop out for minutes ("Waiting
+  # for GPS…"), and the flows that share the device's location then fail. For the run, test providers stand in for
+  # GPS, network and fused location, fed the same point every 2 seconds (a watching app only hears a new fix when one
+  # is sent). When the run ends they're removed, and the device goes back to its own location.
+  providers=(gps network fused)
+  real_location() {
+    [ -n "${feeder:-}" ] && kill "$feeder" 2>/dev/null
+    for p in "${providers[@]}"; do adb shell cmd location providers remove-test-provider "$p" >/dev/null 2>&1 || true; done
+    adb shell appops set com.android.shell android:mock_location default >/dev/null 2>&1 || true
+  }
+  real_location
+  adb shell appops set com.android.shell android:mock_location allow
+  for p in "${providers[@]}"; do
+    adb shell cmd location providers add-test-provider "$p" --supportsAltitude --supportsSpeed --supportsBearing
+    adb shell cmd location providers set-test-provider-enabled "$p" true
+  done
+  run_pid=$$
+  (
+    while kill -0 "$run_pid" 2>/dev/null; do
+      for p in "${providers[@]}"; do
+        adb shell cmd location providers set-test-provider-location "$p" --location -33.8688,151.2093 --accuracy 5 >/dev/null 2>&1 || true
+      done
+      sleep 2
+    done
+  ) &
+  feeder=$!
+  disown "$feeder"
+  trap 'real_location; scales 1; online' EXIT
   target=(--no-reinstall-driver)
 fi
 
