@@ -53,10 +53,7 @@ appId: ${APP_ID}
           times: 12
           commands:
             - tapOn: "More for .*"
-            - tapOn: "Delete.*"
-            - extendedWaitUntil:
-                visible: "Delete .*\\?"
-                timeout: 10000
+            - runFlow: {file: tap-until.yaml, env: {TAP: "Delete.*", EXPECT: "Delete .*\\?"}}
             - tapOn:
                 text: "Delete"
                 below: "Delete .*\\?"

@@ -38,18 +38,11 @@ tags:
     timeout: 10000
 
 # My code: the QR draws
-- tapOn: "Show my code"
-- extendedWaitUntil:
-    visible:
-      id: "my-code-qr"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show my code", EXPECT_ID: "my-code-qr"}}
 - runFlow: ../subflows/go-back.yaml
 
 # Name and rank: the three fields, then Cancel
-- tapOn: "Edit name and rank"
-- extendedWaitUntil:
-    visible: "Name and rank"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit name and rank", EXPECT: "Name and rank"}}
 - assertVisible: "Rank"
 - assertVisible: "First name"
 - assertVisible: "Last name"
@@ -61,10 +54,7 @@ tags:
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
-- tapOn: "Sign out"
-- extendedWaitUntil:
-    visible: "Sign in to join your team"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign out", EXPECT: "Sign in to join your team"}}
 
 # (Between sections: a fresh install. After 05's sign-in the device has the account's callsign, so the first-launch sheet
 # wouldn't come back whatever Not now did.)
@@ -76,10 +66,7 @@ tags:
 # Not now was tapped in the setup: after a restart the sheet doesn't come back.
 - stopApp
 - launchApp
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 20000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "missions-screen"}}
 - waitForAnimationToEnd:
     timeout: 3000
 - assertNotVisible: "Choose your callsign"
@@ -124,10 +111,7 @@ tags:
     timeout: 10000
 - assertVisible: "(Open )?Maestro Alpha"
 # The account's callsign stays as the device's: Create account's Callsign field starts with it.
-- tapOn: "Create account"
-- extendedWaitUntil:
-    visible: "Set up your account and get on the map."
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", EXPECT: "Set up your account and get on the map."}}
 # (Shown in capitals; Maestro matches text ignoring case.)
 - assertVisible: "${USER1_CALLSIGN}"
 
@@ -158,11 +142,7 @@ tags:
 - assertVisible: "${USER1_CALLSIGN}"
 
 # Save: the new callsign on Account and on the server.
-- tapOn: "Edit callsign"
-- extendedWaitUntil:
-    visible:
-      id: "callsign-form"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit callsign", EXPECT_ID: "callsign-form"}}
 - tapOn: "Clear Callsign"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - runFlow:
@@ -170,11 +150,7 @@ tags:
     env:
       TEXT: "EDIT 7"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- extendedWaitUntil:
-    notVisible:
-      id: "callsign-form"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE_ID: "callsign-form", TIMEOUT: "5000"}}
 - assertVisible: "EDIT 7"
 - runScript:
     file: ../scripts/api.js

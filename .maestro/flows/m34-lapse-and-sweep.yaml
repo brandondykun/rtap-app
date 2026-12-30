@@ -183,10 +183,7 @@ onFlowComplete:
 # Added here; the server sets it aside at once, and the map goes back to the mission as the cloud has it (so the
 # unit's view closes by itself).
 - tapOn: "UNIT"
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
 - runFlow:
@@ -194,10 +191,7 @@ onFlowComplete:
     env:
       TEXT: "Lapsed Unit"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Add"
-- extendedWaitUntil:
-    visible: "Activity, needs fixing"
-    timeout: 60000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "Activity, needs fixing", TIMEOUT: "60000", FIRST: "10000"}}
 # (Once the map has gone back to the cloud copy and closed the unit's view: that also closes a panel opened before it.)
 - extendedWaitUntil:
     notVisible: "Lapsed Unit(, .*)?"
@@ -233,10 +227,7 @@ onFlowComplete:
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Synced \\(copy\\)"
-- tapOn: "LAYERS"
-- extendedWaitUntil:
-    visible: "Lapsed Unit"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Lapsed Unit"}}
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -253,33 +244,21 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sweep, AS: "1", GRACE: "30" }
-- tapOn: "More for Maestro Synced"
-- extendedWaitUntil:
-    visible: "Your subscription ended, so changes here no longer sync\\. On .+, Maestro Synced leaves the cloud and this device keeps its own copy, as does any other device you're signed in on\\. Subscribe again before then to keep syncing\\."
-    timeout: 45000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Synced", EXPECT: "Your subscription ended, so changes here no longer sync\\. On .+, Maestro Synced leaves the cloud and this device keeps its own copy, as does any other device you're signed in on\\. Subscribe again before then to keep syncing\\.", TIMEOUT: "45000", FIRST: "10000"}}
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "More for Maestro Hosted"
-- extendedWaitUntil:
-    visible: "Your plan or Op Pass for Maestro Hosted ended, so changes no longer reach your team\\. On .+, it leaves the cloud and each device keeps its own copy\\. Renew before then to keep everything, team included\\."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Hosted", EXPECT: "Your plan or Op Pass for Maestro Hosted ended, so changes no longer reach your team\\. On .+, it leaves the cloud and each device keeps its own copy\\. Renew before then to keep everything, team included\\.", TIMEOUT: "15000"}}
 - runFlow: ../subflows/go-back.yaml
 
 # A plan again: the warnings go at once.
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: testPlan, AS: "1", PLAN: squad }
-- tapOn: "More for Maestro Synced"
-- extendedWaitUntil:
-    visible: "Rename.*"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Synced", EXPECT: "Rename.*"}}
 - extendedWaitUntil:
     notVisible: "Your subscription ended.*"
     timeout: 45000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "More for Maestro Hosted"
-- extendedWaitUntil:
-    visible: "Manage team.*"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Hosted", EXPECT: "Manage team.*"}}
 - assertNotVisible: "Your plan or Op Pass for Maestro Hosted ended.*"
 - runFlow: ../subflows/go-back.yaml
 

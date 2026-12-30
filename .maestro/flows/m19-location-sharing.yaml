@@ -50,10 +50,7 @@ onFlowComplete:
     checked: true
 - assertVisible: "Shared.*"
 - assertNotVisible: "The mission owner stopped location sharing for everyone\\.( .*)?"
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 
 # The owner stops everyone now: the notice, and Your location turns off.
 - runScript:
@@ -171,11 +168,7 @@ onFlowComplete:
     env: { ACTION: expectPositions, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_IDS: "" }
 
 # Agree: back on the map, which stayed open; user 1 shares again and user 2's position reaches the device.
-- tapOn: "Agree"
-- extendedWaitUntil:
-    notVisible:
-      id: "terms-gate"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Agree", GONE_ID: "terms-gate", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "LAYERS"
 - retry:
     maxRetries: 3
@@ -186,10 +179,7 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
-- tapOn: "TEAM"
-- extendedWaitUntil:
-    visible: "Active · map open"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Active · map open", TIMEOUT: "20000", FIRST: "10000"}}
 
 # (Between sections: back to Missions, both users reset.)
 - runFlow: ../subflows/section-reset-signed-in.yaml
@@ -307,10 +297,7 @@ onFlowComplete:
             text: "Your location"
             checked: true
           timeout: 15000
-      - tapOn: "Close"
-      - extendedWaitUntil:
-          visible: "LAYERS"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
       - retry:
           maxRetries: 3
           commands:
@@ -339,10 +326,7 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
           timeout: 30000
-      - tapOn: "(Open )?Maestro Host"
-      - extendedWaitUntil:
-          visible: "The mission owner stopped location sharing for everyone\\.( .*)?"
-          timeout: 45000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "The mission owner stopped location sharing for everyone\\.( .*)?", TIMEOUT: "45000", FIRST: "10000"}}
       - assertVisible: "(.* )?To share yours again, turn on Your location on this mission's Team screen\\."
       - runFlow: ../subflows/open-menu.yaml
       - runFlow: ../subflows/open-team.yaml
@@ -351,10 +335,7 @@ onFlowComplete:
             text: "Your location"
             checked: false
           timeout: 20000
-      - tapOn: "Close"
-      - extendedWaitUntil:
-          visible: "LAYERS"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
       - runFlow: ../subflows/open-menu.yaml
       - runFlow:
           file: ../subflows/tap-until-gone.yaml
@@ -391,10 +372,7 @@ onFlowComplete:
             text: "Your location"
             checked: true
           timeout: 15000
-      - tapOn: "Close"
-      - extendedWaitUntil:
-          visible: "LAYERS"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
       # The live connection the owner's stop closed reconnects on its backoff (up to 30 s apart).
       - runScript:
           file: ../scripts/api.js

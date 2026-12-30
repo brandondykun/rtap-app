@@ -45,16 +45,10 @@ onFlowComplete:
 - tapOn: "Close"
 - runFlow: ../subflows/user2-asks-and-user1-approves.yaml
 - evalScript: ${output.missionId = output.requestMissionId}
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 
 # On the map's Team menu: user 2 is listed, not sharing yet.
-- tapOn: "TEAM"
-- extendedWaitUntil:
-    visible: "Not sharing their location"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Not sharing their location", TIMEOUT: "20000", FIRST: "10000"}}
 # (iOS names the row "<callsign>, <status>".)
 - assertVisible: "${USER2_CALLSIGN}(, .*)?"
 
@@ -234,10 +228,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- tapOn: "Manual"
-- extendedWaitUntil:
-    visible: "Not set"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Manual", EXPECT: "Not set", TIMEOUT: "5000"}}
 - tapOn:
     text: "Set"
     rightOf: "Not set"
@@ -269,11 +260,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- tapOn: "GPS"
-- extendedWaitUntil:
-    notVisible:
-      id: "gps-manual"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "GPS", GONE_ID: "gps-manual"}}
 - retry:
     maxRetries: 3
     commands:

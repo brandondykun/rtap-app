@@ -1,27 +1,65 @@
-# Taps TAP and waits for EXPECT. The Simulator can ignore a tap just after the screen changed (a button that has just
-# appeared), so if EXPECT hasn't come in a few seconds and TAP is still there, TAP once more.
+# Taps TAP (its text) and waits for what it leads to: EXPECT (a text) or EXPECT_ID (an id), up to TIMEOUT ms (default
+# 10000). The iOS Simulator can ignore a tap just after the screen changed (a sheet or map just opened, a card just
+# came in), and Maestro's own retryTapIfNoChange doesn't catch it there (a still screen counts as changed). So if the
+# result hasn't come in FIRST ms (default 5000; longer for slow results, so a slow one isn't tapped twice) and TAP is
+# still there, TAP once more. Every tap whose next step waits for its result goes through here or tap-until-gone.yaml
+# (scripts/check-taps.mjs checks).
 # Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
 # "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
 # rare case runs on the flag.
 appId: ${APP_ID}
 ---
-- tapOn: "${TAP}"
-- extendedWaitUntil:
-    visible: "${EXPECT}"
-    timeout: 5000
-    optional: true
+- evalScript: ${output.tapUntilById = typeof EXPECT_ID !== 'undefined' && EXPECT_ID !== ''}
+- evalScript: "${output.tapUntilFirst = typeof FIRST !== 'undefined' ? Number(FIRST) : 5000}"
+- evalScript: "${output.tapUntilTimeout = typeof TIMEOUT !== 'undefined' ? Number(TIMEOUT) : 10000}"
 - evalScript: ${output.tapUntilGot = false}
+- tapOn: "${TAP}"
 - runFlow:
     when:
-      visible: "${EXPECT}"
+      true: ${!output.tapUntilById}
     commands:
-      - evalScript: ${output.tapUntilGot = true}
+      - extendedWaitUntil:
+          visible: "${EXPECT}"
+          timeout: ${output.tapUntilFirst}
+          optional: true
+      - runFlow:
+          when:
+            visible: "${EXPECT}"
+          commands:
+            - evalScript: ${output.tapUntilGot = true}
+- runFlow:
+    when:
+      true: ${output.tapUntilById}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "${EXPECT_ID}"
+          timeout: ${output.tapUntilFirst}
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: "${EXPECT_ID}"
+          commands:
+            - evalScript: ${output.tapUntilGot = true}
 - runFlow:
     when:
       true: ${!output.tapUntilGot}
       visible: "${TAP}"
     commands:
       - tapOn: "${TAP}"
-- extendedWaitUntil:
-    visible: "${EXPECT}"
-    timeout: 10000
+- runFlow:
+    when:
+      true: ${!output.tapUntilGot && !output.tapUntilById}
+    commands:
+      - extendedWaitUntil:
+          visible: "${EXPECT}"
+          timeout: ${output.tapUntilTimeout}
+- runFlow:
+    when:
+      true: ${!output.tapUntilGot && output.tapUntilById}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "${EXPECT_ID}"
+          timeout: ${output.tapUntilTimeout}

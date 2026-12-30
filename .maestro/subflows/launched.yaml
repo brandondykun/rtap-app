@@ -1,0 +1,61 @@
+# After a launchApp: waits for the app's first screen, EXPECT_ID (an id) or EXPECT (a text), up to TIMEOUT ms (default
+# 40000: a cold launch on the Simulator can take over 20 s), and launches once more if it didn't come. On the iOS
+# Simulator a launch has stayed on the splash screen, and Maestro's stop before a launch sometimes ends the app it has
+# just launched (the home screen shows). The launch's own permissions stay set on the device.
+# Every launchApp followed by a wait for the first screen goes through here (scripts/check-taps.mjs checks).
+# Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
+# "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
+# rare case runs on the flag.
+appId: ${APP_ID}
+---
+- evalScript: ${output.launchedById = typeof EXPECT_ID !== 'undefined' && EXPECT_ID !== ''}
+- evalScript: "${output.launchedTimeout = typeof TIMEOUT !== 'undefined' ? Number(TIMEOUT) : 40000}"
+- evalScript: ${output.launchedUp = false}
+- runFlow:
+    when:
+      true: ${output.launchedById}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "${EXPECT_ID}"
+          timeout: ${output.launchedTimeout}
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              id: "${EXPECT_ID}"
+          commands:
+            - evalScript: ${output.launchedUp = true}
+- runFlow:
+    when:
+      true: ${!output.launchedById}
+    commands:
+      - extendedWaitUntil:
+          visible: "${EXPECT}"
+          timeout: ${output.launchedTimeout}
+          optional: true
+      - runFlow:
+          when:
+            visible: "${EXPECT}"
+          commands:
+            - evalScript: ${output.launchedUp = true}
+- runFlow:
+    when:
+      true: ${!output.launchedUp}
+    commands:
+      - launchApp
+- runFlow:
+    when:
+      true: ${!output.launchedUp && output.launchedById}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            id: "${EXPECT_ID}"
+          timeout: ${output.launchedTimeout}
+- runFlow:
+    when:
+      true: ${!output.launchedUp && !output.launchedById}
+    commands:
+      - extendedWaitUntil:
+          visible: "${EXPECT}"
+          timeout: ${output.launchedTimeout}

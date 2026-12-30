@@ -8,7 +8,4 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}

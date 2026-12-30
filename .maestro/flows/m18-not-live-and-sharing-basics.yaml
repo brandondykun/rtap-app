@@ -65,22 +65,13 @@ name: Not live and sharing basics
       platform: Android
     commands:
       - assertVisible: "By its host.*"
-- tapOn: "(Open )?Maestro Host"
-- extendedWaitUntil:
-    visible: "Maestro Host isn't live"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "Maestro Host isn't live"}}
 - assertVisible: "This mission isn't being shared right now, so you can view the map, but you cannot make changes until the host starts sharing again. Make a copy to keep working on your own."
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible: "Maestro Host isn't live"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "Maestro Host isn't live"}}
 
 # Open: the map, view only.
 - tapOn: "(Open )?Maestro Host"
-- tapOn: "Open"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Open", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible:
     text: "UNIT"
     enabled: false
@@ -96,7 +87,7 @@ name: Not live and sharing basics
     visible: "ENDED"
     timeout: 15000
 - tapOn: "(Open )?Maestro Host"
-- tapOn: "Make a copy"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Make a copy", EXPECT: "UNIT", TIMEOUT: "20000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible:
       text: "UNIT"
@@ -180,18 +171,11 @@ name: Not live and sharing basics
     visible: "2 members"
     timeout: 30000
 - tapOn: "Invite someone"
-- tapOn: "Enter ID"
-- extendedWaitUntil:
-    visible:
-      id: "invite-id-form"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Enter ID", EXPECT_ID: "invite-id-form"}}
 - tapOn: "Public ID"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Public ID"}}
 - inputText: ${output.typedId3}
-- tapOn: "Send invite"
-- extendedWaitUntil:
-    visible: "Cancel invite to ${USER3_CALLSIGN}"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Send invite", EXPECT: "Cancel invite to ${USER3_CALLSIGN}", TIMEOUT: "20000", FIRST: "10000"}}
 
 # Switch off: user 1's controls go within seconds, and the invite user 1 sent still works.
 - runScript:
@@ -252,10 +236,7 @@ name: Not live and sharing basics
     visible: "Start sharing"
     timeout: 10000
 # The first Start sharing asks what covers it (a pass is only used on purpose), with the pass to pick.
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Start with"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
 - assertVisible: "SQUAD OP PASS"
 - assertNotVisible: "Only one of your Op Passes.*"
 - tapOn:
@@ -314,19 +295,13 @@ name: Not live and sharing basics
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Bravo"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Sharing needs a plan or pass"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Sharing needs a plan or pass"}}
 # The sheet closes with Not now.
 - runFlow:
     file: ../subflows/tap-until-gone.yaml

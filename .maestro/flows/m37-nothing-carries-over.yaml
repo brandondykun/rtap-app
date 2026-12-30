@@ -47,10 +47,7 @@ name: Nothing carries over between accounts
 
 # User 2 leaves an unsaved Add unit open, and goes.
 - tapOn: "UNIT"
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
 - runFlow:

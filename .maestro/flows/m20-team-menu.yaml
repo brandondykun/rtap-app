@@ -83,6 +83,8 @@ onFlowComplete:
       text: "${USER2_CALLSIGN}, Active · map open"
       enabled: true
     timeout: 15000
+# no-retry: the row only centers the map (no sign of it but the readout, which can read the same before), and the
+# menu was already open and waited for.
 - tapOn: "${USER2_CALLSIGN}, Active · map open"
 - extendedWaitUntil:
     visible:
@@ -230,11 +232,7 @@ onFlowComplete:
 - assertNotVisible:
     id: "team-you-card"
 - assertNotVisible: "TEAM"
-- tapOn: "Go to Missions"
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Go to Missions", EXPECT_ID: "missions-screen"}}
 
 # A second mission, deleted with its map open.
 - runScript:
@@ -275,11 +273,7 @@ onFlowComplete:
 - assertNotVisible:
     id: "team-you-card"
 - assertNotVisible: "TEAM"
-- tapOn: "Go to Missions"
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Go to Missions", EXPECT_ID: "missions-screen"}}
 
 # (Between sections: back to Missions, both users reset.)
 - runFlow: ../subflows/section-reset-signed-in.yaml
@@ -389,6 +383,8 @@ onFlowComplete:
           end: 20%, 45%
           duration: 600
 - assertVisible: "${USER2_CALLSIGN}, Active · map open"
+# no-retry: the row only centers the map (no sign of it but the readout, which can read the same before), and the
+# menu was already open and waited for.
 - tapOn: "${USER2_CALLSIGN}, Active · map open"
 - extendedWaitUntil:
     visible:

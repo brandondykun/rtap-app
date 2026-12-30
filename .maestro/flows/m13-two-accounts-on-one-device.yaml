@@ -32,10 +32,7 @@ name: Two accounts on one device
     timeout: 15000
 - assertVisible: "This device has 1 mission. Signing in adds it to ${output.email1}.*"
 - assertVisible: "Cancel"
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    notVisible: "Add this device's missions to your account\\?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "Add this device's missions to your account\\?"}}
 - assertVisible: "Pick up where your team left off."
 
 # The back button on the sheet does the same as Cancel.
@@ -117,10 +114,7 @@ name: Two accounts on one device
 # Signed out with two accounts used here: the picker shows whose missions these are, and switches.
 - assertVisible: "Missions of ${output.email2}, ${USER2_CALLSIGN}. Choose account"
 - tapOn: "Missions of .*Choose account"
-- tapOn: "Open missions of ${output.email1}, ${USER1_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Open missions of ${output.email1}, ${USER1_CALLSIGN}", EXPECT: "(Open )?Maestro Alpha"}}
 - assertVisible: "Missions of ${output.email1}, ${USER1_CALLSIGN}. Choose account"
 
 # Back in as user 1: the mission and callsign are back.

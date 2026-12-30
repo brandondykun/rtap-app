@@ -50,11 +50,7 @@ tags:
     when:
       true: ${output.barStayed}
     commands:
-      - tapOn: "Done"
-      - extendedWaitUntil:
-          notVisible:
-            id: "keyboard-bar"
-          timeout: 5000
+      - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Done", GONE_ID: "keyboard-bar", TIMEOUT: "5000"}}
 
 # Location: Map, then a tap, moves it there; after panning the map, Center (CTR) moves it to the crosshair.
 - tapOn: "Map"
@@ -74,10 +70,7 @@ tags:
 - tapOn: "Center"
 - copyTextFrom: "Northing"
 - assertTrue: ${maestro.copiedText !== output.picked}
-- tapOn: "Add"
-- extendedWaitUntil:
-    visible: "MAESTRO ARTY(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO ARTY(, .*)?"}}
 - runFlow:
     file: ../subflows/tap-until-gone.yaml
     env:
@@ -96,14 +89,8 @@ tags:
 
 # Hidden, it is gone from the map: tapping the crosshair, where it sits, opens nothing. Shown again (Layers → Show
 # all), it opens.
-- tapOn: "Hide"
-- extendedWaitUntil:
-    visible: "Show"
-    timeout: 5000
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible: "MAESTRO ARTY(, .*)?"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Hide", EXPECT: "Show", TIMEOUT: "5000"}}
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO ARTY(, .*)?", TIMEOUT: "5000"}}
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
@@ -114,18 +101,9 @@ tags:
     timeout: 3000
     optional: true
 - assertNotVisible: "MAESTRO ARTY(, .*)?"
-- tapOn: "LAYERS"
-- extendedWaitUntil:
-    visible: "Show all"
-    timeout: 10000
-- tapOn: "Show all"
-- extendedWaitUntil:
-    visible: "Hide MAESTRO ARTY"
-    timeout: 5000
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible: "Hide MAESTRO ARTY"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Show all"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show all", EXPECT: "Hide MAESTRO ARTY", TIMEOUT: "5000"}}
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "Hide MAESTRO ARTY", TIMEOUT: "5000"}}
 # (Tapped again if nothing opened: the Simulator can ignore a tap just after Layers closes.)
 - tapOn:
     id: "crosshair-dot"
@@ -150,10 +128,7 @@ tags:
     end: 80%, 60%
     duration: 800
 - tapOn: "UNIT"
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "ADD UNIT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
 - runFlow:
@@ -176,15 +151,9 @@ tags:
 - extendedWaitUntil:
     visible: "Unit type: Commander"
     timeout: 5000
-- tapOn: "Add"
-- extendedWaitUntil:
-    visible: "MAESTRO CDR(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO CDR(, .*)?"}}
 - assertVisible: ".* · Dismounted.*"
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible: "MAESTRO CDR(, .*)?"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CDR(, .*)?", TIMEOUT: "5000"}}
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:
@@ -209,10 +178,7 @@ tags:
     duration: 800
 - tapOn: "POINT"
 - assertVisible: "Tap map"
-- tapOn: "Add at center"
-- extendedWaitUntil:
-    visible: "ADD POINT"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD POINT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
 - runFlow:
@@ -244,16 +210,10 @@ tags:
     env:
       TEXT: "Point notes"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Add"
-- extendedWaitUntil:
-    visible: "MAESTRO CCP(, .*)?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add", EXPECT: "MAESTRO CCP(, .*)?"}}
 - assertVisible: ".*Casualty collection point.*"
 - assertVisible: ".*Point notes.*"
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible: "MAESTRO CCP(, .*)?"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "MAESTRO CCP(, .*)?", TIMEOUT: "5000"}}
 - tapOn:
     id: "crosshair-dot"
 - extendedWaitUntil:

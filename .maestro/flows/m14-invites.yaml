@@ -47,10 +47,7 @@ name: Invites
     timeout: 45000
 - assertVisible: "(Open )?Maestro Host"
 - assertVisible: "Invited by ${USER2_CALLSIGN}.*"
-- tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "You joined Maestro Host.*"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Accept", EXPECT: "You joined Maestro Host.*", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     notVisible:
       id: "invite-card"
@@ -130,11 +127,7 @@ name: Invites
 - assertVisible: "Invited by ${USER2_CALLSIGN} · SGT Avery Maestro · 1 member"
 
 # Decline: the card goes, and the host has no pending invite.
-- tapOn: "Decline"
-- extendedWaitUntil:
-    notVisible:
-      id: "invite-card"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Decline", GONE_ID: "invite-card", TIMEOUT: "15000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectNoPendingInvites, AS: "2", MISSION_ID: "${output.missionId}" }
@@ -179,10 +172,7 @@ name: Invites
     visible:
       id: "invite-card"
     timeout: 45000
-- tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Accept", EXPECT: "That mission isn't being shared right now, so you couldn't join. Ask its host to start sharing it, then tap Accept again.", TIMEOUT: "15000"}}
 - assertVisible:
     id: "invite-card"
 - extendedWaitUntil:
@@ -193,10 +183,7 @@ name: Invites
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: startMission, AS: "2", MISSION_ID: "${output.missionId}" }
-- tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "You joined Maestro Host.*"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Accept", EXPECT: "You joined Maestro Host.*", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 45000

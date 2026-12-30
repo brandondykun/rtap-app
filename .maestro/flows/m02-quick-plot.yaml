@@ -126,10 +126,7 @@ tags:
     id: "quick-plot-altitude"
 
 # Save → Point opens Add point with the location filled in.
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "SAVE TEMP POINT AS"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "SAVE TEMP POINT AS", TIMEOUT: "5000"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Point", EXPECT: "ADD POINT"}}
 - assertVisible: "23483"
 - assertVisible: "06479"
@@ -183,10 +180,7 @@ tags:
     timeout: 10000
 
 # Save → Unit opens Add unit with the location filled in; Cancel it.
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "SAVE TEMP POINT AS"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "SAVE TEMP POINT AS", TIMEOUT: "5000"}}
 # (The sheet's Unit, not the toolbar's UNIT: text matching ignores case, and earlier sections leave UNIT in view.)
 - tapOn:
     text: "Unit"

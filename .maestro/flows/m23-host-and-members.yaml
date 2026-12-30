@@ -33,10 +33,7 @@ name: Host and members
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show mission code", EXPECT: "Mission code"}}
 - extendedWaitUntil:
     visible:
@@ -70,10 +67,7 @@ name: Host and members
 - tapOn: "More for ${USER2_CALLSIGN}"
 - assertVisible: "Remove ${USER2_CALLSIGN}"
 - assertVisible: "Force remove ${USER2_CALLSIGN}"
-- tapOn: "Remove ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "Remove?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Remove ${USER2_CALLSIGN}", EXPECT: "Remove?"}}
 - assertVisible: ".*They keep a copy.*"
 - tapOn:
     text: "Remove"
@@ -85,10 +79,7 @@ name: Host and members
 # Back in again; Force remove asks first, saying it can't be undone.
 - runFlow: ../subflows/user2-asks-and-user1-approves.yaml
 - tapOn: "More for ${USER2_CALLSIGN}"
-- tapOn: "Force remove ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "Force remove?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Force remove ${USER2_CALLSIGN}", EXPECT: "Force remove?"}}
 - assertVisible: "This can't be undone."
 - tapOn:
     text: "Force remove"
@@ -98,18 +89,12 @@ name: Host and members
     timeout: 20000
 
 # Back on the map: Activity carries the blue dot for others' changes, and lists each member event.
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 - extendedWaitUntil:
     visible:
       id: "activity-dot"
     timeout: 30000
-- tapOn: "Activity.*"
-- extendedWaitUntil:
-    visible: "You force removed ${USER2_CALLSIGN} from the mission"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "You force removed ${USER2_CALLSIGN} from the mission", TIMEOUT: "15000"}}
 - assertVisible: "You removed ${USER2_CALLSIGN}"
 - assertVisible: "${USER2_CALLSIGN} joined the mission"
 # Older rows are further down: swipe inside the panel (a swipe higher up would pan the map).
@@ -125,11 +110,7 @@ name: Host and members
 - assertVisible: "${USER2_CALLSIGN} left the mission"
 
 # Opened, Activity's dot goes.
-- tapOn: "Close"
-- extendedWaitUntil:
-    notVisible:
-      id: "activity-dot"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
 
 # (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
 - runFlow:
@@ -164,10 +145,7 @@ name: Host and members
 
 # Invited again, then cancelled on Team: it leaves user 2's list.
 - runFlow: ../subflows/invite-user2-by-id.yaml
-- tapOn: "Cancel invite to ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    notVisible: "Cancel invite to ${USER2_CALLSIGN}"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel invite to ${USER2_CALLSIGN}", GONE: "Cancel invite to ${USER2_CALLSIGN}", TIMEOUT: "15000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectInvite, AS: "2", NAME: "Maestro Alpha", IS: "false" }
@@ -183,10 +161,7 @@ name: Host and members
 - runFlow: ../subflows/reset-both.yaml
 
 # An email that has an account.
-- tapOn: "Create account"
-- extendedWaitUntil:
-    visible: "Set up your account and get on the map."
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", EXPECT: "Set up your account and get on the map."}}
 - tapOn: "Email"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
 - runFlow:
@@ -261,10 +236,7 @@ name: Host and members
 - extendedWaitUntil:
     visible: "Approve MAESTRO 4"
     timeout: 30000
-- tapOn: "Approve MAESTRO 4"
-- extendedWaitUntil:
-    visible: "2/.* members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve MAESTRO 4", EXPECT: "2/.* members", TIMEOUT: "20000", FIRST: "10000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: purgeAccount, AS: "1", TARGET: "4" }
@@ -272,7 +244,4 @@ name: Host and members
     visible: "1/.* members"
     timeout: 30000
 - tapOn: "Close"
-- tapOn: "Activity.*"
-- extendedWaitUntil:
-    visible: "MAESTRO 4 deleted their account and left the mission"
-    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "MAESTRO 4 deleted their account and left the mission", TIMEOUT: "30000", FIRST: "10000"}}

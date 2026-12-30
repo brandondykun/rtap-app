@@ -37,10 +37,7 @@ name: Mission identity
 # (The screen's empty state and ✕ are jest's: MissionIdentityScreen.test.tsx.)
 
 # Another member's callsign is refused, and the screen stays open.
-- tapOn: "Edit your callsign, rank and role in this mission"
-- extendedWaitUntil:
-    visible: "Callsign, rank and role"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit your callsign, rank and role in this mission", EXPECT: "Callsign, rank and role"}}
 - tapOn: "Callsign"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - runFlow:
@@ -48,10 +45,7 @@ name: Mission identity
     env:
       TEXT: "${USER2_CALLSIGN}"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "The callsign .* is already taken in this mission. Callsigns within a mission must be unique. Choose another."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "The callsign .* is already taken in this mission. Callsigns within a mission must be unique. Choose another.", TIMEOUT: "15000"}}
 - assertVisible: "Callsign, rank and role"
 
 # A callsign and rank for this mission: the You card shows them, and the host's Activity has the change.
@@ -69,7 +63,7 @@ name: Mission identity
     env:
       TEXT: "CPL"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Save"}}
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"
@@ -81,16 +75,13 @@ name: Mission identity
     env: { ACTION: expectCallsignEvent, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", FROM: "${USER1_CALLSIGN}", TO: "MAESTRO 7" }
 
 # Both fields emptied: back to the account's callsign and no rank.
-- tapOn: "Edit your callsign, rank and role in this mission"
-- extendedWaitUntil:
-    visible: "Callsign, rank and role"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit your callsign, rank and role in this mission", EXPECT: "Callsign, rank and role"}}
 - tapOn: "Callsign"
 - eraseText: 30
 - tapOn: "Rank"
 - eraseText: 10
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Save"}}
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"
@@ -131,10 +122,7 @@ name: Mission identity
     env: { ACTION: expectJoinedAs, AS: "2", MISSION_ID: "${output.missionId}", TARGET: "${output.publicId1}", CALLSIGN: "${USER2_CALLSIGN} 2" }
 
 # Saving only a rank keeps the number and the note.
-- tapOn: "Edit your callsign, rank and role in this mission"
-- extendedWaitUntil:
-    visible: "Callsign, rank and role"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit your callsign, rank and role in this mission", EXPECT: "Callsign, rank and role"}}
 - tapOn: "Rank"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Rank"}}
 - runFlow:
@@ -142,10 +130,7 @@ name: Mission identity
     env:
       TEXT: "PFC"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
-- extendedWaitUntil:
-    visible: "PFC.*"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "PFC.*", TIMEOUT: "15000"}}
 - assertVisible:
     id: "team-you-callsign"
     text: "${USER2_CALLSIGN} 2"

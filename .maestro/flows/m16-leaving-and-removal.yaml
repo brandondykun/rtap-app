@@ -39,14 +39,8 @@ onFlowComplete:
 
 # Leave without a copy: the mission goes from the device entirely.
 - runFlow: ../subflows/open-host-team.yaml
-- tapOn: "Leave mission"
-- extendedWaitUntil:
-    visible: "Leave Maestro Host?"
-    timeout: 10000
-- tapOn: "Leave without a copy"
-- extendedWaitUntil:
-    visible: "No missions yet"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Leave mission", EXPECT: "Leave Maestro Host?"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Leave without a copy", EXPECT: "No missions yet", TIMEOUT: "20000", FIRST: "10000"}}
 - assertNotVisible: "(Open )?Maestro Host"
 - runScript:
     file: ../scripts/api.js
@@ -56,14 +50,8 @@ onFlowComplete:
 # longer lists user 1, whose leaving shows in Activity.
 - runFlow: ../subflows/join-host-mission.yaml
 - runFlow: ../subflows/open-host-team.yaml
-- tapOn: "Leave mission"
-- extendedWaitUntil:
-    visible: "Leave Maestro Host?"
-    timeout: 10000
-- tapOn: "Keep a copy"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Leave mission", EXPECT: "Leave Maestro Host?"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Keep a copy", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 # The copy stays open on the map; on Missions it's a personal mission, only on this device.
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -137,10 +125,6 @@ onFlowComplete:
 
 # Removed again while on Missions: the notice says so, and a second copy is kept.
 - runFlow: ../subflows/join-host-mission.yaml
-# As below: the kept copy is also called Maestro Host, so wait for the joined mission itself.
-- extendedWaitUntil:
-    visible: "Joined, 1 mission"
-    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "false" }
@@ -151,16 +135,9 @@ onFlowComplete:
 - assertNotVisible: "Host ${USER2_CALLSIGN}.*"
 
 # Dismissed, the notice stays gone after the app restarts.
-- tapOn: "Dismiss: You were removed from Maestro Host.*"
-- extendedWaitUntil:
-    notVisible:
-      id: "notice-card"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Dismiss: You were removed from Maestro Host.*", GONE_ID: "notice-card"}}
 - launchApp
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 20000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "missions-screen"}}
 - extendedWaitUntil:
     visible: "Personal, 2 missions"
     timeout: 10000
@@ -169,12 +146,6 @@ onFlowComplete:
 
 # Force removed: the mission goes from the device, with a notice.
 - runFlow: ../subflows/join-host-mission.yaml
-# The kept copy is also called Maestro Host, which join-host-mission's wait takes for the joined one: wait for the
-# joined mission itself (by the filter row's count: on iOS the card's label hides its host line), or the removal comes
-# before the mission has arrived (and no notice follows).
-- extendedWaitUntil:
-    visible: "Joined, 1 mission"
-    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: removeMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", FORCE: "true" }
@@ -190,10 +161,6 @@ onFlowComplete:
 
 # The owner deletes the mission: a notice, and a copy is kept.
 - runFlow: ../subflows/join-host-mission.yaml
-# As above: wait for the joined mission itself, not a kept copy.
-- extendedWaitUntil:
-    visible: "Joined, 1 mission"
-    timeout: 45000
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: deleteMission, AS: "2", MISSION_ID: "${output.missionId}" }
@@ -238,10 +205,7 @@ onFlowComplete:
 - assertVisible: "Maestro Host was deleted by its host. A copy of this mission has been saved to your device. Open your copy to continue working."
 - assertVisible: "Go to Missions"
 - assertNotVisible: "Close"
-- tapOn: "Open my copy"
-- extendedWaitUntil:
-    notVisible: "Mission deleted"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Open my copy", GONE: "Mission deleted"}}
 - extendedWaitUntil:
     visible: "LAYERS"
     timeout: 20000
@@ -333,27 +297,15 @@ onFlowComplete:
       # Leave while offline: the message; still a member.
       - runFlow: ../subflows/open-host-team.yaml
       - setAirplaneMode: enabled
-      - tapOn: "Leave mission"
-      - extendedWaitUntil:
-          visible: "Leave Maestro Host?"
-          timeout: 10000
-      - tapOn: "Keep a copy"
-      - extendedWaitUntil:
-          visible: "Couldn't reach the server, so leaving Maestro Host was unsuccessful. Make sure you're online, then try again."
-          timeout: 30000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Leave mission", EXPECT: "Leave Maestro Host?"}}
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Keep a copy", EXPECT: "Couldn't reach the server, so leaving Maestro Host was unsuccessful. Make sure you're online, then try again.", TIMEOUT: "30000", FIRST: "10000"}}
       - setAirplaneMode: disabled
       - runScript:
           file: ../scripts/api.js
           env: { ACTION: expectMember, AS: "2", MISSION_ID: "${output.missionId}", PUBLIC_ID: "${output.publicId1}", IS: "true" }
-      - tapOn: "Cancel"
-      - extendedWaitUntil:
-          notVisible: "Leave Maestro Host?"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Cancel", GONE: "Leave Maestro Host?"}}
       - assertVisible: "Hosted by ${USER2_CALLSIGN}"
-      - tapOn: "Close"
-      - extendedWaitUntil:
-          visible: "TEAM"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "TEAM"}}
 
       # The other device leaves keeping a copy while this map is open: the copy is that device's alone (no subscription, so
       # it doesn't sync), so this device makes none: back to Missions, with no popup, no notice and no copy.
@@ -385,10 +337,7 @@ onFlowComplete:
 
       # Rejoined; offline, a unit; the other device leaves; online: the unit is kept, in a copy on this device.
       - runFlow: ../subflows/join-host-mission.yaml
-      - tapOn: "(Open )?Maestro Host"
-      - extendedWaitUntil:
-          visible: "TEAM"
-          timeout: 20000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "TEAM", TIMEOUT: "20000", FIRST: "10000"}}
       - setAirplaneMode: enabled
       - runFlow:
           file: ../subflows/add-unit-at-crosshair.yaml
@@ -404,10 +353,7 @@ onFlowComplete:
           timeout: 60000
       - assertVisible: "LAYERS"
       - assertNotVisible: "Removed from mission"
-      - tapOn: "LAYERS"
-      - extendedWaitUntil:
-          visible: "Queued Unit"
-          timeout: 15000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Queued Unit", TIMEOUT: "15000"}}
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
       - runFlow:
@@ -450,7 +396,7 @@ onFlowComplete:
           file: ../scripts/api.js
           env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
       - runFlow: ../subflows/join-host-mission.yaml
-      - tapOn: "(Open )?Maestro Host"
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "UNIT", TIMEOUT: "20000", FIRST: "10000"}}
       - extendedWaitUntil:
           visible:
             text: "UNIT"
@@ -489,10 +435,7 @@ onFlowComplete:
             text: "UNIT"
             enabled: true
           timeout: 30000
-      - tapOn: "LAYERS"
-      - extendedWaitUntil:
-          visible: "Before End"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Before End"}}
       - tapOn: "Close"
       - runFlow:
           file: ../subflows/add-unit-at-crosshair.yaml
@@ -521,10 +464,7 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "Activity, needs fixing"
           timeout: 90000
-      - tapOn: "Activity.*"
-      - extendedWaitUntil:
-          visible: "Changed while the mission wasn't running."
-          timeout: 15000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "Changed while the mission wasn't running.", TIMEOUT: "15000"}}
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
       - runFlow:
@@ -539,13 +479,7 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "Maestro Host \\(copy\\)"
           timeout: 30000
-      - tapOn: "Maestro Host \\(copy\\)"
-      - extendedWaitUntil:
-          visible: "LAYERS"
-          timeout: 20000
-      - tapOn: "LAYERS"
-      - extendedWaitUntil:
-          visible: "While Stopped"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Maestro Host \\(copy\\)", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "While Stopped"}}
       # (Airplane mode off for whatever follows.)
       - setAirplaneMode: disabled

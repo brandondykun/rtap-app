@@ -33,10 +33,7 @@ appId: ${APP_ID}
           when:
             true: ${output.staleGate}
           commands:
-            - tapOn: "Agree"
-            - extendedWaitUntil:
-                notVisible: "Terms and Privacy"
-                timeout: 10000
+            - runFlow: {file: tap-until-gone.yaml, env: {TAP: "Agree", GONE: "Terms and Privacy"}}
       - runFlow:
           file: open-test-link.yaml
           env:
@@ -136,10 +133,7 @@ appId: ${APP_ID}
           visible: "Terms and Privacy"
           timeout: 40000
       - assertVisible: ".*Before you start"
-      - tapOn: "Agree"
-      - extendedWaitUntil:
-          visible: "GET STARTED"
-          timeout: 20000
+      - runFlow: {file: tap-until.yaml, env: {TAP: "Agree", EXPECT: "GET STARTED", TIMEOUT: "20000", FIRST: "10000"}}
       # Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at
       # once, checked by hand 2026-12-17). Tap again until Sign in opens. The tap is optional: a late tap can open Sign
       # in just after the check, leaving no GET STARTED for the next one. The first tap usually works (after the reset
@@ -170,10 +164,7 @@ appId: ${APP_ID}
                       optional: true
                   - waitForAnimationToEnd:
                       timeout: 2000
-      - tapOn: "Continue without an account"
-      - extendedWaitUntil:
-          visible: "Choose your callsign"
-          timeout: 15000
+      - runFlow: {file: tap-until.yaml, env: {TAP: "Continue without an account", EXPECT: "Choose your callsign", TIMEOUT: "15000"}}
       # With DEVICE_CALLSIGN, the device's callsign is set here (Save) instead.
       - runFlow:
           when:

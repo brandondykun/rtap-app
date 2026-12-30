@@ -13,7 +13,4 @@ appId: ${APP_ID}
 - scrollUntilVisible:
     element: "Sign out"
     direction: DOWN
-- tapOn: "Sign out"
-- extendedWaitUntil:
-    visible: "Sign in to join your team"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Sign out", EXPECT: "Sign in to join your team"}}

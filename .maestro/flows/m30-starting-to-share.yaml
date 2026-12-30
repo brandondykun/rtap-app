@@ -40,10 +40,7 @@ tags:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Bravo"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 
 # No plan: Start sharing says a plan or pass is needed, and the mission stays on the device.
 - runFlow: ../subflows/open-menu.yaml
@@ -51,18 +48,12 @@ tags:
 - extendedWaitUntil:
     visible: "Only on this device. Start sharing to bring your team in."
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Sharing needs a plan or pass"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Sharing needs a plan or pass"}}
 - assertVisible: ".*subscription.* shares any of your missions\\."
 - assertVisible: ".*Op Pass.* shares one mission for 72 hours\\."
 - assertVisible: ".*Maestro Bravo starts sharing.* as soon as you have one\\."
 - assertVisible: "See plans"
-- tapOn: "Not now"
-- extendedWaitUntil:
-    notVisible: "Sharing needs a plan or pass"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Not now", GONE: "Sharing needs a plan or pass"}}
 - assertVisible: "Only on this device. Start sharing to bring your team in."
 - runScript:
     file: ../scripts/api.js
@@ -105,10 +96,7 @@ tags:
     timeout: 10000
 # No mission code until it's shared.
 - assertNotVisible: "Show mission code"
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "Live · 1/9 members"
 - assertVisible: "Show mission code"
 - assertNotVisible: "Only on this device.*"
@@ -152,10 +140,7 @@ tags:
 - assertVisible: "Start sharing"
 
 # Host: live.
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "End sharing", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible:
     id: "team-sharing-status"
     text: "Live · 1/9 members"

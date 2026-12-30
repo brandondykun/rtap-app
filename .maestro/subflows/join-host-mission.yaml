@@ -8,6 +8,12 @@ appId: ${APP_ID}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: acceptInvite, AS: "1", INVITE_ID: "${output.inviteId}" }
+# Arrived: the Joined count, not the card's name. A copy kept from an earlier removal is also called Maestro Host (and
+# is personal, so it doesn't count), and on iOS a card's label hides its host line. (A caller still in another joined
+# mission gets no more from this than from the name.)
+- extendedWaitUntil:
+    visible: "Joined, [1-9][0-9]* missions?"
+    timeout: 45000
 - extendedWaitUntil:
     visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
-    timeout: 45000
+    timeout: 10000

@@ -18,10 +18,7 @@ onFlowComplete:
     visible: "Terms and Privacy"
     timeout: 20000
 - assertVisible: ".*Before you start"
-- tapOn: "Agree"
-- extendedWaitUntil:
-    visible: "GET STARTED"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Agree", EXPECT: "GET STARTED"}}
 
 # Sign in with no connection.
 - repeat:

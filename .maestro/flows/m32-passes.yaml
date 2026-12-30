@@ -43,10 +43,7 @@ name: Passes
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Start with"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
 - tapOn:
     text: "Start sharing"
     below: "Platoon Op Pass.*"
@@ -145,10 +142,7 @@ name: Passes
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "1/9 members"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "1/9 members", TIMEOUT: "20000", FIRST: "10000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: fillSeats, AS: "1", MISSION_ID: "${output.missionId}", PLAYERS: "9" }
@@ -205,11 +199,7 @@ name: Passes
 - extendedWaitUntil:
     visible: "No seats left. Use one of your Op Passes for more members, or upgrade your subscription or get a larger Op Pass in Plans."
     timeout: 20000
-- tapOn: "Use an Op Pass"
-- extendedWaitUntil:
-    visible:
-      id: "cover-sheet"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Use an Op Pass", EXPECT_ID: "cover-sheet"}}
 - assertVisible: "Room for more members on this mission. The pass starts its 72 hours when you tap Use pass, and stays with this mission."
 # Android only for the checked state: iOS gives Maestro a radio's state only as its value ("radio button, checked").
 - runFlow:
@@ -220,10 +210,7 @@ name: Passes
           text: "Platoon Op Pass, Up to 30 members · 72 hours"
           checked: true
 - assertVisible: "Platoon Op Pass, Up to 30 members · 72 hours"
-- tapOn: "Use pass"
-- extendedWaitUntil:
-    visible: "Platoon Op Pass in use: room for 30 members for the next 72 hours."
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Use pass", EXPECT: "Platoon Op Pass in use: room for 30 members for the next 72 hours.", TIMEOUT: "20000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible: "9/30 members"
     timeout: 20000
@@ -279,10 +266,7 @@ name: Passes
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Start with"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
 - tapOn: "Platoon Op Pass.*"
 - tapOn:
     text: "Start sharing"

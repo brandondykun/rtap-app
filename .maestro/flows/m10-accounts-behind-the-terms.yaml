@@ -26,11 +26,7 @@ tags:
 - assertVisible: "Terms and Privacy"
 - assertVisible: "Sign out"
 - assertVisible: "Delete account"
-- tapOn: "Agree"
-- extendedWaitUntil:
-    notVisible:
-      id: "terms-gate"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Agree", GONE_ID: "terms-gate", TIMEOUT: "20000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible: "No missions yet"
     timeout: 20000
@@ -46,9 +42,7 @@ tags:
 - pressKey: home
 - launchApp:
     stopApp: false
-- extendedWaitUntil:
-    visible: "No missions yet"
-    timeout: 20000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT: "No missions yet"}}
 - assertNotVisible:
     id: "terms-gate"
 - runScript:
@@ -64,10 +58,7 @@ tags:
 - pressKey: home
 - launchApp:
     stopApp: false
-- extendedWaitUntil:
-    visible:
-      id: "terms-gate"
-    timeout: 20000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "terms-gate"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", EXPECT: "Enter password to confirm"}}
 - tapOn: "Enter password to confirm"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Enter password to confirm"}}

@@ -48,12 +48,14 @@ name: Labels hide zoomed out
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
-- tapOn: "TEAM"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Active · map open", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     visible:
       text: "${USER2_CALLSIGN}, Active · map open"
       enabled: true
     timeout: 15000
+# no-retry: the row only centers the map (no sign of it but the readout, which can read the same before), and the
+# menu was already open and waited for.
 - tapOn: "${USER2_CALLSIGN}, Active · map open"
 - extendedWaitUntil:
     visible:

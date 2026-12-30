@@ -2,15 +2,8 @@
 appId: ${APP_ID}
 ---
 - runFlow: {file: tap-until.yaml, env: {TAP: "Invite someone", EXPECT: "Enter ID"}}
-- tapOn: "Enter ID"
-- extendedWaitUntil:
-    visible:
-      id: "invite-id-form"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Enter ID", EXPECT_ID: "invite-id-form"}}
 - tapOn: "Public ID"
 - runFlow: {file: field-focus.yaml, env: {FIELD: "Public ID"}}
 - inputText: ${output.typedId2}
-- tapOn: "Send invite"
-- extendedWaitUntil:
-    visible: "Cancel invite to ${USER2_CALLSIGN}"
-    timeout: 20000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Send invite", EXPECT: "Cancel invite to ${USER2_CALLSIGN}", TIMEOUT: "20000", FIRST: "10000"}}

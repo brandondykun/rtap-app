@@ -36,26 +36,17 @@ name: Delete and restore
 - scrollUntilVisible:
     element: "Delete account"
     direction: DOWN
-- tapOn: "Delete account"
-- extendedWaitUntil:
-    visible: "Enter password to confirm"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", EXPECT: "Enter password to confirm"}}
 - assertVisible: "TODAY"
 - assertVisible: "NEXT 30 DAYS"
 - assertVisible: "AFTER 30 DAYS"
-- tapOn: "Keep my account"
-- extendedWaitUntil:
-    visible: "Profile"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Keep my account", EXPECT: "Profile"}}
 
 # Deleting: the notice, and the mission stays.
 - scrollUntilVisible:
     element: "Delete account"
     direction: DOWN
-- tapOn: "Delete account"
-- extendedWaitUntil:
-    visible: "Enter password to confirm"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete account", EXPECT: "Enter password to confirm"}}
 - tapOn: "Enter password to confirm"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Enter password to confirm"}}
 - runFlow:
@@ -91,10 +82,7 @@ name: Delete and restore
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Bravo"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
     file: ../subflows/tap-until-gone.yaml
@@ -106,11 +94,8 @@ name: Delete and restore
     visible: "Restore account\\?"
     timeout: 15000
 - assertVisible: "Requested [A-Z][a-z]{2} [0-9]+.*"
-- tapOn: "Sign out"
 # Back on Sign in, still filled in, and still deleted: signing in asks again.
-- extendedWaitUntil:
-    visible: "Pick up where your team left off."
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sign out", EXPECT: "Pick up where your team left off."}}
 - tapOn:
     text: "Sign in"
     below: "Password"

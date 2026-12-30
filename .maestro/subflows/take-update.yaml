@@ -35,11 +35,7 @@ appId: ${APP_ID}
             id: "missions-screen"
           timeout: 40000
       - runFlow: open-menu.yaml
-      - tapOn: "About"
-      - extendedWaitUntil:
-          visible:
-            id: "about-update"
-          timeout: 10000
+      - runFlow: {file: tap-until.yaml, env: {TAP: "About", EXPECT_ID: "about-update"}}
       - copyTextFrom:
           id: "about-update"
       - evalScript: ${output.updateRunning = / · update /.test(maestro.copiedText)}

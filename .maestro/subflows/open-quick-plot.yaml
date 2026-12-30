@@ -22,7 +22,4 @@ appId: ${APP_ID}
           start: 85%, 8%
           end: 15%, 8%
           duration: 400
-- tapOn: "PLOT"
-- extendedWaitUntil:
-    visible: "Easting"
-    timeout: 5000
+- runFlow: {file: tap-until.yaml, env: {TAP: "PLOT", EXPECT: "Easting", TIMEOUT: "5000"}}

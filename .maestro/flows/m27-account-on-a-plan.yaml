@@ -53,10 +53,7 @@ onFlowComplete:
 - assertVisible: "Public ID"
 - assertVisible: "${output.publicId1}"
 - assertVisible: "Your default callsign and rank. Each mission can have its own, set on its Team screen. Teammates add you with your public ID or QR code."
-- tapOn: "Copy public ID"
-- extendedWaitUntil:
-    visible: "Copied"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Copy public ID", EXPECT: "Copied", TIMEOUT: "5000"}}
 
 # Sign-in & plan, then leaving.
 - scrollUntilVisible:
@@ -183,19 +180,13 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Charlie"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "Max missions in the cloud reached\\. Delete an old mission, then try again\\."
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Max missions in the cloud reached\\. Delete an old mission, then try again\\.", TIMEOUT: "20000", FIRST: "10000"}}
 - assertNotVisible: "End sharing"
 - runScript:
     file: ../scripts/api.js
@@ -238,10 +229,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 30000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "End sharing", TIMEOUT: "30000", FIRST: "10000"}}
 - retry:
     maxRetries: 3
     commands:

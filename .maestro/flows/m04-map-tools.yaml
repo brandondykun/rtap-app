@@ -218,10 +218,7 @@ onFlowComplete:
           stopApp: true
           permissions:
             location: never
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 30000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "missions-screen"}}
 - tapOn: "(Open )?Maestro Alpha"
 # Revoked, the app asks again: turned down.
 - extendedWaitUntil:
@@ -237,10 +234,7 @@ onFlowComplete:
     visible: "Location is off, so your position and range are hidden\\. You can turn it on any time in Settings\\."
     timeout: 20000
 - assertVisible: "Settings"
-- tapOn: "Dismiss"
-- extendedWaitUntil:
-    notVisible: "Location is off, so your position and range are hidden.*"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Dismiss", GONE: "Location is off, so your position and range are hidden.*", TIMEOUT: "5000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
     file: ../subflows/tap-until-gone.yaml

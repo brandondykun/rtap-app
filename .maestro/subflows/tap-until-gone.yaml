@@ -1,26 +1,63 @@
-# Taps TAP and waits for GONE to go. The Simulator can ignore a tap just after the screen changed, so if GONE is still
-# there after a few seconds, TAP once more.
+# Taps TAP (its text) and waits for GONE (a text) or GONE_ID (an id) to go, up to TIMEOUT ms (default 10000). The iOS
+# Simulator can ignore a tap just after the screen changed, and Maestro's own retryTapIfNoChange doesn't catch it there
+# (a still screen counts as changed). So if GONE is still there after FIRST ms (default 5000; longer for slow results)
+# and TAP is too, TAP once more. See tap-until.yaml.
 # Why the checks below are asked as they are: Maestro waits up to 7 s after the last tap or typing before it answers
 # "no" to a when: check, and answers "yes" at once. So each check asks the usually-true question, sets a flag, and the
 # rare case runs on the flag.
 appId: ${APP_ID}
 ---
-- tapOn: "${TAP}"
-- extendedWaitUntil:
-    notVisible: "${GONE}"
-    timeout: 5000
-    optional: true
+- evalScript: ${output.tapGoneById = typeof GONE_ID !== 'undefined' && GONE_ID !== ''}
+- evalScript: "${output.tapGoneFirst = typeof FIRST !== 'undefined' ? Number(FIRST) : 5000}"
+- evalScript: "${output.tapGoneTimeout = typeof TIMEOUT !== 'undefined' ? Number(TIMEOUT) : 10000}"
 - evalScript: ${output.tapUntilStayed = true}
+- tapOn: "${TAP}"
 - runFlow:
     when:
-      notVisible: "${GONE}"
+      true: ${!output.tapGoneById}
     commands:
-      - evalScript: ${output.tapUntilStayed = false}
+      - extendedWaitUntil:
+          notVisible: "${GONE}"
+          timeout: ${output.tapGoneFirst}
+          optional: true
+      - runFlow:
+          when:
+            notVisible: "${GONE}"
+          commands:
+            - evalScript: ${output.tapUntilStayed = false}
+- runFlow:
+    when:
+      true: ${output.tapGoneById}
+    commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "${GONE_ID}"
+          timeout: ${output.tapGoneFirst}
+          optional: true
+      - runFlow:
+          when:
+            notVisible:
+              id: "${GONE_ID}"
+          commands:
+            - evalScript: ${output.tapUntilStayed = false}
 - runFlow:
     when:
       true: ${output.tapUntilStayed}
+      visible: "${TAP}"
     commands:
       - tapOn: "${TAP}"
-- extendedWaitUntil:
-    notVisible: "${GONE}"
-    timeout: 10000
+- runFlow:
+    when:
+      true: ${output.tapUntilStayed && !output.tapGoneById}
+    commands:
+      - extendedWaitUntil:
+          notVisible: "${GONE}"
+          timeout: ${output.tapGoneTimeout}
+- runFlow:
+    when:
+      true: ${output.tapUntilStayed && output.tapGoneById}
+    commands:
+      - extendedWaitUntil:
+          notVisible:
+            id: "${GONE_ID}"
+          timeout: ${output.tapGoneTimeout}

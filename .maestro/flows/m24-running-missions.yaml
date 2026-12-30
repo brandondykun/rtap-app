@@ -40,20 +40,14 @@ name: Running missions
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Bravo"
-- tapOn: "Create"
 # New opens the new mission's map straight away.
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow: ../subflows/open-team.yaml
 - extendedWaitUntil:
     visible: "Start sharing"
     timeout: 10000
-- tapOn: "Start sharing"
-- extendedWaitUntil:
-    visible: "\"Maestro Alpha\" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again."
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "\"Maestro Alpha\" is already being shared, and you can share one mission at a time. End sharing it, then tap Start sharing again.", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible: "Start sharing"
 - assertNotVisible: "End sharing"
 # (Team closes before the reset.)
@@ -222,25 +216,13 @@ name: Running missions
     below: "(Open )?Maestro Host"
 
 # A filter lists only its group. (The choice being kept over a restart is flow m06's section 97.)
-- tapOn: "Joined, 1 mission"
-- extendedWaitUntil:
-    notVisible: "(Open )?Maestro Hosted"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Joined, 1 mission", GONE: "(Open )?Maestro Hosted"}}
 - assertVisible: "(Open )?Maestro Host"
 - assertNotVisible: "(Open )?Maestro Alpha"
 - assertNotVisible: "HOSTING  ·  .*"
-- tapOn: "Hosting, 1 mission"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Hosted"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Hosting, 1 mission", EXPECT: "(Open )?Maestro Hosted"}}
 - assertNotVisible: "(Open )?Maestro Host"
 - assertNotVisible: "(Open )?Maestro Alpha"
-- tapOn: "Personal, 1 mission"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Personal, 1 mission", EXPECT: "(Open )?Maestro Alpha"}}
 - assertNotVisible: "Maestro Host.*"
-- tapOn: "All, 3 missions"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Hosted"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "All, 3 missions", EXPECT: "(Open )?Maestro Hosted"}}

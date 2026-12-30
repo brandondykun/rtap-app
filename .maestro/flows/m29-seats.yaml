@@ -45,10 +45,7 @@ name: Seats
 - extendedWaitUntil:
     visible: "9/9 members"
     timeout: 30000
-- tapOn: "Approve ${USER2_CALLSIGN}"
-- extendedWaitUntil:
-    visible: "This mission is full \\(9 of 9 members\\), so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Approve ${USER2_CALLSIGN}", EXPECT: "This mission is full \\(9 of 9 members\\), so they weren't added. Remove someone, or upgrade the host's plan, then tap Approve again.", TIMEOUT: "15000"}}
 
 # Ten members on a nine-seat plan: once ended, Team says why it can't start again, instead of offering Start sharing.
 - runScript:
@@ -100,10 +97,7 @@ name: Seats
     visible:
       id: "invite-card"
     timeout: 45000
-- tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "That mission is full \\(9 of 9 members\\), so you couldn't join. Ask its host to make room, then tap Accept again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Accept", EXPECT: "That mission is full \\(9 of 9 members\\), so you couldn't join. Ask its host to make room, then tap Accept again.", TIMEOUT: "15000"}}
 - assertVisible:
     id: "invite-card"
 
@@ -114,10 +108,7 @@ name: Seats
 - extendedWaitUntil:
     notVisible: "That mission is full.*"
     timeout: 15000
-- tapOn: "Accept"
-- extendedWaitUntil:
-    visible: "You joined Maestro Host.*"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Accept", EXPECT: "You joined Maestro Host.*", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     visible: "Host ${USER2_CALLSIGN}.*|(Open )?Maestro Host"
     timeout: 45000

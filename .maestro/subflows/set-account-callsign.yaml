@@ -10,11 +10,7 @@ appId: ${APP_ID}
 - extendedWaitUntil:
     visible: "Profile"
     timeout: 10000
-- tapOn: "Edit callsign"
-- extendedWaitUntil:
-    visible:
-      id: "callsign-form"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Edit callsign", EXPECT_ID: "callsign-form"}}
 - tapOn:
     # The box, not the sheet's title (also "Callsign").
     text: "Callsign"
@@ -27,11 +23,7 @@ appId: ${APP_ID}
     env:
       TEXT: "${CALLSIGN}"
 - runFlow: hide-keyboard.yaml
-- tapOn: "Save"
-- extendedWaitUntil:
-    notVisible:
-      id: "callsign-form"
-    timeout: 15000
+- runFlow: {file: tap-until-gone.yaml, env: {TAP: "Save", GONE_ID: "callsign-form", TIMEOUT: "15000"}}
 - runFlow: go-back.yaml
 - extendedWaitUntil:
     visible:

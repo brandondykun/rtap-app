@@ -11,8 +11,5 @@ appId: ${APP_ID}
     env:
       TEXT: "${NAME}"
 - runFlow: hide-keyboard.yaml
-- tapOn: "Add"
-- extendedWaitUntil:
-    visible: "${NAME}(, .*)?"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Add", EXPECT: "${NAME}(, .*)?"}}
 - tapOn: "Close"

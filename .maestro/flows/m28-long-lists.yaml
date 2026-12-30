@@ -48,10 +48,7 @@ name: Long lists
     visible: "105 points"
     timeout: 30000
 - assertVisible: "105 points"
-- tapOn: "Points.*"
-- extendedWaitUntil:
-    visible: "Maestro P001"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Points.*", EXPECT: "Maestro P001"}}
 - assertNotVisible: "Back to top"
 - repeat:
     times: 12
@@ -63,10 +60,7 @@ name: Long lists
           end: 50%, 55%
 - assertVisible: "Back to top"
 - assertNotVisible: "Maestro P001"
-- tapOn: "Back to top"
-- extendedWaitUntil:
-    visible: "Maestro P001"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Back to top", EXPECT: "Maestro P001"}}
 
 # (The Layers panel closes before leaving the map.)
 - tapOn: "Close"
@@ -110,10 +104,7 @@ name: Long lists
     timeout: 20000
 - copyTextFrom:
     id: "mission-code-code"
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "End sharing"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "End sharing"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: requestJoin, AS: "2", CODE: "${maestro.copiedText}" }

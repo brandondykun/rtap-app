@@ -18,23 +18,9 @@ tags:
 # GET STARTED on the screen under the gate, in AGREE's place: so tap Agree itself, never GET STARTED through it.)
 # On the iOS Simulator, Maestro's stop before a launch sometimes lands just after it, ending the app it has launched (the
 # home screen shows): launch again (data already cleared). A cold launch there can take over 20 s.
-- extendedWaitUntil:
-    visible: "Terms and Privacy"
-    timeout: 40000
-    optional: true
-- runFlow:
-    when:
-      notVisible: "Terms and Privacy"
-    commands:
-      - launchApp
-- extendedWaitUntil:
-    visible: "Terms and Privacy"
-    timeout: 40000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT: "Terms and Privacy"}}
 - assertVisible: ".*Before you start"
-- tapOn: "Agree"
-- extendedWaitUntil:
-    visible: "GET STARTED"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Agree", EXPECT: "GET STARTED", TIMEOUT: "20000", FIRST: "10000"}}
 # Taps sent over USB are ignored for the first several seconds after a fresh install (a real touch works at once,
 # checked by hand 2026-12-17). Tap again until Sign in opens.
 - repeat:
@@ -110,10 +96,7 @@ tags:
 - extendedWaitUntil:
     visible: "Pick up where your team left off."
     timeout: 10000
-- tapOn: "Create account"
-- extendedWaitUntil:
-    visible: "Set up your account and get on the map."
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", EXPECT: "Set up your account and get on the map."}}
 - assertVisible: "${USER4_CALLSIGN}"
 - tapOn: "Email"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Email"}}
@@ -163,18 +146,12 @@ tags:
     id: "code-row"
 - runFlow: ../subflows/field-ready.yaml
 - inputText: ${output.wrongCode}
-- tapOn: "Verify"
-- extendedWaitUntil:
-    visible: "That code didn't work."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Verify", EXPECT: "That code didn't work.", TIMEOUT: "15000"}}
 - tapOn:
     id: "code-row"
 - runFlow: ../subflows/field-ready.yaml
 - inputText: ${output.code}
-- tapOn: "Verify"
-- extendedWaitUntil:
-    notVisible: "Confirm email"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Verify", GONE: "Confirm email", TIMEOUT: "20000", FIRST: "10000"}}
 
 # Back on Account, the email is confirmed.
 - extendedWaitUntil:

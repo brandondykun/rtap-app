@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { bareLaunches, bareTaps } from './check-taps.mjs';
+
+test('a tap whose next step waits for its result is reported', () => {
+  const yaml = '- tapOn: "Save"\n- extendedWaitUntil:\n    visible: "Saved"\n    timeout: 10000\n';
+  assert.deepEqual(bareTaps(yaml), [{ line: 1, tap: '"Save"' }]);
+});
+
+test('also when the wait is for an id, or for something to go, and with comments between', () => {
+  const yaml = [
+    '  - tapOn: "Close"',
+    '  # the sheet goes',
+    '  - extendedWaitUntil:',
+    '      notVisible:',
+    '        id: "team-sheet"',
+    '      timeout: 5000',
+  ].join('\n');
+  assert.deepEqual(bareTaps(yaml), [{ line: 1, tap: '"Close"' }]);
+});
+
+test('an optional wait (a check that may not come) and a tap with no wait after it are not reported', () => {
+  const yaml = [
+    '- tapOn: "Zoom in"',
+    '- tapOn: "Save"',
+    '- extendedWaitUntil:',
+    '    visible: "Saved"',
+    '    timeout: 3000',
+    '    optional: true',
+  ].join('\n');
+  assert.deepEqual(bareTaps(yaml), []);
+});
+
+test('taps through tap-until are not reported', () => {
+  const yaml = '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Save", EXPECT: "Saved"}}\n';
+  assert.deepEqual(bareTaps(yaml), []);
+});
+
+test('a tap marked no-retry, with its reason, is not reported', () => {
+  const yaml = [
+    '# no-retry: the row only centers the map, and the',
+    '# menu was already open.',
+    '- tapOn: "Row"',
+    '- extendedWaitUntil:',
+    '    visible: "56H.*"',
+    '    timeout: 10000',
+  ].join('\n');
+  assert.deepEqual(bareTaps(yaml), []);
+});
+
+test('a launch followed by a wait for the first screen, not through launched.yaml, is reported', () => {
+  const yaml = [
+    '- launchApp:',
+    '    stopApp: true',
+    '- extendedWaitUntil:',
+    '    visible:',
+    '      id: "missions-screen"',
+    '    timeout: 30000',
+    '- launchApp',
+    '- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "missions-screen"}}',
+  ].join('\n');
+  assert.deepEqual(bareLaunches(yaml), [{ line: 1 }]);
+});

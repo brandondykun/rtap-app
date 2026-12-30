@@ -26,11 +26,7 @@ onFlowComplete:
 # dash sends the request: "Request sent to Maestro Host", and it waits under JOINED. (Backspace from the end and pasting
 # either form are jest's: CodeInput.test.tsx.)
 # Signed out: an account is needed.
-- tapOn: "Join a mission"
-- extendedWaitUntil:
-    visible:
-      id: "join-sign-in"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Join a mission", EXPECT_ID: "join-sign-in"}}
 - assertVisible: "Joining a mission needs an account."
 - tapOn: "Close"
 
@@ -43,16 +39,9 @@ onFlowComplete:
     timeout: 15000
 
 # Signed in: Scan QR code and Enter code, not the camera.
-- tapOn: "Join a mission"
-- extendedWaitUntil:
-    visible: "Enter code"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Join a mission", EXPECT: "Enter code"}}
 - assertVisible: "Scan QR code"
-- tapOn: "Enter code"
-- extendedWaitUntil:
-    visible:
-      id: "join-code-form"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Enter code", EXPECT_ID: "join-code-form"}}
 
 # Typing: capitals. (The boxes are hidden from screen readers by design: the field over them holds what they draw.)
 - tapOn: "Mission code"
@@ -95,18 +84,12 @@ onFlowComplete:
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 12
 - inputText: "K7MQ4XR"
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Invalid code. Double check the code and try again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Invalid code. Double check the code and try again.", TIMEOUT: "15000"}}
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 12
 - inputText: ${output.oldCode}
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Invalid code. Double check the code and try again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Invalid code. Double check the code and try again.", TIMEOUT: "15000"}}
 
 # The new code in lower case with the dash.
 - evalScript: ${output.codeTyped = (output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)).toLowerCase()}
@@ -115,10 +98,7 @@ onFlowComplete:
 - eraseText: 12
 - inputText: ${output.codeTyped}
 - assertVisible: "${output.joinCode}"
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Request sent to Maestro Host"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Request sent to Maestro Host", TIMEOUT: "15000"}}
 - extendedWaitUntil:
     visible:
       id: "request-card"
@@ -144,28 +124,18 @@ onFlowComplete:
 
 # A code of the right shape that matches no mission.
 - tapOn: "Join a mission"
-- tapOn: "Enter code"
-- extendedWaitUntil:
-    visible:
-      id: "join-code-form"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Enter code", EXPECT_ID: "join-code-form"}}
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: "22222222"
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Invalid code. Double check the code and try again."
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Invalid code. Double check the code and try again.", TIMEOUT: "15000"}}
 
 # The real code, typed in lower case without the dash: the sheet closes and the request waits under JOINED.
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - eraseText: 10
 - inputText: ${output.codeLower}
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Request sent to Maestro Host"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Request sent to Maestro Host", TIMEOUT: "15000"}}
 - assertNotVisible:
     id: "join-code-form"
 - extendedWaitUntil:
@@ -175,32 +145,20 @@ onFlowComplete:
 - assertVisible: "Waiting for approval"
 
 # Cancel asks first in a sheet; Keep waiting keeps the request.
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    visible: "Cancel request?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Cancel", EXPECT: "Cancel request?"}}
 - assertVisible: "Keep waiting"
-- tapOn: "Keep waiting"
-- extendedWaitUntil:
-    notVisible: "Cancel request?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Keep waiting", GONE: "Cancel request?"}}
 - assertVisible: "Waiting for approval"
 
 # Offline, Cancel request says so in the sheet, which stays; back online it goes through.
-- tapOn: "Cancel"
-- extendedWaitUntil:
-    visible: "Cancel request?"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Cancel", EXPECT: "Cancel request?"}}
 # Android only: the iOS Simulator has no airplane mode (it shares the Mac's connection).
 - runFlow:
     when:
       platform: Android
     commands:
       - setAirplaneMode: enabled
-      - tapOn: "Cancel request"
-      - extendedWaitUntil:
-          visible: "You're offline.*"
-          timeout: 20000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Cancel request", EXPECT: "You're offline.*", TIMEOUT: "20000", FIRST: "10000"}}
       - assertVisible: "Cancel request?"
       - setAirplaneMode: disabled
 - extendedWaitUntil:
@@ -227,10 +185,7 @@ onFlowComplete:
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: ${output.joinCode}
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Waiting for approval"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Waiting for approval", TIMEOUT: "15000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
@@ -240,11 +195,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Declined"
     timeout: 45000
-- tapOn: "Dismiss"
-- extendedWaitUntil:
-    notVisible:
-      id: "request-card"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Dismiss", GONE_ID: "request-card", TIMEOUT: "15000"}}
 
 # Asked once more; the host approves: the request goes and the mission arrives by itself.
 - tapOn: "Join a mission"
@@ -252,10 +203,7 @@ onFlowComplete:
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}
 - inputText: ${output.joinCode}
-- tapOn: "Request to join"
-- extendedWaitUntil:
-    visible: "Waiting for approval"
-    timeout: 15000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Request to join", EXPECT: "Waiting for approval", TIMEOUT: "15000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: pendingRequestId, AS: "2", MISSION_ID: "${output.missionId}" }
@@ -291,11 +239,7 @@ onFlowComplete:
     env: { ACTION: createMission, AS: "2", NAME: "Maestro Host", START: "true" }
 - evalScript: ${output.codeShown = output.joinCode.slice(0, 4) + '-' + output.joinCode.slice(4)}
 - runFlow: ../subflows/join-host-mission.yaml
-- tapOn: "More for Maestro Host"
-- extendedWaitUntil:
-    visible:
-      id: "mission-code-card"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT_ID: "mission-code-card"}}
 - assertVisible:
     id: "mission-code-card-code"
     text: "${output.codeShown}"
@@ -305,23 +249,12 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Leave mission"
     timeout: 15000
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT_ID: "missions-screen"}}
 
 # Copy: the clipboard holds the code.
-- tapOn: "More for Maestro Host"
-- extendedWaitUntil:
-    visible:
-      id: "mission-code-card"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT_ID: "mission-code-card"}}
 # (Copied shows for only 2 s, too short to catch reliably: the clipboard is what's checked.)
-- tapOn: "Copy"
-- extendedWaitUntil:
-    visible: "Copy"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Copy", EXPECT: "Copy", TIMEOUT: "5000"}}
 - tapOn: "Close"
 - tapOn: "Search missions"
 - tapOn: "Search by name"
@@ -340,11 +273,7 @@ onFlowComplete:
       platform: Android
     commands:
       - setAirplaneMode: enabled
-      - tapOn: "More for Maestro Host"
-      - extendedWaitUntil:
-          visible:
-            id: "mission-code-card"
-          timeout: 10000
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT_ID: "mission-code-card"}}
       - assertVisible:
           id: "mission-code-card-code"
           text: "${output.codeShown}"
@@ -355,11 +284,7 @@ onFlowComplete:
 - setOrientation: LANDSCAPE_LEFT
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: "More for Maestro Host"
-- extendedWaitUntil:
-    visible:
-      id: "mission-code-card"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Host", EXPECT_ID: "mission-code-card"}}
 # (A member's sheet fits in landscape, its rows beside the code; the swipes only run if it doesn't.)
 - repeat:
     times: 8

@@ -50,11 +50,7 @@ onFlowComplete:
     visible:
       id: "app-menu"
     timeout: 10000
-- tapOn: "About"
-- extendedWaitUntil:
-    visible:
-      id: "about-scroll"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "About", EXPECT_ID: "about-scroll"}}
 - runFlow: ../subflows/go-back.yaml
 - extendedWaitUntil:
     visible: "No missions yet"
@@ -90,10 +86,7 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Alpha"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}
 - assertVisible:
     id: "missions-screen"
 - assertNotVisible: "LAYERS"
@@ -132,10 +125,7 @@ onFlowComplete:
 - tapOn: "Feet"
 
 # The readouts follow the units.
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 - assertVisible: ".*[0-9]° [NS] .*[0-9]° [EW].*"
 - assertVisible: ".*[0-9] mils.*"
 - assertVisible: ".*[0-9] ft.*"
@@ -152,10 +142,7 @@ onFlowComplete:
 - tapOn: "MGRS"
 - tapOn: "Degrees"
 - tapOn: "Meters"
-- tapOn: "Close"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 
 # ── 48 Opens where you left it (release checks: Map → Open a mission (it opens where you left it: the crosshair reads the same grid after leaving and coming back)) · starts: Missions emptied (units back to default after 09)
 - runFlow: {file: ../subflows/section-reset-signed-out.yaml, env: {CLEAR: "true"}}
@@ -209,10 +196,7 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Alpha"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}
 # Opened, so both have a time to sort by (a mission never opened sorts last either way).
 - runFlow:
     file: ../subflows/open-mission.yaml
@@ -236,10 +220,7 @@ onFlowComplete:
     file: ../subflows/type.yaml
     env:
       TEXT: "Maestro Bravo"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "LAYERS"
-    timeout: 20000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
     file: ../subflows/tap-until-gone.yaml
@@ -280,10 +261,7 @@ onFlowComplete:
 - stopApp
 - launchApp:
     stopApp: false
-- extendedWaitUntil:
-    visible:
-      id: "missions-screen"
-    timeout: 30000
+- runFlow: {file: ../subflows/launched.yaml, env: {EXPECT_ID: "missions-screen"}}
 - assertVisible:
     id: "missions-filter-local"
     selected: true
@@ -323,10 +301,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- tapOn: "Manual"
-- extendedWaitUntil:
-    visible: "Not set"
-    timeout: 5000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Manual", EXPECT: "Not set", TIMEOUT: "5000"}}
 - tapOn:
     text: "Set"
     rightOf: "Not set"

@@ -49,10 +49,7 @@ name: Account callsign and hidden names
 
 # A callsign of its own in Maestro Host.
 - runFlow: ../subflows/open-host-team.yaml
-- tapOn: "Edit your callsign, rank and role in this mission"
-- extendedWaitUntil:
-    visible: "Callsign, rank and role"
-    timeout: 10000
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Edit your callsign, rank and role in this mission", EXPECT: "Callsign, rank and role"}}
 - tapOn: "Callsign"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Callsign"}}
 - runFlow:
@@ -60,7 +57,7 @@ name: Account callsign and hidden names
     env:
       TEXT: "MAESTRO 7"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Save"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Save", GONE: "Save"}}
 - extendedWaitUntil:
     visible:
       id: "team-you-callsign"

@@ -42,6 +42,17 @@ if [[ "$api_url" =~ ://api\.rtap\.app ]]; then
   exit 1
 fi
 
+# Taps that wait for their result go through the retry subflows (the iOS Simulator drops taps; scripts/check-taps.mjs).
+node scripts/check-taps.mjs || exit 1
+
+# A full iOS run writes about 3.5 GB before the passed flows' device logs are pruned (below); a full disk fails flows
+# part way through.
+free_gb=$(df -g . | awk 'NR==2 {print $4}')
+if [ "$free_gb" -lt 8 ]; then
+  echo "Only ${free_gb} GB free on this disk; a run needs about 8 GB. Free some space (old build/maestro runs), then run this again." >&2
+  exit 1
+fi
+
 # Run output (reports, screenshots of the real location) stays out of git through a .gitignore inside the folder:
 # a line in the root .gitignore would change the native fingerprint, so preview builds would stop taking updates.
 mkdir -p build/maestro && echo '*' > build/maestro/.gitignore
@@ -110,5 +121,12 @@ mkdir -p "$out"
 # OTA=1: each flow restarts the app onto the channel's over-the-air update (subflows/take-update.yaml).
 [ -n "${OTA:-}" ] && accounts+=(-e OTA=1)
 [ -n "${QUICK:-}" ] && target+=(--include-tags ios-quick)
-maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}"
+rc=0
+maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}" || rc=$?
+# Passed flows keep their steps and screenshots but not their device logs (up to 200 MB a flow on iOS); failed ones
+# keep everything.
+find "$out" -name commands.json -print0 | while IFS= read -r -d '' commands; do
+  grep -q '"status" *: *"FAILED"' "$commands" || rm -rf "$(dirname "$commands")/logs"
+done
 echo "Report and failure screenshots: $out"
+exit "$rc"

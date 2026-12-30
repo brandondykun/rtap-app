@@ -9,10 +9,7 @@ appId: ${APP_ID}
     file: type.yaml
     env:
       TEXT: "Maestro Alpha"
-- tapOn: "Create"
-- extendedWaitUntil:
-    visible: "(Open )?Maestro Alpha"
-    timeout: 10000
+- runFlow: {file: tap-until.yaml, env: {TAP: "Create", EXPECT: "(Open )?Maestro Alpha"}}
 - runFlow:
     file: open-mission.yaml
     env:
