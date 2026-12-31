@@ -103,7 +103,7 @@ name: Two accounts on one device
 
 # Signed out with two accounts used here: the picker shows whose missions these are, and switches.
 - assertVisible: "Missions of ${output.email2}, ${USER2_CALLSIGN}. Choose account"
-- tapOn: "Missions of .*Choose account"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Missions of .*Choose account", EXPECT: "Open missions of .*, ${USER1_CALLSIGN}"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Open missions of ${output.email1}, ${USER1_CALLSIGN}", EXPECT: "(Open )?Maestro Alpha"}}
 - assertVisible: "Missions of ${output.email1}, ${USER1_CALLSIGN}. Choose account"
 

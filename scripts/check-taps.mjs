@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /** Taps (`- tapOn: "…"`, `- tapOn: {…}` or `- tapOn:` with its selector on the lines below) whose next step, comments
- * aside, is a wait for a result that isn't optional (not those marked `# no-retry: <why>` just above). */
+ * aside, is a wait for a result that isn't optional, or a tap through tap-until / tap-until-gone (on what this tap
+ * opened); not those marked `# no-retry: <why>` just above. */
 export function bareTaps(yaml) {
   const lines = yaml.split('\n');
   const found = [];
@@ -26,6 +27,14 @@ export function bareTaps(yaml) {
     const selector = [];
     if (!tap[2]) while (j < lines.length && lines[j].startsWith(`${indent}  `)) selector.push(lines[j++].trim());
     while (j < lines.length && lines[j].startsWith(`${indent}#`)) j++;
+    // Tapping what this tap opens: if this tap was dropped, that tap fails ("Element not found").
+    const tapsNext = (l) => l !== undefined && /tap-until(-gone)?\.yaml/.test(l);
+    // (`- runFlow: {file: …}` on one line, or `- runFlow:` with `file: …` on the next.)
+    const run = lines[j] === `${indent}- runFlow:` ? lines[j + 1] : lines[j]?.startsWith(`${indent}- runFlow: `) ? lines[j] : undefined;
+    if (tapsNext(run)) {
+      found.push({ line: i + 1, tap: tap[2] ?? selector.join(' ') });
+      return;
+    }
     if (lines[j] !== `${indent}- extendedWaitUntil:`) return;
     let k = j + 1;
     let optional = false;

@@ -118,9 +118,9 @@ onFlowComplete:
     timeout: 10000
 
 # Units: Lat/Lon, Mils, Feet
-- tapOn: "Lat/Lon"
-- tapOn: "Mils"
-- tapOn: "Feet"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Lat/Lon", TAP_SELECTED: "false", EXPECT: "Lat/Lon", EXPECT_SELECTED: "true"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Mils", TAP_SELECTED: "false", EXPECT: "Mils", EXPECT_SELECTED: "true"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Feet", TAP_SELECTED: "false", EXPECT: "Feet", EXPECT_SELECTED: "true"}}
 
 # The readouts follow the units.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
@@ -137,9 +137,9 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "SETTINGS"
     timeout: 10000
-- tapOn: "MGRS"
-- tapOn: "Degrees"
-- tapOn: "Meters"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "MGRS", TAP_SELECTED: "false", EXPECT: "MGRS", EXPECT_SELECTED: "true"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Degrees", TAP_SELECTED: "false", EXPECT: "Degrees", EXPECT_SELECTED: "true"}}
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Meters", TAP_SELECTED: "false", EXPECT: "Meters", EXPECT_SELECTED: "true"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 
 # ── 48 Opens where you left it (release checks: Map → Open a mission (it opens where you left it: the crosshair reads the same grid after leaving and coming back)) · starts: Missions emptied (units back to default after 09)

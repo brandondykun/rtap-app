@@ -70,7 +70,7 @@ name: Not live and sharing basics
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "Maestro Host isn't live"}}
 
 # Open: the map, view only.
-- tapOn: "(Open )?Maestro Host"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "Open"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Open", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
 - assertVisible:
     text: "UNIT"
@@ -86,7 +86,7 @@ name: Not live and sharing basics
 - extendedWaitUntil:
     visible: "ENDED"
     timeout: 15000
-- tapOn: "(Open )?Maestro Host"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "(Open )?Maestro Host", EXPECT: "Make a copy"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Make a copy", EXPECT: "UNIT", TIMEOUT: "20000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible:
@@ -170,7 +170,7 @@ name: Not live and sharing basics
 - extendedWaitUntil:
     visible: "2 members"
     timeout: 30000
-- tapOn: "Invite someone"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Invite someone", EXPECT: "Enter ID"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Enter ID", EXPECT_ID: "invite-id-form"}}
 - tapOn: "Public ID"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Public ID"}}

@@ -16,6 +16,7 @@ TAPS = [  # name, selector, how the env picks it
  ('text+below+childOfId',['text: "${TAP}"','below: "${TAP_BELOW}"','childOf:','  id: "${TAP_CHILD_OF_ID}"']),
  ('text+checked',        ['text: "${TAP}"','checked: true']),
  ('text+unchecked',      ['text: "${TAP}"','checked: false']),
+ ('text+unselected',     ['text: "${TAP}"','selected: false']),
 ]
 tapShape = ("${output.tapShape = " + has('TAP_POINT') + " ? 'point' : (" + has('TAP_ID') + " ? 'id' : 'text')"
   + " + (" + has('TAP_ID_TEXT') + " ? '+text' : '')"
@@ -130,6 +131,7 @@ EXPECTS = [
  ('id',            ['id: "${EXPECT_ID}"']),
  ('id+text',       ['id: "${EXPECT_ID}"','text: "${EXPECT_TEXT}"']),
  ('id+selected',   ['id: "${EXPECT_ID}"','selected: true']),
+ ('text+selected', ['text: "${EXPECT}"','selected: true']),
  ('text+checked',  ['text: "${EXPECT}"','checked: true']),
  ('text+unchecked',['text: "${EXPECT}"','checked: false']),
 ]

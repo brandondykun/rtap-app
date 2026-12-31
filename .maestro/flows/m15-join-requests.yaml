@@ -123,7 +123,7 @@ onFlowComplete:
 - evalScript: ${output.codeLower = output.joinCode.replace('-', '').toLowerCase()}
 
 # A code of the right shape that matches no mission.
-- tapOn: "Join a mission"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Join a mission", EXPECT: "Enter code"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Enter code", EXPECT_ID: "join-code-form"}}
 - tapOn: "Mission code"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Mission code"}}

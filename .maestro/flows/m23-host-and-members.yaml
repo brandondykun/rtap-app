@@ -73,7 +73,7 @@ name: Host and members
 
 # Back in again; Force remove asks first, saying it can't be undone.
 - runFlow: ../subflows/user2-asks-and-user1-approves.yaml
-- tapOn: "More for ${USER2_CALLSIGN}"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for ${USER2_CALLSIGN}", EXPECT: "Force remove ${USER2_CALLSIGN}"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Force remove ${USER2_CALLSIGN}", EXPECT: "Force remove?"}}
 - assertVisible: "This can't be undone."
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Force remove", TAP_BELOW: "Force remove?", EXPECT: "1/300 members", TIMEOUT: "20000", FIRST: "10000"}}
@@ -104,7 +104,9 @@ name: Host and members
 - assertVisible: "${USER2_CALLSIGN} left the mission"
 
 # Opened, Activity's dot goes.
-- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "menu-panel-header"}}
+- assertNotVisible:
+    id: "activity-dot"
 
 # (Between sections: back to Missions, both users reset, user 1 on a Battalion test plan.)
 - runFlow:
@@ -182,7 +184,7 @@ name: Host and members
     env:
       TEXT: "Copper-Kettle-Ridge-47"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "I agree to the Terms and Privacy Policy"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "I agree to the Terms and Privacy Policy", TAP_CHECKED: "false", EXPECT: "I agree to the Terms and Privacy Policy", EXPECT_CHECKED: "true"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", TAP_BELOW: "I agree to the Terms and Privacy Policy", EXPECT: "That email already has an account.", TIMEOUT: "15000"}}
 - repeat:
     times: 3
@@ -232,7 +234,7 @@ name: Host and members
 - extendedWaitUntil:
     visible: "1/.* members"
     timeout: 30000
-- tapOn: "Close"
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "menu-panel-header"}}
 # The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:

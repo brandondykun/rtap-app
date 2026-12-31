@@ -11,7 +11,7 @@ appId: ${APP_ID}
 ---
 - evalScript: "${output.tapShape = (typeof TAP_POINT !== 'undefined' && TAP_POINT !== '') ? 'point' : ((typeof TAP_ID !== 'undefined' && TAP_ID !== '') ? 'id' : 'text') + ((typeof TAP_ID_TEXT !== 'undefined' && TAP_ID_TEXT !== '') ? '+text' : '') + ((typeof TAP_SELECTED !== 'undefined' && TAP_SELECTED !== '') ? (TAP_SELECTED === 'true' ? '+selected' : '+unselected') : '') + ((typeof TAP_BELOW !== 'undefined' && TAP_BELOW !== '') ? '+below' : '') + ((typeof TAP_BELOW_ID !== 'undefined' && TAP_BELOW_ID !== '') ? '+belowId' : '') + ((typeof TAP_RIGHT_OF !== 'undefined' && TAP_RIGHT_OF !== '') ? '+rightOf' : '') + ((typeof TAP_CHILD_OF_ID !== 'undefined' && TAP_CHILD_OF_ID !== '') ? '+childOfId' : '') + ((typeof TAP_CHECKED !== 'undefined' && TAP_CHECKED !== '') ? (TAP_CHECKED === 'true' ? '+checked' : '+unchecked') : '')}"
 - evalScript: ${output.tapAgain = typeof TAP_AGAIN !== 'undefined' && TAP_AGAIN === 'true'}
-- assertTrue: ${['text', 'id', 'id+text', 'id+selected', 'id+unselected', 'text+below', 'text+belowId', 'text+rightOf', 'text+below+childOfId', 'text+checked', 'text+unchecked', 'point'].includes(output.tapShape)}
+- assertTrue: ${['text', 'id', 'id+text', 'id+selected', 'id+unselected', 'text+below', 'text+belowId', 'text+rightOf', 'text+below+childOfId', 'text+checked', 'text+unchecked', 'text+unselected', 'point'].includes(output.tapShape)}
 - runFlow:
     when:
       true: ${output.tapShape === 'text' && !output.tapAgain}
@@ -202,6 +202,23 @@ appId: ${APP_ID}
       - tapOn:
           text: "${TAP}"
           checked: false
+- runFlow:
+    when:
+      true: ${output.tapShape === 'text+unselected' && !output.tapAgain}
+    commands:
+      - tapOn:
+          text: "${TAP}"
+          selected: false
+- runFlow:
+    when:
+      true: ${output.tapShape === 'text+unselected' && output.tapAgain}
+      visible:
+        text: "${TAP}"
+        selected: false
+    commands:
+      - tapOn:
+          text: "${TAP}"
+          selected: false
 - runFlow:
     when:
       true: ${output.tapShape === 'point' && !output.tapAgain}

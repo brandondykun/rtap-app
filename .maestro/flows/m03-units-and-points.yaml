@@ -120,7 +120,7 @@ tags:
     start: 50%, 35%
     end: 80%, 60%
     duration: 800
-- tapOn: "UNIT"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Add at center"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}
@@ -180,7 +180,7 @@ tags:
     env:
       TEXT: "MAESTRO CCP"
 - runFlow: ../subflows/hide-keyboard.yaml
-- tapOn: "Point type: .*"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Point type: .*", EXPECT: "Casualty collection point"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Casualty collection point", EXPECT: "Point type: Casualty collection point"}}
 # (Swiped until the field shows: the Simulator can drop a swipe. The field, not the label above it with the same name;
 # iOS names the empty field "Notes Add notes".)

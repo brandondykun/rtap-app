@@ -56,7 +56,7 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Add polygon"
     timeout: 10000
-- tapOn: "Circle"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Circle", EXPECT: "Set center at crosshair"}}
 # (Setting the center turns the button into Set edge; the Simulator can ignore the first tap.)
 - runFlow:
     file: ../subflows/tap-until.yaml

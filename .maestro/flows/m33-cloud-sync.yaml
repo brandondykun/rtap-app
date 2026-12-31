@@ -54,7 +54,7 @@ name: Cloud sync
     element: "Squad Op Pass.*"
     direction: DOWN
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "More for Maestro Alpha"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Alpha", EXPECT: "Sync to cloud.*"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sync to cloud.*", EXPECT: "Sync needs a subscription", TIMEOUT: "15000"}}
 - waitForAnimationToEnd
 - waitForAnimationToEnd
@@ -79,7 +79,7 @@ name: Cloud sync
     visible: ".*Squad · 9 members.*"
     timeout: 15000
 - runFlow: ../subflows/go-back.yaml
-- tapOn: "More for Maestro Alpha"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Alpha", EXPECT: "Sync to cloud.*"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sync to cloud.*", EXPECT: "Maestro Alpha is syncing to the cloud.", TIMEOUT: "30000", FIRST: "10000"}}
 - extendedWaitUntil:
     visible: "Synced"
@@ -136,12 +136,12 @@ name: Cloud sync
     visible:
       id: "missions-screen"
     timeout: 10000
-- tapOn: "More for Maestro Bravo"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Bravo", EXPECT: "Sync to cloud.*"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Sync to cloud.*", EXPECT: "Maestro Bravo is syncing to the cloud.", TIMEOUT: "30000", FIRST: "10000"}}
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: expectOnServer, AS: "1", NAMES: "Maestro Alpha,Maestro Bravo" }
-- tapOn: "More for Maestro Bravo"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Bravo", EXPECT: "Delete.*"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Delete.*", EXPECT: "Delete Maestro Bravo\\?"}}
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Delete", TAP_BELOW: "Delete Maestro Bravo\\?", GONE: "(Open )?Maestro Bravo", TIMEOUT: "15000"}}
 - retry:
@@ -167,7 +167,7 @@ name: Cloud sync
     visible: "Synced"
     timeout: 45000
 
-- tapOn: "More for Maestro Synced"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "More for Maestro Synced", EXPECT: "Keep on this device only.*"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Keep on this device only.*", EXPECT: "Keep on this device only\\?"}}
 - assertVisible: ".*Stops syncing\\..*"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Keep on device", EXPECT: "On device", TIMEOUT: "30000", FIRST: "10000"}}

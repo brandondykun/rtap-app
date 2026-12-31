@@ -52,7 +52,7 @@ appId: ${APP_ID}
             visible: "More for .*"
           times: 12
           commands:
-            - tapOn: "More for .*"
+            - runFlow: {file: tap-until.yaml, env: {TAP: "More for .*", EXPECT: "Delete.*"}}
             - runFlow: {file: tap-until.yaml, env: {TAP: "Delete.*", EXPECT: "Delete .*\\?"}}
             - runFlow: {file: tap-until-gone.yaml, env: {TAP: "Delete", TAP_BELOW: "Delete .*\\?", GONE_ID: "mission-actions"}}
       - extendedWaitUntil:

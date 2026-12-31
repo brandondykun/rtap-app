@@ -182,7 +182,7 @@ onFlowComplete:
       MISSION: "Maestro Synced"
 # Added here; the server sets it aside at once, and the map goes back to the mission as the cloud has it (so the
 # unit's view closes by itself).
-- tapOn: "UNIT"
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "UNIT", EXPECT: "Add at center"}}
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}
 - tapOn: "Clear Name"
 - runFlow: {file: ../subflows/field-focus.yaml, env: {FIELD: "Name"}}

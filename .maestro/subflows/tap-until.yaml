@@ -16,7 +16,7 @@ appId: ${APP_ID}
 - evalScript: "${output.tapUntilFirst = typeof FIRST !== 'undefined' ? Number(FIRST) : 5000}"
 - evalScript: "${output.tapUntilTimeout = typeof TIMEOUT !== 'undefined' ? Number(TIMEOUT) : 10000}"
 - evalScript: ${output.tapUntilGot = false}
-- assertTrue: ${['text', 'id', 'id+text', 'id+selected', 'text+checked', 'text+unchecked'].includes(output.tapUntilShape)}
+- assertTrue: ${['text', 'id', 'id+text', 'id+selected', 'text+selected', 'text+checked', 'text+unchecked'].includes(output.tapUntilShape)}
 - runFlow: tap-target.yaml
 - runFlow:
     when:
@@ -79,6 +79,23 @@ appId: ${APP_ID}
           when:
             visible:
               id: "${EXPECT_ID}"
+              selected: true
+          commands:
+            - evalScript: ${output.tapUntilGot = true}
+- runFlow:
+    when:
+      true: ${output.tapUntilShape === 'text+selected'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "${EXPECT}"
+            selected: true
+          timeout: ${output.tapUntilFirst}
+          optional: true
+      - runFlow:
+          when:
+            visible:
+              text: "${EXPECT}"
               selected: true
           commands:
             - evalScript: ${output.tapUntilGot = true}
@@ -154,6 +171,15 @@ appId: ${APP_ID}
       - extendedWaitUntil:
           visible:
             id: "${EXPECT_ID}"
+            selected: true
+          timeout: ${output.tapUntilTimeout}
+- runFlow:
+    when:
+      true: ${!output.tapUntilGot && output.tapUntilShape === 'text+selected'}
+    commands:
+      - extendedWaitUntil:
+          visible:
+            text: "${EXPECT}"
             selected: true
           timeout: ${output.tapUntilTimeout}
 - runFlow:

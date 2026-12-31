@@ -125,3 +125,23 @@ test('a TEAM, LAYERS or Activity tap that waits for what the panel lists, not th
     { line: 3, tap: 'Activity.*' },
   ]);
 });
+
+test('a tap whose next step taps what it opens, through tap-until or tap-until-gone, is reported', () => {
+  const yaml = [
+    '- tapOn: "UNIT"',
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Add at center", EXPECT: "ADD UNIT"}}',
+    '- tapOn: "Menu"',
+    '# the menu opens',
+    '- runFlow:',
+    '    file: ../subflows/tap-until-gone.yaml',
+    '    env:',
+    '      TAP: "Close"',
+    '- tapOn: "Zoom in"',
+    '- runFlow: ../subflows/hide-keyboard.yaml',
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}',
+  ].join('\n');
+  assert.deepEqual(bareTaps(yaml), [
+    { line: 1, tap: '"UNIT"' },
+    { line: 3, tap: '"Menu"' },
+  ]);
+});

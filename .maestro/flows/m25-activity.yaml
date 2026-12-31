@@ -110,7 +110,9 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN} joined the mission"
     timeout: 20000
-- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "menu-panel-header"}}
+- assertNotVisible:
+    id: "activity-dot"
 
 # User 2 adds a point: the blue dot ("new changes"), the change in Activity, the point in Layers.
 - runScript:
@@ -124,7 +126,9 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN} added.*MAESTRO REMOTE.*"
     timeout: 20000
-- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
+- runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "menu-panel-header"}}
+- assertNotVisible:
+    id: "activity-dot"
 # The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
