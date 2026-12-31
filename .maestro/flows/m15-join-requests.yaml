@@ -158,7 +158,7 @@ onFlowComplete:
       platform: Android
     commands:
       - setAirplaneMode: enabled
-      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Cancel request", EXPECT: "You're offline.*", TIMEOUT: "20000", FIRST: "10000"}}
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Cancel request", EXPECT: "Couldn't reach RTAP.*", TIMEOUT: "20000", FIRST: "10000"}}
       - assertVisible: "Cancel request?"
       - setAirplaneMode: disabled
 - extendedWaitUntil:
