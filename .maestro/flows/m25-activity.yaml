@@ -55,7 +55,11 @@ onFlowComplete:
     env:
       MISSION: "Maestro Alpha"
 # Newest first: left (as MAESTRO NEW), the change, then joined (as the account callsign it had then).
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "MAESTRO NEW left the mission", TIMEOUT: "30000", FIRST: "10000"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "MAESTRO NEW left the mission"
+    timeout: 40000
 # The change itself names them by the new callsign, with the old one struck through.
 - assertVisible: "MAESTRO NEW changed callsign from ${USER2_CALLSIGN} to MAESTRO NEW"
 - repeat:
@@ -101,7 +105,11 @@ onFlowComplete:
     visible:
       id: "activity-dot"
     timeout: 30000
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "${USER2_CALLSIGN} joined the mission", TIMEOUT: "15000"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN} joined the mission"
+    timeout: 20000
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
 
 # User 2 adds a point: the blue dot ("new changes"), the change in Activity, the point in Layers.
@@ -111,9 +119,17 @@ onFlowComplete:
 - extendedWaitUntil:
     visible: "Activity, new changes"
     timeout: 30000
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "${USER2_CALLSIGN} added.*MAESTRO REMOTE.*", TIMEOUT: "15000"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "${USER2_CALLSIGN} added.*MAESTRO REMOTE.*"
+    timeout: 20000
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE_ID: "activity-dot"}}
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "MAESTRO REMOTE(, .*)?"}}
+# The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "MAESTRO REMOTE(, .*)?"
+    timeout: 20000
 - tapOn: "Close"
 
 # Offline, user 1's own change waits: the amber dot ("changes waiting"). Back online it uploads and the dot goes.

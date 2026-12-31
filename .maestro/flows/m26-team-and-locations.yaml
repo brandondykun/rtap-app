@@ -48,7 +48,11 @@ onFlowComplete:
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Close", EXPECT: "LAYERS"}}
 
 # On the map's Team menu: user 2 is listed, not sharing yet.
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Not sharing their location", TIMEOUT: "20000", FIRST: "10000"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "Not sharing their location"
+    timeout: 30000
 # (iOS names the row "<callsign>, <status>".)
 - assertVisible: "${USER2_CALLSIGN}(, .*)?"
 

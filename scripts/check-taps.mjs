@@ -71,6 +71,19 @@ export function expectsTyped(yaml) {
   return found;
 }
 
+/** Taps through tap-until on TEAM, LAYERS or Activity that wait for something other than the panel opening. These
+ * buttons toggle their panel, and what the panel lists can come from the server seconds later: tap-until would then
+ * tap again and close the panel it opened. So the tap waits for the panel (EXPECT_ID "menu-panel-header"), and the
+ * flow waits for the rows on its own after it. */
+export function panelTaps(yaml) {
+  const found = [];
+  yaml.split('\n').forEach((line, i) => {
+    const until = line.match(/tap-until\.yaml, env: \{TAP: "(TEAM|LAYERS|Activity\.\*)"([^}]*)\}/);
+    if (until && !/^, EXPECT_ID: "menu-panel-header"(,|$)/.test(until[2])) found.push({ line: i + 1, tap: until[1] });
+  });
+  return found;
+}
+
 /** Launches (`- launchApp`) whose next step is a wait for the first screen that isn't optional, not launched.yaml. */
 export function bareLaunches(yaml) {
   const lines = yaml.split('\n');
@@ -108,5 +121,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (launches.length) console.error(`Launches that wait for the first screen should go through launched.yaml:\n${launches.join('\n')}`);
   const typed = files.flatMap((f) => expectsTyped(readFileSync(f, 'utf8')).map((t) => `${f}:${t.line} EXPECT "${t.expect}"`));
   if (typed.length) console.error(`Taps that wait for the text just typed (the form still shows it) should wait for the form to go:\n${typed.join('\n')}`);
-  if (taps.length || launches.length || typed.length) process.exit(1);
+  const panels = files.flatMap((f) => panelTaps(readFileSync(f, 'utf8')).map((t) => `${f}:${t.line} TAP "${t.tap}"`));
+  if (panels.length) console.error(`TEAM, LAYERS and Activity taps should wait for the panel (EXPECT_ID: "menu-panel-header"), then for its rows:\n${panels.join('\n')}`);
+  if (taps.length || launches.length || typed.length || panels.length) process.exit(1);
 }

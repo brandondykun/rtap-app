@@ -48,7 +48,8 @@ name: Labels hide zoomed out
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}", LAT: "-33.86", LON: "151.32" }
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Active · map open", TIMEOUT: "15000"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
     visible:
       text: "${USER2_CALLSIGN}, Active · map open"

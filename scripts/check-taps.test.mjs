@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { bareLaunches, bareTaps, expectsTyped } from './check-taps.mjs';
+import { bareLaunches, bareTaps, expectsTyped, panelTaps } from './check-taps.mjs';
 
 test('a tap whose next step waits for its result is reported', () => {
   const yaml = '- tapOn: "Save"\n- extendedWaitUntil:\n    visible: "Saved"\n    timeout: 10000\n';
@@ -111,4 +111,17 @@ test('waiting for the typed text after taps inside the form is still reported; a
     '- runFlow: {file: tap-until.yaml, env: {TAP: "Open", EXPECT: "(Open )?Maestro Alpha"}}',
   ].join('\n');
   assert.deepEqual(expectsTyped(yaml), [{ line: 3, expect: '(Open )?Maestro Alpha' }]);
+});
+
+test('a TEAM, LAYERS or Activity tap that waits for what the panel lists, not the panel, is reported', () => {
+  const yaml = [
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "SEAT.*, Not sharing their location"}}',
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}',
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "MAESTRO NEW left the mission", TIMEOUT: "30000"}}',
+    '- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show all", EXPECT: "Hide MAESTRO ARTY"}}',
+  ].join('\n');
+  assert.deepEqual(panelTaps(yaml), [
+    { line: 1, tap: 'TEAM' },
+    { line: 3, tap: 'Activity.*' },
+  ]);
 });

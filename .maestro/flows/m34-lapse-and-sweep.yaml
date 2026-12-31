@@ -196,7 +196,11 @@ onFlowComplete:
 - extendedWaitUntil:
     notVisible: "Lapsed Unit(, .*)?"
     timeout: 20000
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "Dismiss Unit|Maestro Synced wasn't saved to the cloud.*"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "Dismiss Unit|Maestro Synced wasn't saved to the cloud.*"
+    timeout: 20000
 # (iOS gives the card's message to screen readers as a hint, which Maestro doesn't see: there, the card and its Dismiss.)
 - runFlow:
     when:
@@ -227,8 +231,11 @@ onFlowComplete:
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Synced \\(copy\\)"
-# typed-ok: the unit was added well above; the name now shows in Layers.
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Lapsed Unit"}}
+# The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "Lapsed Unit"
+    timeout: 20000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:

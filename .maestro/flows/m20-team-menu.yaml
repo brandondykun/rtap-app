@@ -53,7 +53,8 @@ onFlowComplete:
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Host"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Not sharing their location"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
     visible: "Not sharing their location"
     timeout: 20000
@@ -122,7 +123,8 @@ onFlowComplete:
     file: ../subflows/open-mission.yaml
     env:
       MISSION: "Maestro Host"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Not sharing their location"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN}, Not sharing their location"
     timeout: 20000
@@ -190,7 +192,8 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "${USER2_CALLSIGN}, Active · map open"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
     visible: "${USER2_CALLSIGN}, Active · map open"
     timeout: 20000
@@ -303,7 +306,8 @@ onFlowComplete:
       MISSION: "Maestro Host"
 
 # Portrait: a sheet under the toolbar; the long list scrolls to its end.
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "SEAT.*, Not sharing their location"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
 - extendedWaitUntil:
     visible: "SEAT.*, Not sharing their location"
     timeout: 20000

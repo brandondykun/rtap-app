@@ -84,7 +84,11 @@ name: Host and members
     visible:
       id: "activity-dot"
     timeout: 30000
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "You force removed ${USER2_CALLSIGN} from the mission", TIMEOUT: "15000"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "You force removed ${USER2_CALLSIGN} from the mission"
+    timeout: 20000
 - assertVisible: "You removed ${USER2_CALLSIGN}"
 - assertVisible: "${USER2_CALLSIGN} joined the mission"
 # Older rows are further down: swipe inside the panel (a swipe higher up would pan the map).
@@ -229,4 +233,8 @@ name: Host and members
     visible: "1/.* members"
     timeout: 30000
 - tapOn: "Close"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "MAESTRO 4 deleted their account and left the mission", TIMEOUT: "30000", FIRST: "10000"}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "MAESTRO 4 deleted their account and left the mission"
+    timeout: 40000

@@ -73,7 +73,11 @@ onFlowComplete:
     file: ../subflows/add-unit-at-crosshair.yaml
     env:
       NAME: "MAESTRO LOCAL"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "This mission stays on this device. Start sharing to bring your team in."}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 20000
 - tapOn: "Close"
 - runFlow: ../subflows/open-menu.yaml
 - runFlow:
@@ -93,7 +97,11 @@ onFlowComplete:
       TEXT: "Maestro Bravo"
 # Made from the list's New, it opens straight away.
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "This mission stays on this device. Start sharing to bring your team in."}}
+# The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "This mission stays on this device. Start sharing to bring your team in."
+    timeout: 20000
 - tapOn: "Close"
 
 # Neither reached the server.

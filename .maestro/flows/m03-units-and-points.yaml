@@ -90,7 +90,11 @@ tags:
     timeout: 3000
     optional: true
 - assertNotVisible: "MAESTRO ARTY(, .*)?"
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Show all"}}
+# The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "Show all"
+    timeout: 20000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Show all", EXPECT: "Hide MAESTRO ARTY", TIMEOUT: "5000"}}
 - runFlow: {file: ../subflows/tap-until-gone.yaml, env: {TAP: "Close", GONE: "Hide MAESTRO ARTY", TIMEOUT: "5000"}}
 # (Tapped again if nothing opened: the Simulator can ignore a tap just after Layers closes.)

@@ -179,7 +179,11 @@ onFlowComplete:
 - runScript:
     file: ../scripts/api.js
     env: { ACTION: sendPosition, AS: "2", MISSION_ID: "${output.missionId}" }
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT: "Active · map open", TIMEOUT: "20000", FIRST: "10000"}}
+# The panel opens at once; its rows can come from the server later (tapping TEAM again would close it).
+- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "TEAM", EXPECT_ID: "menu-panel-header"}}
+- extendedWaitUntil:
+    visible: "Active · map open"
+    timeout: 30000
 
 # (Between sections: back to Missions, both users reset.)
 - runFlow: ../subflows/section-reset-signed-in.yaml

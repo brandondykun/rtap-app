@@ -353,7 +353,11 @@ onFlowComplete:
           timeout: 60000
       - assertVisible: "LAYERS"
       - assertNotVisible: "Removed from mission"
-      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Queued Unit", TIMEOUT: "15000"}}
+      # The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+      - extendedWaitUntil:
+          visible: "Queued Unit"
+          timeout: 20000
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
       - runFlow:
@@ -435,7 +439,11 @@ onFlowComplete:
             text: "UNIT"
             enabled: true
           timeout: 30000
-      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "Before End"}}
+      # The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+      - extendedWaitUntil:
+          visible: "Before End"
+          timeout: 20000
       - tapOn: "Close"
       - runFlow:
           file: ../subflows/add-unit-at-crosshair.yaml
@@ -464,7 +472,11 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "Activity, needs fixing"
           timeout: 90000
-      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT: "Changed while the mission wasn't running.", TIMEOUT: "15000"}}
+      # The panel opens at once; its rows can come from the server later (tapping Activity again would close it).
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Activity.*", EXPECT_ID: "menu-panel-header"}}
+      - extendedWaitUntil:
+          visible: "Changed while the mission wasn't running."
+          timeout: 20000
       - tapOn: "Close"
       - runFlow: ../subflows/open-menu.yaml
       - runFlow:
@@ -480,6 +492,10 @@ onFlowComplete:
           visible: "Maestro Host \\(copy\\)"
           timeout: 30000
       - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Maestro Host \\(copy\\)", EXPECT: "LAYERS", TIMEOUT: "20000", FIRST: "10000"}}
-      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT: "While Stopped"}}
+      # The panel opens at once; its rows can come from the server later (tapping LAYERS again would close it).
+      - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "LAYERS", EXPECT_ID: "menu-panel-header"}}
+      - extendedWaitUntil:
+          visible: "While Stopped"
+          timeout: 20000
       # (Airplane mode off for whatever follows.)
       - setAirplaneMode: disabled
