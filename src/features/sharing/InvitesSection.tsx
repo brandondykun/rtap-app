@@ -39,7 +39,7 @@ export function InvitesSection() {
   };
 
   return (
-    <View testID="invites-section" className="gap-3 pb-2">
+    <View testID="invites-section" className="gap-3 pb-4">
       {invites.length > 0 ? (
         <View className="gap-2">
           <Text className="font-mono-bold text-[11px] tracking-[3px] text-text-muted">INVITES</Text>

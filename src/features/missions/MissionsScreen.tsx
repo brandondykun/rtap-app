@@ -324,7 +324,7 @@ export function MissionsScreen() {
     <>
       <InvitesSection />
       {notices.length === 0 ? null : (
-        <View testID="missions-notices" className="gap-2 pb-2">
+        <View testID="missions-notices" className="gap-2 pb-4">
           {notices.map((n) => (
             <NoticeCard key={n.id} text={n.text} onDismiss={() => void dismissNotice(ctx.db, n.id, Date.now()).catch(logNoticeError)} />
           ))}
