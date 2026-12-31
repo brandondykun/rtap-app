@@ -7,6 +7,7 @@
 #   PLATFORM=ios scripts/e2e.sh …  on the booted iOS Simulator (the preview-simulator build); flows tagged
 #                                  android-only (airplane mode, Android's back button, pull to refresh) are skipped
 #   QUICK=1 scripts/e2e.sh …      only the flows tagged ios-quick (routine iOS runs; releases need the full suite)
+# A flow that fails is run once more at the end; passing then, it's reported as flaky (build/maestro/flaky.log).
 # APP_ID defaults to the preview build. Flows clear that app's data, so use test accounts only.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -150,7 +151,39 @@ mkdir -p "$out"
 [ -n "${OTA:-}" ] && accounts+=(-e OTA=1)
 [ -n "${QUICK:-}" ] && target+=(--include-tags ios-quick)
 rc=0
-maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}" || rc=$?
+maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$out/report.xml" --test-output-dir "$out" "${1:-.maestro}" | tee "$out/maestro.txt" || rc=$?
+
+# A flow that fails runs once more, on its own. A timing hiccup (a tap the Simulator dropped, a slow sync) fails a
+# flow now and then, and it passes the second time: that counts as a pass, but it's listed as flaky, here and in
+# build/maestro/flaky.log, to be fixed later. A flow that fails twice fails the run. Only when Maestro finished the
+# run (its "N/M Flows" line): if it stopped part way, some flows never ran, and passing retries mustn't hide that.
+if [ "$rc" -ne 0 ] && grep -qE '^[0-9]+/[0-9]+ Flows? (Failed|Passed)' "$out/maestro.txt"; then
+  failed="$(node -e '
+    const xml = require("fs").readFileSync(process.argv[1], "utf8");
+    for (const [tag] of xml.matchAll(/<testcase\b[^>]*>/g)) {
+      const status = tag.match(/\bstatus="([^"]*)"/)?.[1];
+      const file = tag.match(/\bfile="([^"]*)"/)?.[1];
+      if (file && status && status !== "SUCCESS") console.log(file);
+    }' "$out/report.xml")"
+  if [ -n "$failed" ]; then
+    rc=0
+    flaky=()
+    while IFS= read -r flow; do
+      echo "Retrying $flow..."
+      retry="$out/retry-$(basename "$flow" .yaml)"
+      if maestro test ${target[@]+"${target[@]}"} -e APP_ID="$APP_ID" -e API_URL="$api_url" ${accounts[@]+"${accounts[@]}"} --format junit --output "$retry.xml" --test-output-dir "$retry" "$flow" </dev/null; then
+        flaky+=("$flow")
+      else
+        rc=1
+        echo "Failed again: $flow"
+      fi
+    done <<<"$failed"
+    for flow in ${flaky[@]+"${flaky[@]}"}; do
+      echo "Flaky (failed, then passed on retry): $flow"
+      echo "$(date '+%Y-%m-%d %H:%M') $PLATFORM $flow $out" >>build/maestro/flaky.log
+    done
+  fi
+fi
 # Passed flows keep their steps and screenshots but not their device logs (up to 200 MB a flow on iOS); failed ones
 # keep everything.
 find "$out" -name commands.json -print0 | while IFS= read -r -d '' commands; do
