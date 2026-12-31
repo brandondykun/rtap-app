@@ -116,7 +116,7 @@ describe('ScanScreen', () => {
     jest.mocked(api.requestToJoin).mockResolvedValueOnce({ ok: false, error: { code: 'offline', message: 'No connection. Try again.' } });
     await renderWithProviders(<ScanScreen want="mission" />);
     await scan(MISSION);
-    expect(await screen.findByText("You're offline, so nothing was sent. Connect to the internet, then scan the code again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't reach RTAP. Check your connection, then scan the code again.")).toBeTruthy();
     // The camera still sees it: not sent again at once.
     await scan(MISSION);
     expect(api.requestToJoin).toHaveBeenCalledTimes(1);

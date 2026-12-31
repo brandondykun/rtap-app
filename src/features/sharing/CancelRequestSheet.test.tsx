@@ -53,7 +53,7 @@ describe('CancelRequestSheet', () => {
     mocked.cancelRequest.mockResolvedValue({ ok: false, error: { code: 'offline', message: '' } } as never);
     await renderWithProviders(<CancelRequestSheet requestId="r1" name="Op Cobra" />);
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel request' }));
-    expect(await screen.findByText(/^You're offline/)).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't reach RTAP/)).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 });

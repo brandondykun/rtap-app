@@ -16,7 +16,7 @@ const err = (code: string, extra: { waitSeconds?: number } = {}) => ({ code, mes
 
 describe('sharingMessage: app copy for every code, saying what happened and what to do next', () => {
   it.each<[string, string]>([
-    ['offline', "You're offline, so nothing was sent. Connect to the internet, then try again."],
+    ['offline', "Couldn't reach RTAP. Check your connection, then try again."],
     ['unavailable', "Sharing isn't available in this version of RTAP. Update the app to share missions."],
     ['unknown', 'Something went wrong on the server, so it didn\'t go through. Wait a moment, then try again.'],
     ['sharing_disabled', "Sharing is switched off for now, so it didn't go through. Your missions still work on this device; try again later."],
@@ -74,13 +74,13 @@ describe('sharingMessage: app copy for every code, saying what happened and what
 
 describe('sharingMessage: the next step names the button for each action', () => {
   it.each<[SharingAction, string]>([
-    ['invite', "You're offline, so nothing was sent. Connect to the internet, then send the invite again."],
-    ['join', "You're offline, so nothing was sent. Connect to the internet, then scan the code again."],
-    ['acceptInvite', "You're offline, so nothing was sent. Connect to the internet, then tap Accept again."],
-    ['approve', "You're offline, so nothing was sent. Connect to the internet, then tap Approve again."],
-    ['resetCode', "You're offline, so nothing was sent. Connect to the internet, then tap Reset again."],
-    ['leave', "You're offline, so nothing was sent. Connect to the internet, then tap Leave again."],
-    ['loadTeam', "You're offline. Connect to the internet, then tap Try again."],
+    ['invite', "Couldn't reach RTAP. Check your connection, then send the invite again."],
+    ['join', "Couldn't reach RTAP. Check your connection, then scan the code again."],
+    ['acceptInvite', "Couldn't reach RTAP. Check your connection, then tap Accept again."],
+    ['approve', "Couldn't reach RTAP. Check your connection, then tap Approve again."],
+    ['resetCode', "Couldn't reach RTAP. Check your connection, then tap Reset again."],
+    ['leave', "Couldn't reach RTAP. Check your connection, then tap Leave again."],
+    ['loadTeam', "Couldn't reach RTAP. Check your connection, then tap Try again."],
   ])('offline, %s', (action, expected) => {
     expect(sharingMessage(err('offline'), action)).toBe(expected);
   });
@@ -143,7 +143,7 @@ it('Sync to cloud and Keep on this device only: what happened, and what to do ne
     'Op Iron was shared with your team, so it stays in the cloud as a hosted mission. Nothing changed on this device.',
   );
   expect(sharingMessage({ code: 'offline', message: '' }, 'keepOnDevice')).toBe(
-    "You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.",
+    "Couldn't reach RTAP. Check your connection, then tap Keep on device again.",
   );
 });
 

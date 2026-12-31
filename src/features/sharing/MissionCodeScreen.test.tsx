@@ -159,7 +159,7 @@ describe('MissionCodeScreen', () => {
     await screen.findByTestId('mission-code-qr');
     await fireEvent.press(await screen.findByLabelText('Reset code'));
     await fireEvent.press(screen.getByLabelText('Reset'));
-    expect(await screen.findByText(/^You're offline/)).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't reach RTAP/)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
     await screen.findByTestId('mission-code-qr');
     expect(screen.queryByTestId('mission-code-new')).toBeNull();

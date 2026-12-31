@@ -454,7 +454,7 @@ describe('a synced personal mission', () => {
     await open('synced');
     await fireEvent.press(screen.getByRole('button', { name: 'Keep on this device only' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Keep on device' }));
-    expect(await screen.findByText("You're offline, so nothing was sent. Connect to the internet, then tap Keep on device again.")).toBeTruthy();
+    expect(await screen.findByText("Couldn't reach RTAP. Check your connection, then tap Keep on device again.")).toBeTruthy();
     expect(mockRouter.back).not.toHaveBeenCalled();
   });
 

@@ -1426,7 +1426,7 @@ describe('TeamScreen: your location', () => {
       await openTeam(await asLive('owner'));
       await fireEvent.press(await screen.findByRole('button', { name: STOP }));
       await fireEvent.press(await screen.findByLabelText('Stop sharing'));
-      expect(await screen.findByText("You're offline, so nothing was sent. Connect to the internet, then tap Stop sharing again.")).toBeTruthy();
+      expect(await screen.findByText("Couldn't reach RTAP. Check your connection, then tap Stop sharing again.")).toBeTruthy();
       expect(screen.getByText("Stop everyone's location sharing?")).toBeTruthy();
     });
 

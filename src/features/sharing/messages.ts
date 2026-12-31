@@ -80,7 +80,8 @@ function appCopy(err: SharingError, action: SharingAction): string | null {
   if (SESSION_ENDED_CODES.includes(err.code)) return `Your sign-in has ended on this device. Sign in again, then ${again}.`;
   switch (err.code) {
     case 'offline':
-      return loading ? `You're offline. Connect to the internet, then ${again}.` : `You're offline, so nothing was sent. Connect to the internet, then ${again}.`;
+      // No internet, or a server that doesn't answer: the app can't tell which, so it claims neither.
+      return `Couldn't reach RTAP. Check your connection, then ${again}.`;
     case 'unavailable':
       return "Sharing isn't available in this version of RTAP. Update the app to share missions.";
     case 'unknown':
