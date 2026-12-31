@@ -27,6 +27,7 @@ import {
   DEPARTING,
   INVITE_CHOICE,
   MEMBERS_CAN_INVITE_HINT,
+  NO_TEAMMATES,
   sharingMessage,
   STOP_LOCATIONS,
   TRY_AGAIN,
@@ -331,17 +332,20 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
 
   const others = access.members.filter((m) => m.publicId !== myPublicId);
   const showInvites = approver && (lists.invites.length > 0 || lists.updating);
+  // Nobody to list: one row to invite from, in place of + Invite. Only once the invites are read, as there may be one.
+  const empty = approver && others.length === 0 && !showInvites;
+  const openInvite = () => router.push({ pathname: '/team/invite-choice/[missionId]', params: { missionId } });
   const teammates = (
     <TeamSection
       testID="team-members"
       label="Teammates"
       count={others.length}
       right={
-        approver ? (
+        approver && !empty ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={INVITE_CHOICE.title}
-            onPress={() => router.push({ pathname: '/team/invite-choice/[missionId]', params: { missionId } })}
+            onPress={openInvite}
             hitSlop={8}
             className="flex-row items-center gap-1 active:opacity-60">
             <Icon name="plus" size={16} color={colors.accent} />
@@ -398,6 +402,7 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
           })}
         </TeamCard>
       ) : null}
+      {empty ? lists.invitesLoaded ? <NoTeammates onInvite={openInvite} /> : <TeammatesLoading /> : null}
     </TeamSection>
   );
 
@@ -419,6 +424,42 @@ function TeamPanel({ missionId, missionName, myPublicId, access, membersCanInvit
       {settings}
       {teammates}
     </>,
+  );
+}
+
+/** Teammates with nobody in it yet: says so, and the whole row (not just its Invite) opens the invite sheet. */
+function NoTeammates({ onInvite }: { onInvite: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      testID="team-empty"
+      accessibilityRole="button"
+      accessibilityLabel={INVITE_CHOICE.title}
+      accessibilityHint={NO_TEAMMATES.title}
+      onPress={onInvite}
+      className="min-h-[70px] flex-row items-center gap-3 rounded-2xl border border-border-subtle bg-surface py-3 pl-3.5 pr-3 active:opacity-60">
+      <View className="h-11 w-11 items-center justify-center rounded-xl bg-accent-wash">
+        <Icon name="account-plus" size={22} color={colors.accent} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-base font-bold text-text">{NO_TEAMMATES.title}</Text>
+        <Text className="text-sm text-text-muted">{NO_TEAMMATES.text}</Text>
+      </View>
+      <View className="h-10 flex-row items-center justify-center gap-1.5 rounded-lg bg-accent px-3.5">
+        <Icon name="plus" size={16} color={colors['on-accent']} />
+        <Text className="text-sm font-bold text-on-accent">{INVITE_CHOICE.button}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Where NoTeammates will be, at its height, until the pending invites are read: a moment on opening. */
+function TeammatesLoading() {
+  const { colors } = useTheme();
+  return (
+    <View testID="team-members-loading" className="min-h-[70px] items-center justify-center rounded-2xl border border-border-subtle bg-surface">
+      <ActivityIndicator color={colors['text-muted']} />
+    </View>
   );
 }
 

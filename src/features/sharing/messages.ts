@@ -308,6 +308,8 @@ export const INVITE_CHOICE = {
   scan: { title: 'Scan their code', text: 'Point your camera at the QR code on their device.' },
   type: { title: 'Enter ID', text: 'Type the public ID from their Account screen.' },
 } as const;
+/** Team's Teammates with nobody in it yet: one row, which opens the same sheet. */
+export const NO_TEAMMATES = { title: 'No teammates yet', text: 'Invite people to join this mission.' } as const;
 /** Under a member's mission name on Team: whose it is. */
 export const HOSTED_BY = 'Hosted by';
 

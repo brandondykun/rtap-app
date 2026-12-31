@@ -659,6 +659,54 @@ describe('TeamScreen', () => {
     await fireEvent.press(await screen.findByRole('button', { name: 'Invite someone' }));
     expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/invite-choice/[missionId]', params: { missionId: M } });
   });
+
+  describe('no teammates yet', () => {
+    /** The owner's mission with nobody else in it. */
+    async function aloneMission() {
+      const ctx = await sharedMission('owner');
+      await ctx.db.execute('DELETE FROM ps_data__synced_mission_members WHERE id = ?', [`r-${BRAVO}`]);
+      return ctx;
+    }
+
+    it('one row says so and opens the invite sheet, in place of + Invite', async () => {
+      jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: true, value: [] });
+      await openTeam(await aloneMission());
+      const row = await screen.findByTestId('team-empty');
+      expect(within(screen.getByTestId('team-members')).getByText('Teammates · 0')).toBeTruthy();
+      expect(within(row).getByText('No teammates yet')).toBeTruthy();
+      expect(within(row).getByText('Invite people to join this mission.')).toBeTruthy();
+      // The row is the only Invite: the small one in the header is hidden.
+      await fireEvent.press(screen.getByRole('button', { name: 'Invite someone' }));
+      expect(mockRouter.push).toHaveBeenCalledWith({ pathname: '/team/invite-choice/[missionId]', params: { missionId: M } });
+    });
+
+    it('with a pending invite: the invite and + Invite, never the empty row, not even while the invites load', async () => {
+      let answer: (v: Awaited<ReturnType<typeof api.listMissionInvites>>) => void = () => {};
+      jest.mocked(api.listMissionInvites).mockImplementationOnce(() => new Promise((r) => (answer = r)));
+      await openTeam(await aloneMission());
+      expect(await screen.findByTestId('team-members-loading')).toBeTruthy();
+      expect(screen.queryByTestId('team-empty')).toBeNull();
+      await act(async () => answer({ ok: true, value: [INVITE] }));
+      expect(await screen.findByLabelText('Cancel invite to HAWK')).toBeTruthy();
+      expect(screen.queryByTestId('team-members-loading')).toBeNull();
+      expect(screen.queryByTestId('team-empty')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Invite someone' })).toBeTruthy();
+    });
+
+    it("invites that won't load: the row still shows, so there is a way to invite", async () => {
+      jest.mocked(api.listMissionInvites).mockResolvedValue({ ok: false, error: { code: 'unknown', message: 'Something went wrong. Try again.' } });
+      await openTeam(await aloneMission());
+      expect(await screen.findByTestId('team-empty')).toBeTruthy();
+      expect(screen.getByTestId('team-load-error')).toBeTruthy();
+    });
+
+    it('teammates in the mission: no empty row', async () => {
+      await openTeam(await sharedMission('owner'));
+      await screen.findByTestId('team-invites');
+      expect(screen.queryByTestId('team-empty')).toBeNull();
+    });
+  });
+
   it("requests and invites that won't load say so, with Try again", async () => {
     jest.mocked(api.listJoinRequests).mockResolvedValueOnce({ ok: false, error: { code: 'unknown', message: 'Something went wrong. Try again.' } });
     await openTeam(await sharedMission('owner'));

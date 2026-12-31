@@ -39,6 +39,8 @@ export type TeamLists = {
   /** What the last fetch couldn't load, why, and what to do (a fix-it line), or null. */
   error: string | null;
   refreshing: boolean;
+  /** Whether the invites' first fetch has answered (or failed): until then, no invites means not read yet, not none. */
+  invitesLoaded: boolean;
   /** Asks again now (pull-to-refresh, or after an action). */
   refresh: () => Promise<void>;
   /** An approver's lists are being fetched again by `reload`: the screen shows it where the invites are. */
@@ -58,12 +60,14 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
   const [invites, setInvites] = useState<Invite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [invitesLoaded, setInvitesLoaded] = useState(false);
   // Bumped whenever what to fetch changes: an older answer then has nothing to say.
   const generation = useRef(0);
   // What the lists last held, as fetched (they start empty).
   const lastRequests = useRef('[]');
   const lastInvites = useRef('[]');
   const lastError = useRef<string | null>(null);
+  const invitesRead = useRef(false);
 
   const fetchLists = useCallback(async () => {
     const gen = generation.current;
@@ -82,7 +86,13 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
     };
     await Promise.all([
       listJoinRequests(missionId).then((r) => take(r, lastRequests, setRequests)),
-      listMissionInvites(missionId).then((r) => take(r, lastInvites, setInvites)),
+      listMissionInvites(missionId).then((r) => {
+        take(r, lastInvites, setInvites);
+        // Together with the invites, so they draw at once.
+        if (gen !== generation.current || invitesRead.current) return;
+        invitesRead.current = true;
+        setInvitesLoaded(true);
+      }),
     ]);
     if (gen !== generation.current) return;
     const message = failed ? teamLoadFailed(failed) : null;
@@ -125,6 +135,7 @@ export function useTeamLists(missionId: string, approver: boolean): TeamLists {
     invites: approver ? invites : [],
     error: approver ? error : null,
     refreshing,
+    invitesLoaded,
     refresh,
     updating: approver && updating,
     reload,
