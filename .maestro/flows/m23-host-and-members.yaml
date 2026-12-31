@@ -184,7 +184,9 @@ name: Host and members
     env:
       TEXT: "Copper-Kettle-Ridge-47"
 - runFlow: ../subflows/hide-keyboard.yaml
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "I agree to the Terms and Privacy Policy", TAP_CHECKED: "false", EXPECT: "I agree to the Terms and Privacy Policy", EXPECT_CHECKED: "true"}}
+# no-retry: tapped again the box unticks, and Maestro on iOS can't tell it's ticked (its state is only in the
+# text). If the tap was dropped, Create account stays disabled and the wait for its answer fails.
+- tapOn: "I agree to the Terms and Privacy Policy"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Create account", TAP_BELOW: "I agree to the Terms and Privacy Policy", EXPECT: "That email already has an account.", TIMEOUT: "15000"}}
 - repeat:
     times: 3

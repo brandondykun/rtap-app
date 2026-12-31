@@ -255,7 +255,9 @@ name: Passes
     visible: "Start sharing"
     timeout: 10000
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", EXPECT: "Start with"}}
-- runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Platoon Op Pass.*", TAP_CHECKED: "false", EXPECT: "Platoon Op Pass.*", EXPECT_CHECKED: "true"}}
+# no-retry: a radio; tapped again it stays picked, but Maestro on iOS can't tell it's picked (its state is only in
+# the text). If the tap was dropped, the mission starts on the plan instead, and the wait for 1/30 members fails.
+- tapOn: "Platoon Op Pass.*"
 - runFlow: {file: ../subflows/tap-until.yaml, env: {TAP: "Start sharing", TAP_BELOW: "Platoon Op Pass.*", EXPECT: "1/30 members", TIMEOUT: "20000", FIRST: "10000"}}
 - runScript:
     file: ../scripts/api.js
